@@ -19,8 +19,8 @@ export type SpellKind =
   | "buff"      // efeito benéfico temporário (Protections, Bless, Haste, Invisibility)
   | "debuff"    // efeito maléfico temporário (Curse, Slow, Stone Curse)
   | "teleport"  // leva quem lança até o ponto (Teleport)
-  | "control"   // toma o controle de um morto-vivo/espírito por um tempo (Animate Dead = "Control Spirit")
-  | "summon";   // invoca uma criatura (Summon) — depende de `World.summonFactory`
+  | "raise"     // levanta o corpo da célula-alvo como zumbi/esqueleto/fantasma de quem lança (Animate Dead; sim/necro.ts) [exe 0x51a91f]
+  | "summon";   // invoca Squirrel/Turtle/Foot_Animated (Summon; sim/necro.ts) [exe 0x51a595] — template por `World.summonFactory`
 
 /** Efeito temporário numa unidade. `amount` já escalado pelo poder. */
 export type BuffKind =
@@ -65,6 +65,10 @@ export interface SpellDef {
   target?: "enemy" | "friend" | "self" | "point";
   /** velocidade do projétil (células/s) */
   speed?: number;
+  /** tempo de voo fixo (s) do projétil: Lightning/Prismatic Spray chegam em 5 tiques do exe [exe 0x519b50] */
+  flightTime?: number;
+  /** "Distribution system" de data.bin: 1 alvo, 3 bola/campo, 4 parede, 5 progressiva (Blizzard, Acid Stream) [exe 0x51baa0] */
+  distribution?: number;
 }
 
 /** Entrada de spells.json (campos usados). */
@@ -80,7 +84,7 @@ export type SpellTable = Record<string, SpellJsonLike>;
 const KIND_BY_ID: Record<number, SpellKind> = {
   1: "bolt", 2: "ball", 3: "field", 4: "buff", 5: "bolt", 6: "field", 7: "field", 8: "buff", 9: "cone", 10: "bolt",
   11: "cone", 12: "buff", 13: "buff", 14: "field", 15: "field", 16: "bolt", 17: "wall", 18: "debuff", 19: "buff",
-  20: "buff", 21: "buff", 22: "control", 23: "teleport", 24: "heal", 25: "summon", 26: "drain", 27: "shield", 28: "debuff", 29: "debuff",
+  20: "buff", 21: "buff", 22: "raise", 23: "teleport", 24: "heal", 25: "summon", 26: "drain", 27: "shield", 28: "debuff", 29: "debuff",
 };
 
 export const SPELL = {
@@ -119,8 +123,36 @@ export function spellDefColumns(j: SpellJsonLike): number[] {
   ];
 }
 
-/** Escala do poder [UA]: k = poder/30 + 1. */
+/** Escala do poder [exe 0x5195b1]: k = poder/30 + 1. */
 export function powerScale(power: number): number { return Math.max(0, power) / 30 + 1; }
+
+/** Tiques do servidor do original por segundo: o exe monta as durações como `segundos × 16` [exe 0x5195b1/0x51bcbc] e o contador de tempo
+ *  anda ~16/s (notes/combat-formulas.md). Converte durações do exe para segundos. */
+export const EXE_TPS = 16;
+
+/** Magnitude do efeito de cada magia pelo poder `p` (0..255) [exe 0x519db8, notes/combat-formulas.md §3]. */
+export function spellMagnitude(id: number, p: number): number | undefined {
+  switch (id) {
+    case SPELL.ProtFire: case SPELL.ProtWater: case SPELL.ProtAir: case SPELL.ProtEarth: return Math.trunc(p / 2);   // 0x51b3fa
+    case SPELL.Shield: return Math.trunc(p / 10) + 3;                                                                      // 0x51b4f9
+    case SPELL.Haste: return Math.trunc(p / 15) + 1;                                                                       // 0x51b5fe
+    case SPELL.Slow: return -(Math.trunc(p / 15) + 1);                                                                     // 0x51b61e
+    case SPELL.Bless: case SPELL.Curse: return 20 + Math.trunc(4 * p / 5);                                                 // 0x51b894
+    case SPELL.Light: return Math.trunc(p / 30) + 1;                                                                       // 0x51b2ae
+    case SPELL.Darkness: return -1 - Math.trunc(p / 30);                                                                   // 0x51b353
+    case SPELL.PoisonCloud: return Math.trunc(2 * (p / 45 + 1));                                                           // 0x51a27c (|health=-2| × k2)
+    default: return undefined;
+  }
+}
+
+/** Duração da Stone Curse em segundos [exe 0x51b723]: rand(int(p×15×16×m/100) × (100 − protTerra) div 100) tiques, m = 2 (lançada) ou 1 (item). */
+export function stoneCurseTicksMax(p: number, earthProt: number, fromItem = false): number {
+  const raw = Math.trunc(p * 15 * 16 * (fromItem ? 1 : 2) / 100) & 0xffff;
+  return Math.trunc(raw * (100 - earthProt) / 100);
+}
+
+/** Alvos do Prismatic Spray [exe 0x519c04]: min(p div 20 + 2, 7). */
+export function prismaticRays(p: number): number { return Math.min(Math.trunc(p / 20) + 2, 7); }
 
 /** Lê "speed=+2: duration 30", "absorbtion=+5:duration 8,defence=-20:duration 8", "protectionFire=+30" → efeitos. */
 export function parseEffects(text: string | null | undefined): { stat: string; value: number }[] {
@@ -140,8 +172,8 @@ const STAT_TO_BUFF: Record<string, BuffKind> = {
  * Monta a magia `id` com o poder `power`. Alcance = range + poder div 30 (Teleport: + poder div 3) [UA];
  * dano/cura = int(min × k)..int(max × k), k = poder/30 + 1 [UA]; duração = 1,025^poder × duration [UA];
  * área: duração = areaDuration + poder × 0,1 [UA], período = areaFrequency (mín. 0,5 s).
- * Magnitude dos efeitos (+5 de absorção, +30 de proteção, ±2 de velocidade...) × k [est] — o exe guarda o valor do efeito e o
- * "poder" separado; a escala exata não foi decifrada (docs/GAPS.md).
+ * Magnitudes por poder [exe 0x519db8] em `spellMagnitude` (proteções, Shield, Haste/Slow, Bless/Curse, Light/Darkness, Poison Cloud);
+ * os demais efeitos do texto de data.bin (Stone Curse: absorção/defesa) continuam × k [est]. Ver notes/combat-formulas.md.
  */
 export function buildSpell(id: number, s: SpellJsonLike | undefined, power: number, opts: { free?: boolean } = {}): SpellDef {
   const p = Math.max(0, Math.round(power));
@@ -151,9 +183,12 @@ export function buildSpell(id: number, s: SpellJsonLike | undefined, power: numb
   const element = String(s?.school ?? "fire").toLowerCase();
   const dmg = s?.damage ?? (kind === "heal" ? { min: 8, max: 16 } : null);
   const baseRange = Number(s?.range ?? 6);
+  // alcance [exe 0x5195db]: Teleport + p div 3; os outros + p div 30 só se o alcance de data.bin ≠ 0 (Shield/Summon ficam em 0)
   const range = kind === "teleport" ? Math.max(1, baseRange) + Math.floor(p / 3)
-    : kind === "shield" || kind === "summon" ? 0
+    : kind === "shield" || kind === "summon" || baseRange <= 0 ? 0
     : baseRange + Math.floor(p / 30);
+  // poder do exe é um byte (0..255); acima disso (script: Stone Curse "permanente" com 32768) só a duração usa o valor cheio
+  const pb = Math.min(255, p);
   const effects: SpellEffect[] = [];
   for (const e of parseEffects(s?.effects as string | undefined)) {
     const b = STAT_TO_BUFF[e.stat];
@@ -162,35 +197,55 @@ export function buildSpell(id: number, s: SpellJsonLike | undefined, power: numb
     if (b.startsWith("resist.")) amount = Math.min(100, amount);
     effects.push({ kind: b, amount: Math.round(amount * 100) / 100 });
   }
-  // efeitos com regra própria (exe/UA)
-  if (id === SPELL.Bless) effects.splice(0, effects.length, { kind: "bless", amount: Math.max(1, Math.min(100, p)) });
-  if (id === SPELL.Curse) effects.splice(0, effects.length, { kind: "curse", amount: Math.max(1, Math.min(100, p)) });
+  // magnitudes REAIS por poder [exe 0x519db8] (substituem o valor do texto de data.bin, que o exe sobrescreve)
+  const mag = spellMagnitude(id, pb);
+  if (mag !== undefined) {
+    const kindOf: Record<number, BuffKind> = {
+      [SPELL.ProtFire]: "resist.fire", [SPELL.ProtWater]: "resist.water", [SPELL.ProtAir]: "resist.air", [SPELL.ProtEarth]: "resist.earth",
+      [SPELL.Shield]: "absorption", [SPELL.Haste]: "speed", [SPELL.Slow]: "speed", [SPELL.Bless]: "bless", [SPELL.Curse]: "curse",
+      [SPELL.Light]: "sight", [SPELL.Darkness]: "sight", [SPELL.PoisonCloud]: "poison",
+    };
+    effects.splice(0, effects.length, { kind: kindOf[id]!, amount: mag });
+  }
   // Invisibility: quem tem "See invisible" × 10 ≥ poder ainda vê [est]
   if (id === SPELL.Invisibility) effects.push({ kind: "invisible", amount: Math.max(1, p) });
   if (id === SPELL.StoneCurse) effects.push({ kind: "stone", amount: 1 });
-  if (id === SPELL.PoisonCloud) effects.splice(0, effects.length, { kind: "poison", amount: Math.round(2 * k * 100) / 100 });
-  if (id === SPELL.Shield && !effects.length) effects.push({ kind: "absorption", amount: 5 * k });
-  const shieldAmount = effects.find(e => e.kind === "absorption")?.amount ?? 5;
+  if (id === SPELL.Shield && !effects.length) effects.push({ kind: "absorption", amount: Math.trunc(pb / 10) + 3 });
+  const shieldAmount = effects.find(e => e.kind === "absorption")?.amount ?? 3;
   const defensive = !!s?.defensive;
   const target: SpellDef["target"] =
     kind === "shield" || kind === "summon" ? "self"
-    : kind === "teleport" || kind === "field" || kind === "wall" ? "point"
+    : kind === "teleport" || kind === "field" || kind === "wall" || kind === "raise" ? "point"
     : kind === "heal" || (kind === "buff" && defensive) ? "friend"
     : "enemy";
   const areaDur = Number(s?.areaDuration ?? 0);
+  // dano [exe 0x519635]: dmin = int(min × k) (byte), delta = int(max × k − dmin) (byte) → dmax = dmin + delta
+  const kb = powerScale(pb);
+  const dmin = dmg && dmg.min > 0 ? Math.trunc(dmg.min * kb) & 0xff : 0;
+  const dmax = dmg ? dmin + (dmg.max > 0 ? Math.trunc(dmg.max * kb - dmin) & 0xff : 0) : 0;
+  // duração [exe 0x5196d3]: Invisibility p s; Stone Curse sorteada na aplicação (aqui o máximo sem proteção); demais 1,025^p × dur;
+  // sem "Spell Duration": área = areaDuration + int(p × 16/10)/16 s. Teto de 10 h para o poder do script (Stone Curse 32768, missão 96).
+  const sd = Number(s?.duration || 0);
+  const duration = id === SPELL.Invisibility ? pb
+    : id === SPELL.StoneCurse ? (p > 255 ? 36000 : stoneCurseTicksMax(pb, 0) / EXE_TPS)
+    : sd > 0 ? Math.min(36000, Math.trunc(Math.pow(1.025, p) * sd * EXE_TPS) / EXE_TPS)
+    : Math.min(36000, Math.pow(1.025, p) * 10);
+  const speedRaw = Number(s?.effectSpeed ?? 0);
   return {
     id: String(id), base: id, name, mana: opts.free ? 0 : Number(s?.manaCost ?? 5), range: Math.max(0, range), kind,
-    min: kind === "shield" ? shieldAmount : dmg ? Math.floor(dmg.min * k) : 0,
-    max: kind === "shield" ? shieldAmount : dmg ? Math.floor(dmg.max * k) : 0,
+    min: kind === "shield" ? shieldAmount : dmin,
+    max: kind === "shield" ? shieldAmount : dmax,
     element, level: Number(s?.level ?? 1),
-    // teto de 10 h: o script lança Stone Curse com poder 32768 ("permanente", missão 96) e 1,025^32768 estoura para Infinity (não serializa no save)
-    duration: Math.min(36000, Math.pow(1.025, p) * Number(s?.duration || (kind === "control" ? 30 : 10))),
+    duration,
     power: p,
     radius: Number(s?.radius ?? 0),
-    areaDuration: areaDur > 0 ? areaDur + p * 0.1 : 0,
-    areaFrequency: Math.max(0.5, Number(s?.areaFrequency || 1)),
+    areaDuration: areaDur > 0 ? (areaDur * EXE_TPS + Math.trunc(pb * EXE_TPS / 10)) / EXE_TPS : 0,
+    areaFrequency: 1, // [exe 0x517d6c]: área persistente age a cada 16 tiques (1 s); a coluna Area Effect Frequency não é lida
     effects, defensive, target,
-    speed: kind === "ball" ? 10 : id === SPELL.Lightning ? 20 : 12,
+    // velocidade do projétil = Spell Effect Speed/16 células/s (1/256 de célula por tique, 16 tiques/s) [exe 0x519b2c]
+    speed: speedRaw > 0 ? speedRaw / EXE_TPS : kind === "ball" ? 24 : 12.5,
+    flightTime: id === SPELL.Lightning || id === SPELL.PrismaticSpray ? 5 / EXE_TPS : undefined,
+    distribution: Number(s?.distribution ?? 0) || undefined,
   };
 }
 
@@ -200,7 +255,10 @@ export const spellKey = (s: SpellDef): string => String(s.base ?? s.id);
 /** Magia usável como ataque (a IA ofensiva sorteia entre estas) [exe 0x57a769: magias conhecidas, mana suficiente, não defensivas]. */
 export function isOffensive(s: SpellDef): boolean {
   if (s.defensive) return false;
+  // Summon e Animate Dead também entram no sorteio (não defensivas): a criatura nasce perto de quem lança; o corpo levantado é o que estiver
+  // na célula do alvo [exe 0x57a769 → 0x56c72b → 0x519db8]. Wall of Earth (17) também entraria, mas fica de fora [est, docs/GAPS.md].
   return s.kind === "bolt" || s.kind === "ball" || s.kind === "cone" || s.kind === "drain" || s.kind === "debuff" ||
+    s.kind === "summon" || s.kind === "raise" ||
     (s.kind === "field" && (s.max > 0 || !!s.effects?.some(e => e.kind === "poison" || e.kind === "sight" && e.amount < 0)));
 }
 

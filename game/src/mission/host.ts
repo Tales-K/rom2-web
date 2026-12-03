@@ -5,6 +5,7 @@
 import { FAR_AWAY, HERO_UNIT_ID, type Cell, type GroupCommand, type ScriptHost, type ScriptLogLevel } from "../script";
 import type { Unit, World } from "../sim/world";
 import { buildSpell, type SpellTable } from "../sim/spells";
+import { CORPSE, isUnconscious } from "../sim/necro";
 
 export interface HostCallbacks {
   message(n: number): void;
@@ -22,6 +23,8 @@ export const gameItem = (n: number): string => String(n > 0 && n < 1000 ? n + QU
 
 /** estruturas "Switch 1" / "Switch 2" de structures.json */
 const SWITCH_KINDS = new Set([28, 29]);
+/** tipos que a ação de USAR alterna (vida 0 ↔ 1, vida máxima 1 no data.bin) [exe 0x50f12c ação 0xf]: Switch, Switch 2, Altar 1, Altar 2 */
+const TOGGLE_KINDS = new Set([28, 29, 76, 77]);
 
 /**
  * Estado mutável do host que o save guarda (sim/snapshot.ts `MissionSnapshot.host`). Unidades por id da simulação (`Unit.id`).
@@ -64,20 +67,59 @@ export class MissionHost implements ScriptHost {
   /** ids das alavancas ("Switch 1/2", structures.json 28 e 29) e onde ficam: o script lê o estado delas por "Health of building" (93-96, 103) */
   readonly switches = new Map<number, { x: number; y: number }>();
 
+  /** todas as estruturas do mapa NA ORDEM DO MAPA (= lista do servidor do original, ids 0x6001.. crescentes): a ação de usar escolhe a 1ª */
+  readonly structOrder: { id: number; kind: number; x: number; y: number }[] = [];
+
   bindStructure(id: number, hp: number, kind?: number, x = 0, y = 0): void {
     this.buildingHp.set(id, hp);
+    this.structOrder.push({ id, kind: (kind ?? 0) & 0xffff, x: Math.floor(x), y: Math.floor(y) });
     if (kind != null && SWITCH_KINDS.has(kind & 0xffff)) this.switches.set(id, { x: Math.floor(x), y: Math.floor(y) });
   }
 
   /**
-   * Alavanca acionada pelo jogador (clique numa "Switch"): desligada (vida do mapa, 100) <-> ligada (0). O script lê "desligada" como 1 e "ligada" como 0
-   * (`buildingHealth`) [est: 103 testa `> 0` para desligada e `== 0` para ligada; 93-96 abrem o teleporte com `!= 1` nas duas alavancas]. Devolve o novo estado.
+   * Alavanca alternada: desligada (vida do mapa, 100) <-> ligada (0). O script lê "desligada" como 1 e "ligada" como 0 (`buildingHealth`), igual à
+   * vida crua do original (1/0, vida máxima 1; 0x5776d7 devolve o `short +0x42`: 103 testa `> 0`/`== 0`, 93-96 abrem o teleporte com `!= 1`).
+   * Devolve o novo estado (true = ligada).
    */
   toggleSwitch(id: number): boolean | undefined {
-    if (!this.switches.has(id)) return undefined;
+    if (!this.buildingHp.has(id)) return undefined;
     const on = (this.buildingHp.get(id) ?? 0) > 0;
     this.buildingHp.set(id, on ? 0 : 100);
     return on;
+  }
+
+  /**
+   * Estrutura que a ação de USAR da unidade parada na célula (ux, uy) aciona [exe 0x50f12c ação 0xf → 0x52c129 → 0x52bfe7]: a 1ª da lista
+   * (ordem do mapa) a Chebyshev ≤ 2 de (ux − 1, uy − 1) — NÃO necessariamente a clicada. Medido na 103 (refs/trace/levers/m103.json): a 8 aciona
+   * sempre a 1, a 11 a 5, a 7 pelo oeste aciona a 6, a 9 pelo oeste a 3 (notes/group-levers.md).
+   */
+  useTarget(ux: number, uy: number): { id: number; kind: number } | undefined {
+    const px = ux - 1, py = uy - 1;
+    return this.structOrder.find(s => Math.max(Math.abs(s.x - px), Math.abs(s.y - py)) <= 2);
+  }
+
+  /** Ação de usar com a unidade em (ux, uy): alterna a estrutura escolhida por `useTarget` se for alavanca/altar. Devolve o id e o estado novo. */
+  useFrom(ux: number, uy: number): { id: number; on: boolean } | undefined {
+    const s = this.useTarget(ux, uy);
+    if (!s || !TOGGLE_KINDS.has(s.kind)) return undefined;
+    const on = this.toggleSwitch(s.id);
+    return on === undefined ? undefined : { id: s.id, on };
+  }
+
+  /**
+   * Magia de área sobre as células (Fireball 3×3, pulso de Blizzard) [medido na 103: Fireball/Blizzard sobre uma alavanca a liga (vida 1 → 0) e
+   * ela fica ligada mesmo com outra Fireball; Wall of Fire não muda nada; o exe aplica a área também às estruturas, 0x518833 → 0x518681].
+   * Só as alavancas/altares (vida máxima 1) mudam aqui: o dano às outras estruturas não é modelado (docs/FILA.md I). Devolve as que ligaram.
+   */
+  areaHitStructures(cells: Iterable<[number, number]>): number[] {
+    const out: number[] = [];
+    for (const [x, y] of cells) {
+      for (const s of this.structOrder) {
+        if (s.x !== x || s.y !== y || !TOGGLE_KINDS.has(s.kind)) continue;
+        if ((this.buildingHp.get(s.id) ?? 0) > 0) { this.buildingHp.set(s.id, 0); out.push(s.id); }
+      }
+    }
+    return out;
   }
   /** id da alavanca mais próxima (≤ `reach` células) de (x,y), para o clique da interface */
   switchNear(x: number, y: number, reach = 1.5): number | undefined {
@@ -133,16 +175,29 @@ export class MissionHost implements ScriptHost {
     const u = this.u(ref);
     return u && (u.active || (this.measurePhased && u.alive)) ? { x: u.x, y: u.y } : null;
   }
-  unitAlive(ref: number): boolean { const u = this.u(ref); return !!u && u.alive; }
+  /** A unidade "existe" para o script: de pé ou inconsciente (vida exatamente 0, estável: é o "vida 0" dos mapas/scripts, ex. o refém da 50).
+   *  Quem está sangrando (vida < 0) ou já morreu conta como morto [est: o exe não foi lido neste ponto; mantém o comportamento de antes,
+   *  em que o script via a queda como a morte]. */
+  private exists(u: Unit): boolean { return u.alive || isUnconscious(u); }
+  unitAlive(ref: number): boolean { const u = this.u(ref); return !!u && this.exists(u); }
   unitParameter(ref: number, param: number): number {
     const u = this.u(ref);
-    if (!u || !u.alive) return 0;
+    if (!u || !this.exists(u)) return 0;
     if (param === 6 && this.dazed.has(u)) {
       // unidade "caída" (vida 0 no mapa, ex.: o refém da missão 50): só acorda (vida > 0 para o script) quando alguém do jogador chega perto
-      if ((this.weak.has(u) && u.hp >= u.maxHp * 0.25) || this.nearestPlayerUnitDistance(1, Math.floor(u.x), Math.floor(u.y)) <= 3) { this.dazed.delete(u); this.weak.delete(u); u.helpless = false; if (this.mapDazed.delete(u) && u.hp < u.maxHp * 0.25) u.hp = u.maxHp; }
+      // ou é curada (vida ≥ 25%); acordar = levantar de verdade (World.revive)
+      if ((this.weak.has(u) && u.alive && u.hp >= u.maxHp * 0.25) || this.nearestPlayerUnitDistance(1, Math.floor(u.x), Math.floor(u.y)) <= 3) this.wake(u);
       else return 0;
     }
-    return param === 6 ? Math.ceil(u.hp) : 0;
+    return param === 6 ? Math.ceil(u.alive ? u.hp : 0) : 0;
+  }
+  /** Fim do "vida 0" do script: do mapa → vida cheia (acordar com 5% no meio dos inimigos o matava); do script → 5%. */
+  private wake(u: Unit): void {
+    this.dazed.delete(u); this.weak.delete(u);
+    const full = this.mapDazed.delete(u);
+    if (!u.alive) this.world.revive(u, full ? u.maxHp : Math.max(1, Math.round(u.maxHp * 0.05)), true);
+    else if (full && u.hp < u.maxHp * 0.25) u.hp = u.maxHp;
+    u.helpless = false;
   }
   unitIsAttacking(ref: number): boolean { const u = this.u(ref); return !!u && (u.state === "attack" || u.state === "cast" || u.order.type === "attack"); }
   /** Itens do herói contam para os companheiros (Igles/Dina): ligado na missão 72, em que só a Dina pode usar as runas nos painéis e a mochila do
@@ -162,7 +217,7 @@ export class MissionHost implements ScriptHost {
   private listed(u: Unit): boolean { return !u.bodyDead; }
   groupUnitCount(g: number): number { return (this.groups.get(g) ?? []).filter(u => this.listed(u)).length; }
   groupUnits(g: number): number[] {
-    return (this.groups.get(g) ?? []).filter(u => u.alive).map(u => u.scriptId).filter(id => id > 0);
+    return (this.groups.get(g) ?? []).filter(u => this.exists(u)).map(u => u.scriptId).filter(id => id > 0);
   }
   playerUnitCount(p: number): number { return this.world.units.filter(u => u.player === p && this.listed(u)).length; }
   playerBuildingCount(): number { return 0; }
@@ -174,7 +229,11 @@ export class MissionHost implements ScriptHost {
   diplomacy(a: number, b: number): number { return this.world.diplomacyValue(a, b); }
   money(p: number): number { return this.world.money[p] ?? 0; }
   sackItemCount(x: number, y: number): number { return this.world.loot.filter(l => l.x === x && l.y === y).reduce((s, l) => s + l.items.length + (l.gold ? 1 : 0), 0); }
-  buildingHealth(id: number): number { const hp = this.buildingHp.get(id) ?? 0; return this.switches.has(id) ? (hp > 0 ? 1 : 0) : hp; }
+  buildingHealth(id: number): number {
+    const hp = this.buildingHp.get(id) ?? 0;
+    // alavancas e altares têm vida máxima 1 no original: a vida crua que o script lê é 1 (desligada) ou 0 (ligada)
+    return this.switches.has(id) || this.structOrder.some(s => s.id === id && TOGGLE_KINDS.has(s.kind)) ? (hp > 0 ? 1 : 0) : hp;
+  }
   getScenarioVariable(i: number): number { return this.scenarioVars.get(i) ?? 0; }
 
   // ------------------------------------------------------------------ comandos
@@ -196,11 +255,18 @@ export class MissionHost implements ScriptHost {
   teleportUnit(ref: number, x: number, y: number): void { const u = this.u(ref); if (u) this.world.teleport(u, x, y); }
   setUnitParameter(ref: number, param: number, value: number): void {
     const u = this.u(ref);
-    if (!u || !u.alive || param !== 6) return;
-    u.hp = Math.max(1, Math.min(u.maxHp, value));
-    // vida 0 pelo script (ogro meio morto da missão 74): fica com 1 de vida e o script o vê com 0 até alguém do jogador chegar perto
-    // ou a vida passar de 25% (cura); sem isso o clamp a 1 faria o gatilho "Ogre healed" disparar no primeiro ciclo
-    if (value <= 0) { this.dazed.add(u); this.weak.add(u); u.helpless = true; } else { this.dazed.delete(u); this.weak.delete(u); u.helpless = false; }
+    if (!u || !this.exists(u) || param !== 6) return;
+    if (value <= 0) {
+      // vida 0 pelo script (ogro meio morto da missão 74): a unidade fica inconsciente de verdade (vida exatamente 0, deitada, estável) e o
+      // script a vê com 0 até alguém do jogador chegar perto ou a cura passar de 25%; sem o `dazed` o gatilho "Ogre healed" dispararia no 1º ciclo
+      this.world.knockOut(u);
+      this.dazed.add(u); this.weak.add(u);
+      return;
+    }
+    this.dazed.delete(u); this.weak.delete(u); this.mapDazed.delete(u);
+    if (!u.alive) this.world.revive(u, Math.min(u.maxHp, value), true);
+    else u.hp = Math.max(1, Math.min(u.maxHp, value));
+    u.helpless = false;
   }
   changeUnitOwner(ref: number, p: number): void { const u = this.u(ref); if (u) this.setOwner(u, p); }
   changeGroupOwner(g: number, p: number): void { for (const u of this.groups.get(g) ?? []) this.setOwner(u, p); }
@@ -240,7 +306,7 @@ export class MissionHost implements ScriptHost {
     // os dois ids passam a apontar para a nova forma, que também herda os grupos da antiga
     this.units.set(trueForm, b); this.units.set(polymorphForm, b);
     for (const g of this.groups.values()) { const i = g.indexOf(a); if (i >= 0) { if (g.includes(b)) g.splice(i, 1); else g[i] = b; } }
-    a.state = "dead"; a.hp = 0; // a forma antiga sai de cena sem morte (não conta em grupos/jogador, não dispara onDeath)
+    a.state = "dead"; a.hp = 0; a.bodyDead = true; a.corpseHp = CORPSE.CONSUMED; // a forma antiga sai de cena sem morte (não conta em grupos/jogador, não dispara onDeath nem é alvo)
   }
   /** "Make spell effect": magia lançada do ponto de origem na unidade que estiver no ponto de destino (sem unidade: ignora). */
   spellEffect(fx: number, fy: number, tx: number, ty: number, spell: number, power: number): void {
@@ -266,6 +332,8 @@ export class MissionHost implements ScriptHost {
   }
   /** "Spell on Tile": 1 se há área de magia da camada `layer` (spells.ts `spellLayer`: 0 fogo/gelo, 2 névoa, 3 parede de pedra) na célula, senão 0 [est]. */
   spellOnTile(x: number, y: number, layer = 0): number { return this.world.areaOnLayer(x, y, layer) ? 1 : 0; }
+  /** V22 "Teleportation" (portal): teleporta a unidade da célula de origem ao destino com a rotina do Teleport; 1 = havia unidade na origem, 0 = vazia (notes/script-teleportation.md). */
+  teleportation(fromX: number, fromY: number, toX: number, toY: number): number { return this.world.portalTeleport(fromX, fromY, toX, toY); }
   /** "Unit Spell Duration" (missão 96: Stone Curse "permanente" nas estátuas): o efeito da magia na unidade passa a durar `duration` tiques. */
   setUnitSpellDuration(ref: number, spell: number, duration: number): void {
     const u = this.u(ref);
@@ -290,9 +358,10 @@ export class MissionHost implements ScriptHost {
   }
 
   groupCommand(g: number, cmd: GroupCommand): void {
-    const list = (this.groups.get(g) ?? []).filter(u => u.alive);
+    const list = (this.groups.get(g) ?? []).filter(u => this.exists(u));
     for (const u of list) {
       u.suspended = false;
+      u.groupRadius = 0;   // só o Guard/Dwell abaixo volta a armar a guarda do grupo
       switch (cmd.type) {
         // alcances [exe 0x570aba/0x5709d9]: guard com raio 0 = MinimalGuardRange (8); dwell = guard com raio mínimo 20
         case "guard": u.home = { x: u.cx, y: u.cy }; u.ai = { type: "guard", range: cmd.range > 0 ? cmd.range : 8 }; break;
@@ -313,6 +382,8 @@ export class MissionHost implements ScriptHost {
         default: this.log("warn", `comando de grupo não suportado: ${JSON.stringify(cmd)}`);
       }
     }
+    // guarda do GRUPO [exe 0x5709d9]: raio em volta do centroide, elevado ao parâmetro (Dwell = Guard com mínimo 20)
+    if (cmd.type === "guard" || cmd.type === "dwell") this.world.initGroupGuard(g, list, cmd.type === "dwell" ? Math.max(cmd.range, 20) : cmd.range);
   }
 
   log(level: ScriptLogLevel, msg: string): void {

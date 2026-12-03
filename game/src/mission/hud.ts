@@ -24,6 +24,7 @@ import { barFill, drawBar, hpKind } from "./bars";
 import { drawHeroSheet } from "../ui/herosheet";
 import { Hint } from "../ui/hint";
 import { MSG_X, MSG_Y, MessageWindow } from "../ui/msgwin";
+import { playSound } from "../core/sounds";
 
 export const PANEL_X = 848;
 export const VIEW_W = PANEL_X;
@@ -158,7 +159,7 @@ export class Hud {
   private spellbook = new Container();
   private spellCells = new Container();
   private spellSig = "";
-  private spellHints: { x: number; y: number; i: number; lines: string[] }[] = [];
+  private spellHints: { x: number; y: number; i: number; id: string; lines: string[] }[] = [];
   private spellTexts: string[] = [];
   /** etiquetas da barra de inventário/livro: ficam ABAIXO do painel (o original as corta na borda do painel; m10_mage_hover_shield) */
   private hintBar?: Hint;
@@ -176,6 +177,8 @@ export class Hud {
   private overlay = new Container();
   activeCommand: CommandName | null = null;
   inventoryOpen = false;
+  /** TAB ("stats/picture mode in info panel"): no modo "figura" o painel de unidade que não é a ficha do herói mostra só o retrato */
+  infoPictureOnly = false;
 
   constructor(private readonly game: Game, private readonly cb: HudCallbacks) {}
 
@@ -224,7 +227,8 @@ export class Hud {
       const up = sub("commandbarr"), down = sub("commanddnr");
       down.visible = false;
       up.eventMode = down.eventMode = "static";
-      for (const s of [up, down]) s.on("pointertap", () => this.cb.command(c.name));
+      // click04 em qualquer botão da barra de comandos (mensagem 0x40c do HUD, 0x40c2b9; prio 0xdc) [medido no original]
+      for (const s of [up, down]) s.on("pointertap", () => { playSound(this.game.audio, "cmdButton"); this.cb.command(c.name); });
       this.cmdBar.addChild(up, down);
       this.cmdButtons.push({ up, down });
     });
@@ -410,6 +414,7 @@ export class Hud {
     this.picLayer.visible = !!info;
     this.noSel.visible = !info;
     this.picSprite.texture = pic ?? Texture.EMPTY;
+    this.infoText.visible = !(this.infoPictureOnly && !info?.full);
     const key = info ? JSON.stringify(info) : "";
     this.sheet = { full: !!info?.full, mage: !!info?.full && info.full.skills[0]?.[0] === "Fire" };
     if (key === this.infoKey) return;
@@ -459,10 +464,10 @@ export class Hud {
    * fileira de cabeças 30×42; de 6 a 12: duas fileiras de 26×22. A selecionada tem moldura dourada; sem barras no original, a
    * fina barra de vida embaixo de cada cabeça é extensão nossa (docs/GAPS.md [MISSÃO-UI-1]).
    */
-  setParty(members: PartyHead[], activeId: number): void {
+  setParty(members: PartyHead[], activeId: number, alsoSelected: readonly number[] = []): void {
     const n = Math.min(members.length, 12);
     const bar = (m: PartyHead) => barFill(m.hp, m.maxHp, 24);
-    const sig = n < 2 ? "" : members.slice(0, n).map(m => `${m.id}:${m.alive ? 1 : 0}:${bar(m)}${hpKind(m.hp, m.maxHp)[0]}:${m.portrait ? 1 : 0}`).join(",") + `|${activeId}`;
+    const sig = n < 2 ? "" : members.slice(0, n).map(m => `${m.id}:${m.alive ? 1 : 0}:${bar(m)}${hpKind(m.hp, m.maxHp)[0]}:${m.portrait ? 1 : 0}`).join(",") + `|${activeId}|${alsoSelected.join(".")}`;
     if (sig === this.partySig) return;
     this.partySig = sig;
     this.partyLayer.removeChildren().forEach(c => c.destroy({ children: true }));
@@ -476,8 +481,8 @@ export class Hud {
       const cx = x0 + (i % cols) * (cw + gap), cy = y0 + Math.floor(i / cols) * ch;
       const cell = new Container();
       cell.position.set(cx, cy);
-      const active = m.id === activeId;
-      cell.addChild(new Graphics().rect(0, 0, cw, ch).fill(0x120c06).stroke({ color: active ? 0xf2d27a : 0x6b5326, width: active ? 2 : 1, alignment: 1 }));
+      const active = m.id === activeId, also = alsoSelected.includes(m.id);   // seleção múltipla (Shift+clique, grupos, E): moldura dourada mais fina nas demais
+      cell.addChild(new Graphics().rect(0, 0, cw, ch).fill(0x120c06).stroke({ color: active ? 0xf2d27a : also ? 0xc9a24a : 0x6b5326, width: active || also ? 2 : 1, alignment: 1 }));
       const head = m.portrait ? this.headOf(m.portrait) : undefined;
       if (head) {
         const hh = ch - 6, ww = cw - 4;
@@ -524,12 +529,19 @@ export class Hud {
   }
 
   toggleSpellbook(open = !this.spellbook.visible): void {
-    if (open !== this.spellbook.visible) this.game.audio.playSfx("ibook");
+    if (open !== this.spellbook.visible) playSound(this.game.audio, "book");
     this.spellbook.visible = open;
     this.refreshButtons();
   }
 
   /** Inventário aberto: botão da mochila aberto e livro de magias sobe acima da barra. */
+  /** Tecla TAB: alterna entre "estatísticas" e "figura" no painel de informações. */
+  toggleInfoMode(): "stats" | "picture" {
+    this.infoPictureOnly = !this.infoPictureOnly;
+    this.infoText.visible = !(this.infoPictureOnly && !this.sheet.full);
+    return this.infoPictureOnly ? "picture" : "stats";
+  }
+
   setInventoryOpen(on: boolean): void {
     this.inventoryOpen = on;
     this.spellbook.y = on ? SCREEN_H - INV_H - SPB_H : SCREEN_H - SPB_H;
@@ -537,8 +549,8 @@ export class Hud {
   }
 
   /** Livro de magias: as magias conhecidas ficam visíveis na grade de spellbook.bmp; as outras, cobertas por spellback.bmp. */
-  setSpells(spells: SpellInfo[], active: string | null): void {
-    const sig = spells.map(s => s.id).join(",") + "|" + active;
+  setSpells(spells: SpellInfo[], active: string | null, chosen: string | null = null): void {
+    const sig = spells.map(s => s.id).join(",") + "|" + active + "|" + chosen;
     if (sig === this.spellSig) return;
     this.spellSig = sig;
     this.spellHints = [];
@@ -559,7 +571,9 @@ export class Hud {
       hit.eventMode = "static";
       hit.on("pointertap", () => this.cb.selectSpell(s.id));
       this.spellCells.addChild(hit);
-      this.spellHints.push({ x: 192 + x, y, i, lines: this.spellLines(s, i) });
+      // magia de ataque escolhida (CTRL+A): letra "A" no canto inferior esquerdo da célula (medido em scratch/magic_sel/zoom_heal.png: ~5×6 px em (+3,+30))
+      if (s.id === chosen) { const a = makeText("A", { font: "font2", color: 0xffffff }); a.position.set(x + 2, y + 28); this.spellCells.addChild(a); }
+      this.spellHints.push({ x: 192 + x, y, i, id: s.id, lines: this.spellLines(s, i) });
     });
   }
 
@@ -625,6 +639,12 @@ export class Hud {
       if (x >= 900 && x < 990 && v >= 10 && v < 20) return this.tx(167);
     }
     return [];
+  }
+
+  /** Id da magia na célula do livro sob o ponteiro (livro aberto); undefined fora das células conhecidas. */
+  spellAt(px: number, py: number): string | undefined {
+    if (!this.spellbook.visible || py < this.spellbook.y) return undefined;
+    return this.spellHints.find(h => px >= h.x && px < h.x + 37 && py >= this.spellbook.y + h.y && py < this.spellbook.y + h.y + 37)?.id;
   }
 
   /** Chamado a cada quadro: mostra a dica sob o ponteiro (ou `extra`, a da barra de inventário/boneca) depois de 0,5 s parado. */

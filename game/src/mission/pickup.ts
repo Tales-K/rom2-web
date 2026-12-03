@@ -26,3 +26,60 @@ export function pickupText(e: { gold: number; items?: string[] }, itemName: (id:
   for (const [id, n] of count) parts.push(n > 1 ? `${itemName(id)} x${n}` : itemName(id));
   return parts.length ? `Picked up ${parts.join(", ")}` : undefined;
 }
+
+/**
+ * Tecla P ("pickup all sacks (for heroes only)"; exe 0x419f2a: comando 0x13 para cada unidade selecionada que seja herói, depois a voz de "pegar").
+ * O servidor decide o trajeto; aqui o herói vai de saco em saco, sempre o mais próximo do que está, dentro de `radius` células [est: o original
+ * não recolhe todos — "Players may run into some difficulty picking up bags", README]. A fila é cancelada por qualquer outra ordem do jogador.
+ */
+export class PickupAllQueue {
+  private cells: { x: number; y: number }[] = [];
+  private unitId = 0;
+  private issued: { x: number; y: number } | null = null;
+
+  get active(): boolean { return this.cells.length > 0 || this.issued !== null; }
+  cancel(): void { this.cells = []; this.unitId = 0; this.issued = null; }
+
+  /** Monta a fila e dá a primeira ordem; devolve quantos sacos há ao alcance. */
+  start(world: World, hero: Unit, give: (o: { type: "pickup"; x: number; y: number }) => void, radius = 12): number {
+    this.cancel();
+    const near = world.loot.filter(l => Math.hypot(l.x - hero.cx, l.y - hero.cy) <= radius && (l.gold > 0 || l.items.length > 0));
+    const order: { x: number; y: number }[] = [];
+    let at = { x: hero.cx, y: hero.cy };
+    while (near.length) {
+      let bi = 0, bd = Infinity;
+      near.forEach((l, i) => { const d = Math.hypot(l.x - at.x, l.y - at.y); if (d < bd) { bd = d; bi = i; } });
+      const [s] = near.splice(bi, 1);
+      order.push({ x: s!.x, y: s!.y }); at = { x: s!.x, y: s!.y };
+    }
+    if (!order.length) return 0;
+    const total = order.length;
+    this.cells = order; this.unitId = hero.id;
+    this.next(world, hero, give);
+    return total;
+  }
+
+  /** a cada quadro: quando o herói termina um saco, vai ao seguinte */
+  step(world: World, give: (o: { type: "pickup"; x: number; y: number }) => void): void {
+    if (!this.active) return;
+    const hero = world.get(this.unitId);
+    if (!hero || !hero.alive) { this.cancel(); return; }
+    const t = hero.order.type;
+    if (t === "pickup") return;
+    if (t !== "none" || !this.issued) { if (t !== "none") { this.cancel(); return; } }
+    this.issued = null;
+    this.next(world, hero, give);
+  }
+
+  private next(world: World, hero: Unit, give: (o: { type: "pickup"; x: number; y: number }) => void): void {
+    while (this.cells.length) {
+      const c = this.cells.shift()!;
+      if (!world.loot.some(l => l.x === c.x && l.y === c.y)) continue;
+      this.issued = c;
+      give({ type: "pickup", x: c.x, y: c.y });
+      return;
+    }
+    this.cancel();
+    void hero;
+  }
+}

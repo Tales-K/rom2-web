@@ -7,6 +7,7 @@
  *   blocos (nesta ordem): mover (MoveBegin+Move fases), atacar, morrer, ossos, ocioso
  */
 import type { AnimTiming } from "../sim/world";
+import { TICK_MS, TICKS_PER_SEC } from "../sim/types";
 
 export interface AnimBlock { start: number; phases: number; begin?: number; }
 
@@ -57,8 +58,8 @@ export const ANIM_BASE = "assets/ui/hud/anim/";
  *  original (refs/original/mission10_idle_*): as árvores (AnimationTime 4) trocam de quadro a cada 250 ms. */
 export const ANIM_UNIT_MS = 62.5;
 
-/** Converte tiques da simulação (50 ms) em unidades de animação (62,5 ms). */
-export function simTicksToAnim(ticks: number): number { return ticks * 50 / ANIM_UNIT_MS; }
+/** Converte tiques da simulação (TICK_MS = 62,5 ms) em unidades de animação (62,5 ms). */
+export function simTicksToAnim(ticks: number): number { return ticks * TICK_MS / ANIM_UNIT_MS; }
 
 /** Índice (0..15) da direção do vetor (dx, dy) em células: 0 = S, 4 = O, 8 = N, 12 = L (mesmo sentido dos sprites). */
 export function dir16(dx: number, dy: number): number {
@@ -100,14 +101,14 @@ export function dyingSeq(m: AnimMeta): { f: number; t: number }[] {
   return b ? seq(undefined, Array(b.phases).fill(3), b.phases) : [];
 }
 
-/** Tempos da simulação (ticks de 50 ms). Com `charge`/`relax` do data.bin (tiques do jogo a 25/s; animação avança 0,5 por tique):
+/** Tempos da simulação (tiques de TICK_MS). Com `charge`/`relax` do data.bin (tiques do jogo a 25/s; animação avança 0,5 por tique):
  *  o golpe sai em 2×charge tiques = charge/12,5 s e o ciclo dura (charge+relax)/12,5 s [UA]. Sem dados, usa a duração da animação. */
 export function timingFor(m: AnimMeta | undefined, st?: { charge?: number; relax?: number }, dyingTime?: number): AnimTiming {
   const dy = m ? dyingSeq(m) : [];
-  const dyingTicks = Math.max(14, dy.reduce((s, e) => s + e.t, 0) || 15, dyingTime ? Math.round(dyingTime / 25 * 20) : 0);
+  const dyingTicks = Math.max(14, dy.reduce((s, e) => s + e.t, 0) || 15, dyingTime ? Math.round(dyingTime / 25 * TICKS_PER_SEC) : 0);
   if (st?.charge && st.charge > 0) {
-    const cycle = Math.max(4, Math.round((st.charge + (st.relax ?? 0)) / 12.5 * 20));
-    return { attackTicks: cycle, hitTick: Math.max(1, Math.round(st.charge / 12.5 * 20)), attackDelay: 0, dyingTicks };
+    const cycle = Math.max(4, Math.round((st.charge + (st.relax ?? 0)) / 12.5 * TICKS_PER_SEC));
+    return { attackTicks: cycle, hitTick: Math.max(1, Math.round(st.charge / 12.5 * TICKS_PER_SEC)), attackDelay: 0, dyingTicks };
   }
   if (!m) return { attackTicks: 12, hitTick: 7, attackDelay: 8, dyingTicks };
   const a = attackSeq(m);

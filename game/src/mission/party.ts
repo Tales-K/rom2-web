@@ -5,7 +5,7 @@
  * script passou ao jogador 1: Xara, druidas, Putnik, necromantes) são governados por `Unit.ai` (aiThink: "defend" o herói por
  * padrão), que reemitiria "seguir" por cima de qualquer ordem solta. Por isso a ordem do jogador também troca o modo de IA, com
  * a mesma convenção do host de script (mission/host.ts groupCommand): mover = ai "move", atacar/enxamear = "swarm", guardar =
- * "guard" no posto atual, stand ground = "hold", defender = "defend". Retirada: a unidade fica suspensa (sem IA) até chegar ao
+ * "guard" no posto atual, stand ground = "hold", stand still (L) = "still", defender = "defend". Retirada: a unidade fica suspensa (sem IA) até chegar ao
  * destino da fuga e então guarda o ponto onde parou.
  */
 import type { Order } from "../sim/types";
@@ -52,6 +52,10 @@ export class PartyControl {
         break;
       case "hold":
         u.ai = { type: "hold" };
+        world.command(u, { type: "none" });
+        break;
+      case "still":
+        u.ai = { type: "still" };
         world.command(u, { type: "none" });
         break;
       case "defend":

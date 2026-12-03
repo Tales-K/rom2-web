@@ -10,7 +10,7 @@ import type { Game } from "../core/game";
 import type { HeroState } from "../core/state";
 import { Grid, type MapLike, type TerrainTable } from "../sim/grid";
 import { heroDerived, heroStartSkillExp, skillFromExp, statsFor, type HeroAttrs, type HeroItem, type StatsTable, type TemplateJson } from "../sim/stats";
-import { TICKS_PER_SEC, type UnitStats } from "../sim/types";
+import { TICKS_PER_SEC, weaponWaitTicks, type UnitStats } from "../sim/types";
 import { World, type SpellDef, type Unit } from "../sim/world";
 import { buildSpell, type SpellJsonLike, type SpellTable } from "../sim/spells";
 import { ANIM_BASE, timingFor, type AnimTable } from "./animTiming";
@@ -73,12 +73,14 @@ export interface MissionData {
   classes?: ClassesJson;
   texts?: { sections: Record<string, { tags: Record<string, unknown>; text: string }[]> };
   terrainNames: string[];
+  /** categoria de som de ambiente por id de objeto (data/object-sound.json; tools/export_object_sound.py) */
+  objectSound?: Record<string, number>;
 }
 
 /** `game` só precisa de `data.getJson/tryJson` (o teste headless passa um leitor de arquivos, sem Pixi). */
 export async function loadMissionData(game: { data: Pick<Game["data"], "getJson" | "tryJson"> }, id: number): Promise<MissionData> {
   const d = game.data;
-  const [map, objects, structures, unitsStatic, anim, terrain, meta, stats, templates, mapTemplates, items, spells, classes, texts, index] = await Promise.all([
+  const [map, objects, structures, unitsStatic, anim, terrain, meta, stats, templates, mapTemplates, items, spells, classes, texts, index, objectSound] = await Promise.all([
     d.getJson<MapJson>(`data/maps/${id}.json`),
     d.tryJson<MissionData["objects"]>("data/objects.json"),
     d.tryJson<MissionData["structures"]>("data/structures.json"),
@@ -94,6 +96,7 @@ export async function loadMissionData(game: { data: Pick<Game["data"], "getJson"
     d.tryJson<ClassesJson>("data/classes.json"),
     d.tryJson<MissionData["texts"]>(`data/texts/mission${id}.json`),
     d.tryJson<{ terrain: string[] }>("data/index.json"),
+    d.tryJson<Record<string, number>>("data/object-sound.json"),
   ]);
   // estruturas 16777249 (0x1000021, missões 42 e 52): bit alto 0x1000000 + tipo 33 (Vertical Wooden Bridge); o tipo é o que vale (docs/GAPS.md)
   for (const st of map.structures) if (st.kind > 0xffff) st.kind &= 0xffff;
@@ -104,7 +107,7 @@ export async function loadMissionData(game: { data: Pick<Game["data"], "getJson"
   }
   return {
     id, map, objects: objects ?? {}, structures: structures ?? {}, unitsStatic: unitsStatic ?? {}, anim: anim ?? {}, terrain, meta, script,
-    stats, templates, mapTemplates: mapTemplates?.[String(id)], items, spells, classes, texts, terrainNames: index?.terrain ?? [],
+    stats, templates, mapTemplates: mapTemplates?.[String(id)], items, spells, classes, texts, terrainNames: index?.terrain ?? [], objectSound,
   };
 }
 
@@ -243,7 +246,9 @@ const NECRO_EXIT_FIX: Record<number, { value: number; x: number; y: number }> = 
 export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbacks, opts: { seed?: number } = {}): BuiltMission {
   const map = data.map;
   const grid = Grid.fromMap(map, data.terrain, data.objects, data.structures);
-  const world = new World(grid, map.players.length, opts.seed ?? 0x10a + data.id);
+  // semente do rand() (LCG do CRT, sim/rng.ts): o original semeia com timeGetTime() (0x51f9f8); aqui é fixa por missão para que os
+  // pilotos de teste (sensíveis à sequência sorteada) sejam reprodutíveis — a telemetria do LAB grava a semente nos dois lados
+  const world = new World(grid, map.players.length, opts.seed ?? 0x2a11d052 + data.id);
   // missão nova: o herói entra DEPOIS das unidades do mapa na lista [0x68d2dc]+4 (pacote 4: 0x4f2c83 → 0x52b22a AddTail; m110_join,
   // herói em 259 de 260); a carga de save mantém a regra dos saves (herói à frente: despejos m10/m20) — `restoreMission`
   world.heroListFront = false;
@@ -264,25 +269,42 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   for (const p of map.players) world.money[p.id] = 0;
   const host = new MissionHost(world, cb);
   host.spellTable = data.spells as SpellTable | undefined;
+  // saque de monstro e tamanho do saco (notes/combat-formulas.md §6): preço de cada item; itens de missão não são sorteados
+  if (data.items) {
+    const items = data.items as Record<string, { price?: number; kind?: string }>;
+    world.itemPool = Object.entries(items).filter(([, it]) => (it.price ?? 0) > 0 && it.kind !== "quest").map(([id, it]) => [id, it.price ?? 0]);
+    world.itemPrice = id => items[id]?.price ?? 0;
+  }
   const sUnits = data.script?.units ?? [];
   const mapUnits: Unit[] = [];
   map.units.forEach((mu, i) => {
-    const kind = String(mu.kind);
-    const am = data.anim[kind];
-    const name = data.unitsStatic[kind]?.name ?? am?.name ?? `unit ${kind}`;
     const su = sUnits.find(s => s.index === i);
     const scriptId = mu.id ?? su?.id ?? data.meta?.units[i]?.id ?? 0;
     const npc = mu.serverId ?? data.meta?.units[i]?.npc ?? 0;
     const serverId = mu.serverId ?? data.mapTemplates?.[i]?.serverId;
     const tpl: TemplateJson | undefined = serverId != null ? data.templates?.[String(serverId)] : undefined;
+    // tipo = o typeID do modelo do servidor quando difere do `kind` do .alm (m20: camponesas do modelo 2109 '2U_PeasantFemale', tipo 1,
+    // gravadas com kind 14/10 no mapa; o original as cria tipo 1 — teste diferencial, export_state)
+    const tplType = (tpl as { typeId?: number } | undefined)?.typeId;
+    const typeId = tplType && data.anim[String(tplType)] ? tplType : mu.kind;
+    // template de HERÓI posto no mapa (Dina/10230 na 40): sprite de herói como o ramo 0x5143e4 do exe (auditoria units_audit.ts)
+    const kind = tpl?.kind === "hero" ? templateSpriteKey(tpl as TemplateJson & { typeId?: number }, data) : String(typeId);
+    const am = data.anim[kind];
+    const name = data.unitsStatic[kind]?.name ?? am?.name ?? `unit ${kind}`;
     // a criação portada (sim/exe/create.ts: 0x511959 monstro / 0x5145d1 humano) do modelo cru de data.bin dá os atributos (etapa 9b)
-    const base = statsFor(mu.kind, name, tpl, data.stats, !!am?.Z);
+    const base = statsFor(typeId, name, tpl, data.stats, !!am?.Z);
     const created = createMapUnit(world.exeWorld, tpl, base, data.items as Record<string, ItemJsonLike> | undefined);
     const hp0 = created ? applyAlmHealth(created, !!mu.human, mu.hp as number | undefined, mu.maxHp as number | undefined) : undefined;
     const stats = applyDifficulty(created?.stats ?? base, hero.difficulty);
     if (mu.quest?.noXp) stats.noXp = true;
+    // espera extra de quem tem arma [exe 0x50f6ba]: peso da arma do equipamento do template e Reaction dos atributos
+    const wpn = ((tpl?.equipment as { id: number }[] | undefined) ?? []).map(e => (data.items as Record<string, { slot?: string; weight?: number }> | undefined)?.[String(e.id)])
+      .find(it => it?.slot === "weapon");
+    const reaction = (tpl?.attributes as { reaction?: number } | undefined)?.reaction ?? 30;
+    stats.reaction = reaction;
+    if (wpn) { stats.weaponWait = weaponWaitTicks(wpn.weight ?? 0, reaction); stats.weaponWeight = wpn.weight ?? 0; }
     // o tipo +0xe do registro criado: o modelo de herói no mapa (Dina/10230 na 40) vira o tipo de herói 0x21..0x24 (0x5145d1)
-    const u = world.spawn({ kind, typeId: tpl?.kind === "hero" && created ? created.rec.f0e : mu.kind, player: mu.player, x: mu.x, y: mu.y, stats, exactCell: true,
+    const u = world.spawn({ kind, typeId: tpl?.kind === "hero" && created ? created.rec.f0e : typeId, player: mu.player, x: mu.x, y: mu.y, stats, exactCell: true,
       timing: timingFor(am, stats, (tpl?.dyingTime as number | undefined)), scriptId, npc, name: NPC_NAMES[npc] ?? stats.name });
     if (created) { applyCreatedRec(u.rec, created.rec); u.exeBase = true; if (hp0 !== undefined && mu.hp !== 0) u.hp = hp0; }
     // a arma do modelo que lança magia ("Wood Shaman Staff {castSpell=Ice_Missile:5}": a criação 0x511959/0x5145d1 a equipa em +0x74
@@ -322,6 +344,8 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   // a vida do prédio do exe (+0x42, o dano 0x5201b2 da Fireball/Blizzard/Acid Stream) é a do "Health of building" do script [est: o valor
   // do script lê o +0x42 cru]
   world.onStructHp = (sid, hp) => host.setBuildingHealth(sid, hp);
+  // Fireball/Blizzard sobre uma alavanca a LIGAM (vida 1 → 0) no original (medido na 103; notes/group-levers.md)
+  world.onAreaCells = cells => { host.areaHitStructures(cells); };
   // armadilhas do bloco 9 do .alm (0x564072 → 0x55ba36): o registro de ocupação da célula com [magia, poder, ponto 1, ponto 2]; quem
   // entra na célula (0x5503af) é teleportado ao ponto 2 (magia 0x17: IA+0xb0 → Unit_TeleportTo 0x55a96c) ou leva a magia do ponto 1
   // (0x4f0832; ponte `trapCast` do mundo)
@@ -410,11 +434,22 @@ export function spawnCompanions(b: BuiltMission, data: MissionData, scriptIds: n
   return out;
 }
 
-/** Summon [est]: o original invoca "um monstro para defender o conjurador" (criatura não decifrada); aqui lobo nível 1/2/3 pelo poder (<30 / <60 / mais). */
+/** Fábrica de unidades de template para Summon e Animate Dead (sim/necro.ts escolhe o NOME do template pelas regras do exe: "Squirrel",
+ *  "Turtle.3", "F_Zombie.1", "F_Skeleton.1", "Ghost"... — notes/magic-original.md). Nome repetido em unit-templates.json: o de menor serverId.
+ *  Sem nome (chamada antiga): "Squirrel". */
 export function summonFactoryFor(data: MissionData): NonNullable<World["summonFactory"]> {
-  return (caster, _x, _y, power) => {
-    const tid = power < 30 ? 703 : power < 60 ? 704 : 705;
-    const tpl = data.templates?.[String(tid)] as (TemplateJson & { typeId?: number }) | undefined;
+  let byName: Map<string, string> | undefined;
+  return (caster, _x, _y, _power, template = "Squirrel") => {
+    if (!byName) {
+      byName = new Map();
+      const ids = Object.keys(data.templates ?? {}).sort((a, b) => Number(a) - Number(b));
+      for (const id of ids) {
+        const n = (data.templates![id] as { template?: string }).template;
+        if (n && !byName.has(n)) byName.set(n, id);
+      }
+    }
+    const tid = byName.get(template);
+    const tpl = tid ? data.templates?.[tid] as (TemplateJson & { typeId?: number }) | undefined : undefined;
     if (!tpl?.typeId) return undefined;
     const kind = String(tpl.typeId);
     const stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);

@@ -116,7 +116,8 @@ export interface ScriptHost {
   sackItemCount?(x: number, y: number): number;
   /** Há efeito de magia na célula/camada ("Spell on Tile"); devolve o id/força (0 = nada). Padrão: 0. */
   spellOnTile?(x: number, y: number, layer: number): number;
-  /** Há teleporte ativo de (fx,fy) para (tx,ty) ("Teleportation"). Padrão: 0. */
+  /** "Teleportation" (V22, portal): se há unidade na célula (fx,fy) teleporta-a para (tx,ty) (rotina da magia Teleport) e devolve 1; origem vazia = 0.
+   *  O destino bloqueado/ocupado não impede o 1 (a unidade só não sai do lugar). Ver notes/script-teleportation.md. Padrão: 0. */
   teleportation?(fromX: number, fromY: number, toX: number, toY: number): number;
 
   /** Variável de cenário/campanha (persistente entre missões; ex.: 777 "Was in 70 mission").

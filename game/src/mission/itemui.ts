@@ -15,6 +15,7 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, type FederatedPointerEvent } from "pixi.js";
 import { SCREEN_H, SCREEN_W } from "../core/scene";
 import type { Game } from "../core/game";
+import type { SoundName } from "../core/sounds";
 import { makeText, type GameText } from "../ui/text";
 import { COL, ItemColumn, classicMenuItem, label, loadMenuKit, menuKitNow, openWindow } from "../ui/menukit";
 import { ItemCatalog } from "../town/items";
@@ -53,7 +54,8 @@ export interface ItemUiHost {
   /** o herói está selecionado? Senão a barra mostra só "No hero selected" (main.txt 51) */
   heroSelected(): boolean;
   say(text: string, ms?: number): void;
-  sfx(name: string): void;
+  /** evento de som do registro core/sounds.ts (itemScroll, putOn, putOff, error...) */
+  sfx(name: SoundName): void;
   /** pausa enquanto a janela "Drop money" está aberta */
   setPaused(on: boolean): void;
 }
@@ -210,7 +212,7 @@ export class ItemUi {
   private scrollBy(d: number): void {
     const max = Math.max(0, this.entries().length - CELLS);
     const ns = Math.max(0, Math.min(max, this.scroll + d));
-    if (ns !== this.scroll) { this.scroll = ns; this.host.sfx("click"); }
+    if (ns !== this.scroll) { this.scroll = ns; this.host.sfx("itemScroll"); }
   }
 
   // ------------------------------------------------------------------ dica
@@ -237,6 +239,12 @@ export class ItemUi {
   }
 
   // ------------------------------------------------------------------ entrada
+
+  /** Item da mochila sob o ponteiro (mochila aberta; atalho Shift+F4..F12 grava este item). */
+  itemAt(px: number, py: number): { index: number; id: string } | undefined {
+    const c = this.cellAt(px, py);
+    return c && !c.gold ? { index: c.index, id: c.id } : undefined;
+  }
 
   private cellAt(px: number, py: number): { index: number; id: string; count: number; gold?: boolean } | undefined {
     if (!this.open || !this.host.heroSelected() || py < BAR_Y + 6 || py >= BAR_Y + 86 || px < CELL_X0 || px >= ARROW_R_X) return undefined;
@@ -330,7 +338,7 @@ export class ItemUi {
     }
     if (d.src.kind === "body") {
       const slot = d.src.slot;
-      if (onBar) { inv.unequip(slot, true, Math.min(target, inv.hero.inventory.length)); this.host.changed(true); this.host.sfx("click"); return; }
+      if (onBar) { inv.unequip(slot, true, Math.min(target, inv.hero.inventory.length)); this.host.changed(true); this.host.sfx("putOff"); return; }
       if (onMap) { const id = inv.unequip(slot, false); if (id) { this.host.dropItems([id]); this.host.changed(true); } }
       return;
     }
@@ -346,13 +354,13 @@ export class ItemUi {
     if (inv.consumable(e.id)) { if (!fromDrag) this.host.use(i); else this.host.say("Right-click the item to use it"); return; }
     const err = inv.equipFromPack(i);
     if (err) { this.host.say(err); this.host.sfx("error"); return; }
-    this.host.sfx("equip");
+    this.host.sfx("putOn");
     this.host.changed(true);
   }
 
   private unequip(slot: string): void {
     this.host.inv.unequip(slot, true);
-    this.host.sfx("equip");
+    this.host.sfx("putOff");
     this.host.changed(true);
   }
 

@@ -19,8 +19,23 @@ import type { AiClass, Unit, World } from "./world";
 export interface AiSettingsLike {
   formationMode?: "off" | "auto" | "on" | string;
   retreatMode?: "never" | "low" | "medium" | string;
-  /** AutoCasting (bits do original; padrão 8|3 = nível 1, alvos próprios e aliados) */
+  /** AutoCasting (bits do original); tem prioridade sobre as quatro opções abaixo */
   autocast?: number;
+  /** Game Options: "AutoCast for units" Own/Allies/Neutral e "AutoCast mode" Minimum/Average/Maximum (ui/gameoptions.ts) */
+  autoCastOwn?: boolean;
+  autoCastAllies?: boolean;
+  autoCastNeutral?: boolean;
+  autoCastMode?: "min" | "avg" | "max" | string;
+}
+
+/**
+ * Opções de AutoCast → byte AutoCasting do jogador [mensagem 0x46 sub 3, servidor 0x4f6902 → jogador+0x34+0x20]. Medido no original rodando
+ * (BUG-MAGO, 19/10, scratch/magic/e14.py; clicando em Game Options e lendo o byte): Own = 1, Allies = 2, Neutral = 4; Minimum = 8,
+ * Average = 0x18, Maximum = 0x38. Padrão do New Game = 0x19 (Average, só Own); CTRL+U cicla 0x19 → 0x39 → 0x09 → 0x19.
+ */
+export function autocastBits(s: AiSettingsLike): number {
+  const mode = s.autoCastMode === "min" ? 8 : s.autoCastMode === "max" ? 0x38 : 0x18;
+  return mode | (s.autoCastOwn !== false ? 1 : 0) | (s.autoCastAllies === true ? 2 : 0) | (s.autoCastNeutral === true ? 4 : 0);
 }
 
 export interface MissionAiOptions {
@@ -41,10 +56,11 @@ const RETREAT: Record<string, number> = { never: 0, low: 1, medium: 2 };
 /** Retreat Mode → % da vida [exe 0x4f67d5]: nunca 0, vida baixa 10, vida média 30. */
 const RETREAT_PCT = [0, 10, 30];
 
-/** Poder das magias de uma unidade que não é herói: habilidade da escola (magicSkills) + (Mind − 30, se positivo) [est/UA]. */
+/** Poder das magias de uma unidade que não é herói [exe 0x519483, o mesmo do herói]: clamp(habilidade da escola (+0xa8 + 2·esfera) +
+ *  Mind (+0x88) − 30, 0, 255) — Mind < 30 também desconta. Druida da 110 (100 + 58 − 30 = 128 → Blizzard 52..158, medido). */
 function npcPower(u: Unit, school: string): number {
   const sk = u.stats.magicSkills?.[school] ?? 0;
-  return Math.max(0, sk + Math.max(0, (u.stats.mind ?? 30) - 30));
+  return Math.min(255, Math.max(0, sk + (u.stats.mind ?? 30) - 30));
 }
 
 /** Poder do herói: habilidade da escola + Mind − 30 (mín. 0) [UA] (o mesmo de mission/setup.ts). */
@@ -106,6 +122,7 @@ export function applyAiSettings(world: World, s: AiSettingsLike, player = world.
   if (s.formationMode !== undefined) pa.formation = FORMATION[s.formationMode] ?? 1;
   if (s.retreatMode !== undefined) pa.retreat = RETREAT[s.retreatMode] ?? 0;
   if (s.autocast !== undefined) pa.autocast = s.autocast;
+  else if (s.autoCastOwn !== undefined || s.autoCastAllies !== undefined || s.autoCastNeutral !== undefined || s.autoCastMode !== undefined) pa.autocast = autocastBits(s);
   const p = RETREAT_PCT[pa.retreat] ?? 0;
   for (const u of world.units) {
     if (u.player !== player) continue;
