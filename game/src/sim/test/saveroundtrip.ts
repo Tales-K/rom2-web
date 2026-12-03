@@ -200,7 +200,7 @@ async function mission(id: number, save = 300, more = 400): Promise<void> {
   const sw = [...a.b.host.buildingHp].filter(([k]) => a.b.host.switches.has(k)).map(([k, v]) => `${k}=${v}`).join(",");
   const poly = [...a.b.host.units].filter(([k, u]) => u.scriptId !== k && k < 10000).length;
   console.log(`  cobertura: ${poly} ids polimorfados, ${w.units.filter(u => u.phased).length} fora de fase, ${w.units.filter(u => u.suspended).length} suspensas, ${w.units.filter(u => u.state === "dead").length} mortas, ${w.units.reduce((n, u) => n + u.buffs.length, 0)} efeitos, ${w.units.filter(u => u.castSpell).length} lançando`);
-  console.log(`  snapshot v${snap.v}: ${(text.length / 1024).toFixed(0)} KB, ${snap.world.units.length} unid. (${w.units.filter(u => u.dynamic).length} invocadas), ${snap.world.areas?.length ?? 0} áreas, ${snap.world.traps?.length ?? 0} armadilhas, `
+  console.log(`  snapshot v${snap.v}: ${(text.length / 1024).toFixed(0)} KB, ${snap.world.units.length} unid. (${w.units.filter(u => u.dynamic).length} invocadas), ${snap.world.areas?.length ?? 0} áreas, ${w.exeTrapCount()} armadilhas, `
     + `${snap.world.projectiles.length} projéteis, ${snap.world.loot.length} sacos, ${a.b.host.dazed.size} inconscientes, ${a.messages.length} falas${sw ? `, alavancas ${sw}` : ""}`);
   const { r: b, err } = restoreFrom(a, text, hero, companions);
   check(!err, `restore sem erro${err ? `: ${String(err)}` : ""}`);

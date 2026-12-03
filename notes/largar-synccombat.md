@@ -1396,3 +1396,19 @@ index fe52d35..c81b3ec 100644
 - Save: o script lança agora em missões com save no meio (saveroundtrip m10/m77...), e as fantasmas já destruídas ficam no espelho
   das unidades (0x53ca10 não as tira [est], desde as armadilhas). O snapshot passou a guardá-las (`spellObjs.pd`, mesmo formato das
   vivas, fora da lista +0x2c). Reconhecidas pelo id +4 = 0, que nenhuma unidade tem (o 0 do mapa de bits é reservado pelo 0x4f8cc9).
+
+# A lista [[0x6044c4]+0x7c]+0x10 e o `stepTraps` (item 7 da lista; 2026-12-03, noite)
+
+- O 0x57a47d (no pensamento 0x56fe4d, depois dos jogadores) anda a lista +0x10. Cada objeto tem +0x40 → [magia, poder, x, y], +0x3c
+  raio e +0x14. Ele escolhe um alvo pelo 0x57a307 e lança pela fantasma (0x4f086f / 0x4f0832). O 0x5201b2 (prédio destruído) tira dela
+  os objetos da célula. No corpus o laço nunca rodou (0x57a307 exec 0).
+- Varredura do .text (`tools/re/scan_field_refs.py --ptr 0x7c --field 0x10`): só 0x4ec95e/0x4eced5 (o Serialize do save: CObList
+  0x53bbd0, que devolve a lista salva), 0x520243/0x52027a (0x5201b2) e 0x57a493 (0x57a47d). Pelo `this`, os métodos do registro
+  (0x4f01ce construtor, 0x4f0246/0x4f02a0/0x4f03e9 destruição e RemoveAll) e as funções chamadas com ecx = [x+0x7c] (0x4f0548,
+  0x4f0568, 0x4f0832, 0x4f086f, 0x4f04cf, 0x529ac2.., 0x52da4d, 0x53de20) não tocam this+0x10 para acrescentar. Nada põe objeto
+  na lista, que fica vazia em todo estado alcançável. Não confundir com as armadilhas do MapRec (+0x34 da célula, 0x55ba36), que
+  são outra coisa.
+- Porta: `WorldRec.castObjs` (CListPtr vazia), `fn_0x57a47d` no lugar do gancho `traps` (que sorteava 0x57a409 por armadilha do
+  motor antigo) e o laço do 0x5201b2. O corpo dos dois laços é NotPorted (0x57a307 `out`). Saíram `World.traps`/`stepTraps`/
+  `addTrap`/`inTrapZone` (mortos desde o f85ed80, quando o "Set trap" passou ao MapRec). O save antigo com `traps` migra no restore
+  para `exeSetTrap` (snapshot.ts, teste em test/snapshot.ts).

@@ -4,7 +4,7 @@
  * Portadas (ordem de chamada):
  *  - 0x56fe4d (thiscall; mundo, lista de jogadores [0x68d2c4]+4): mundo+0xbbe8 == 0 → 0x55b5f1 (acorda os grupos pelos setores de 8×8:
  *    0x55b879, 0x55aca2, 0x55b406, 0x55b507); 0x57485b = o script (0x574899/0x574ba1: `out`, game/src/script) e RemoveAll dos eventos
- *    mundo+0xbbec; AI_PlayerThink 0x570087 por jogador; 0x57a47d (armadilhas do script: gancho `traps`); contadores +0xd720/+0xa4c;
+ *    mundo+0xbbec; AI_PlayerThink 0x570087 por jogador; 0x57a47d (a lista +0x10, vazia: `castObjs`); contadores +0xd720/+0xa4c;
  *    os cronômetros de perfil (AI_ProfileTimer) e a mensagem "Stats" ao cliente são stubs.
  *  - 0x570087 AI_PlayerThink: por grupo da lista dono+0x28; mundo+0xbbe8 == 0 → só os acordados (+0x3c+0x45).
  *  - 0x5700f3 AI_GroupThink: 0x57375a (grupo vazio → comando −1); pelo comando +0x3c+0x20: −1 0x573159 (AI_Idle 0 = Stand ground em cada
@@ -54,8 +54,6 @@ const crtAbs = (v: number): number => Math.abs(v | 0) | 0;
 export interface ThinkHooks {
   /** 0x57a769 AI_CasterOffensiveSpell(unidade, alvo): ≠ 0 = o conjurador de IA lançou (8b; exec 0 no corpus). */
   casterOffensiveSpell?(wd: WorldRec, u: UnitRec, t: UnitRec): number;
-  /** 0x57a47d: armadilhas do script (0x57a307 sorteia o alvo; exec 0 no corpus). Sem gancho: nada. */
-  traps?(wd: WorldRec): void;
   /** 0x57485b → 0x574899/0x574ba1: um ciclo do script da missão (game/src/script). Sem gancho: nada. */
   script?(wd: WorldRec): void;
   /** 0x56cb8c (Wimpy com Teleport pagável) e 0x56cef3 (Withdraw idem): fuga por magia (8b; exec 0 no corpus). Sem gancho → NotPorted. */
@@ -1473,6 +1471,14 @@ export function fn_0x55b5f1(wd: WorldRec): void {
 
 // ---------------------------------------------------------------------------------------------------------- o pensamento
 
+/** 0x57a47d (fastcall; o pensamento): cada objeto da lista [[0x6044c4]+0x7c]+0x10 (`WorldRec.castObjs`) escolhe um alvo perto
+ *  (0x57a307, com o lado do jogador +0xa do dono) e lança pela fantasma (0x4f086f na célula com 0x519408 = 0, senão 0x4f0832 na
+ *  unidade). A lista é vazia em todo estado alcançável (ver `castObjs`): o laço não roda e o corpo fica NotPorted. */
+export function fn_0x57a47d(wd: WorldRec): void {
+  const local_10 = new CListPtrIter();
+  for (let local_14 = local_10.first(wd.castObjs); local_14 !== 0; local_14 = local_10.next()) throw new NotPorted("0x57a307 (objeto da lista +0x10)");
+}
+
 /** 0x56fe4d (thiscall; mundo, lista de jogadores): o pensamento de 1×/s do servidor (sem os cronômetros de perfil e a mensagem "Stats"). */
 export function fn_0x56fe4d(wd: WorldRec, param_1: CListPtr, h: ThinkHooks): void {
   if ((wd.fbbe8 | 0) === 0) fn_0x55b5f1(wd);
@@ -1481,6 +1487,6 @@ export function fn_0x56fe4d(wd: WorldRec, param_1: CListPtr, h: ThinkHooks): voi
   h.script?.(wd);
   wd.events.removeAll();
   for (let local_78 = param_1.first(); local_78 !== 0; local_78 = param_1.nextAfter(local_78)) aiPlayerThink(wd, wd.playerAt(local_78), h);
-  h.traps?.(wd);   // 0x57a47d
+  fn_0x57a47d(wd);
   wd.fa4c = (wd.fa4c + 1) | 0;
 }

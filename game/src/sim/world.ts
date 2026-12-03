@@ -540,21 +540,12 @@ export interface PlayerAi {
   autocast: number;
 }
 
-/** Armadilha do script ("Set trap"): quem pisar perto de (x,y) recebe a magia lançada de (fromX,fromY); Teleport leva a unidade a (toX,toY). */
-export interface Trap {
-  x: number; y: number; spell: SpellDef; fromX: number; fromY: number; toX: number; toY: number; ready: number;
-  /** unidades que chegaram à zona por outro teleporte de armadilha: só disparam esta de novo depois de sair e voltar (a pirâmide da missão 93 fica ao lado do
-   *  teleporte de saída; sem isto o herói que chega pela armadilha do enigma era devolvido na hora) */
-  exempt?: number[];
-}
-
 export class World {
   readonly grid: Grid;
   readonly units: Unit[] = [];
   readonly byId = new Map<number, Unit>();
   readonly projectiles: Projectile[] = [];
   readonly areas: SpellArea[] = [];
-  readonly traps: Trap[] = [];
   readonly loot: Loot[] = [];
   readonly events: SimEvent[] = [];
   readonly rng: Rng;
@@ -1184,7 +1175,6 @@ export class World {
       if (u.alive && !u.phased && !u.suspended && !u.helpless && !this.stunned(u)) legacyThink(this, u);
       return true;
     },
-    traps: () => { for (let i = 0; i < this.traps.length; i++) this.rng.draw(0x57a409); },
     // o script roda dentro do pensamento (0x57485b), antes do AI_PlayerThink: a diplomacia e os comandos de grupo que ele dá já valem
     // neste pensamento (o exe os escreve direto no mundo e nos grupos; aqui passam pelo motor antigo e são espelhados de novo)
     script: () => {
@@ -1945,7 +1935,6 @@ export class World {
     }
     this.stepProjectiles();
     if (this.areas.length) this.stepAreas();
-    if (this.traps.length) this.stepTraps();
     // a guerra por agressão que a porta marcou na tabela do exe neste passo (0x56e6b8 → 0x57977a: impacto do projétil e dano preso ao
     // alvo em exe/spells.ts, golpe da máquina) volta para `dip` antes que o `exeSyncWorld` do próximo passo reescreva a tabela — senão o
     // cajado da maga feria um neutro (o Ogre da missão 10) sem abrir a guerra e ele nunca revidava
@@ -3469,10 +3458,6 @@ export class World {
     return id ? this.get(id) : undefined;
   }
 
-  /** "Set trap" do script: registra a armadilha (persistente; reage a cada unidade a ≤ 1 célula do gatilho, no máx. 1×/2 s). Motor
-   *  antigo: saves antigos e testes; a missão usa `exeSetTrap` (0x57847e). */
-  addTrap(t: Omit<Trap, "ready">): void { this.traps.push({ ...t, ready: 0 }); }
-
   /** As armadilhas do bloco 9 do .alm na carga (0x564072): entrada com célula ≠ (0, 0) e modo < 4 → 0x55ba36 na célula com [magia, poder,
    *  x/y do 1.º ponto, x/y do 2.º] (bytes +0 e +2 de cada ponto de 6 bytes). Entram na base do MapRec (resetWorld/save). */
   exeAddMapTraps(effects: readonly { x: number; y: number; mode?: number; p1: number; p2: number; entries?: number[][] }[]): void {
@@ -3508,24 +3493,6 @@ export class World {
   exeSetTrap(spell: number, power: number, tx: number, ty: number, sx: number, sy: number, gx: number, gy: number): void {
     const b = sx !== 0 ? [spell, power, sx, sy, gx, gy] : [spell, power, tx, ty, tx, ty];
     fn_0x55ba36(this.exe, ((ty & 0xff) << 8) + (tx & 0xff), b);
-  }
-
-  private inTrapZone(t: Trap, u: Unit): boolean { return Math.abs(u.cx - t.x) <= 1 && Math.abs(u.cy - t.y) <= 1; }
-
-  private stepTraps(): void {
-    for (const t of this.traps) {
-      if (t.exempt?.length) t.exempt = t.exempt.filter(id => { const u = this.get(id); return !!u && u.active && this.inTrapZone(t, u); });
-      if (this.tick < t.ready) continue;
-      const v = this.units.find(u => u.active && this.inTrapZone(t, u) && !t.exempt?.includes(u.id));
-      if (!v) continue;
-      t.ready = this.tick + 2 * TICKS_PER_SEC;
-      if (t.spell.kind === "teleport") {
-        const fx = v.cx, fy = v.cy;
-        this.teleport(v, t.toX, t.toY);
-        this.events.push({ type: "teleport", unit: v.id, x: v.cx, y: v.cy, fromX: fx, fromY: fy });
-        for (const o of this.traps) if (o !== t && this.inTrapZone(o, v)) (o.exempt ??= []).push(v.id);
-      } else this.castFromPoint(t.spell, t.fromX, t.fromY, v);
-    }
   }
 
   /** Área de magia (campo/parede) de `spell` que cobre a célula (x,y); `spell` 0 = qualquer. */

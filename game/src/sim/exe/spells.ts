@@ -1161,8 +1161,7 @@ export function spellAreaHitCell(wd: WorldRec, o: SpellObjRec, param_1: UnitRec 
 
 /** 0x5201b2 (thiscall; prédio, dano): 0 sem dano ou com vida máx. +0x44 = 0 (indestrutível); senão (B: +0x13 + Rand_Inclusive(+0x14), só
  *  com a faixa +0x14 ≠ 0) − 5, 0 se < 1. Com o dano ≥ a vida +0x42, os objetos da lista [[0x6044c4]+0x7c]+0x10 na célula do prédio
- *  (0x54fa73) saem dela e são destruídos — PONTE: essa lista (os objetos que lançam magia em quem chega perto, 0x57a47d) não é espelhada:
- *  sem objetos. */
+ *  (0x54fa73) saem dela (0x53cb10) — `WorldRec.castObjs`, vazia em todo estado alcançável (o laço não roda; corpo NotPorted). */
 export function fn_0x5201b2(wd: WorldRec, s: CellStructRec, d: DmgRec | null): number {
   if (d === null) return 0;
   if (((s.hpMax << 16) >> 16) === 0) return 0;
@@ -1174,6 +1173,10 @@ export function fn_0x5201b2(wd: WorldRec, s: CellStructRec, d: DmgRec | null): n
   }
   local_8 = (local_8 - 5) | 0;
   if (local_8 < 1) local_8 = 0;
+  else if (((s.hp << 16) >> 16) <= local_8) {
+    const local_18 = new CListPtrIter();
+    for (let local_10 = local_18.first(wd.castObjs); local_10 !== 0; local_10 = local_18.next()) throw new NotPorted("0x5201b2 (objeto da lista +0x10: 0x54fa73)");
+  }
   return local_8;
 }
 

@@ -702,6 +702,11 @@ export class WorldRec {
   /** [[0x6044c4]+0x7c]+0x2c CList<void*> das unidades-fantasma que lançam pelas armadilhas (0x4f06ac; exe/trap.ts): Server_WorldTick
    *  0x4f04cf anda cada uma com a máquina 0x50f12c e a tira com +0x136 ≠ 0. Os registros ficam em `map.units` pelo endereço. */
   phantoms = new CListPtr();
+  /** [[0x6044c4]+0x7c]+0x10 CObList dos objetos que lançam magia em quem chega perto (0x57a47d; +0x40 → [magia, poder, x, y], +0x3c
+   *  raio, +0x14). Nenhum código do exe acrescenta a ela: só o construtor 0x4f01ce, o RemoveAll 0x4f02a0/0x4f03e9, o Serialize do save
+   *  (0x4ec95e/0x4eced5: devolve a lista salva, também vazia), o Remove do 0x5201b2 e o laço do 0x57a47d a tocam (varredura do .text por
+   *  [[0x6044c4]+0x7c]+0x10; notes/largar-synccombat.md, item 7). Vazia em todo estado alcançável. */
+  castObjs = new CListPtr();
   /** não é do exe: a coluna `col` da definição da magia `id` (0x53e260 na tabela [0x68f5cc]+4, passo 0x20; 0x41e7e0 na coluna); a World
    *  lê a tabela Spells (spellDefColumns), o arnês de remontagem a memória do par */
   spellDefCol: (id: number, col: number) => number = (id) => { throw new Error(`WorldRec.spellDefCol não definido (magia ${id})`); };

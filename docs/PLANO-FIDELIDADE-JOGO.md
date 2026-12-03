@@ -110,8 +110,11 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      junção nova m96_join (400 tiques, no `tickcmp --joins`): a corrida livre bate até o T=116, com a Stone Curse só na estátua 20
      (as 21/22 têm poder 0x8000 = −32768) e o Shield/Invisibility que a 21 lança. O motor antigo petrificava as três. Fica para o
      item 11: a corrida livre da m96 diverge no T=117 nos sorteios do olhar em volta (0x56e629), num estado que o tickcmp não compara.
-  7. A lista [[0x6044c4]+0x7c]+0x10 (0x57a47d: objetos que lançam magia; "Set trap" do script em `stepTraps`, e o fim do prédio
-     destruído): hoje só os sorteios.
+  7. ~~A lista [[0x6044c4]+0x7c]+0x10 (0x57a47d) e o `stepTraps`~~ **feito (2026-12-03)**: nenhum código do exe acrescenta a essa
+     lista. Os únicos acessos são o construtor, o RemoveAll, o Serialize do save, o Remove do 0x5201b2 e o laço do 0x57a47d
+     (`tools/re/scan_field_refs.py --ptr 0x7c --field 0x10`, mais os métodos do registro). A lista é vazia em todo estado alcançável,
+     e o 0x57a47d e o 0x5201b2 andam a lista espelhada `castObjs`, vazia. O "Set trap" já ia ao MapRec (f85ed80). Saíram o `traps`/
+     `stepTraps`/`addTrap` do motor antigo e os sorteios do gancho; o save antigo com `traps` migra para o 0x55ba36.
   8. Efeitos que não são a lista +0x20 do exe: o veneno (`poisonTick`, 1 dano/s na fase `(tique + id) % 16`), os `buffs` do motor
      (`applyBuffs`, invisibilidade, Stone Curse do script) e as durações [est] dos efeitos/áreas (+0x42, +0x50; a dissipação das nuvens
      de Blizzard, Wall of Fire e Fireball).

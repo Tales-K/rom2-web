@@ -180,5 +180,20 @@ scenario("guerreiro x cobras", fighterHero, r => r.b.world.teleport(r.b.hero, 33
 scenario("herói morre", fighterHero, r => { r.b.world.setDiplomacy(5, 1, 1); const hy = r.b.host.units.get(23)!; r.b.world.teleport(r.b.hero, hy.cx + 2, hy.cy); },
   r => { if (r.b.hero.state === "dead") return true; }, 20, TICKS_PER_SEC * 120);
 
+// 5. save de antes do f85ed80 com uma armadilha do "Set trap" no motor antigo (`traps`): no restore ela vai ao MapRec (0x55ba36), como
+// o "Set trap" 0x57847e a põe hoje — Teleport (23) em (40,40) para (45,45) com poder 100; e o save novo não grava mais `traps`
+{
+  console.log("\n[save antigo com armadilha do motor antigo]");
+  const b = start(fighterHero()); runUntil(b, () => undefined, 20);
+  const snap = JSON.parse(JSON.stringify(snapshotMission(ID, b.b, uiOf(b)))) as MissionSnapshot;
+  check(!("traps" in snap.world), "o save novo não grava `traps`");
+  const n0 = b.b.world.exeTrapCount();
+  (snap.world as unknown as { traps: unknown[] }).traps = [{ x: 40, y: 40, spell: { id: "23", base: 23, power: 100 }, fromX: 45, fromY: 45, toX: 45, toY: 45, ready: 0 }];
+  const c = start(fighterHero());
+  restoreMission(c.b, snap);
+  const t = c.b.world.exeTrapAt(40, 40);
+  check(c.b.world.exeTrapCount() === n0 + 1 && JSON.stringify(t) === JSON.stringify([23, 100, 45, 45, 45, 45]), `a armadilha antiga vira o registro +0x34 da célula (40,40): ${JSON.stringify(t)}`);
+}
+
 console.log(`\n${passes} ok, ${failures} falha(s)`);
 if (failures) proc.exitCode = 1;

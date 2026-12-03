@@ -17,7 +17,7 @@
  */
 import type { ScriptRuntimeState } from "../script";
 import type { HostState } from "../mission/host";
-import { Unit, unitAddr, type Loot, type PlayerAi, type Projectile, type SpellArea, type SpellDef, type Trap, type UnitInit, type World } from "./world";
+import { Unit, unitAddr, type Loot, type PlayerAi, type Projectile, type SpellArea, type SpellDef, type UnitInit, type World } from "./world";
 import { mapRecFromJson, mapRecToJson, scalarFields, structsFromJson, unitCombatFromJson, unitRecFromJson, unitRecToJson, type ExeGroupsJson, type MapRecJson, type SpellObjsJson, type UnitRecJson } from "./exe/recio";
 
 export const SNAPSHOT_VERSION = 2;
@@ -66,6 +66,9 @@ function dec(v: Json): unknown {
   }
   return v;
 }
+
+/** A armadilha do motor antigo nos saves de antes do f85ed80 (só lida). */
+interface LegacyTrap { x: number; y: number; spell: SpellDef; fromX: number; fromY: number; toX: number; toY: number }
 
 export interface UnitSnapshot {
   id: number;
@@ -117,8 +120,9 @@ export interface WorldSnapshot {
   spellObjs?: SpellObjsJson;
   /** áreas de magia no chão (MOTOR-C) — opcional para saves antigos */
   areas?: SpellArea[];
-  /** armadilhas do script (Set trap) — opcional */
-  traps?: Trap[];
+  /** saves de antes do f85ed80 (2026-11-06): as armadilhas do "Set trap" no motor antigo. No restore viram o 0x55ba36 do MapRec
+   *  (`exeSetTrap`), onde o "Set trap" (0x57847e) as põe; os saves novos não as gravam. */
+  traps?: LegacyTrap[];
   /** grupos com o "Suspend group" do script (0x5781a7: sem o "sempre acordado") */
   asleepGroups?: number[];
   /** a regra da ordem da lista das unidades ([0x68d2dc]+4): herói à frente (saves) ou na ordem de entrada (missão nova: depois do mapa) */
@@ -174,7 +178,6 @@ export function snapshotWorld(world: World): WorldSnapshot {
     exeGroups: world.exeGroupsToJson(),
     spellObjs: world.exeSpellObjsToJson(),
     areas: world.areas.map(a => JSON.parse(JSON.stringify(a)) as SpellArea),
-    traps: world.traps.map(t => JSON.parse(JSON.stringify(t)) as Trap),
     asleepGroups: [...world.exeAsleepGroups],
     heroListFront: world.heroListFront,
     playerAi: world.playerAi.map(p => ({ ...p })),
@@ -235,8 +238,6 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
   world.exeAsleepGroups.clear();
   for (const g of s.asleepGroups ?? []) world.exeAsleepGroups.add(g);
   world.heroListFront = s.heroListFront ?? true;   // save antigo: a regra dos saves
-  world.traps.length = 0;
-  for (const t of s.traps ?? []) world.traps.push(JSON.parse(JSON.stringify(t)) as Trap);
   // ocupação do exe: a gravada (exata) ou, em save antigo, refeita das unidades
   if (s.exe) {
     mapRecFromJson(world.exe, world.exeBase, s.exe);
@@ -246,6 +247,7 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
     for (const u of world.units) world.exe.units.set(u.rec.addr, u.rec);
   }
   else world.exeResync();
+  for (const t of s.traps ?? []) world.exeSetTrap(t.spell.base ?? Number(t.spell.id), t.spell.power ?? 0, t.x, t.y, t.fromX, t.fromY, t.toX, t.toY);
   world.exeWorld.evt.fill(0);
   world.exeWorld.events.removeAll();
   world.exeWorld.cand.removeAll();
