@@ -1565,3 +1565,16 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
   só na unidade remontada da memória da própria chamada. A criação (create.ts: 0x527a13/0x52846b/0x5290cc sobre `CreateItem`) ainda
   não põe o item no lugar: os pares do Summon, do reaproveitamento e da armadilha (0x519db8, 0x510089, 0x4f04cf) mostram o lugar
   escrito na criação. Fica para a etapa 4 (o item da criação vira `ItemRec` e vai para o lugar), junto com ligar a morte no mundo.
+
+## Item 9, etapa 4a: as tabelas de itens do mundo (2026-12-03)
+
+- `tools/data/item_tables.py` (o `derive.py` também o chama): da data.bin (databin.parse) as tabelas na ordem do exe, com o registro 0
+  vazio de armaduras/escudos/armas/mágicos (o exe não o serializa; 31/10/28/97 registros, shapes 7, materiais 16, parâmetros 50) →
+  `game/public/data/item-tables.json` (fora do git, como o resto de public/data).
+- `sim/exe/itemdata.ts`: `exeDataFromTables` monta a imagem: cabeçalhos dos CArray nos globais 0x68f4f0.. (+4 dados, +8 quantidade) e
+  os registros num heap sintético em 0x60000000, nos deslocamentos do exe (shape/material: +4 nome, +0x20 os 9 doubles; parâmetro: +4,
+  +8 colunas; armadura/escudo/arma: +4, +8 colunas, +0x1c os 14 bytes; mágico: +4, +8, +0x1c o byte da data.bin em u32, +0x40 o texto).
+  `mission/setup.ts` a põe no `WorldRec.data` (por ora sem leitor no mundo: a morte ainda passa os ganchos).
+- Prova: `test/exe_itemdata.ts` (no test:sim) compara a imagem com o despejo da imagem do exe (refs/oracle/item_tables.json) por tudo o
+  que exe/items.ts e exe/shop.ts leem: 239 registros iguais (nomes com o NUL, colunas, os 14 bytes, os doubles bit a bit, o byte e o
+  texto dos mágicos).

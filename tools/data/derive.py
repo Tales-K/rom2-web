@@ -673,6 +673,8 @@ def main():
     map_units, missing = build_map_units(templates)
     (OUT / "map-unit-templates.json").write_text(json.dumps(map_units, separators=(",", ":")), encoding="utf-8")
     print("map-unit-templates: %d mapas; serverIds sem template: %s" % (len(map_units), missing))
+    import item_tables   # noqa: E402  (as tabelas de itens do exe para a imagem sintética: game/src/sim/exe/itemdata.ts)
+    print("item-tables: %s" % item_tables.write(db))
     for name, data in (("items", items), ("spells", spells), ("unit-stats", unit_stats),
                        ("unit-templates", templates), ("classes", classes)):
         (OUT / (name + ".json")).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")

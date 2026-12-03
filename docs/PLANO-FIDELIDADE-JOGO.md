@@ -138,8 +138,11 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      anterior); a porta a modela (`QsortStack`) e só o valor inicial dela, que o exe não fixa, é estimado (o da ordenação anterior).
      O item que sai da unidade feito (2026-12-03): exe/equip.ts (vtable+0x48 0x51266e/0x5108c6, 0x512697 com os lugares do corpo
      +0x20c..+0x238, item vtable+0x3c 0x527b21/0x528581/0x529392/0x523754, 0x5237c9, 0x515746), provado em 0x512697 2/2 e Unit_Die
-     7/7 nos pares synth_m10_sack, sem gancho nenhum na morte (exe_combat e exe_regen). Falta ligar no mundo (etapa 4: o mundo
-     ainda passa `onDieHuman`, `packDrop`, `packCount`, `sackDrop`, `lootItem`, `effectsOnDie`).
+     7/7 nos pares synth_m10_sack, sem gancho nenhum na morte (exe_combat e exe_regen). Etapa 4, 1.ª parte feita: as tabelas de
+     itens do mundo (exe/itemdata.ts, de public/data/item-tables.json = tools/data/item_tables.py da data.bin) iguais ao despejo do
+     exe nos 239 registros (exe_itemdata.ts) e postas no `WorldRec.data` da partida. Falta ligar no mundo: o item como `ItemRec`
+     (mochila, sacos, criação nos lugares do corpo, inventário, save, script) e tirar os ganchos `onDieHuman`, `packDrop`,
+     `packCount`, `sackDrop`, `lootItem`, `effectsOnDie` e o `World.loot`.
   10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
       modelo, 0x511959: NotPorted) que as criaria pelo exe.
   11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),

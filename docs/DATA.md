@@ -20,7 +20,7 @@ O produtor pode **acrescentar** campos, mas não renomear/remover os daqui sem a
 - `docs/DATA.md` (seção DADOS): descreva o que cada campo significa e o que é estimado.
 
 ### DADOS — detalhes (gerado por `tools/data/derive.py`; formato do banco em `notes/data-bin-format.md`)
-Regerar tudo: `.venv\Scripts\python.exe tools/data/databin.py` (→ `data/databin_raw.json`, bruto) e `.venv\Scripts\python.exe tools/data/derive.py`.
+Regerar tudo: `.venv\Scripts\python.exe tools/data/databin.py` (→ `data/databin_raw.json`, bruto) e `.venv\Scripts\python.exe tools/data/derive.py`. O `derive.py` também escreve `item-tables.json` (as tabelas de itens do exe na ordem dele, com o registro 0 vazio onde existe; `tools/data/item_tables.py`, que roda sozinho), lido por `game/src/sim/exe/itemdata.ts` (a imagem sintética que exe/items.ts e exe/shop.ts leem pelos endereços).
 Fontes: `world/data/data.bin` (decifrado 100%: 149971/149971 bytes), `itemname.pkt/.bin` (491 itens prontos do jogo), `main/text/{itemname,itemserv,spell,spells,unitname,stats}.txt`.
 Fórmulas: marcadas **[exe]** foram lidas por desmontagem estática do `allods2.exe` (endereço entre parênteses; confiança alta);
 **[UA]** vêm da reimplementação aberta UnityAllods (jewalky) e não foram conferidas no exe (confiança média); **[est]** = estimativa nossa.

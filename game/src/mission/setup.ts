@@ -5,6 +5,7 @@
  *   diplomacia: maps players[].diplomacy > missions/<n>.json (bloco 5) > padrão
  *   atributos: map-unit-templates + unit-templates > unit-stats > tabela provisória (sim/stats.ts)
  */
+import { exeDataFromTables, type ItemTablesJson } from "../sim/exe/itemdata";
 import { parseScript, ScriptRuntime, type Script } from "../script";
 import type { Game } from "../core/game";
 import type { HeroState } from "../core/state";
@@ -76,12 +77,14 @@ export interface MissionData {
   terrainNames: string[];
   /** categoria de som de ambiente por id de objeto (data/object-sound.json; tools/export_object_sound.py) */
   objectSound?: Record<string, number>;
+  /** as tabelas de itens do exe (data/item-tables.json; tools/data/item_tables.py): a imagem que exe/items.ts e exe/shop.ts leem */
+  itemTables?: ItemTablesJson;
 }
 
 /** `game` só precisa de `data.getJson/tryJson` (o teste headless passa um leitor de arquivos, sem Pixi). */
 export async function loadMissionData(game: { data: Pick<Game["data"], "getJson" | "tryJson"> }, id: number): Promise<MissionData> {
   const d = game.data;
-  const [map, objects, structures, unitsStatic, anim, terrain, meta, stats, templates, mapTemplates, items, spells, classes, texts, index, objectSound] = await Promise.all([
+  const [map, objects, structures, unitsStatic, anim, terrain, meta, stats, templates, mapTemplates, items, spells, classes, texts, index, objectSound, itemTables] = await Promise.all([
     d.getJson<MapJson>(`data/maps/${id}.json`),
     d.tryJson<MissionData["objects"]>("data/objects.json"),
     d.tryJson<MissionData["structures"]>("data/structures.json"),
@@ -98,6 +101,7 @@ export async function loadMissionData(game: { data: Pick<Game["data"], "getJson"
     d.tryJson<MissionData["texts"]>(`data/texts/mission${id}.json`),
     d.tryJson<{ terrain: string[] }>("data/index.json"),
     d.tryJson<Record<string, number>>("data/object-sound.json"),
+    d.tryJson<ItemTablesJson>("data/item-tables.json"),
   ]);
   // estruturas 16777249 (0x1000021, missões 42 e 52): bit alto 0x1000000 + tipo 33 (Vertical Wooden Bridge); o tipo é o que vale (docs/GAPS.md)
   for (const st of map.structures) if (st.kind > 0xffff) st.kind &= 0xffff;
@@ -109,6 +113,7 @@ export async function loadMissionData(game: { data: Pick<Game["data"], "getJson"
   return {
     id, map, objects: objects ?? {}, structures: structures ?? {}, unitsStatic: unitsStatic ?? {}, anim: anim ?? {}, terrain, meta, script,
     stats, templates, mapTemplates: mapTemplates?.[String(id)], items, spells, classes, texts, terrainNames: index?.terrain ?? [], objectSound,
+    itemTables: itemTables ?? undefined,
   };
 }
 
@@ -299,6 +304,8 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
     if (raw && row) for (let b = map.players.length + 1; b <= raw.length; b++) row[b] = raw[b - 1]! & 0x13;
   });
   for (const p of map.players) world.money[p.id] = 0;
+  // as tabelas de itens do exe pelos endereços (exe/itemdata.ts): a loja do saque da morte, os itens e os preços
+  if (data.itemTables) world.exeWorld.data = exeDataFromTables(data.itemTables);
   const host = new MissionHost(world, cb);
   host.spellTable = data.spells as SpellTable | undefined;
   // saque de monstro e tamanho do saco (notes/combat-formulas.md §6): preço de cada item; itens de missão não são sorteados

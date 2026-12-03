@@ -914,6 +914,21 @@ function itemTables(): Map<number, number> | null {
   }
   return (itemTablesDump = m);
 }
+/** ExeData só do despejo das tabelas (null sem o despejo); endereço fora dele → erro. */
+export function dumpExeData(): ExeData | null {
+  const dump = itemTables();
+  if (dump === null) return null;
+  const u8 = (a: number): number => {
+    const v = dump.get(a >>> 0);
+    if (v === undefined) throw new Error(`despejo das tabelas sem 0x${(a >>> 0).toString(16)}`);
+    return v;
+  };
+  const buf = new DataView(new ArrayBuffer(8));
+  return {
+    u8, u16: (a) => u8(a) | (u8(a + 1) << 8), u32: (a) => (u8(a) | (u8(a + 1) << 8) | (u8(a + 2) << 16) | (u8(a + 3) << 24)) >>> 0,
+    f64: (a) => { for (let i = 0; i < 8; i++) buf.setUint8(i, u8(a + i)); return buf.getFloat64(0, true); },
+  };
+}
 /** ExeData (exe/items.ts) da memória do par; o que o par não leu vem do despejo das tabelas, se ele é da mesma imagem (o ponteiro dos
  *  dados de [0x68f504] igual). */
 export function exeDataFrom(cm: CallMem): ExeData {
