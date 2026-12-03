@@ -89,18 +89,17 @@ Configuração no DLL, geração no exe. 4 cidades × 4 prateleiras `{min, max, 
 - NewGame: Plagat máx. 1500; Kaarg máx. 5000; ao vencer a 50 a loja druida (mín. 499 exceto prateleira 2). Máx. por estágio novo:
   30 → 10 000, 40 → 22 000, 50 → 60 000, 60 → 150 000, 70 → 400 000, 80 → 800 000, 90 → 1,5 M (+ mín. 12 000), 100 → 5 M (+ mín.
   40 000), 110 → 10 M (Kaarg; a druida acompanha a partir do 50). Máscaras de Kaarg mudam ao vencer 30, 40, 60, 80, 90.
-- Máscara (exe 0x5254e7/0x524bca/0x5247db): bits 0–14 materiais (pulando Bone), 15–21 shapes, 0x1000000 armas, 0x400000 armaduras
-  de guerreiro (sutableFor bit 0), 0x800000 escudos, 0x8000000 armaduras de mago (só com 0x20000000), 0x4000000 livros (um por
-  magia, preço = bookCost, sem 9/14/15/24/28/29) + 6 poções fixas com 50+rand(50) unidades (exe 0x525f67); 0x20000000 = itens com
-  magia aleatória (50% se 0x10000000 também). Candidato = classe × shape × material permitido pela classe (7×u16 de data.bin), preço
-  `trunc(classe × shape × material)` dentro de [min, max]; o exe sorteia `count` deles, quantidade `1 + rand(qty)` para empilháveis.
-- Plagat: armas e escudos de Ferro/Bronze/Couro, armaduras de Ferro/Bronze (Common/Uncommon), livros básicos (1000) e poções. A
-  prateleira 2 (armaduras de mago mágicas, material Wood) sai **vazia** pela decodificação — nenhuma armadura de mago aceita Wood
-  (conferir com captura do original).
+- Máscara (exe 0x5254e7/0x524bca/0x5247db; **corrigida em 19/10 pela memória do original, notes/shop-stock.md**): bits 0–14
+  materiais (pulando Bone), 15–21 shapes, 0x400000 armas de guerreiro (sutableFor bit 0), 0x1000000 armaduras (todas), 0x800000
+  escudos, 0x8000000 cajados de mago (só com 0x20000000), 0x4000000 livros (todos os da faixa) + pergaminhos (1 por magia, variante
+  sorteada) + 6 poções fixas com 51..100 unidades (exe 0x525f67); 0x20000000 = itens com magia aleatória (49% se 0x10000000 também).
+  Candidato = classe × shape × material permitido pela classe (7×u16 de data.bin), preço `trunc(classe × shape × material)` dentro de
+  [min, max]; o exe sorteia `count` deles (uniforme), quantidade `1 + rand(qty)` (inclusivo) para empilháveis. O herói não entra.
+- Plagat: armaduras + escudos (topo da grade = escudos), armas de guerreiro, cajados de mago mágicos (Wood), livros/pergaminhos/poções.
 
 ## Lacunas
 - Como/quando Igles entra no grupo (estimado: conversa 30). Ícone de cada tipo de local no mapa (missionflag/flagonmap/yourflag).
-- Bits 0x2000000 e 0x10000000 (sem 0x20000000) das máscaras não são lidos pelo gerador; distribuição do sorteio (pesos 1,6^k, exe
-  0x525606) e o encantamento (0x526b5d) não decifrados; preço de venda ao lojista não procurado.
+- Bits 0x2000000 e 0x10000000 (sem 0x20000000) das máscaras não são lidos pelo gerador; sorteio = uniforme (os pesos gaussianos de
+  0x525606 são de uma variante sem chamadores); o encantamento (0x526b5d) não decifrado; preço de venda ao lojista não procurado.
 - Pontuação do hall da fama: RESOLVIDA (tempo = segundos em missão, abates = unidades mortas; campaign/hall.ts). Falta o nosso jogo gravar os dois por missão (`recordHallStats`).
 - Recompensas: só o ouro dos scripts ("Give money to player") e itens de enredo ("Give All"); o original não dá XP por missão.

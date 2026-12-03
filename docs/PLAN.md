@@ -58,6 +58,24 @@ Resolução de conflitos de interface: o que está em `game/src/core/state.ts` e
 ## Regra: componentizar o que se repete (pedido do usuário)
 Elementos de UI/lógica que aparecem em mais de um lugar (botão Ok/classicMenuItem, moldura com caveiras e caixa de texto, diálogo com retrato, lista de slots, hover de item de menu, animação em loop de personagem, barras, tooltip) devem viver em UM componente em `game/src/ui/**` (ou `game/src/town/common.ts` para cidade), reutilizado por todas as cenas. Antes de criar algo novo, procure o existente (Grep) e estenda-o; ao achar cópias, extraia e substitua, sem mudar o visual validado pelo comparador.
 
+## Autorização de execução (usuário, 2026-10-19)
+O usuário autorizou rodar o `ROM2 Map Editor.exe` instalado (GOG), além do `allods2.exe`, sempre pelo harness (cópia de execução, modo janela, dgVoodoo2 quando preciso, watchdog de resolução, `scratch/refcap.lock`, uma instância por vez). Segue proibido: mudar a resolução do monitor, tela cheia, TOPMOST no jogo, alterar os arquivos em C:\GOG Games, executar qualquer coisa do download não confiável.
+
+## Atualização (usuário, 2026-10-19): confiança no download e ordem do roadmap
+- O usuário declara que **confia no download do jogo**: pode-se acessar e executar o que é do jogo (exe, editor, DLLs do jogo). As restrições que sobram são de **contenção de danos aos nossos testes**: não mudar a resolução do monitor, sem tela cheia, sem TOPMOST no jogo, não alterar a instalação em C:\GOG Games (trabalhar em cópia), harness em modo janela, uma instância por vez.
+- Ordem: (1) fechar o jogo original solo com fidelidade (fórmulas achadas no código original, IA, magias, áudio, áreas clicáveis, escola de magia, sprites de mercenários); (2) depois compactação de assets; (3) só então multiplayer.
+
+## Planos futuros (usuário, 2026-10-19), depois de fechar o jogo solo fiel
+1. Compactação de assets (áudio em Opus primeiro; vídeo e imagens com ganho modesto).
+2. Multiplayer (ver notes/multiplayer-research.md; determinismo do sim, fila de ordens, hash de estado, servidor local Node + ws).
+3. **Tela redimensionável**, pelo menos o mapa de missão: viewport maior que 640x480 com HUD ancorado, câmera/névoa/minimapa adaptados, mantendo o layout 640x480 original como padrão fiel (modo "clássico"). Pontos a tratar: `frame640`/`UI_SCALE`, clique tela→célula com relevo, limites da câmera, malha de terreno e névoa em viewport variável, zoom/escala de interface, e testes do comparador só no modo clássico.
+
+## Python do projeto (lição de 19/10)
+Desmontagem e leitura de PE usam o ambiente do projeto: `.venv/Scripts/python.exe` (tem `capstone` e `pefile`; o `python` do sistema NÃO tem e um agente já deixou de desmontar a rotina de dano por isso). Todo briefing de agente que faz engenharia reversa deve dizer isso. Scripts do harness do original: `PYTHONUTF8=1 .venv/Scripts/python.exe -X utf8 ...`.
+
+## Engenharia reversa: ferramentas (frente RE-TOOLS, 2026-10-20)
+Regra: **engenharia reversa: leia primeiro o C decompilado em `C:\Users\TALES K\Games\allods2-decomp\` (`index.tsv`), use Unicorn (`tools/re/unicorn_call.py`) para validar rotinas puras; assembly só quando o decompilado confundir.** Detalhes, projeto Ghidra e limitações em `notes/re-tools.md`. A pasta do decompilado é código derivado do jogo original: fica fora do repositório e do OneDrive (nunca copiar para cá). Nomes de funções novas descobertas entram em `tools/re/known_functions.json` (VA, nome, frase) e são aplicados com `tools/re/ghidra/A2ApplyKnownNames.java`.
+
 ## Fidelidade das unidades: porta do servidor (2026-10-27)
 Decisão de método em `docs/ABORDAGEM-FIDELIDADE-UNIDADES.md` (problema em `docs/PROBLEMA-FIDELIDADE-UNIDADES.md`): parar a comparação
 diferencial por episódio como meio de descoberta; **portar literalmente** o fecho de `Server_Tick` do C decompilado, com estado espelhado
@@ -68,26 +86,3 @@ Economia: etapa 1 e piloto com modelo forte; lotes de porta com Sonnet em sessõ
 para `review`. Decisões pendentes do usuário: proveniência do código portado, aceitar a troca do núcleo do sim por partes.
 Estado 2026-10-27: etapas 1–4 prontas (oráculo por retomada, inventário de campos, `npm run tickcmp`, piloto com 12 funções a 100 %
 dos pares; seção 7.1 do documento). Perfil de execução `tools/re/exec_profile.tsv`. Próximo: `docs/briefings/ETAPA5-ANDAR.md`.
-Estado 2026-10-27 (noite): etapas 5–6 prontas (andar portado, 95 funções a 100 % dos pares, e integrado na `World` com o registro do exe
-como fonte de verdade; campos do andar 80/82/76 % de tiques idênticos, golden 54,6 % limpas). Próximo: `docs/briefings/ETAPA7-DESPACHANTE.md`.
-Estado 2026-10-27 (etapa 7): despachante 0x56dca2 inteiro (30 funções; nenhum NotPorted alcançado no corpus); estado inteiro idêntico
-82 % nos 3 episódios, golden 56,9 % limpas (--ci cai só em vida/morte). Próximo: `docs/briefings/ETAPA8-MAQUINA-DE-ACAO.md`.
-Estado 2026-10-27 (etapa 8a): máquina de ação 0x50f12c, dano e morte portados; estado inteiro idêntico 87/85/86 %, golden 61,6 % limpas
-com --ci verde. Próximo: `docs/briefings/ETAPA9-PENSAMENTO.md` (pensamento da IA); magias (8b) depois.
-Estado 2026-10-28 (etapa 9, lote 1): regeneração 0x50fc5a e laço de 1/s portados; estado inteiro idêntico 88/87/88 %, golden 63,1 %
-limpas com --ci verde. Bugs de apresentação de 28/10 (itens 1–14) corrigidos (`notes/bugs-2026-10-28.md`). Próximo: lote 2 do pensamento
-(`notes/pensamento.md`), lotes 3–4; magias (8b) depois.
-Estado 2026-10-29 (etapa 9 completa): pensamento, tarefas, visão e ordens do cliente portados; estado inteiro idêntico 97/97/98 %,
-golden 71,7 % limpas com --ci verde. Próximo: etapa 8b (magias).
-Estado 2026-10-28 (etapa 8b lotes 1-3): magos da IA, mana, Spell_Apply (Heal, dano preso) e objetos de magia portados; estado
-inteiro 97,4/98,2/98,6 %, golden 76,5 % com --ci verde. Próximo: 8b lote 4 (efeitos com duração).
-Estado 2026-10-28 (etapa 8b lote 4): efeitos com duração (Shield) e recálculo do humano portados; estado inteiro 97,4/98,4/98,6 %,
-golden 76,5 %. Próximo: 8b lote 5 (outros efeitos, recálculo do monstro, áreas).
-Estado 2026-10-29 (etapa 8b lote 5): outros efeitos, monstro e SpellArea portados por pares sintéticos; estado inteiro
-97,4/98,4/98,6 %, golden 76,5 %. Próximo: resíduo nomeado do tickcmp.
-Estado 2026-10-29 (resíduo do tickcmp fechado): estado inteiro idêntico 100,0/99,9/100,0 % (sobra 1 tique: +0x12c do syncCombat),
-golden 79,4 %. Próximo: etapa 9b (carregador).
-Estado 2026-10-29 (etapa 9b lote 1): 46 despejos do tique 0 no Unicorn, `npm run loadcmp`; pares do tique 0 98,74 %, missões
-exatas 0/46; corrida sem reimportar diverge só em T=322/822/740. Próximo: 9b lote 2 (atributos e livro).
-Estado 2026-10-31: 9b lote 2 (35/46 missões com tique 0 exato) e bugs de 31/10 (interface; fase 1: guerra das magias e alcance da
-maga); estado inteiro 100,0/100,0/100,0 %, golden 79,7 %. Plano do jogo inteiro: docs/PLANO-FIDELIDADE-JOGO.md (F0-F7).

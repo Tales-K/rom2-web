@@ -1,0 +1,19 @@
+diff --git a/game/src/sim/behaviors.ts b/game/src/sim/behaviors.ts
+index eeb28c3..56a6a3d 100644
+--- a/game/src/sim/behaviors.ts
++++ b/game/src/sim/behaviors.ts
+@@ -88,6 +104,14 @@ export function installMissionAi(world: World, opts: MissionAiOptions = {}): voi
+       // Withdraw/Wimpy do template = vida absoluta [exe 0x5114f3 → +0x1c4+0x40/+0x44]; fácil → Wimpy/2 [exe 0x561e93]
+       u.withdrawHp = u.stats.withdraw ?? 0;
+       u.wimpyHp = opts.difficulty === "easy" ? Math.floor((u.stats.wimpy ?? 0) / 2) : u.stats.wimpy ?? 0;
++      // humanos (tabela Humans não tem Withdraw/Wimpy) recebem o padrão de 0x57382c na criação: com livro de magias → Withdraw = vidaMáx,
++      // Wimpy = vidaMáx div 4; à distância → Withdraw = vidaMáx div 2; corpo a corpo → 0 (camponeses não fogem por Wimpy) [exe 0x57382c]
++      // Exceção medida no original (scratch/demo_wimpy/r11): o Skrakan (template CH_Scrakan, mago com livro) ficou 5 s ao lado do herói, com
++      // Teleport no livro e vida cheia, sem recuar — então personagens nomeados "CH_" do mapa NÃO recebem o padrão (Withdraw/Wimpy 0).
++      if (u.typeId > 0 && u.typeId < 0x40 && !u.stats.withdraw && !u.stats.wimpy && !u.stats.named) {
++        if (u.aiClass === 2) { u.withdrawHp = u.maxHp; u.wimpyHp = Math.trunc(u.maxHp / 4); }
++        else if (u.aiClass === 1) u.withdrawHp = Math.trunc(u.maxHp / 2);
++      }
+     }
+   }
+   applyAiSettings(world, opts.settings ?? {}, world.humanPlayer);

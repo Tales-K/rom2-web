@@ -60,7 +60,7 @@ Obrigatórios (o mínimo para a missão 10 funcionar):
 Opcionais (se ausentes: consulta devolve o padrão; comando vira no-op com um aviso único em `log`):
 `unitAlive` (padrão: `unitPosition != null`), `unitParameter(u, 6=vida)` (0), `unitIsAttacking` (false), `unitHasItem` (false),
 `unitHasSpell` (false), `groupUnits` (usado como alternativa a `phaseIn/OutGroup`), `playerUnitCount` (0), `playerBuildingCount` (0),
-`buildingHealth` (0), `nearestPlayerUnitDistance` (9999), `sackItemCount` (0), `spellOnTile` (0), `teleportation` (0),
+`buildingHealth` (0), `nearestPlayerUnitDistance` (9999), `sackItemCount` (0), `spellOnTile` (0), `teleportation` (0; o host de missão implementa o portal, notes/script-teleportation.md),
 `get/setScenarioVariable` (o runtime guarda em memória), `phaseIn/OutGroup`, `incrementMissionStage`, `setFormation`, `changeUnitOwner`,
 `changeGroupOwner`, `dropAll`, `addItem`, `removeItem`, `giveItem`, `removeItemFromEverybody`, `polymorph`, `spellEffect`,
 `castSpellOnUnit`, `setTrap`, `setBuildingHealth`, `teleportUnit`, `setTileSpellDuration`, `setUnitSpellDuration`, `setRepopDelay`,

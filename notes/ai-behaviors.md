@@ -36,7 +36,10 @@ Comandos de grupo do script (`0x577cee`, código = Par0): 1 Guard `0x5709d9` (ra
 - sub 2 **Formation**: opção 0/1/2 → servidor 0/2/1 em `jogador+0x34+0x1f`; lida só por Move (`0x5703c0`) e Swarm2 (`0x57063e`). A
   geometria da formação não foi decifrada → [est] slots em fileiras de 3 atrás do líder; "auto" só enquanto o líder anda.
 - sub 3 **AutoCasting** (`+0x20`): bits 1/2/4 = alvos próprios/aliados/neutros (`0x56bb53`); 8 = nível 1, 0x10 nível 2, 0x20 nível 3;
-  CTRL+U cicla 8 → 0x18 → 0x38 (`0x41a54a`). Autocast `0x56bc7b`: mana < 5 → nada; N1: Heal em si se ferido, Shield em si, Heal no
+  CTRL+U cicla 8 → 0x18 → 0x38 (`0x41a54a`).
+  **Medido no original (19/10, scratch/magic/e13–e14.py; byte `jogador+0x34+0x20`)**: padrão do New Game = **0x19** (Average + só Own; Allies e Neutral
+  desligados); CTRL+U: 0x19 → 0x39 → 0x09 → 0x19 com a mensagem "Autocasting is set to maximum/minimum/average"; Game Options (Ok envia):
+  Own = 1, Allies = 2, Neutral = 4, Minimum = 8, Average = 0x18, Maximum = 0x38. Nosso: `autocastBits` em sim/behaviors.ts. Autocast `0x56bc7b`: mana < 5 → nada; N1: Heal em si se ferido, Shield em si, Heal no
   primeiro aliado ferido; N2 (mana ≥ 10): Bless em quem luta, Haste; N3 (mana ≥ 40): proteções Ar/Terra/Fogo/Água, Invisibility.
 
 ## Conjuradores da IA [exe]
@@ -52,4 +55,5 @@ Comandos de grupo do script (`0x577cee`, código = Par0): 1 Guard `0x5709d9` (ra
 Tipo por id (bolt, ball, field, wall, cone, heal, drain, shield, buff, debuff, teleport, control, summon). Fórmulas [UA]: dano ×
 (poder/30+1), alcance + poder div 30 (Teleport + poder div 3), duração × 1,025^poder, área + poder × 0,1 s. Bless/Curse = chance
 (poder %) de dano máx./mín. [exe 0x516ceb]. [est]: magnitude dos efeitos × (poder/30+1); Invisibility vista se SeeInvisible × 10 ≥ poder;
-Animate Dead = "Control Spirit" (toma morto-vivo/espírito, poder ≥ 20 × (nível−1)); Summon depende de `summonFactory`; cones ±30°/±45°.
+cones ±30°/±45°. **Animate Dead, Summon, corpos, Heal em quem está morrendo e ataque com a magia escolhida: [exe] + conferidos no original
+rodando — ver notes/magic-original.md** (substitui a leitura antiga "Control Spirit" e a criatura [est] do Summon).

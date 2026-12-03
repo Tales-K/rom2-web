@@ -154,7 +154,7 @@ Resumo: 70 ocorrencias em 19 arquivos.
   `build_bug`; posição (0,212) conferida por correlação com `scratch/cap2/c_druids`).
 - Textos e geometria de Save/Sound Options/Game Options/View Cutscenes/diálogo do Server: medidos em `refs/original/town_save_*`, `town_sound_*`,
   `mission_game_options`, `menu_cutscenes`, `menu_server_dialog` (strings de dialogs.txt: 8, 11, 12, 14, 16..18, 165; "Retrieving server list from web page" e a URL
-  `http://www.rageofimages.com/r2servers/text.asp` aparecem na captura).
+  `http://www.rageofmages.com/r2servers/text.asp` aparecem na captura).
 - Fonte do Hall da Fama (`FameScene`): serifa negrito do sistema (o original usa uma fonte TrueType do Windows; Times New Roman é aproximação).
 
 - [MISSÃO-FIDELIDADE 19/10] `game/public/assets/ui/inn/kaarg/anim_script.json`: **medido** no original (taverna de Kaarg, 300 quadros a 100 ms, run_steps seqc; casamento de cada quadro com os de `anim/taverner*.webp`) — é só um roteiro de índices, sem arte nova. `ui/msgwin.ts`/`ui/numdialog.ts`/`ui/hint.ts showScreen`/`mission/hud.ts` (dicas, minimapa, resultado) seguem medidas em refs/original/m10_*, m20_*, m10m_*, m10_defeat. Estimados (sem captura do original): aura do Shield (puffs `pr_62`, contagem/escala), tela de VITÓRIA ("Victory!"/"Exit to Main Menu"), cor do texto de dano para o herói ferido, pontos hostis do minimapa (vermelho), playlist da missão (b00..b03 em todas as missões).
