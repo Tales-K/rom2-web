@@ -120,7 +120,7 @@ console.log("espelho Unit.items ↔ mochila:");
   const helm = Object.entries(data.items!).find(([, v]) => v.slot === "helm" && (v.usableBy ?? []).includes("fighter") && (v.defense ?? 0) > 0)?.[0];
   if (helm) {
     inv.add(helm); inv.equipFromPack(h.inventory.findIndex(e => e.id === helm));
-    refreshHero(b.hero, h, data);
+    refreshHero(b.hero, h, data, b.world);
     check(b.hero.stats.defense === d0 + Number(data.items![helm]!.defense ?? 0) && b.hero.stats.absorption >= a0, "elmo soma defesa no herói em jogo");
   }
 }
@@ -133,7 +133,7 @@ console.log("save no meio da missão com troca de arma:");
   const inv = new HeroInventory(h, data);
   const axe = Object.entries(data.items!).find(([, v]) => v.slot === "weapon" && v.attackType === "axe" && !v.twoHanded && (v.usableBy ?? []).includes("fighter"))?.[0];
   inv.add(axe!); inv.equipFromPack(h.inventory.findIndex(e => e.id === axe));
-  refreshHero(b.hero, h, data);
+  refreshHero(b.hero, h, data, b.world);
   b.hero.items = inv.mirror();
   const snap = JSON.parse(JSON.stringify(snapshotMission(ID, b, { objectives: [], messages: [], elapsedMs: 0, cam: { x: 0, y: 0 }, zoom: 1 }))) as MissionSnapshot;
   const saved = JSON.parse(JSON.stringify(h)) as HeroState;

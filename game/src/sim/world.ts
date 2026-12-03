@@ -1717,6 +1717,14 @@ export class World {
   syncRecs(): void {
     this.exeSyncWorld();
     for (const u of this.units) this.syncCombat(u);
+    this.mirrorHeroStats();
+  }
+  /** A vista (`stats`) do herói da criação portada segue o registro (`heroRecompute` espelha no mesmo objeto): no fim de cada passo e
+   *  depois de um restore — função só do registro, a mesma no mundo gravado e no restaurado (o recálculo de quando um efeito volta na
+   *  restauração roda com o registro ainda pela metade). */
+  private mirrorHeroStats(): void {
+    if (!this.heroRecompute) return;
+    for (const u of this.units) if (u.exeBase && u.heroInfo) this.heroRecompute(u);
   }
 
   /** A guerra que 0x57977a declarou na tabela do exe (mundo+0xa8bc, bit 0) entra na diplomacia do motor (`dip`: evento, alvos largados). */
@@ -1847,6 +1855,7 @@ export class World {
     // a ponte da vtable+0x58 nas unidades sem `exeBase` (`syncCombat` soma os efeitos da lista +0x20) de novo, no fim do passo: 0x51ce12
     // chama a vtable+0x40 (0x51d436 → vtable+0x58) do efeito novo ANTES de pô-lo na lista, e a soma do gancho não o via
     if (this.recomputeLater.size) { for (const u of this.recomputeLater) this.syncCombat(u); this.recomputeLater.clear(); }
+    this.mirrorHeroStats();
   }
 
   /** Unidades sem `exeBase` que passaram pela vtable+0x58 (gancho `recompute`) neste passo. */
@@ -1912,6 +1921,8 @@ export class World {
 
   // ------------------------------------------------------------------------------------------- atributos efetivos
 
+  /** A soma dos efeitos no atributo (os `buffs` do motor antigo e a lista +0x20 do exe): o que o registro tem além da base. */
+  buffSumOf(u: Unit, kind: BuffKind): number { return this.buffSum(u, kind); }
   private buffSum(u: Unit, kind: BuffKind): number {
     let s = 0;
     for (const b of u.buffs) if (b.kind === kind) s += b.amount;
@@ -2390,8 +2401,11 @@ export class World {
     // lista +0x20 em `buffSum`)
     recompute: r => {
       const u = this.unitByAddr(r.addr);
-      if (u?.exeBase) unitVt58(this.exeWorld, r);
-      else if (u) {
+      if (u?.exeBase) {
+        unitVt58(this.exeWorld, r);
+        // o herói da criação portada: a experiência do registro volta à `heroInfo` e a vista (`stats`) segue o registro (`heroRecompute`)
+        if (u.heroInfo) { this.heroExpFromRec(u); this.heroRecompute?.(u); }
+      } else if (u) {
         if (u.heroInfo) { this.heroExpFromRec(u); this.heroRecompute?.(u); }
         this.syncCombat(u); this.recomputeLater.add(u);
         // 0x51366b (humano/herói, vtable+0x30 ≠ 0): o giro = a velocidade refeita (m60_join T=33: o Bless da Dina no herói, giro 16 → 19)
@@ -2436,7 +2450,8 @@ export class World {
     const r = u.rec, cx0 = u.cx, cy0 = u.cy;
     const f0 = (r.mapObj.x << 24) | (r.mapObj.y << 16) | (r.mapObj.fx << 8) | r.mapObj.fy;
     if (!this.exeExact) {
-      r.speed = Math.round(this.speedOf(u) * 16);
+      // a velocidade com os efeitos: na unidade da criação portada (`exeBase`) o registro já a tem (0x51366b e o efeito, 0x51d436)
+      if (!u.exeBase) r.speed = Math.round(this.speedOf(u) * 16);
       if (u.turnFromRecompute === -1) u.turnFromRecompute = r.speed & 0xff;
       r.walk.turnRate = (u.turnFromRecompute ?? u.stats.turnSpeed ?? Math.round(u.stats.speed * 16)) & 0xff;
       r.attackRange = this.attackRange(u) & 0xff;   // +0x12c (AI_AttackRange 0x56ac5b sem magia escolhida no registro)

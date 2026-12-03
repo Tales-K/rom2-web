@@ -12,11 +12,12 @@ import { Grid, type MapLike, type TerrainTable } from "../sim/grid";
 import { heroDerived, heroStartSkillExp, skillFromExp, statsFor, type HeroAttrs, type HeroItem, type StatsTable, type TemplateJson } from "../sim/stats";
 import { TICKS_PER_SEC, weaponWaitTicks, type UnitStats } from "../sim/types";
 import { World, type SpellDef, type Unit } from "../sim/world";
-import { buildSpell, type SpellJsonLike, type SpellTable } from "../sim/spells";
+import { buildSpell, type BuffKind, type SpellJsonLike, type SpellTable } from "../sim/spells";
 import { ANIM_BASE, timingFor, type AnimTable } from "./animTiming";
 import { MissionHost, type HostCallbacks } from "./host";
-import { applyAlmHealth, applyCreatedRec, createMapUnit } from "./unitcreate";
+import { applyAlmHealth, applyCreatedRec, createHeroUnit, createMapUnit, heroItem, recStats } from "./unitcreate";
 import type { ItemJsonLike } from "../sim/exe/create";
+import type { WorldRec } from "../sim/exe/types";
 
 export interface MissionMeta {
   diplomacy: number[][];
@@ -183,6 +184,41 @@ export function heroStats(h: HeroState, data: MissionData): UnitStats {
   const expTotal = Object.values(sx).reduce((a, b) => a + b, 0);
   return heroDerived(h.name, mage, h.sex === "female", heroAttrs(h, data), skills, expTotal, items);
 }
+
+/** O modelo da ficha do herói (0x4ea6ab pelo byte +0x2c & 0xc0 do cabeçalho): 0 "Start_MF", 0x40 "Start_MM", 0x80 "Start_FF", 0xc0 "Start_FM". */
+const HERO_START_TEMPLATE: Record<string, number> = { male_fighter: 10210, male_mage: 10212, female_fighter: 10211, female_mage: 10213 };
+
+/** O registro do herói pela criação portada (`createHeroUnit`: 0x4ea6ab com a ficha do estado do jogo). Sem o modelo cru: null. */
+export function createHeroRec(wd: WorldRec, hero: HeroState, data: MissionData): ReturnType<typeof createHeroUnit> {
+  const tpl = data.templates?.[String(HERO_START_TEMPLATE[classKey(hero)])];
+  if (!tpl) return null;
+  const mage = hero.heroClass === "mage", cls = data.classes?.classes[classKey(hero)];
+  const a = heroAttrs(hero, data), sx = heroSkillExp(hero, data), names: readonly string[] = mage ? HERO_SCHOOLS_MAGE : HERO_SCHOOLS_FIGHTER;
+  const items = Object.entries(hero.equipment ?? {}).flatMap(([, id]) => {
+    const j = id ? (data.items as Record<string, ItemJsonLike> | undefined)?.[id] : undefined;
+    if (!j) return [];
+    // os modificadores do item inicial da classe (classes.json startItems[].mods) no texto do item, como o exe o guarda
+    const mods = cls?.startItems?.find(si => String(si.id) === String(id))?.mods ?? (j as { mods?: Record<string, number> }).mods;
+    const spec = mods ? `{${Object.entries(mods).map(([k, v]) => `${k}=${v}`).join(",")}}` : "";
+    return [heroItem(j, spec)];
+  });
+  const packWeight = (hero.inventory ?? []).reduce((s, e) => s + (Number(data.items?.[e.id]?.weight) || 0) * Math.max(1, e.count ?? 1), 0);
+  const base = heroStats(hero, data);
+  const c = createHeroUnit(wd, tpl, base, {
+    body: a.body, reaction: a.reaction, mind: a.mind, spirit: a.spirit, face: hero.face | 0,
+    main: names.indexOf(heroAlignment(hero)) + 1, skillExp: [0, ...names.map(k => (sx[k] ?? 0) | 0)], items, packWeight,
+  }, skillFromExp);
+  // a regeneração +0x98/+0x9e do herói: 100/50 no original (despejos m10_start_s1 lutador e m10_hydun_x1 maga), que o modelo Start_XX
+  // não traz [est: o caminho do exe que a põe não foi lido]; a dos dados do herói (`heroStats`) é essa
+  // a visão do motor: a fração (+0xe4 = visão × 256, 1648 no original: 6,44), não o byte +0xa5
+  if (c) {
+    c.stats.healthRegen = base.healthRegen; c.stats.manaRegen = base.manaRegen; c.stats.sight = base.sight;
+    c.rec.f98 = ((base.healthRegen ?? 0) << 16) >> 16; c.rec.f9e = ((base.manaRegen ?? 0) << 16) >> 16;
+  }
+  return c;
+}
+const HERO_SCHOOLS_MAGE = ["fire", "water", "air", "earth", "astral"] as const;
+const HERO_SCHOOLS_FIGHTER = ["blade", "axe", "bludgeon", "pike", "shooting"] as const;
 
 /** Magia com o poder `power` (sim/spells.ts `buildSpell`, frente MOTOR-C: todos os 29 tipos). */
 export function spellDef(id: number, s: SpellJson | undefined, power: number): SpellDef {
@@ -369,7 +405,9 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   if (runtime) { const rt = runtime; world.scriptThink = () => rt.runCycle(); }
   const drop = map.heroEntry?.[0] ?? runtime?.dropLocation ?? { x: Math.floor(map.w / 2), y: Math.floor(map.h / 2) };
   const hkind = heroSpriteKey(hero, data.anim, data.items);
-  const hs = heroStats(hero, data);
+  // o herói da ficha pela criação portada (0x4ea6ab: "Start_XX" com herói = 1 e a ficha por cima): o registro é a fonte (`exeBase`)
+  const created = createHeroRec(world.exeWorld, hero, data);
+  const hs = created?.stats ?? heroStats(hero, data);
   const h = world.spawn({ kind: hkind, typeId: 0, player: 1, x: drop.x + 0.5, y: drop.y + 0.5, stats: hs, timing: timingFor(data.anim[hkind], hs),
     scriptId: data.script?.heroUnitId ?? 10001, npc: 21, isHero: true, name: hero.name });
   const sp = heroSpells(hero, data);
@@ -380,7 +418,8 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   h.dir = 8; // o herói do original começa virado para o norte (quadro parado 8)
   h.exp = 0;
   h.heroInfo = { mage: hero.heroClass === "mage", alignment: heroAlignment(hero), skillExp: heroSkillExp(hero, data), female: hero.sex === "female" };
-  world.heroRecompute = u => recomputeHero(u, hero, data);
+  if (created) { applyCreatedRec(h.rec, created.rec); h.rec.f7c = created.rec.f7c; h.exeBase = true; }
+  world.heroRecompute = u => recomputeHero(u, hero, data, world);
   h.ai = { type: "hold" };
   host.bindUnit(h.scriptId, h);
   return { world, host, runtime, hero: h, mapUnits };
@@ -473,8 +512,21 @@ export function summonFactoryFor(data: MissionData): NonNullable<World["summonFa
  *  0x51d436): os derivados (`heroDerived`, a mesma conta do 0x51366b) refeitos com a experiência de agora — vida/mana máximas pela
  *  experiência total (+0x130), ataque e dano pelas habilidades. A vida e a mana não sobem, só ficam presas ao novo máximo (+0x94 =
  *  min(+0x94, +0x96), mana = min(mana, +0x9c) ≥ 0), sem a proporção do `refreshHero`. */
-export function recomputeHero(u: Unit, hero: HeroState, data: MissionData): void {
+export function recomputeHero(u: Unit, hero: HeroState, data: MissionData, world?: World): void {
   if (!u.heroInfo) return;
+  // o herói da criação portada: o 0x51366b já refez o registro; a vista segue no MESMO objeto `stats` (trocá-lo faria o `syncCombat`
+  // reescrever o registro com ele); a visão e a regeneração ficam as dos dados (ver `createHeroRec`)
+  if (u.exeBase && world) {
+    // a base do motor = o registro menos os efeitos (`buffSum` os soma por cima: Shield, Haste, Bless... da lista +0x20)
+    const st = recStats(u.rec, u.stats), b = (k: BuffKind): number => world.buffSumOf(u, k);
+    const res = st.resist as Record<string, number>;
+    Object.assign(u.stats, {
+      ...st, sight: u.stats.sight, healthRegen: u.stats.healthRegen, manaRegen: u.stats.manaRegen, spellIds: u.stats.spellIds,
+      attack: st.attack - b("attack"), defense: st.defense - b("defense"), absorption: st.absorption - b("absorption"), speed: st.speed - b("speed") / 16,
+      resist: Object.fromEntries(Object.entries(res).map(([k, v]) => [k, v - b(`resist.${k}` as BuffKind)])),
+    });
+    return;
+  }
   const st = heroStats({ ...hero, skillExp: { ...u.heroInfo.skillExp } } as HeroState, data);
   u.stats = st;
   u.maxHp = Math.max(1, st.health);
@@ -490,8 +542,12 @@ export function recomputeHero(u: Unit, hero: HeroState, data: MissionData): void
  * Como `stats/spells` são estáticos no snapshot (sim/snapshot.ts UNIT_STATIC) e o save guarda o herói atualizado junto, o
  * `buildMission` de um save carregado chega aos mesmos valores.
  */
-export function refreshHero(u: Unit, hero: HeroState, data: MissionData): void {
-  const st = heroStats(hero, data);
+export function refreshHero(u: Unit, hero: HeroState, data: MissionData, world?: World): void {
+  // o herói da criação portada (`exeBase`): o registro refeito pela ficha nova (0x4ea6ab: os vestidos pela vtable+0x44 e a mochila), com
+  // a experiência de agora; a vida, a mana, a posição e os efeitos (+0x20) ficam
+  const c = u.exeBase && world ? createHeroRec(world.exeWorld, { ...hero, skillExp: { ...(u.heroInfo?.skillExp ?? {}) } } as HeroState, data) : null;
+  const st = c?.stats ?? heroStats(hero, data);
+  if (c) { applyCreatedRec(u.rec, c.rec); u.rec.f7c = c.rec.f7c; }
   const hpRatio = u.maxHp > 0 ? u.hp / u.maxHp : 1, mpRatio = u.maxMana > 0 ? u.mana / u.maxMana : 1;
   u.stats = st;
   u.maxHp = Math.max(1, st.health);

@@ -235,6 +235,11 @@ Formato: `- [FRENTE] o que não está decifrado / o que foi aproximado e como`
 
 - [HOTKEYS 19/10] Teclas do README implementadas a partir do exe e do original rodando (registro único `ui/hotkeymap.ts`; tabela e endereços em notes/hotkeys-original.md; diferenças em docs/GAME_DIFFS.md linhas 55–70): Ctrl+O/H/L/W/F/N/C (mesmos campos do Game Options, mensagens de main.txt/patch.txt no console), Keypad+/Keypad− com 9 níveis de velocidade (o slider do Game Options também), F1 (janela "Hotkeys:" de help.txt), Tab, Espaço, Q/B/I, A/S/D sem Shift (WASD não rola mais), P, L (ordem `still`, tarefa 0x17), E, grupos Ctrl+1..9 (máscara por unidade, salva no save), Shift/Alt/Ctrl+clique, seleção múltipla (as ordens vão a toda a seleção) e F4..F12 (magia/item no `HeroState.quickKeys`). W, Ctrl+K e Ctrl+T são só multiplayer (sem efeito em solo, como no original). Pendente: efeito exato de Smoothing/Tab, raio e ordem do "pegar tudo" (P) e o uso de F-key em equipamentos (estimados); padrões de Show Health e Alt. message colors do original.
 
+- [F2] Herói pelo exe (2026-12-02, `notes/largar-synccombat.md`): a regeneração +0x98/+0x9e (100/50) e a visão fracionária do herói
+  vêm dos dados [est: o modelo Start_XX não as traz e o caminho do exe que as põe não foi lido; os despejos m10_start/m10_hydun batem].
+  A importação reancorada não repõe nos bônus do registro (+0xe6/+0xfe) a contribuição dos efeitos importados na lista +0x20 (o
+  despejo não traz os bônus): um recálculo no meio do passo perde o Shield (m10_mage_s102 reancorado T=836, 96,7 %; a corrida livre
+  passa).
 - [F2] Fechamento (2026-11-10, `notes/largar-synccombat.md`): pontes e estimativas que ficam no sim.
   - O dano de área num prédio que o destrói não tira os objetos da célula da lista [[0x6044c4]+0x7c]+0x10 (não espelhada).
   - A vida inicial do prédio = máx. × vida do mapa ÷ 100 (medida na imagem da m10, não lida no C da carga).

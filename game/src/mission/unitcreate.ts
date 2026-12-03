@@ -4,7 +4,7 @@
  * cada tique) e os campos do registro que o motor não reescreve (atributos, bônus, experiência) passam à unidade criada.
  * Etapa 9b, lote 2 (notes/carregador.md); medido com `npm run loadcmp`.
  */
-import { createFromTemplate, itemFromJson, type CreateItem, type CreateTemplate, type ItemJsonLike } from "../sim/exe/create";
+import { createFromTemplate, heroCreate, itemFromJson, type CreateItem, type CreateTemplate, type HeroSheet, type ItemJsonLike } from "../sim/exe/create";
 import { UnitRec, type WorldRec } from "../sim/exe/types";
 import type { TemplateJson } from "../sim/stats";
 import type { UnitStats } from "../sim/types";
@@ -35,6 +35,33 @@ export function createMapUnit(wd: WorldRec, tpl: TemplateJson | undefined, base:
   const t: CreateTemplate = { name: String(tpl.template ?? ""), raw, rawItems };
   const rec = new UnitRec();
   const created = createFromTemplate(wd, rec, t, human, itemsOf(tpl as TemplateJson & { rawItems: string[] }, items));
+  const st = recStats(rec, base);
+  // livro: o do modelo (máscara; humanos só com mana) — as magias de chance ficam em `procSpells` (o livro espelhado as junta)
+  const mask = raw[0x38]! >>> 0;
+  if (human || (mask !== 0 && mask !== 0xffffffff && raw.length > 0x37)) st.spellIds = created.book;
+  else delete st.spellIds;
+  if (!st.spellIds?.length) delete st.spellIds;
+  return { rec, stats: st };
+}
+
+/** O herói da ficha pela criação portada (0x4ea6ab: o modelo "Start_XX" com herói = 1 e a ficha por cima; sim/exe/create.ts
+ *  `heroCreate`). Os `UnitStats` saem do registro sobre `base` (o livro é o do herói, fora daqui). Sem modelo cru: null. */
+export function createHeroUnit(wd: WorldRec, tpl: TemplateJson | undefined, base: UnitStats, sheet: HeroSheet, skill: (exp: number) => number): CreatedUnit | null {
+  const raw = tpl?.raw as number[] | undefined;
+  if (!tpl || !Array.isArray(raw)) return null;
+  const rec = new UnitRec();
+  heroCreate(wd, rec, { name: String(tpl.template ?? ""), raw, rawItems: [] }, sheet, skill);
+  // a entrada no mapa (pacote 4, 0x4f2c83) refaz o registro de andar (+0x1c0) com o Unit_Construct 0x551346: o giro +0xa volta a 0x10
+  // (o original começa com giro 16 e velocidade 19: m10_start_s1; o 0x51366b só o iguala à velocidade no recálculo seguinte)
+  rec.walk.turnRate = 0x10;
+  return { rec, stats: recStats(rec, base) };
+}
+
+/** Item vestido do herói (items.json; `spec` = o texto com os modificadores, "Wood Staff {castSpell=Fire_Arrow:20}"). */
+export function heroItem(j: ItemJsonLike, spec: string): CreateItem { return itemFromJson(j, spec); }
+
+/** Os `UnitStats` (o que o motor e a interface leem) a partir do registro do exe, sobre `base`. */
+export function recStats(rec: UnitRec, base: UnitStats): UnitStats {
   const d = rec.dmg, st: UnitStats = { ...base };
   st.health = Math.max(1, s16(rec.f96));
   st.mana = Math.max(0, s16(rec.f9c));
@@ -54,12 +81,7 @@ export function createMapUnit(wd: WorldRec, tpl: TemplateJson | undefined, base:
   st.seeInvisible = rec.ai.f71; st.withdraw = rec.ai.f40; st.wimpy = rec.ai.f44;
   st.mind = s16(rec.f88); st.reaction = s16(rec.f86);
   st.magicSkills = Object.fromEntries(SCHOOLS.map((k, i) => [k, s16(d.sk[i + 1]!)]));
-  // livro: o do modelo (máscara; humanos só com mana) — as magias de chance ficam em `procSpells` (o livro espelhado as junta)
-  const mask = raw[0x38]! >>> 0;
-  if (human || (mask !== 0 && mask !== 0xffffffff && raw.length > 0x37)) st.spellIds = created.book;
-  else delete st.spellIds;
-  if (!st.spellIds?.length) delete st.spellIds;
-  return { rec, stats: st };
+  return st;
 }
 
 /** Os campos do registro criado que o motor não reescreve a partir dos `UnitStats` (atributos, bônus de itens, experiência, modelo). */

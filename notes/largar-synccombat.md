@@ -860,3 +860,25 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
   tickcmp `--all` sem divergência (m20 reancorado 100 %), `--joins` igual (só a m30 em 2037).
 - Próximo: o herói pela criação do exe (Start_XX, 0x4ea6ab), com `exeBase`; levantamento na nota partilhada
   heroi-pelo-exe-levantamento.md.
+
+# Herói criado pelo exe (0x4ea6ab): item 2 fechado (2026-12-02)
+- O exe cria o herói da ficha em 0x4ea6ab: Human_CreateByName("Start_MF"/"Start_MM"/"Start_FF"/"Start_FM", herói = 1) → 0x5145d1,
+  e por cima Body/Reaction/Mind/Spirit (+0x84..+0x8a), rosto +0x4b, +0x23c[0] e a experiência das habilidades, habilidades pela
+  experiência (0x512870; aqui `skillFromExp`), total +0x130, vtable+0x58, livro, mochila nova (+0x7c, peso dos carregados), os vestidos
+  pela vtable+0x44 (0x512573), 0x5105e6, vida e mana cheias, vtable+0x58 e +0x4c &= ~8. Na entrada no mapa, o pacote 4 (0x4f2c83) refaz
+  o registro de andar (Unit_Construct 0x551346): o giro volta a 0x10 (o original começa com giro 16 e velocidade 19).
+- `heroCreate` (sim/exe/create.ts), `createHeroUnit` (mission/unitcreate.ts) e `createHeroRec` (mission/setup.ts) no `buildMission`.
+  O herói fica com `exeBase`, e o `refreshHero` (inventário, com o mundo) refaz o registro pela ficha nova.
+- A vista do herói (`stats`, lida pela interface e pelo motor) segue o registro: base = registro − efeitos (`buffSum`: os do motor e os
+  da lista +0x20). O `heroRecompute` a espelha no mesmo objeto, depois de cada vtable+0x58, no fim de cada passo e no `syncRecs` (o
+  restore). Ela é função só do registro: o recálculo da Haste roda dentro do 0x51ce12 antes de o efeito entrar na lista, e o da
+  restauração roda com o registro pela metade.
+- O `machine` não reescreve a velocidade nas unidades com `exeBase`: o registro já a tem com os efeitos. Antes, a Haste contava duas
+  vezes (m60_join T=76, herói 23 × 21).
+- Evidência: em 144 heróis variados (4 classes, experiência, equipamento e mochila), o caminho novo dá o mesmo registro que o antigo,
+  salvo o tipo de arma do mago (o original: 3 no herói mago com cajado, m10_hydun_x1; o antigo dava 0), o ataque pela perícia da escola
+  desse tipo e ±1 de arredondamento em ataque, defesa, velocidade e proteções. A porta segue o 0x51366b literal (pares 4/4).
+- [est] Regeneração 100/50 e visão fracionária do herói pelos dados (o modelo não as traz). Falha da importação reancorada: o
+  efeito importado não repõe os bônus do registro (m10_mage_s102 reancorado 100 % → 96,7 %, a corrida livre passa) — docs/GAPS.md.
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, inventory_test 23/23, typecheck, golden **80,95 %** (era 80,75 %, +3
+  janelas limpas), loadcmp 46/46 ×2, tickcmp `--all` e `--joins` sem divergência na corrida livre (só a m30 em 2037).

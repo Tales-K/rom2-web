@@ -655,7 +655,7 @@ export default class MissionScene extends Scene {
   /** Ponte do console (mission/console.ts) com a cena: ouro/itens/magias no herói, névoa, vitória, falas, invocação. */
   private consoleHost(): ConsoleHost {
     if (this.consoleHostObj) return this.consoleHostObj;
-    const heroChanged = () => { refreshHero(this.hero, this.heroState, this.data); reapplyGod(this.hero); this.world.syncCombat(this.hero); this.refreshSpellUi(); };
+    const heroChanged = () => { refreshHero(this.hero, this.heroState, this.data, this.world); reapplyGod(this.hero); this.world.syncCombat(this.hero); this.refreshSpellUi(); };
     this.consoleHostObj = {
       world: this.world,
       hero: this.hero,
@@ -1098,7 +1098,7 @@ export default class MissionScene extends Scene {
 
   /** Mochila/equipamento mudaram pela interface: recalcula o herói (peso, atributos, magias), o espelho da sim e a boneca. */
   private inventoryChanged(equipment: boolean): void {
-    refreshHero(this.hero, this.heroState, this.data);
+    refreshHero(this.hero, this.heroState, this.data, this.world);
     reapplyGod(this.hero);
     this.world.syncCombat(this.hero);   // o passo não reescreve o registro (F2 etapa 2)
     this.hero.items = this.inv.mirror();
@@ -1114,7 +1114,7 @@ export default class MissionScene extends Scene {
     // sempre regrava o espelho: mudanças feitas direto no herói (game.state.hero) também valem para o script
     this.hero.items = r.mirror;
     if (!r.added.length && !r.removed.length) return;
-    refreshHero(this.hero, this.heroState, this.data);
+    refreshHero(this.hero, this.heroState, this.data, this.world);
     reapplyGod(this.hero);
     this.world.syncCombat(this.hero);
     if (r.added.length) {

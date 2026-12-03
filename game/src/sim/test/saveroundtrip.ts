@@ -267,7 +267,7 @@ async function heroRefresh(): Promise<void> {
   const a = startRun(data, JSON.parse(JSON.stringify(hero)) as HeroState);
   run(a, 40);
   hero.equipment = { ...hero.equipment, bracers: "6420", boots: "3102" };       // outro item (não muda o sprite); como a cena: refreshHero + save do herói atual
-  refreshHero(a.b.hero, hero, data);
+  refreshHero(a.b.hero, hero, data, a.b.world);
   run(a, 20);
   const text = JSON.stringify(snapshotMission(10, a.b, uiOf(a)));
   const { r: b, err } = restoreFrom(a, text, hero, []);

@@ -23,13 +23,16 @@ import { crtFtol } from "./path";
 import { vt30 } from "./vtables";
 import { fn_0x55f330 } from "./walk";
 import { aiAttackRange } from "./wave";
-import { DefRec, DmgRec, SpellPayloadRec, VT_EFFECT, type UnitRec, type WorldRec } from "./types";
+import { fn_0x510745, fn_0x53bff0 } from "./combat";
+import { DefRec, DmgRec, Obj7cRec, SpellPayloadRec, VT_EFFECT, type UnitRec, type WorldRec } from "./types";
 import type { CombatHooks } from "./combat";
 
 const s16 = (v: number) => (v << 16) >> 16;
 
 /** Modelo cru (unit-templates.json `raw`/`rawItems`): o CArray<int> do modelo (+0x3c → +8) e o CStringArray dos itens (+0x1c). */
-export interface CreateTemplate { name: string; raw: number[]; rawItems: string[] }
+/** `hero`: o chamador passa herói = 1 a Human_CreateByName 0x5143e4 (companheiros 0x4f312a, a ficha 0x4ea6ab); sem ele, o carregador:
+ *  o nome tem "_Hero" (0x561bf9). */
+export interface CreateTemplate { name: string; raw: number[]; rawItems: string[]; hero?: boolean }
 
 /** Item já construído (o construtor não está portado: atributos de items.json). Campos pelo deslocamento no objeto do item. */
 export interface CreateItem {
@@ -436,7 +439,7 @@ export function humanCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, items: 
   const arr = t.raw, out: Created = { book: [] };
   let local_1c = 1;
   // o carregador passa param_2 = o nome tem "_Hero" depois do 1.º caractere (0x561bf9: strstr > 0)
-  const local_14 = -1, param_2 = t.name.indexOf("_Hero") > 0 ? 1 : 0;
+  const local_14 = -1, param_2 = t.hero || t.name.indexOf("_Hero") > 0 ? 1 : 0;
   fn_0x514cf2(u, arr, t.name);
   if ((arr[0x12]! | 0) !== -1) local_1c = arr[0x12]! | 0;
   if (0x17 < arr.length) {
@@ -512,4 +515,61 @@ export function itemFromJson(j: ItemJsonLike, spec: string): CreateItem {
     suitable: (u.includes("fighter") ? 1 : 0) | (u.includes("mage") ? 2 : 0),
     weight: j.weight ?? 0, range: kind === "weapon" ? Math.max(1, j.range ?? 1) : slot, dmg, def, magic: parseItemMagic(spec),
   };
+}
+
+// ------------------------------------------------------------------------------------------------ herói da ficha
+
+/** A ficha do herói como o 0x4ea6ab a lê do pacote (0x4ee7cb): aqui do estado do jogo. `skillExp[1..5]` na ordem das habilidades do
+ *  herói (mago: esferas; lutador: armas de +0xb6); `items` os vestidos, na ordem da ficha. */
+export interface HeroSheet {
+  body: number; reaction: number; mind: number; spirit: number; face: number;
+  /** +0x23c[0]: a habilidade principal (byte +0x2e do cabeçalho da ficha) */
+  main: number;
+  skillExp: number[];
+  items: CreateItem[];
+  /** o peso da mochila (Pack_AddItem dos itens carregados: [+0x7c]+0x20) */
+  packWeight: number;
+}
+
+/** 0x5105e6 (fastcall): larga a magia de item (0x510745), solta o item consumível em +0x68 sem pedido pronto e zera a ação: +0x64,
+ *  +0x58, +0x54, +0x50 = 0, +0x136 = 1. */
+export function fn_0x5105e6(u: UnitRec): void {
+  fn_0x510745(u);
+  if ((u.ready & 0xff) === 0 && u.f68 !== null && (fn_0x53bff0(u.f68) & 0xff) === 0xe) { u.f68 = null; u.f64 = 0; }
+  u.f64 = 0;
+  u.f58 = 0;
+  u.ready = 1;
+  u.act = 0;
+  u.task = 0;
+}
+
+/** 0x4ea6ab (o herói da ficha): Human_CreateByName("Start_MF"/"Start_MM"/"Start_FF"/"Start_FM", herói = 1) → 0x5145d1 sem itens; a
+ *  ficha por cima — Body/Reaction/Mind/Spirit (+0x84..+0x8a), rosto +0x4b, +0x23c[0] e a experiência das habilidades +0x23c[1..5],
+ *  habilidades +0xa8/+0x116 pela experiência (0x512870 = `skill`), total +0x130; vtable+0x58; com mana, +0x4c |= 6 e o livro (o motor o
+ *  espelha das magias); a mochila nova (+0x7c) com o peso dos carregados; os vestidos pela vtable+0x44 (0x512638 → 0x512573); 0x5105e6;
+ *  vida e mana cheias, +0x13c = 0, vtable+0x58 e +0x4c &= ~8. Não portados (sem efeito no registro do servidor): nome, ouro, o mapa
+ *  de visão (+0x44 do jogador) e os registros novos de andar/IA/objeto de mapa (o mundo os põe no `spawn`). */
+export function heroCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, sheet: HeroSheet, skill: (exp: number) => number, h: CombatHooks = {}): Created {
+  const out = createFromTemplate(wd, u, { ...t, rawItems: [], hero: true }, true, [], h);
+  u.f84 = s16(sheet.body); u.f86 = s16(sheet.reaction); u.f88 = s16(sheet.mind); u.f8a = s16(sheet.spirit);
+  u.f4b = sheet.face & 0xff;
+  u.f23c[0] = sheet.main | 0;
+  for (let i = 1; i < 6; i++) u.f23c[i] = (sheet.skillExp[i] ?? 0) | 0;
+  for (let i = 1; i < 6; i++) u.dmg.sk[i] = s16(skill(u.f23c[i]!));
+  for (let i = 1; i < 6; i++) u.skBase[i] = u.dmg.sk[i]!;
+  u.f130 = 0;
+  for (let i = 1; i < 6; i++) u.f130 = (u.f130 + u.f23c[i]!) | 0;
+  unitRecompute(wd, u);   // vtable+0x58
+  if (0 < s16(u.f9c)) { u.f4c = (u.f4c | 6) & 0xff; u.hasBook = true; }
+  u.f7c = new Obj7cRec();
+  u.f7c.f20 = sheet.packWeight | 0;
+  let weapon: CreateItem | null = null;
+  for (const it of sheet.items) if (fn_0x512573(wd, u, it, h, weapon) && it.kind === "weapon") weapon = it;
+  fn_0x5105e6(u);
+  u.f94 = u.f96;
+  u.mana = u.f9c;
+  u.f13c = 0;
+  unitRecompute(wd, u);   // vtable+0x58
+  u.f4c = u.f4c & 0xf7;
+  return out;
 }
