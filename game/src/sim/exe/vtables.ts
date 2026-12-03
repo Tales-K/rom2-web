@@ -5,8 +5,8 @@
  * Portadas: 0x542410 e 0x542720 (+0x2c: 1), 0x542420 (+0x30: 0 = sem equipamento) e 0x542730 (+0x30: 1), 0x542030 (+0x34: 0),
  * 0x5423f0 (+0x6c dos monstros: nada), 0x50f048 (+0x74 dos monstros: modelo[0x21] = duração da queda), 0x512526 (+0x74 dos humanos:
  * modelo[0x17], −1 ou lista vazia → 8), 0x5423a0 (+0x4c dos monstros: nada).
- * Com gancho (magia/experiência/itens, motor antigo): 0x513128 Unit_XPOnHit (+0x6c dos humanos), 0x512697 (+0x4c dos humanos: larga o
- * equipamento ao morrer; exec 0).
+ * Com gancho (magia/experiência, motor antigo): 0x513128 Unit_XPOnHit (+0x6c dos humanos). +0x4c dos humanos: 0x512697 (exe/equip.ts),
+ * pelo chamador.
  */
 import { NotPorted } from "./walk_action";
 import type { UnitRec } from "./types";
@@ -78,13 +78,12 @@ export function vt70(u: UnitRec, t: UnitRec | null, id: number, xpOnCast?: (u: U
 }
 
 /** +0x4c: ao morrer. 0x5423a0 (monstro): nada; 0x512697 (humano/herói, exec 0): larga os 12 itens equipados na mochila (vtable+0x48 →
- *  Pack_AddItem): gancho `onDieHuman` (o equipamento vive no motor antigo); sem gancho → NotPorted. */
-export function vt4c(u: UnitRec, onDieHuman?: (u: UnitRec) => void): void {
+ *  Pack_AddItem; exe/equip.ts), passado pelo chamador em `human` (a morte: o gancho `onDieHuman` do motor antigo, ou a porta). */
+export function vt4c(u: UnitRec, human: (u: UnitRec) => void): void {
   switch (u.vtbl) {
     case VT_MONSTER: return;
     case VT_HUMAN: case VT_HERO:
-      if (!onDieHuman) throw new NotPorted("0x512697");
-      onDieHuman(u);
+      human(u);
       return;
   }
   noSlot(u, 0x4c);

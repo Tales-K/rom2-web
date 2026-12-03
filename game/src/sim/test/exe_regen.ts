@@ -16,14 +16,11 @@ import {
 
 /** Mapa/caminho do exe: [0x670e48] (lido só quando Unit_Die roda). Mundo: [0x66832c]. */
 const MAP_PTR = 0x670e48, WORLD_PTR = 0x66832c;
-/** Ganchos de Unit_Die (como em exe_combat.ts): mochila da memória; efeitos com lista não vazia = gancho. */
-function hooksFor(c: Ctx): DieHooks {
-  return {
-    packCount: r => c.cm.u32(c.cm.u32(r.addr + 0x7c) + 0xc) | 0,
-    effectsOnDie: r => { if (c.cm.u32(r.addr + 0x24) !== 0) throw new NotPorted("0x51cc53"); },
-  };
+/** Unit_Die sem ganchos: a mochila, o equipamento (exe/equip.ts), a loja e os efeitos +0x20 pela porta. */
+function hooksFor(_c: Ctx): DieHooks {
+  return {};
 }
-const HOOKED = new Set(["0x493480", "0x5254e7", "0x5109f5", "0x51cc53", "0x512697"]);
+const HOOKED = new Set<string>();
 
 const CHECKS: Record<string, Check> = {
   "0x50fc5a": run((c, d) => { WR(c, 0); unitRegen(U(c, d.this)); return null; }),

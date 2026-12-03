@@ -482,6 +482,9 @@ export class UnitRec {
   ai: AiRec = new AiRec();                 // +0x1c4 ptr tarefa/IA
   pathStatic = new CListWord();            // +0x1c8 CList<WORD> caminho estático (0x54e58c)
   pathDynamic = new CListWord();           // +0x1e4 CList<WORD> caminho dinâmico (0x54e886)
+  /** +0x208 ptr[]: o item vestido em cada lugar do corpo, [i] = +0x208 + 4i, i = 1..12 (+0x20c..+0x238) nos humanos (0x512697 os larga
+   *  na morte; a armadura 0x527b21 zera o lugar do byte +0x54 dela); [0] não é lugar */
+  slots: (ItemRec | null)[] = new Array<ItemRec | null>(13).fill(null);
   /** +0x23c i32[6]: [0] habilidade principal do modelo de herói (0x514cf2), [1..5] experiência de cada habilidade (0x513497 ← 0x5128ac) */
   f23c = new Int32Array(6);
   /** +0x1a8 CDWordArray (dados +4, tamanho +8): abates por tipo, cada elemento = tipo +0x14c da vítima | contagem << 16; no máximo 5

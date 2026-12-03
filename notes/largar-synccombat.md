@@ -1544,3 +1544,24 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
   de item); o `allocsOf` classifica cada escrita do CList embutido (construtor 0x5d1d74 → 0x5d0e60, destrutor 0x5d0e60 → 0x5d1d74) em
   vez de excluir o endereço para sempre.
 
+## Item 9: o item que sai da unidade pelo exe (2026-12-03)
+
+- `sim/exe/equip.ts` (o lado de vestir continua em create.ts sobre `CreateItem`): vtable+0x48 da unidade 0x51266e (humano/herói) e
+  0x5108c6 (monstro; a vtable+0x5c 0x5423c0 só lê +0x1c), a vtable+0x4c dos humanos 0x512697 (lugares 1..12 → vtable+0x48 →
+  Pack_AddItem; lugar vazio → nada), a vtable+0x3c do item: 0x527b21 armadura (só com equipamento: peso −, defesa − no bônus +0xfe e
+  na unidade +0xbe, o lugar do byte +0x54 zerado, +0x150 |= 0xc000, efeitos), 0x528581 escudo (+0x78 = 0), 0x529392 arma (golpe −
+  pela classe [5] < 10 / 0xb / 0xc, ataque −, tipo 0, vtable+0x58, alcance − (+0x54 − 1), charge 8 / relax 4, peso −, +0x150 |=
+  0x34000, a magia +0x84 destruída — vtable+4 = 0x543010 → 0x51937b, só o destrutor de CObject —, +0x74 = 0), 0x523754 mágico (só o
+  "Unknown item takeoff" no registro: stub); 0x5237c9 (vtable+0x44 de cada efeito do item, `fxVt44`) e 0x515746 (o bloco de defesa
+  subtraído). `UnitRec.slots` = os ponteiros +0x208 + 4i (i = 1..12). Fora do fecho do port_status.tsv (só chamadas por vtable).
+- `death.ts`: o escudo +0x78 e a arma +0x74 (modelo do item [0xf] ≠ 0) saem pela vtable+0x48 para a mochila; a vtable+0x4c recebe a
+  porta quando o mundo não passa `onDieHuman`. `vt4c` (vtables.ts) recebe o tratador do humano do chamador.
+- Provas: `exe_sacks.ts` 0x512697 2/2 (o aliado humano: armadura com efeitos, ~1000 escritas; o herói); `exe_combat.ts` Unit_Die
+  0x510a70 7/7 em synth_m10_sack sem gancho nenhum (saem `packCount` e `effectsOnDie` do arnês: a mochila e os efeitos +0x20 pela
+  porta) e 4/4 + 1/1 no corpus; `exe_regen.ts` (World_SecondTick → Unit_Die) sem ganchos e sem HOOKED. Mutações conferidas: sem zerar o
+  lugar → slots[4] diverge; sem o 0x515746 na unidade → +0xbe diverge no herói.
+- Arnês: `unitFrom` lê os lugares do corpo dos humanos e do herói (o mesmo endereço = o mesmo `ItemRec` entre +0x68/+0x74/+0x78 e os
+  lugares; no monstro +0x208.. não é lugar, o objeto é menor: lá aparecem valores como 0x4b0091) e o `checkUnit` confere cada lugar
+  só na unidade remontada da memória da própria chamada. A criação (create.ts: 0x527a13/0x52846b/0x5290cc sobre `CreateItem`) ainda
+  não põe o item no lugar: os pares do Summon, do reaproveitamento e da armadilha (0x519db8, 0x510089, 0x4f04cf) mostram o lugar
+  escrito na criação. Fica para a etapa 4 (o item da criação vira `ItemRec` e vai para o lugar), junto com ligar a morte no mundo.

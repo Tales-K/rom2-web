@@ -23,7 +23,7 @@ import {
   run, runS, spellFrom, worldRec, type Check, type Ctx, type Pair,
 } from "./exe_recon";
 
-/** Ganchos para o replay: magia/experiência/morte → NotPorted (gancho esperado); o laço dos efeitos (+0x20) com lista não vazia
+/** Ganchos para o replay: magia/experiência → NotPorted (gancho esperado); o laço dos efeitos (+0x20) com lista não vazia
  *  → NotPorted 0x50ee14 (vtable+0x38 do efeito, motor antigo); o nível da magia lido da memória da chamada. */
 function hooksFor(c: Ctx): MachineHooks {
   return {
@@ -31,18 +31,13 @@ function hooksFor(c: Ctx): MachineHooks {
     // experiência do herói (0x513128 → 0x5128cb): motor antigo; as escritas dela ficam fora da conferência (exe_recon.ts checkUnit)
     xpOnHit: () => { /* nada */ },
     xpOnCast: () => { /* nada: 0x5131ef, experiência pela magia (motor antigo; escritas fora da conferência como as de 0x513128) */ },
-    // Unit_Die: a mochila (+0x7c: CList, contagem em +0xc) lida da memória; os efeitos (+0x20) com lista não vazia = gancho (NotPorted)
-    packCount: r => c.cm.u32(c.cm.u32(r.addr + 0x7c) + 0xc) | 0,
-    effectsOnDie: r => { if (c.cm.u32(r.addr + 0x24) !== 0) throw new NotPorted("0x51cc53"); },
+    // Unit_Die: a mochila, o equipamento (exe/equip.ts), a loja e os efeitos +0x20 (unitEffectsOnDie) pela porta
   };
 }
 const HOOKS: MachineHooks = {};
 /** Endereços cujo NotPorted é um gancho esperado (magia 0x5106f4/0x519db8 — o gasto 0x519998 e o lançamento 0x519d7f são porta, 8b —, efeitos 0x50ee14/0x53b120, experiência
  *  0x513128, morte 0x510a70 (lote 3)) ou uma tarefa do despachante sem porta (exec 0), não falha. */
-const HOOKED = new Set(["0x5106f4", "0x519db8", "0x50ee14", "0x53b120", "0x51cc53", "0x513128", "0x56ea24", "0x56ec3f", "0x56eb2d", "0x56ecbc",
-  // a morte com saco (synth_m10_sack): o item que sai do humano (vtable+0x48 → item vtable+0x3c, o refazer dos atributos: 0x51266e,
-  // 0x512697) fica em gancho; a loja (exe/shop.ts) é porta desde a etapa 3 do item 9
-  "0x51266e", "0x512697"]);
+const HOOKED = new Set(["0x5106f4", "0x519db8", "0x50ee14", "0x53b120", "0x51cc53", "0x513128", "0x56ea24", "0x56ec3f", "0x56eb2d", "0x56ecbc"]);
 /** Mapa/caminho do exe: [0x670e48]. */
 const MAP_PTR = 0x670e48;
 /** Mundo do exe: [0x66832c]. */

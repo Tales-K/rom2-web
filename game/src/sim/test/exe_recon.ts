@@ -13,6 +13,7 @@ import {
   VT_DIRECT_DAMAGE, VT_SPELL_AREA, VT_TRANSPORT, WorldRec, type ExeData,
 } from "../exe/types";
 import { VT_ARMOR, VT_SHIELD, VT_WEAPON } from "../exe/items";
+import { VT_HERO, VT_HUMAN } from "../exe/vtables";
 import { Rng } from "../rng";
 import { NotPorted } from "../exe/walk_action";
 
@@ -436,6 +437,11 @@ export const GROUP_FIELDS: Field[] = [
   [0x00, 2, "f00"], [0x0a, 2, "f0a", true], [0x15, 1, "f15"], [0x20, 1, "f20"], [0x24, 4, "f24"], [0x28, 2, "f28"], [0x2a, 1, "f2a"], [0x2b, 1, "f2b"], [0x2c, 1, "f2c"],
   [0x2d, 1, "f2d"], [0x30, 4, "f30"], [0x34, 4, "f34"], [0x38, 1, "f38"], [0x39, 1, "f39"], [0x44, 1, "speedByte"], [0x45, 1, "f45"], [0x48, 4, "f48"],
 ];
+/** Os lugares do corpo: +0x208 + 4i, i = 1..12 (`UnitRec.slots`; exe/equip.ts), só nos humanos e no herói (no monstro +0x208.. não é
+ *  lugar: o objeto é menor). Conferidos só na unidade remontada da memória da própria chamada (`slotsFrom`): a criação (create.ts: 0x527a13 sobre `CreateItem`) não os espelha, e a unidade que um gancho de
+ *  criação entrega (Summon, reaproveitamento, armadilha) vem de outra memória. */
+const SLOTS_OFF = 0x208;
+const slotsFrom = new WeakMap<UnitRec, CallMem>();
 /** Ponteiros da unidade espelhados como objetos (o valor conferido é o endereço). */
 const UNIT_PTRS: [off: number, key: "tpl" | "f68" | "f74" | "f78"][] = [[0x3c, "tpl"], [0x68, "f68"], [0x74, "f74"], [0x78, "f78"]];
 /** Sub-registros da unidade conferidos byte a byte: atributos do golpe +0xa6 (0x16), proteções +0xc2 (6 × i16), resistências +0xce (6). */
@@ -496,7 +502,21 @@ export function unitFrom(cm: CallMem, a: number, memo: Map<number, UnitRec>): Un
   u.mapObj = mapObjFrom(cm, cm.u32(a + 0x10));
   u.owner = playerFrom(cm, cm.u32(a + 0x14));
   u.tpl = templateFrom(cm, cm.u32(a + 0x3c));
-  u.f68 = itemFrom(cm, cm.u32(a + 0x68)); u.f74 = itemFrom(cm, cm.u32(a + 0x74)); u.f78 = itemFrom(cm, cm.u32(a + 0x78));
+  {
+    // os itens apontados pela unidade (+0x68, +0x74, +0x78 e os lugares do corpo +0x20c..+0x238): o mesmo endereço, o mesmo registro
+    const im = new Map<number, ItemRec>();
+    const itm = (p: number): ItemRec | null => {
+      if (p === 0) return null;
+      let it = im.get(p >>> 0);
+      if (!it) { it = itemFrom(cm, p)!; im.set(p >>> 0, it); }
+      return it;
+    };
+    u.f68 = itm(cm.u32(a + 0x68)); u.f74 = itm(cm.u32(a + 0x74)); u.f78 = itm(cm.u32(a + 0x78));
+    if (u.vtbl === VT_HUMAN || u.vtbl === VT_HERO) {
+      for (let i = 1; i < 13; i++) if (cm.has(a + SLOTS_OFF + 4 * i)) u.slots[i] = itm(cm.u32(a + SLOTS_OFF + 4 * i));
+      slotsFrom.set(u, cm);
+    }
+  }
   u.dmg = dmgFrom(cm, a + DMG_OFF);
   u.bdmg = dmgFrom(cm, a + BDMG_OFF);
   u.bdef = defFrom(cm, a + BDEF_OFF);
@@ -784,6 +804,14 @@ export function checkUnit(cm: CallMem, d: Pair, a: number, u: UnitRec): string |
     for (let i = 0; i < 4; i++) if (cm.written.has(a + off + i)) wrote = true;
     if (wrote) { e = eq(`unidade.${key} (+0x${off.toString(16)})`, got, finView(cm).u32(a + off)); if (e) return e; }
     else if (got !== cm.u32(a + off)) return `unidade.${key} (+0x${off.toString(16)}): porta mudou o ponteiro, original não escreveu`;
+  }
+  for (let i = 1; i < 13 && slotsFrom.get(u) === cm; i++) {
+    // os lugares do corpo (exe/equip.ts: a armadura tirada zera o dela)
+    const off = SLOTS_OFF + 4 * i, got = u.slots[i]?.addr ?? 0;
+    let wrote = false;
+    for (let k = 0; k < 4; k++) if (cm.written.has(a + off + k)) wrote = true;
+    if (wrote) { e = eq(`unidade.slots[${i}] (+0x${off.toString(16)})`, got, finView(cm).u32(a + off)); if (e) return e; }
+    else if (cm.has(a + off) && got !== cm.u32(a + off)) return `unidade.slots[${i}] (+0x${off.toString(16)}): porta mudou o ponteiro, original não escreveu`;
   }
   {
     // o grupo (+0x70): regrupamento das ordens do cliente (0x52af8c/0x52afd2)

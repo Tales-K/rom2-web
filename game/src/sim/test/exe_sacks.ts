@@ -8,6 +8,7 @@
 import {
   fn_0x529ae2, fn_0x529e5b, fn_0x52a780, sackAdd, sackCreate, sackNewWithPack, sackUpdateValue, scriptDropAll, unitDeathLoot,
 } from "../exe/sack";
+import { fn_0x512697 } from "../exe/equip";
 import type { WorldRec } from "../exe/types";
 import {
   A, EAX, M, U, ctx, done, mapObjFrom, packFrom, runPairs, worldRec, type Check, type Ctx, type Pair,
@@ -56,6 +57,13 @@ const CHECKS: Record<string, Check> = {
     const p = A(d, 0) === (u.f7c?.addr ?? -1) ? u.f7c : packArg(c, w, A(d, 0));
     if (p) for (const x of p.items.values()) if (x !== 0) w.itemAt(x);
     unitDeathLoot(w, u, p, A(d, 1) | 0, A(d, 2) | 0);
+    return null;
+  }),
+  // 0x512697 (fastcall; vtable+0x4c dos humanos): os lugares do corpo 1..12 → vtable+0x48 (exe/equip.ts) → Pack_AddItem
+  "0x512697": run((c, d, w) => {
+    const u = U(c, d.this);
+    if (u.f7c) for (const x of u.f7c.items.values()) if (x !== 0) w.itemAt(x);
+    fn_0x512697(w, u, {});
     return null;
   }),
   // 0x529e5b (thiscall; mochila; a outra)

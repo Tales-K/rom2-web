@@ -136,8 +136,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      o Unit_Die sem o gancho `lootItem` usa a porta. Fica justificado [est]: o comparador 0x52571c lê uma palavra da pilha não
      inicializada quando o 2.º item é poção/livro/pergaminho (o resto das chamadas de antes do qsort: CRT pow/log, a ordenação
      anterior); a porta a modela (`QsortStack`) e só o valor inicial dela, que o exe não fixa, é estimado (o da ordenação anterior).
-     Falta: o item que sai do humano (vtable+0x48 → item vtable+0x3c, o refazer dos atributos; gancho `onDieHuman` e NotPorted
-     0x51266e) e ligar no mundo (etapa 4).
+     O item que sai da unidade feito (2026-12-03): exe/equip.ts (vtable+0x48 0x51266e/0x5108c6, 0x512697 com os lugares do corpo
+     +0x20c..+0x238, item vtable+0x3c 0x527b21/0x528581/0x529392/0x523754, 0x5237c9, 0x515746), provado em 0x512697 2/2 e Unit_Die
+     7/7 nos pares synth_m10_sack, sem gancho nenhum na morte (exe_combat e exe_regen). Falta ligar no mundo (etapa 4: o mundo
+     ainda passa `onDieHuman`, `packDrop`, `packCount`, `sackDrop`, `lootItem`, `effectsOnDie`).
   10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
       modelo, 0x511959: NotPorted) que as criaria pelo exe.
   11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),
@@ -147,10 +149,11 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       patrulha (0xb), recuar, vagar, usar (0x24: 0x56d22b/0x56ecbc) e magia no chão (0xd: 0x57033d).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
-  14. As funções do servidor com exec 0 no corpus (NotPorted): 0x529ac2, 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,
-      0x56d572, 0x56c8da, 0x56af23, 0x569857, 0x569638, 0x553ab3, 0x53ddf0, 0x52c129, 0x52b321, 0x5254e7, 0x5201b2, 0x51c29e (fora da
-      fantasma), 0x516ea0, 0x5131ef, 0x513128, 0x512697, 0x5109f5, 0x510534, 0x493480 e os `case` restantes do 0x4f515d. Sem par no
-      corpus: cada uma pede um cenário de junção que a execute, ou fica justificada na nota.
+  14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,
+      0x56d572, 0x56c8da, 0x56af23, 0x569857, 0x569638, 0x553ab3, 0x53ddf0, 0x52c129, 0x52b321, 0x5201b2, 0x51c29e (fora da
+      fantasma), 0x516ea0, 0x5131ef, 0x513128, 0x510534 e os `case` restantes do 0x4f515d. Sem par no corpus: cada uma pede um
+      cenário de junção que a execute, ou fica justificada na nota. (0x529ac2, 0x5254e7, 0x512697, 0x5109f5 e 0x493480 saíram: portadas
+      e provadas nos pares sintéticos do item 9.)
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
   reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.
