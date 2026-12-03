@@ -1071,3 +1071,19 @@ index fe52d35..c81b3ec 100644
   trocam entre si pelo sorteio a mais do construtor; total igual), loadcmp 46/46 ×2, tickcmp `--all` 100 % e `--joins` sem divergência
   na corrida livre (só a m30 em 2037).
 - Próximo: Animate Dead (0x16, 0x51a91f; mesma colocação, raio 0, StandGround) e depois o trapCast + a lista +0x10.
+
+# Levantamento: trapCast (0x4f0832/0x4f086f → 0x4f06ac) (2026-12-03, 10:45; não começado no código)
+- 0x4f06ac (thiscall; `this` = o dono da lista +0x2c, x, y, id da magia, poder u16): `new` 0x208 + 0x50dc2b (o construtor do monstro:
+  o 0x50e173 sem nome, com o sorteio do rumo 0x50e2b6), +4 = 0, 0x53d840 na lista `this`+0x2c, objeto de mapa na célula (0x54f9b9 com
+  [0x670e48]), livro novo (`new` 0x1c + 0x53a600) em +0x140, magia (`new` 0x14 + 0x51906d(id)), Mind +0x88 = 0x1e, habilidade da esfera
+  +0xa8 + 2 × 0x519466(magia) = o poder (logo poder do lançamento = habilidade − 30 + Mind = o poder do ponto), Unit_AddSpellToBook,
+  +0x64 = a magia, +0x134 = 1 (charge), +0x135 = 1 (relax). Não vai ao mapa (sem 0x510089) nem às listas do mundo.
+- 0x4f0832 (o caminho do 0x5503af, ocupação de tipo ≠ 0x17): +0x54 = 0xd (ação "magia na unidade") e +0x5c = a unidade que pisou.
+  0x4f086f: +0x54 = 0xe (magia no chão), +0x60/+0x61 = x, y. Os dois também são chamados pelo script (0x578440/0x5783be).
+- Quem roda o objeto: a máquina de ação 0x50f12c sobre a lista +0x2c (o laço dela não foi achado ainda: procurar quem percorre o
+  `this`+0x2c do 0x5503af e quem apaga o objeto depois da fase 7). É a "lista [[0x6044c4]+0x7c]+0x10" da fila? Conferir: o 0x5503af
+  passa o `this` dele; ver no assembly de quem é esse `this` antes de juntar as duas peças.
+- No nosso: `WorldRec.trapCast` (gancho em walk_action.ts fn_0x5503af) → o motor antigo lança pela armadilha. A porta precisa de uma
+  unidade-fantasma (UnitRec sem `Unit` do motor, fora do mapa) que a máquina 0x50f12c portada rode (fases 5/7 de 1 tique, gasto e
+  Spell_Apply com ela como quem lança: `xpOnCast`/`clientCast` sem unidade do motor) e de onde o mundo a percorre e a apaga.
+  Prova: cena sintética (unidade pisando na célula com a armadilha de magia da m76/m93, pares de 0x4f06ac, 0x4f0832, 0x50f12c).
