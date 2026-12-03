@@ -411,24 +411,35 @@ export const COMPANION_TEMPLATE: Record<number, { template: number; name: string
 };
 
 /** Cria uma unidade do jogador pelo template (serverId) do data.bin, ao lado do herói; devolve undefined se o template/sprite faltar. */
-export function spawnFromTemplate(b: BuiltMission, data: MissionData, templateId: number, opts: { scriptId?: number; name?: string } = {}): Unit | undefined {
+export function spawnFromTemplate(b: BuiltMission, data: MissionData, templateId: number, opts: { scriptId?: number; name?: string; exe?: boolean } = {}): Unit | undefined {
   const tpl = data.templates?.[String(templateId)] as (TemplateJson & { typeId?: number }) | undefined;
   if (!tpl?.typeId) return undefined;
   const kind = templateSpriteKey(tpl, data);
-  const stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);
+  let stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);
+  // `exe`: a criação portada do modelo cru (sim/exe/create.ts, como as unidades do mapa): atributos do registro, tipo +0xe do herói
+  const created = opts.exe ? createMapUnit(b.world.exeWorld, tpl, stats, data.items as Record<string, ItemJsonLike> | undefined) : null;
+  if (created) stats = created.stats;
   // `npc` = id do template: retrato pela boneca do template (mission/portraitrules.ts) e auditoria (campaign/test/units_audit.ts)
-  const u = b.world.spawn({ kind, typeId: tpl.typeId, player: b.hero.player, x: b.hero.cx, y: b.hero.cy + 1, stats, npc: templateId,
+  const u = b.world.spawn({ kind, typeId: created && tpl.kind === "hero" ? created.rec.f0e : tpl.typeId, player: b.hero.player, x: b.hero.cx, y: b.hero.cy + 1, stats, npc: templateId,
     timing: timingFor(data.anim[kind], stats, tpl.dyingTime as number | undefined), scriptId: opts.scriptId ?? 0, name: opts.name ?? stats.name });
+  if (created) { applyCreatedRec(u.rec, created.rec); u.exeBase = true; }
   if (opts.scriptId) b.host.bindUnit(opts.scriptId, u);
   return u;
 }
 
-/** Igles/Dina como unidades 10002/10003 do script (os scripts a partir da missão 30 testam distância/itens deles). */
+/** NPC do companheiro (Server_InnNpcCreate 0x4f312a: índice +0x14c; o modelo é NPC × 10 + 10000) */
+const COMPANION_NPC: Record<number, number> = { 10002: 22, 10003: 23 };
+
+/** Igles/Dina como unidades 10002/10003 do script (os scripts a partir da missão 30 testam distância/itens deles). Como o
+ *  Server_InnNpcCreate 0x4f312a: Human_CreateByName 0x5143e4 → 0x5145d1 com herói = 1 (o modelo "Fighter_Hero"/"Mage_Hero", tipo
+ *  0x21..0x24) pela criação portada (`createMapUnit`, atributos-base/experiência/livro no registro: `exeBase`) e +0x14c = o NPC. A
+ *  variante do estágio (NPC × 10 + 9998 + estágio ÷ 10, quando há modelos NPC × 10 + 10001..10009) não está nos dados exportados. */
 export function spawnCompanions(b: BuiltMission, data: MissionData, scriptIds: number[]): Unit[] {
   const out: Unit[] = [];
   for (const id of scriptIds) {
     const c = COMPANION_TEMPLATE[id];
-    const u = c ? spawnFromTemplate(b, data, c.template, { scriptId: id, name: c.name }) : undefined;
+    const u = c ? spawnFromTemplate(b, data, c.template, { scriptId: id, name: c.name, exe: true }) : undefined;
+    if (u && COMPANION_NPC[id]) u.rec.f14c = COMPANION_NPC[id]! & 0xffff;
     if (u) out.push(u); else console.warn(`[missão] sem template para o companheiro ${id}`);
   }
   return out;

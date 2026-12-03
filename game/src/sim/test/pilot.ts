@@ -64,7 +64,9 @@ export const keep = (r: Run): void => {
  *  dos dragões/necromantes mata o herói mago de 29 PV num raio). */
 const IMMORTAL = new WeakSet<Unit>();
 const IMMORTAL_HP = 30000;
-export function makeImmortal(u: Unit): void { IMMORTAL.add(u); u.maxHp = u.hp = IMMORTAL_HP; u.stats = { ...u.stats, healthRegen: 0 }; }
+/** A unidade criada pelo exe (`exeBase`: as do mapa, os companheiros 0x5145d1) passa ao recálculo do motor antigo: o 0x51366b portado
+ *  refaz a vida máx. pelo corpo NO MEIO do passo (fim de efeito, subida de nível) e o golpe seguinte a matava antes do `keep`. */
+export function makeImmortal(u: Unit): void { IMMORTAL.add(u); u.exeBase = false; u.maxHp = u.hp = IMMORTAL_HP; u.stats = { ...u.stats, healthRegen: 0 }; }
 /** deixa o script rodar (o runtime avalia a cada 0,5 s = 10 tiques) mantendo o grupo vivo */
 export const settle = (r: Run, ticks = Math.round(2.25 * TICKS_PER_SEC)): number => run(r, ticks, () => keep(r));
 /** o jogador manda a unidade ficar onde está (stand ground, sem seguir o herói) */

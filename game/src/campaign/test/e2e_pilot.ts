@@ -15,7 +15,7 @@ import type { Unit } from "../../sim/world";
 import { partyForMission } from "../engine";
 import type { CampaignState } from "../types";
 import { loadData, run, startRun, type Run } from "../../sim/test/loader";
-import { campaignData, sceneVars, settle } from "../../sim/test/pilot";
+import { campaignData, makeImmortal, sceneVars, settle } from "../../sim/test/pilot";
 import { fxAuditor, type FxAudit } from "./fxaudit";
 
 import { TICKS_PER_SEC } from "../../sim/types";
@@ -106,8 +106,10 @@ export async function pilotMission(game: PilotGame, id: number, o: PilotOpts = {
     run(r, TICKS_PER_SEC * 300, audited(walkRoadToKaarg(r)));
   } else {
     // grupo do jogador praticamente imortal: o fluxo de sorteios (rand() do exe) decide se um Blizzard da IA acerta o herói na 110, e um
-    // golpe só (> HP do mago) mata antes do `keep` restaurar a vida; o piloto forçado não testa combate
-    for (const u of r.b.world.units) if (u.player === h.player && u.alive) { u.maxHp = 1e6; u.hp = 1e6; }
+    // golpe só (> HP do mago) mata antes do `keep` restaurar a vida; o piloto forçado não testa combate. `makeImmortal` (pilot.ts): a vida
+    // do registro é short (1e6 virava 32767) e o recálculo dos atributos (0x51366b: o herói, e os companheiros criados pelo exe) refazia
+    // a vida máxima — o `keep` do `settle` a repõe a cada tique
+    for (const u of r.b.world.units) if (u.player === h.player && u.alive) makeImmortal(u);
     settle(r, 60);                                        // o script roda 3 s com o grupo vivo; sem falha, a vitória é declarada
     if (!r.outcome) r.outcome = { ok: true, cause: 0 };
   }

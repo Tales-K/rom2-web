@@ -877,6 +877,8 @@ async function m103(): Promise<void> {
   check(has(r, 11) && !h.items.includes(HEAD) && !h.items.includes(STONE), "herói com a pedra e a cabeça junto do xamã: msg 11 e as duas relíquias são entregues");
   check(orc.ai?.type === "move" && orc.ai.x === 80 && orc.ai.y === 77, `o xamã parte para o 1º ponto (80,77) (${JSON.stringify(orc.ai)})`);
   hold(r, unit(r, 10002)); hold(r, unit(r, 10003));
+  // o grupo "imortal" na marcha do xamã (`makeImmortal`): a Dina (26 PV) fica parada longe e cai num golpe — o objeto aqui é a marcha
+  for (const id of [10001, 10002, 10003]) makeImmortal(unit(r, id));
   orc.maxHp = orc.hp = 100000; orc.stats = { ...orc.stats, healthRegen: 0 };   // imortal de verdade: a regeneração 0x50fc5a estoura o short (32767) ao 1.º golpe
   let t = run(r, TICKS_PER_SEC * 200, () => { keep(r); return orc.ai?.type === "move" && orc.ai.x === 127; });
   console.log(`  info: o xamã andou de (${orcStart.x},${orcStart.y}) até perto de (80,77) em ${(t / TICKS_PER_SEC).toFixed(0)} s; está em ${orc.cx},${orc.cy}`);

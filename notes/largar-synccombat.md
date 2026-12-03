@@ -829,3 +829,20 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
 - Bateria verde: test:sim, test:script 49/49, typecheck, golden 80,75 %, loadcmp 46/46 ×2, tickcmp `--all` sem divergência;
   `--joins`: m30 2037, m60 302, **m31/m50/m70/m110 sem divergência**. Critério da F2 "livre ≥ 99 % em ≥ 6 missões": 6 de 6
   (docs/PLANO-FIDELIDADE-JOGO.md). Fica: o herói e os companheiros pelo 0x5145d1 (m60), as pontes e a formação #25.
+
+# Companheiros criados pelo exe (0x4f312a → 0x5145d1): m60 sem divergência (2026-12-02)
+- No exe, o Server_InnNpcCreate 0x4f312a cria Igles/Dina (NPC 22/23, 0x15..0x1e) por Human_CreateByName 0x5143e4 → 0x5145d1 com
+  herói = 1, no modelo NPC × 10 + 10000 (10220 "Fighter_Hero", 10230 "Mage_Hero"; a variante do estágio NPC × 10 + 9998 + estágio ÷ 10
+  só vale quando há modelos NPC × 10 + 10001..10009, e os dados exportados não têm nenhum). Depois: +0x14c = o NPC, o dono, um grupo
+  novo próprio e AI_NewGroupStandGround.
+- `spawnCompanions` (mission/setup.ts) agora cria pela criação portada (`spawnFromTemplate` com `exe`: `createMapUnit`, tipo +0xe
+  0x21..0x24, `applyCreatedRec`, `exeBase`) e põe +0x14c = NPC. O recálculo vtable+0x58 do companheiro passa a ser o 0x51366b portado
+  (atributos-base e experiência do registro), e a subida de nível do lançamento dá a mana máx. 187 do original (m60 T=302).
+- Testes: `makeImmortal` (sim/test/pilot.ts) desliga o `exeBase` da unidade, porque o recálculo portado refaz a vida máx. no meio do
+  passo e o golpe seguinte a matava antes do `keep` (m103, a Dina parada longe na marcha do xamã). O piloto forçado da campanha
+  (campaign/test/e2e_pilot.ts) usa o `makeImmortal`: a vida 1e6 virava 32767 no registro e o recálculo a refazia. **O test:campaign já
+  estava vermelho no HEAD** (m110 forçada, causa 2: o herói morria), e agora fica verde (41/41).
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,75 %, loadcmp 46/46 ×2, tickcmp `--all` sem
+  divergência; `--joins` sem divergência em m31, m50, **m60**, m70 e m110 (m30 2037, artefato). O reancorado da m60 caiu de 93,1 % para
+  92,8 %: a mana máx. da Dina diverge depois de T=302 porque a importação de cada tique não traz a experiência +0x23c.
+- Falta no item 2: o herói pelo exe (o recálculo dele ainda é o `heroRecompute`/`syncCombat` do motor antigo).

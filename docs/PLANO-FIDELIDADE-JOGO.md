@@ -76,14 +76,15 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
 - golden `--ci` verde (80,75 %): **cumprido**.
 - tickcmp livre ≥ 99 % em ≥ 6 missões: **6 de 6 (cumprido em 2026-12-02)**. Sem divergência na corrida livre: 10 (6 episódios longos
   + m10_start/m10_mage), 20 (m20_start), 31, 50, 70 e 110 (episódios da junção, 2400 tiques). A m110 fechou com os valores do script
-  no começo do ciclo (0x57485b → 0x574899), a troca de dono pelo 0x4f0568 e o Heal do AI_Autocast repetido pela IA+0x60. Fora: m30
-  (2037/2400, artefato do episódio — lixo de pilha de 0x54e886 no Unicorn) e m60 (302: subida de nível do companheiro).
+  no começo do ciclo (0x57485b → 0x574899), a troca de dono pelo 0x4f0568 e o Heal do AI_Autocast repetido pela IA+0x60. A m60
+  também (2026-12-02): os companheiros criados pelo exe (0x4f312a → 0x5145d1). Fora: só a m30 (2037/2400, artefato do episódio — lixo
+  de pilha de 0x54e886 no Unicorn).
 - Sem divergência nomeada do motor antigo: **não cumprido**. Ficam: Summon/Animate Dead/Teleport/Wall of Earth/Drain Life no gancho
-  `spellApply`; os atributos do herói e dos companheiros pelo `syncCombat` (`exeBase` só nas unidades do mapa); o despachante humano
+  `spellApply`; os atributos do herói pelo `syncCombat` (`exeBase` nas unidades do mapa e nos companheiros); o despachante humano
   da classe 8 (0x5696e8, gancho `castClass`); o conjurador das armadilhas de magia (0x4f06ac, `trapCast`); a lista
   [[0x6044c4]+0x7c]+0x10 (objetos que lançam magia; também o fim do prédio destruído); e a formação do grupo (#25).
-- Itens 1, 3 (salvo as magias acima) e 4: feitos. Item 2: falta criar o herói e os companheiros pelo exe (0x5145d1 com o modelo do
-  estágio). Item 5: não começado.
+- Itens 1, 3 (salvo as magias acima) e 4: feitos. Item 2: os companheiros já nascem pelo exe (0x4f312a → 0x5145d1, `exeBase`); falta
+  o herói (ainda pelo `syncCombat`). Item 5: não começado.
 
 ### F3 — A missão na tela (apresentação; paralela a F2)
 1. Render do mapa: ordem de desenho (unidades, cadáveres, sacos, estruturas), borda da névoa (#27), relevo.
