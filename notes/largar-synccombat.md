@@ -1037,3 +1037,15 @@ index fe52d35..c81b3ec 100644
   pronto em vez de criar um: hoje o `spawn` faz `new UnitRec` e o `syncCombat`), (3) da lista [0x672f64] de reaproveitamento e do
   sorteio Rand_One(3) na mesma ordem, e (4) do grupo novo com Guard/StandGround pela porta. Prova: cena sintética no synth_spells.py
   (Summon com vários poderes; Animate Dead sobre corpos de tipos diferentes), com pares de 0x519db8, 0x50e173, 0x510089 e 0x52ae43.
+
+# m10_mage_s102 reancorado de volta a 100 % (2026-12-03, 01:50)
+- A causa não era o +0x42 = 0 nem os bônus (as duas hipóteses da nota anterior estavam erradas; o rastreio mostrou o Shield com
+  +0x42 = 465 e nenhuma escrita no +0xc0 durante o passo). Era a ordem da importação: o `applyState` chama o `syncCombat` (+0xc0 = base +
+  efeitos da lista) ANTES de o `unitFxFromOrig` carregar a lista do despejo. A lista ainda é a do retrato do tique 0 (vazia), e o +0xc0
+  fica 0. Com a vista do herói espelhando o registro (0e688b9), esse 0 virava −5 + 5 na conferência. Antes do herói pelo exe, a
+  conferência (`stats` + efeitos) não via o registro.
+- Correção (sim/test/import_state.ts e World): o `unitFxFromOrig` reescreve os atributos das unidades com `exeBase` depois de carregar a
+  lista, e o `applyState` marca o `stats` como trocado por fora (`World.statsReplaced`). Sem isso, o mundo restaurado a cada tique via a
+  unidade "pela primeira vez", e o `syncCombat` só anotava.
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 %, loadcmp 46/46 ×2, tickcmp `--all` (m10_mage
+  reancorado 100 %) e `--joins` sem divergência na corrida livre (só a m30 em 2037).

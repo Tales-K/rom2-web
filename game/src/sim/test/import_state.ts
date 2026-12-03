@@ -118,6 +118,10 @@ export function unitFxFromOrig(w: World, st: OrigState): void {
     if (!u) continue;
     u.rec.fx.removeAll();
     for (const x of o.exe!.fx!) { w.exeWorld.payloads.set(x.a >>> 0, payloadFromOrig(x)); u.rec.fx.addTail(x.a >>> 0); }
+    // na unidade da criação portada os atributos do registro (+0xc0 = a base + a absorção dos efeitos da lista...) só ficam certos com a
+    // lista já carregada: o `syncCombat` do `applyState` rodou com a lista do retrato do tique 0 (m10_mage_s102 reancorado, T=836: o
+    // Shield do herói, +0xc0 0 × 5)
+    if (u.exeBase) { w.statsReplaced(u); w.syncCombat(u); }
   }
 }
 /** Ids de magia (+0xc) e soma da absorção (tipo 0x10, +0x40) dos efeitos da lista +0x20 do despejo da unidade. */
@@ -422,6 +426,9 @@ export function applyState(w: World, st: OrigState, idmap: Map<number, number>, 
         defense: o.defense, absorption: o.absorb - origFx(o).absorb,   // lote 4: o Shield vem da lista +0x20 (World.exeFxSum) range: Math.max(1, o.range & 0xff), turnSpeed: (o.turn & 0xff) || u.stats.turnSpeed,
         ...(o.charge ? { charge: o.charge, relax: o.relax ?? u.stats.relax } : {}),
         ...(o.eldmg && o.eldmg.some(x => x) ? { elemental: { aBase: o.eldmg[0]!, aRange: o.eldmg[1]!, bBase: o.eldmg[2]!, bRange: o.eldmg[3]!, element: o.eldmg[4]! } } : {}) };
+      // na unidade da criação portada o `syncCombat` só escreve o `stats` trocado por fora; o mundo restaurado a cada tique (reancorado)
+      // a via "pela primeira vez" e o registro ficava com os atributos do retrato do tique 0
+      w.statsReplaced(u);
       u.wimpyHp = o.wimpy; u.withdrawHp = o.withdraw;
     }
     u.maxHp = o.hpmax; u.hp = o.hp; u.maxMana = o.manamax; u.mana = o.mana;

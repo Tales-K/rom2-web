@@ -237,9 +237,8 @@ Formato: `- [FRENTE] o que não está decifrado / o que foi aproximado e como`
 
 - [F2] Herói pelo exe (2026-12-02, `notes/largar-synccombat.md`): a regeneração +0x98/+0x9e (100/50) e a visão fracionária do herói
   vêm dos dados [est: o modelo Start_XX não as traz e o caminho do exe que as põe não foi lido; os despejos m10_start/m10_hydun batem].
-  A importação reancorada não repõe nos bônus do registro (+0xe6/+0xfe) a contribuição dos efeitos importados na lista +0x20 (o
-  despejo não traz os bônus): um recálculo no meio do passo perde o Shield (m10_mage_s102 reancorado T=836, 96,7 %; a corrida livre
-  passa).
+  (Resolvido em 2026-12-03: o reancorado da m10_mage_s102 voltou a 100 %; a importação reescreve os atributos do registro das unidades
+  com `exeBase` depois de carregar a lista de efeitos.)
 - [F2] Fechamento (2026-11-10, `notes/largar-synccombat.md`): pontes e estimativas que ficam no sim.
   - O dano de área num prédio que o destrói não tira os objetos da célula da lista [[0x6044c4]+0x7c]+0x10 (não espelhada).
   - A vida inicial do prédio = máx. × vida do mapa ÷ 100 (medida na imagem da m10, não lida no C da carga).

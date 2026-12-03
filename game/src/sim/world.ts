@@ -276,6 +276,9 @@ function initUnitRec(u: Unit): void {
   r.ai.f16 = -36;   // +0x1c4+0x16 = 0xffdc em todas as unidades das imagens do oráculo ("nunca")
 }
 
+/** sentinela do `statsSynced`: nenhum `stats` é igual a ele (força a escrita) */
+const STATS_NONE = {} as UnitStats;
+
 export class Unit {
   readonly id: number;
   readonly kind: string;
@@ -1585,6 +1588,9 @@ export class World {
    *  (`exeExact`) os efeitos já vêm do original. */
   /** O `stats` já posto no registro de cada unidade com `exeBase` (fora do snapshot: o registro é o que se grava). */
   private readonly statsSynced = new WeakMap<Unit, UnitStats>();
+  /** O `stats` da unidade foi posto por fora (o estado importado do oráculo): o próximo `syncCombat` o escreve no registro, mesmo na
+   *  primeira vez que vê a unidade (a regra "só anota" é para o registro que veio da criação ou do save). */
+  statsReplaced(u: Unit): void { this.statsSynced.set(u, STATS_NONE); }
   /** Os atributos do motor antigo (ataque, dano, defesa, absorção, proteções, perícias) no registro do exe, e o resto (`syncCombatRest`).
    *  Na unidade com `exeBase` (a criação portada: as do mapa e os companheiros) o registro é a fonte — o recálculo vtable+0x58 (0x51366b)
    *  o refaz com os efeitos da lista +0x20 — e os atributos só vão ao registro quando o `stats` dela foi trocado por fora (estado
