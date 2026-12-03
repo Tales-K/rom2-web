@@ -341,7 +341,8 @@ export class MissionHost implements ScriptHost {
   }
   /** "Spell on Unit": a unidade tem um efeito (buff/debuff) da magia. */
   unitHasSpell(ref: number, spell: number): boolean { const u = this.u(ref); return !!u && (u.buffs.some(b => Number(b.spell) === spell) || this.world.exeFxHas(u, spell)); }
-  setFormation(): void { /* formações do grupo: sem efeito no motor (docs/GAPS.md) */ }
+  /** "Set formation" (0x577c8d → 0x5737ba): o byte cru na formação do jogador (o andar de grupo 0x5703c0 a lê). */
+  setFormation(player: number, formation: number): void { this.world.setFormation(player, formation, false); }
   setScenarioVariable(i: number, v: number): void { this.scenarioVars.set(i, v); }
   /** "Cast spell to unit": magia lançada de um ponto (sem conjurador) na unidade (World.castFromPoint, frente MOTOR-C). */
   castSpellOnUnit(fromX: number, fromY: number, unit: number, spell: number, power: number): void {

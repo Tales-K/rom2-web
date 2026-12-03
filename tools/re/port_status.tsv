@@ -1700,7 +1700,7 @@ addr	name	size	file	line	status	ts	note
 0x573713	AI_WimpyOrWithdraw	71	game/g_570000.c	2018	ported	think.ts:aiWimpyOrWithdraw	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
 0x57375a	FUN_0057375a	35	game/g_570000.c	2041	ported	think.ts:fn_0x57375a	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
 0x57377d	AI_GroupFlee	61	game/g_570000.c	2056	ported	think.ts:aiGroupFlee	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
-0x5737ba	FUN_005737ba	33	game/g_570000.c	2073	pending		
+0x5737ba	FUN_005737ba	33	game/g_570000.c	2073	ported	clientFormation/fn_0x5737ba	pares 100% (exe_orders.ts, cenário sintético m60_formation: join_pairs.py 60 1 260 0x5703c0,0x5737ba com o pacote 0x46 sub 2 e andar com herói + Dina; o 0x46 sub 2 do 0x4f515d em clientFormation)
 0x57382c	AI_SetDefaultWimpy	259	game/g_570000.c	2107	ported	aiSetDefaultWimpy	exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2); na carga é morta (vtable de monstro: vt+0x30 = 0)
 0x57393c	FUN_0057393c	508	game/g_570000.c	2154	pending		
 0x573b38	FUN_00573b38	508	game/g_570000.c	2222	pending		

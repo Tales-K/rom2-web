@@ -166,9 +166,9 @@ export function legacyThink(w: World, u: Unit): void {
       return;
     case "follow": {
       const lead = w.get(ai.unit);
-      if (!lead || !lead.active) { u.ai = { type: "guard", range: MINIMAL_GUARD_RANGE }; u.home = { x: u.cx, y: u.cy }; u.formationSlot = -1; return; }
+      if (!lead || !lead.active) { u.ai = { type: "guard", range: MINIMAL_GUARD_RANGE }; u.home = { x: u.cx, y: u.cy }; return; }
       const far = dist(lead, u) > ai.range + 0.5;
-      if ((far || u.formationSlot >= 0) && u.order.type !== "follow") w.command(u, { type: "follow", unit: lead.id, range: Math.max(1, Math.floor(ai.range / 2)) });
+      if (far && u.order.type !== "follow") w.command(u, { type: "follow", unit: lead.id, range: Math.max(1, Math.floor(ai.range / 2)) });
       return;
     }
     default:

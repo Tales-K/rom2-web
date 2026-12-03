@@ -67,7 +67,8 @@ O que falta para a partida iniciada pelo nosso jogo ser igual, não só a import
 3. Resto da 8b: áreas de dano, Fireball, Wall of Earth, Teleport, Summon, Animate Dead, Drain Life; dano de área em estruturas (#94).
 4. Corrida livre longa: episódios do original **desde o tique 0** em mais missões (não só 10 e 20), comparados sem reimportar; o
    golden ganha janelas que começam na carga.
-5. Formação do grupo (#25) contra o original.
+5. Formação do grupo (#25) contra o original. Feito (2026-12-03): só o andar de grupo do exe tem formação (0x5703c0/0x57063e, byte
+   [jogador+0x34]+0x1f); a opção e o script o põem pelo 0x5737ba, e a seleção anda num pacote só (0x418bc3).
 Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `--ci` verde e sem divergência nomeada do motor antigo.
 
 **Estado da F2 em 2026-11-10** (`notes/largar-synccombat.md`; bateria: tickcmp `--all` e `--joins`, as 6 corridas longas, golden
@@ -81,9 +82,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
   de pilha de 0x54e886 no Unicorn).
 - Sem divergência nomeada do motor antigo: **não cumprido**. Ficam: no Summon e no Animate Dead (portados em 2026-12-03), o ramo
   que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4) e o id 0x4f8d90 (mapa de bits não espelhado); a regeneração e a visão fracionária do herói pelos dados [est] (o caminho do exe que as põe não foi lido); a lista [[0x6044c4]+0x7c]+0x10 (objetos que lançam
-  magia; também o fim do prédio destruído); e a formação do grupo (#25). O conjurador das armadilhas de magia (0x4f06ac, a
+  magia; também o fim do prédio destruído). O conjurador das armadilhas de magia (0x4f06ac, a
   unidade-fantasma da lista [[0x6044c4]+0x7c]+0x2c) é porta desde 2026-12-03 (exe/trap.ts; a ponte `trapCast` saiu), e o modo
-  "defend" também (a classe 8 do exe, 0x570c84 → 0x56d5b9 → 0x5696e8: o Defend do script e o do cliente, pacote 0x1b).
+  "defend" também (a classe 8 do exe, 0x570c84 → 0x56d5b9 → 0x5696e8: o Defend do script e o do cliente, pacote 0x1b), e a formação do grupo (#25: a do motor antigo saiu; a do exe é a do andar de
+  grupo, 0x5703c0, com o byte do jogador pelo 0x5737ba).
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
   reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.

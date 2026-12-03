@@ -82,6 +82,22 @@ export class PartyControl {
     }
   }
 
+  /** A ordem para uma seleção de várias unidades: andar/enxamear vai num pacote só (cliente 0x418bc3 → `World.commandGroup`: um grupo,
+   *  formação pelo byte do jogador); as demais ordens, uma a uma. */
+  orderMany(world: World, units: readonly Unit[], o: Order): void {
+    if (o.type !== "move" || units.length < 2) { for (const u of units) this.order(world, u, o); return; }
+    const go: Unit[] = [];
+    for (const u of units) {
+      if (!u.active) continue;
+      if (!u.isHero) {
+        this.release(u, false);
+        if (!u.suspended) u.ai = o.attackMove ? { type: "swarm", x: o.x, y: o.y } : { type: "move", x: o.x, y: o.y };
+      }
+      go.push(u);
+    }
+    world.commandGroup(go, o);
+  }
+
   /** Para o save (MissionUiState.retreating): ids das unidades em retirada. */
   snapshot(): number[] { return [...this.retreating]; }
   /** Aplica o save: sem isto a unidade suspensa pela retirada nunca voltaria a ter IA depois de carregar. */

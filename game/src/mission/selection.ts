@@ -76,24 +76,3 @@ export class SelectionSet {
   /** o `id` passa a ser a primeira (primária) sem perder as outras */
   promote(id: number): void { if (this.has(id)) this.ids = [id, ...this.ids.filter(x => x !== id)]; }
 }
-
-/**
- * Células de destino para uma ordem de mover a várias unidades: a primeira vai ao ponto, as outras às livres mais próximas (espiral),
- * sem repetir. `free(x, y)` diz se a célula é transitável.
- */
-export function spreadTargets(cx: number, cy: number, count: number, free: (x: number, y: number) => boolean): { x: number; y: number }[] {
-  const out: { x: number; y: number }[] = [];
-  const used = new Set<string>();
-  for (let r = 0; out.length < count && r < 12; r++) {
-    for (let dy = -r; dy <= r && out.length < count; dy++) {
-      for (let dx = -r; dx <= r && out.length < count; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const x = cx + dx, y = cy + dy, k = `${x},${y}`;
-        if (used.has(k) || !free(x, y)) continue;
-        used.add(k); out.push({ x, y });
-      }
-    }
-  }
-  while (out.length < count) out.push({ x: cx, y: cy });
-  return out;
-}

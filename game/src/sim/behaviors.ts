@@ -119,7 +119,8 @@ export function installMissionAi(world: World, opts: MissionAiOptions = {}): voi
 export function applyAiSettings(world: World, s: AiSettingsLike, player = world.humanPlayer): void {
   const pa = world.playerAi[player];
   if (!pa) return;
-  if (s.formationMode !== undefined) pa.formation = FORMATION[s.formationMode] ?? 1;
+  // Formation Mode: o valor do cliente (0x41f040: 0 Off, 1 Auto, 2 On) pelo pacote 0x46 sub 2 → o byte do `PlayerRec` (0x5737ba)
+  if (s.formationMode !== undefined) world.setFormation(player, FORMATION[s.formationMode] ?? 1, true);
   if (s.retreatMode !== undefined) pa.retreat = RETREAT[s.retreatMode] ?? 0;
   if (s.autocast !== undefined) pa.autocast = s.autocast;
   else if (s.autoCastOwn !== undefined || s.autoCastAllies !== undefined || s.autoCastNeutral !== undefined || s.autoCastMode !== undefined) pa.autocast = autocastBits(s);
@@ -161,7 +162,6 @@ export function autocastLevel(world: World, player = world.humanPlayer): number 
 export function attachFollowers(world: World, leader: Unit, units: Unit[], range = 4): void {
   units.forEach((u, i) => {
     u.ai = { type: "defend", unit: leader.id, range };
-    u.formationSlot = i;
     u.suspended = false;
     world.command(u, { type: "defend", unit: leader.id, range }, true);
   });

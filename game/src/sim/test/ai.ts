@@ -252,6 +252,32 @@ console.log("\n[aliados] mercenário defende o herói (classe 8 do exe) e o segu
 }
 
 // ------------------------------------------------------------------------------------------------ herói automático
+console.log("\n[formação] andar com vários selecionados (cliente 0x418bc3 → 0x5703c0, byte [jogador+0x34]+0x1f)");
+{
+  // Formation Mode → o pacote 0x46 sub 2 (0x4f515d: Off 0 → 0, Auto 1 → 2, On 2 → 1; pares m60_formation 0x5737ba)
+  const wf = makeWorld();
+  const pr = (): number => wf.exePlayer(1).formation;
+  applyAiSettings(wf, { formationMode: "off" }); const off = pr();
+  applyAiSettings(wf, { formationMode: "auto" }); const auto = pr();
+  applyAiSettings(wf, { formationMode: "on" }); const on = pr();
+  check(off === 0 && auto === 2 && on === 1, `Formation Mode off/auto/on → byte ${off}/${auto}/${on} (0/2/1)`);
+  const dest = (u: Unit): string => `${u.rec.ai.f0a & 0xff},${u.rec.ai.f0a >> 8}`;
+  const go = (mode: "off" | "on"): [Unit, Unit] => {
+    const w = makeWorld();
+    const h = heroFighter(w, 10, 10), m = mon(w, 608, 1, 10, 12);
+    installMissionAi(w, { spells, settings: { formationMode: mode } });
+    run(w, 2);
+    w.commandGroup([h, m], { type: "move", x: 30, y: 10 });
+    run(w, sec(1));
+    return [h, m];
+  };
+  const [h1, m1] = go("on");
+  check(h1.rec.type === m1.rec.type && h1.rec.type.members.count === 2, "a seleção vira UM grupo (0x4f515d: 0x52b06f com as duas)");
+  check(dest(h1) !== dest(m1) && (h1.rec.ai.f0a >> 8) - (m1.rec.ai.f0a >> 8) === -2, `On: cada um anda para destino + deslocamento ao centroide (${dest(h1)} e ${dest(m1)})`);
+  const [h0, m0] = go("off");
+  check(dest(h0) === "30,10" && dest(m0) === "30,10", `Off: os dois para a célula do clique (${dest(h0)} e ${dest(m0)})`);
+}
+
 console.log("\n[herói] comportamento automático e modos de comando");
 {
   const w = makeWorld();

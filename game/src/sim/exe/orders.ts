@@ -411,6 +411,25 @@ export function bookSpellAt(wd: WorldRec, addr: number): BookSpellRec {
   return wd.spellAt(addr >>> 0);
 }
 
+// ---------------------------------------------------------------------------------------------------------- formação do jogador
+
+/** 0x5737ba (cdecl; jogador, valor): a formação do jogador [+0x34]+0x1f = valor (o pacote 0x46 sub 2 do cliente; o script "Set
+ *  formation" 0x577c8d com o byte cru). */
+export function fn_0x5737ba(param_1: PlayerRec, param_2: number): void {
+  param_1.formation = param_2 & 0xff;
+}
+
+/** O pacote 0x46 sub 2 de Server_PacketDispatcher 0x4f515d (a tecla Ctrl+F do cliente, 0x41f040 → 0x41a617, com o valor do cliente
+ *  0 Off, 1 Auto, 2 On): 0 → 0, 1 → 2, 2 → 1, outro → 2; → 0x5737ba. */
+export function clientFormation(param_1: PlayerRec, value: number): void {
+  let local_f0 = 2;
+  const iVar7 = value | 0;
+  if (iVar7 === 0) local_f0 = 0;
+  else if (iVar7 === 1) local_f0 = 2;
+  else if (iVar7 === 2) local_f0 = 1;
+  fn_0x5737ba(param_1, local_f0);
+}
+
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */

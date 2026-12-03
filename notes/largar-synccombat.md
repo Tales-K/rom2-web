@@ -1230,3 +1230,29 @@ index fe52d35..c81b3ec 100644
   - (c) Sai a formação do motor antigo (`formationCell`, `formationSlot`, `playerAi.formation`).
   - (d) Pares: um cenário sintético na m60 (herói + Dina) com o pacote 0x46 (Off/Auto/On) e andar com os dois, sondando 0x5703c0 e
     0x5737ba.
+
+# A formação do grupo pelo exe, #25 (2026-12-03, noite)
+- Feito como no plano acima:
+  - (a) `World.setFormation(p, v, client)`: Formation Mode (`applyAiSettings`) → `clientFormation`, a tradução do 0x46 sub 2 do
+    0x4f515d (0 → 0, 1 → 2, 2 → 1, outro → 2) → 0x5737ba no `PlayerRec`. O script "Set formation" (host) põe o byte cru.
+  - (b) `World.commandGroup`: andar com vários selecionados vira UM `clientOrder` com todos e a célula clicada, num grupo só (o 0x5703c0
+    anda em formação pelo byte). Cada unidade segue o resto do `command` como antes, e a fila do cliente guarda a seleção inteira.
+    O `PartyControl.orderMany` troca o `AiMode` dos aliados e chama o `commandGroup`. O `orderMove` da MissionScene passou a usá-lo, e
+    o `spreadTargets` saiu (com o teste dele no hotkeys.ts).
+  - (c) Saíram o `formationCell`, o `formationSlot` e o `playerAi.formation`. O "follow" do motor antigo anda até o líder, sem posto
+    em fila.
+- Oráculo:
+  - O `resume.apply_action` ganhou a ação "formation" (`Oracle.option`): o pacote 0x46 como o cliente 0x41a617, no pacote estático
+    0x68f610. No de comando, a contagem de unidades da ordem anterior ficava e o tique seguinte caía em 0x4936ea.
+  - Cenário `m60_formation`: On, andar herói + Dina; Off, andar; Auto, andar; andar de novo. A sonda grava 0x5703c0 5/5 (três com os
+    dois membros e o deslocamento real) e 0x5737ba 3/3 (confirma a tradução 2 → 1, 0 → 0, 1 → 2).
+  - A mutação no deslocamento (dx + 1) cai: m60_formation 2/5.
+- Teste novo, ai.ts "[formação]": a opção dá os bytes 0/2/1; a seleção vira um grupo; em On cada um anda para destino + deslocamento;
+  em Off os dois vão à célula do clique.
+- Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, golden 80,95 % (CI ok), loadcmp 46/46 ×2, tickcmp `--all` 100 % e
+  `--joins` (só a m30 em 2037).
+- Fica:
+  - O enxame com vários selecionados ainda vai como andar (o `command` não distingue o pacote 0x1a → 0x5709b8 → Swarm2) [est, como
+    antes].
+  - O cliente ajusta a célula clicada bloqueada para a livre mais próxima (`nearestFree` no `orderMove`) [est].
+  - A ordem dos membros é a da nossa seleção; o original percorre o CMap +0x9d0 [est].

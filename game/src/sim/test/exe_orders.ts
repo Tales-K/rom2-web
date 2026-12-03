@@ -6,12 +6,12 @@
  *   npx tsx src/sim/test/exe_orders.ts            (EXE_ORDERS_ONLY=0x5703c0,... para só algumas)
  */
 import {
-  aiGroupCmdMove, fn_0x52af8c, fn_0x52afd2, fn_0x52b06f, fn_0x539da0, fn_0x53d690, fn_0x5702be, fn_0x570946, fn_0x570b8b, fn_0x570e83, fn_0x56d032,
+  aiGroupCmdMove, fn_0x5737ba, fn_0x52af8c, fn_0x52afd2, fn_0x52b06f, fn_0x539da0, fn_0x53d690, fn_0x5702be, fn_0x570946, fn_0x570b8b, fn_0x570e83, fn_0x56d032,
   fn_0x56d1be, fn_0x56d3e6,
 } from "../exe/orders";
 import { aiGroupMaxScanRange } from "../exe/think";
 import { PlayerRec } from "../exe/types";
-import { A, EAX, GROUP_FIELDS, M, U, checkFields, finView, groupFrom, ptrListFrom, run, runPairs, spellFrom, worldRec, type Check, type Ctx } from "./exe_recon";
+import { A, EAX, GROUP_FIELDS, M, U, checkFields, finView, groupFrom, playerFrom, ptrListFrom, run, runPairs, spellFrom, worldRec, type Check, type Ctx } from "./exe_recon";
 
 const MAP_PTR = 0x670e48, WORLD_PTR = 0x66832c;
 const HOOKED = new Set<string>();
@@ -48,6 +48,15 @@ const CHECKS: Record<string, Check> = {
   "0x570b8b": run((c, d) => { const w = world(c, d.this); fn_0x570b8b(w, G(c, A(d, 0))); return null; }),
   "0x570946": run((c, d) => { const w = world(c, d.this); fn_0x570946(w, G(c, A(d, 0)), U(c, A(d, 1))); return null; }),
   "0x5702be": run((c, d) => { const w = world(c, d.this); fn_0x5702be(w, G(c, A(d, 0)), U(c, A(d, 1))); return null; }),
+  // formação do jogador (pares do cenário sintético m60_formation: join_pairs.py com o pacote 0x46 sub 2 e andar com herói + Dina)
+  "0x5737ba": run((c, d) => {
+    world(c);
+    const p = playerFrom(c.cm, A(d, 0));
+    fn_0x5737ba(p, A(d, 1));
+    const o = c.cm.u32(A(d, 0) + 0x34), want = finView(c.cm).u8(o + 0x1f);
+    if (p.formation !== want) throw new Error(`formação ${p.formation} ≠ ${want}`);
+    return null;
+  }),
   "0x56f850": run((c, d) => { const w = world(c); return aiGroupMaxScanRange(w, G(c, A(d, 0))); }, EAX),
   // por unidade
   "0x56d032": run((c, d) => { const w = world(c, d.this); fn_0x56d032(w, U(c, A(d, 0)), A(d, 1), A(d, 2)); return null; }),

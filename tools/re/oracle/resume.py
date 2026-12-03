@@ -40,6 +40,7 @@ SERVER_TICK = 0x4F08C0
 GAME_PTR = 0x6044C4
 VC_DATA = 0x6CDF00                      # variáveis do relógio virtual (vclock.OFF): DONE +8, CALLS +0xc, VTIME +0x34
 CMD_PKT, CLIENT_NET, SEND = 0x6904B8, 0x670E50, 0x50164F
+OPT_PKT = 0x68F610                      # o pacote de opção do cliente (0x41a617: formação, recuo...)
 PAGE = 0x1000
 M32 = 0xFFFFFFFF
 WRITABLE = {0x04, 0x08, 0x40, 0x80}
@@ -300,6 +301,14 @@ class Oracle:
         self.write(CMD_PKT + 5, body)
         self.call(SEND, ecx=CLIENT_NET, args=[CMD_PKT])
 
+    def option(self, sub: int, value: int):
+        """O pacote 0x46 de opção do jogador como o cliente 0x41a617 o manda: o pacote estático 0x68f610 (não o de comando), +5
+        remetente, +7 = 0, +9 = 0x46, +0xa sub, +0xe valor; servidor 0x4f515d `case 0x46`. Sub 2 = formação (Ctrl+F, 0x41f040: o valor
+        do cliente 0 Off, 1 Auto, 2 On)."""
+        body = struct.pack("<HHBII", self.meta["sender"], 0, 0x46, sub & M32, value & M32)
+        self.write(OPT_PKT + 5, body)
+        self.call(SEND, ecx=CLIENT_NET, args=[OPT_PKT])
+
 
 # ---------------------------------------------------------------- leitura com as mesmas classes do harness
 from memory import Proc  # noqa: E402
@@ -376,6 +385,8 @@ def apply_action(o: "Oracle", a: dict, hero: int) -> bool:
         o.command("use", us, target=int(a["target"]))
     elif do in ("patrol", "pick"):
         o.command(do, us, x=int(a["x"]), y=int(a["y"]), target=int(a.get("target", 0)))
+    elif do == "formation":   # Ctrl+F: o valor do cliente (0 Off, 1 Auto, 2 On), pacote 0x46 sub 2
+        o.option(2, int(a["value"]))
     elif do == "cast":
         if "target" in a:
             o.command("cast_unit", us, target=ref(a["target"]), spell=int(a["spell"]))

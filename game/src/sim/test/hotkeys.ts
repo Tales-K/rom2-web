@@ -9,7 +9,7 @@ import { TICK_MS } from "../types";
 import { World, type Unit, type UnitInit } from "../world";
 import { fromTemplate, genericStats, heroDerived, type TemplateJson } from "../stats";
 import { HOTKEYS, README_HOTKEYS, chordLabel, clickKind, matchHotkey, type KeyLike } from "../../ui/hotkeymap";
-import { GroupBook, SelectionSet, centroid, spreadTargets } from "../../mission/selection";
+import { GroupBook, SelectionSet, centroid } from "../../mission/selection";
 import { OPTION_MSG, applyOptionKey, COLORS_TEXT, type OptionSettings } from "../../mission/optionkeys";
 import { SPEED_FACTORS, SPEED_INTERVAL_MS, SPEED_LEVELS, SPEED_MSG_BASE, SPEED_NORMAL, SPEED_TEXT, SPEED_TPS, migrateSpeedFactor, speedFactor, speedLevel, stepSpeed } from "../../mission/gamespeed";
 import { normalizeQuick, setQuick } from "../../mission/quickkeys";
@@ -122,10 +122,8 @@ console.log("\n[grupos] máscara por unidade (exe 0x4164cd / 0x416571 / 0x41644e
   check(!s.toggle(6) && s.list.join() === "5,7", "Shift+clique retira");
   s.promote(7); check(s.primary === 7, "promote");
   s.prune(x => x !== 5); check(s.list.join() === "7", "prune");
-  const free = (x: number, y: number) => !(x === 10 && y === 10);
-  const t = spreadTargets(10, 10, 4, free);
-  check(t.length === 4 && new Set(t.map(p => `${p.x},${p.y}`)).size === 4 && t.every(p => !(p.x === 10 && p.y === 10)), "destinos em volta do ponto sem repetir (célula bloqueada ignorada)");
-  check(spreadTargets(3, 3, 1, () => true)[0]?.x === 3, "1 unidade vai ao ponto");
+  // (os destinos espalhados da ordem de mover a vários saíram: o cliente 0x418bc3 manda a célula clicada uma vez e o servidor 0x5703c0
+  // faz a formação — sim/test/ai.ts "[formação]")
 }
 
 // ---------------------------------------------------------------------------------------------------------------- opções

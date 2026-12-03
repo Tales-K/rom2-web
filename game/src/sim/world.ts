@@ -89,7 +89,7 @@ import { VIS_COST, VIS_PARENT } from "./vision_tables";
 import { Rng, type RandSite } from "./rng";
 import { castAt, exeFlee, legacyThink, pickOffensive } from "./ai";
 import {
-  ClientOrder, EMPTY_GROUP, fn_0x52afd2, aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, clientOrder, fn_0x4f0568, fn_0x52ae43, fn_0x52af8c, fn_0x53d690,
+  ClientOrder, EMPTY_GROUP, clientFormation, fn_0x5737ba, fn_0x52afd2, aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, clientOrder, fn_0x4f0568, fn_0x52ae43, fn_0x52af8c, fn_0x53d690,
   aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570d26,
 } from "./exe/orders";
 import { fn_0x570c84 } from "./exe/tasks";
@@ -413,8 +413,6 @@ export class Unit {
   /** alerta do grupo: inimigo que atacou um companheiro (tique) */
   alertTarget = 0;
   alertTick = -9999;
-  /** posição na formação atrás do líder (-1 = sem formação) */
-  formationSlot = -1;
   /** ordem a retomar quando o alvo atual morrer (patrulha/guarda interrompidas por um ataque automático) */
   resume: Order | null = null;
   /** criada durante a missão (invocação): o snapshot guarda os dados estáticos dela */
@@ -534,8 +532,6 @@ export function sackFrame(value: number, frames = 6): number {
 
 /** Ajustes de IA por jogador (Game Options do original, mensagem 0x46 ao servidor) [exe 0x4f67d5]. */
 export interface PlayerAi {
-  /** Formation Mode: 0 desligado, 1 automático, 2 ligado */
-  formation: number;
   /** Retreat Mode ("WimpyMode"): 0 nunca, 1 vida baixa (10%), 2 vida média (30%) */
   retreat: number;
   /** AutoCasting: bits 0..2 = alvos (1 próprias, 2 aliadas, 4 neutras); 8 = nível 1 (Heal/Shield), 0x10 = nível 2 (Bless/Haste),
@@ -655,7 +651,7 @@ export class World {
     this.exeWorld.rng = this.rng;   // os sorteios das funções portadas (0x57afc0) saem do mesmo gerador, nos mesmos sítios
     this.dip = Array.from({ length: players + 1 }, () => new Array(players + 1).fill(0));
     this.money = new Array(players + 1).fill(0);
-    this.playerAi = Array.from({ length: players + 1 }, () => ({ formation: 1, retreat: 0, autocast: 0x18 | 1 }));
+    this.playerAi = Array.from({ length: players + 1 }, () => ({ retreat: 0, autocast: 0x18 | 1 }));
   }
 
   // ------------------------------------------------------------------------------------------- unidades
@@ -1441,6 +1437,30 @@ export class World {
    *  da m10_mage, T=463→464). As ordens internas do motor (retomadas, IA do motor antigo) só valem quando mudam. Antes de um passo
    *  com pensamento a mensagem espera o pensamento (`clientQueue`; as ordens do motor antigo, sem `clientOrder`, valem já).
    *  `now` = tratar já (a fila sendo esvaziada no passo). */
+  /** A formação do jogador ([+0x34]+0x1f do `PlayerRec`): a opção Formation Mode pelo pacote 0x46 sub 2 do cliente (`client` = o valor
+   *  do cliente 0 Off, 1 Auto, 2 On → 0x4f515d traduz para 0, 2, 1) ou o script "Set formation" (0x577c8d, o byte cru) → 0x5737ba. Só o
+   *  andar de grupo (0x5703c0/0x57063e) a lê. */
+  setFormation(p: number, v: number, client: boolean): void {
+    const r = this.exePlayer(p);
+    if (client) clientFormation(r, v); else fn_0x5737ba(r, v);
+  }
+  /** A ordem do cliente para uma seleção de várias unidades (cliente 0x418bc3: UM pacote 0x16 com a célula clicada e os ids da seleção
+   *  +0x9d0): o servidor (0x4f515d) faz um grupo com todas e AI_GroupCmd_Move 0x5703c0 as anda juntas, em formação pelo byte do dono.
+   *  Só andar (o 0x16); as demais ordens e as unidades fora do porte (jogador de IA, modos do motor antigo) seguem uma a uma. A ordem
+   *  dos membros é a da seleção [est: o cliente percorre o CMap +0x9d0]. */
+  commandGroup(us: readonly Unit[], o: Order, now = false): void {
+    const list = us.filter(u => u.active);
+    if (list.length < 2 || o.type !== "move" || o.near || list.some(u => this.isAiPlayerUnit(u) || World.legacyAi(u.ai))) {
+      for (const u of list) this.command(u, o, true, now);
+      return;
+    }
+    if (!now && this.aiTickAt(this.tick + 1)) { this.clientQueue.push([list, o]); return; }
+    this.selOrder = { units: list, g: null, sent: false };
+    try { for (const u of list) this.command(u, o, true, true); }
+    finally { this.selOrder = null; }
+  }
+  /** a seleção da ordem de grupo em curso (`commandGroup`): o `clientOrder` sai uma vez só, com todas */
+  private selOrder: { units: Unit[]; g: UnitTypeRec | null; sent: boolean } | null = null;
   command(u: Unit, o: Order, client = false, now = false): void {
     if (!u.active) return;
     // o defender do cliente (pacote 0x1b → 0x570c84 com alcance 0, abaixo) no aliado cujo `AiMode` é o mesmo defender: a assinatura fica
@@ -1467,7 +1487,7 @@ export class World {
       }
     } else u.orderArmed = true;
     // ordem nova do lado humano = a mensagem do cliente (Server_PacketDispatcher 0x4f515d, pacote 3; sim/exe/orders.ts `clientOrder`):
-    // regrupa a unidade [est: seleção de uma] e despacha andar (4), atacar unidade (7), lançar em unidade (0xc), Stand ground (6),
+    // regrupa a unidade [est: seleção de uma; andar com vários selecionados: `commandGroup`] e despacha andar (4), atacar unidade (7), lançar em unidade (0xc), Stand ground (6),
     // defender a unidade (9: 0x570c84 com alcance 0 → 3; o cliente 0x418fc1 o manda no clique de Defend).
     // As ordens sem `case` executado no corpus (andar "perto" = pegar/usar, pacote 0x22; magia no chão 0xd; guarda 5; patrulha 0xb;
     // parado) ficam como estavam: só zeram a perseguição e o "parado" [est]
@@ -1475,7 +1495,14 @@ export class World {
       const wd = this.exeWorld, r = u.rec;
       let g: UnitTypeRec | null = null;
       if (!World.legacyAi(u.ai) && !World.legacyOrder(o)) {
-        if (o.type === "move" && !o.near) g = clientOrder(wd, [r], ClientOrder.Walk, o.x, o.y, null, 0);
+        if (o.type === "move" && !o.near) {
+          const sel = this.selOrder;
+          if (!sel) g = clientOrder(wd, [r], ClientOrder.Walk, o.x, o.y, null, 0);
+          else {
+            if (!sel.sent) { sel.sent = true; sel.g = clientOrder(wd, sel.units.map(v => v.rec), ClientOrder.Walk, o.x, o.y, null, 0); }
+            g = sel.g;
+          }
+        }
         else if (o.type === "attack") { const t = this.get(o.target); if (t) g = clientOrder(wd, [r], ClientOrder.AttackUnit, 0, 0, t.rec, 0); }
         else if (o.type === "cast" && o.target) {
           const t = this.get(o.target), s = u.spells.find(x => x.id === o.spell);
@@ -1823,7 +1850,7 @@ export class World {
   }
   /** mensagens do cliente que chegaram antes de um passo com pensamento: Server_Tick 0x4f08c0 pensa (0x56fe4d) e só depois
    *  Server_ClockTick 0x4f8521 as trata (Server_ClientMessages 0x4f84c6) — o pensamento desse tique não as vê */
-  private clientQueue: [Unit, Order][] = [];
+  private clientQueue: [Unit | Unit[], Order][] = [];
 
   step(): void {
     if (this.knockOutAtFirstStep.length) { for (const id of this.knockOutAtFirstStep.splice(0)) { const u = this.get(id); if (u) this.knockOut(u); } }
@@ -1858,7 +1885,7 @@ export class World {
     // ordem do servidor: jogadores em ordem e, em cada um, as unidades por id (sonda rngprobe: a posição dos sorteios do olhar em volta
     // bate 9/9 com (jogador, id)); `regenSlot` = id do original nos estados importados
     // Server_ClockTick 0x4f8521: as mensagens do cliente (Server_ClientMessages 0x4f84c6) guardadas para depois do pensamento
-    if (this.clientQueue.length) { const q = this.clientQueue; this.clientQueue = []; for (const [u, o] of q) this.command(u, o, true, true); }
+    if (this.clientQueue.length) { const q = this.clientQueue; this.clientQueue = []; for (const [u, o] of q) { if (Array.isArray(u)) this.commandGroup(u, o, true); else this.command(u, o, true, true); } }
     // Server_ClockTick 0x4f8521 → Server_WorldTick 0x4f04cf: as unidades-fantasma das armadilhas ([[0x6044c4]+0x7c]+0x2c, a máquina
     // 0x50f12c; exe/trap.ts) e os objetos de magia ([[0x6044c4]+0x7c]+4, 0x52c279), antes das unidades
     this.rng.shift = 0;
@@ -2198,12 +2225,6 @@ export class World {
       case "follow": {
         const lead = this.get(o.unit);
         if (!lead || !lead.active) { this.command(u, { type: "none" }); return; }
-        const slot = this.formationCell(u, lead);
-        if (slot) {
-          if (u.cx === slot.x && u.cy === slot.y) { this.stop(u); u.dir = lead.dir; return; }
-          if (!this.walkTo(u, slot.x, slot.y, 0)) this.stop(u);
-          return;
-        }
         const d = Math.max(Math.abs(lead.cx - u.cx), Math.abs(lead.cy - u.cy));
         if (d <= o.range) { this.stop(u); return; }
         this.walkTo(u, lead.cx, lead.cy, o.range);
@@ -2874,20 +2895,6 @@ export class World {
       }
     }
     return null;
-  }
-
-  /** Célula da formação atrás do líder (Formation Mode ligado; "auto" só enquanto o líder anda) [est — ver notes/ai-behaviors.md]. */
-  formationCell(u: Unit, lead: Unit): Cell | null {
-    if (u.formationSlot < 0) return null;
-    const mode = this.playerAi[u.player]?.formation ?? 0;
-    if (mode === 0 || (mode === 1 && lead.state !== "move" && lead.rec.pathDynamic.isEmpty())) return null;
-    const a = lead.dir * Math.PI / 8; // 0 = sul (0,1), 4 = oeste (-1,0)
-    const fx = -Math.sin(a), fy = Math.cos(a);
-    const rx = -fy, ry = fx;
-    const row = 1 + Math.floor(u.formationSlot / 3), col = (u.formationSlot % 3) - 1;
-    const x = Math.round(lead.cx - fx * row + rx * col), y = Math.round(lead.cy - fy * row + ry * col);
-    if (!this.grid.passable(x, y, u.flying)) return this.grid.nearestFree(x, y, u.flying, 2, u.id);
-    return { x, y };
   }
 
   // ------------------------------------------------------------------------------------------- combate

@@ -28,7 +28,7 @@ import { Hud, PANEL_X, VIEW_H, VIEW_W, buildDoll, dollLayers, type CommandName, 
 import { pickLines } from "../mission/messages";
 import { PartyControl, isOwn, partyMembers } from "../mission/party";
 import { PickupAllQueue, pickupText, sackAtCell } from "../mission/pickup";
-import { GroupBook, SelectionSet, centroid, spreadTargets } from "../mission/selection";
+import { GroupBook, SelectionSet, centroid } from "../mission/selection";
 import { OPTION_MSG_MS, applyOptionKey, type OptionKey } from "../mission/optionkeys";
 import { SPEED_MSG_BASE, SPEED_NORMAL, SPEED_TEXT, migrateSpeedFactor, speedFactor, speedLevel, stepSpeed } from "../mission/gamespeed";
 import { normalizeQuick, setQuick, type QuickKind } from "../mission/quickkeys";
@@ -980,7 +980,8 @@ export default class MissionScene extends Scene {
     if (track !== this.music) { this.music = track; this.game.audio.playMusic(track, { fadeMs: 1500 }); }
   }
 
-  /** Mover (ou enxamear, `attackMove`) toda a seleção: o 1º vai ao ponto, os outros às células livres em volta (sem formação própria: Formation Mode é do sim). */
+  /** Mover (ou enxamear, `attackMove`) toda a seleção: uma ordem só com a célula clicada (cliente 0x418bc3); o grupo anda junto e a
+   *  formação é a do servidor (0x5703c0, Formation Mode). */
   private orderMove(cx: number, cy: number, attackMove: boolean): void {
     const units = this.orderUnits().filter(x => x.active);
     const u = units[0];
@@ -989,10 +990,7 @@ export default class MissionScene extends Scene {
     let x = Math.max(0, Math.min(g.w - 1, cx)), y = Math.max(0, Math.min(g.h - 1, cy));
     if (!g.walkable(x, y)) { const c = g.nearestFree(x, y, false, 4, u.id); if (c) { x = c.x; y = c.y; } }
     if (units.length === 1) this.giveOrder({ type: "move", x, y, attackMove }, u);
-    else {
-      const slots = spreadTargets(x, y, units.length, (a, b) => a >= 0 && b >= 0 && a < g.w && b < g.h && g.walkable(a, b));
-      units.forEach((m, i) => this.giveOrder({ type: "move", x: slots[i]!.x, y: slots[i]!.y, attackMove }, m));
-    }
+    else { this.pickupAll.cancel(); this.partyCtl.orderMany(this.world, units, { type: "move", x, y, attackMove }); }
     this.voice(u, "move");   // original: só a voz da unidade (0x418caa), sem clique
   }
 
