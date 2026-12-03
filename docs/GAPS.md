@@ -236,7 +236,9 @@ Formato: `- [FRENTE] o que não está decifrado / o que foi aproximado e como`
 - [HOTKEYS 19/10] Teclas do README implementadas a partir do exe e do original rodando (registro único `ui/hotkeymap.ts`; tabela e endereços em notes/hotkeys-original.md; diferenças em docs/GAME_DIFFS.md linhas 55–70): Ctrl+O/H/L/W/F/N/C (mesmos campos do Game Options, mensagens de main.txt/patch.txt no console), Keypad+/Keypad− com 9 níveis de velocidade (o slider do Game Options também), F1 (janela "Hotkeys:" de help.txt), Tab, Espaço, Q/B/I, A/S/D sem Shift (WASD não rola mais), P, L (ordem `still`, tarefa 0x17), E, grupos Ctrl+1..9 (máscara por unidade, salva no save), Shift/Alt/Ctrl+clique, seleção múltipla (as ordens vão a toda a seleção) e F4..F12 (magia/item no `HeroState.quickKeys`). W, Ctrl+K e Ctrl+T são só multiplayer (sem efeito em solo, como no original). Pendente: efeito exato de Smoothing/Tab, raio e ordem do "pegar tudo" (P) e o uso de F-key em equipamentos (estimados); padrões de Show Health e Alt. message colors do original.
 
 - [F2] Herói pelo exe (2026-12-02, `notes/largar-synccombat.md`): a regeneração +0x98/+0x9e (100/50) e a visão fracionária do herói
-  vêm dos dados [est: o modelo Start_XX não as traz e o caminho do exe que as põe não foi lido; os despejos m10_start/m10_hydun batem].
+  vinham dos dados [est]. Resolvido em 2026-12-03 (noite): são as do registro — a regeneração fica nos padrões do 0x50ec60 (o leitor
+  humano 0x514cf2 não lê as colunas de regeneração), a visão é o +0xa4 do 0x51366b (1648 = 6,4375); o lutador passou de 0 a 50 de
+  regeneração de mana, como no despejo.
   (Resolvido em 2026-12-03: o reancorado da m10_mage_s102 voltou a 100 %; a importação reescreve os atributos do registro das unidades
   com `exeBase` depois de carregar a lista de efeitos.)
 - [F2] Fechamento (2026-11-10, `notes/largar-synccombat.md`): pontes e estimativas que ficam no sim.

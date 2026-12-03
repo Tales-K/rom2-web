@@ -91,8 +91,8 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      CMapWordToPtr +0x9d0 do cliente (balde `((id & 0xffff) >> 4) % 17` crescente, no balde a mais nova primeiro) e a célula do clique
      vai como está (0x417f31 só acha a linha pelo relevo). Fica [est, rede]: a ordem em que o cliente conheceu cada unidade (aqui a da
      criação no mundo) — o oráculo não a mostra (o cliente da imagem não processa pacotes).
-  3. Regeneração (100/50) e visão fracionária do herói pelos dados (`syncCombat`, `heroCreate`): o caminho do exe que as põe (modelo
-     "Start_XX" / 0x4ea6ab) não foi lido [est].
+  3. ~~Regeneração e visão fracionária do herói pelos dados~~ **feito (2026-12-03)**: as do registro — regeneração 100/50 = padrões do
+     0x50ec60 (o 0x514cf2 não lê as colunas), visão = +0xa4 ÷ 256 do 0x51366b (1648, como no despejo).
   4. O id 0x4f8d90 (alocador pelo mapa de bits [0x6c9628], não espelhado): o motor dá o id da unidade nova (`summonPlaced`).
   5. Summon/Animate Dead: o ramo que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4; `summonReusable`) vai à ponte
      `hookRelease`/`castFromPoint` (releaseSpell, projéteis e áreas do motor antigo); a fantasma, no mesmo caso, também.

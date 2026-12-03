@@ -67,7 +67,7 @@ export function recStats(rec: UnitRec, base: UnitStats): UnitStats {
   st.mana = Math.max(0, s16(rec.f9c));
   st.healthRegen = s16(rec.f98); st.manaRegen = s16(rec.f9e);
   st.speed = s16(rec.speed) / 16; st.turnSpeed = rec.walk.turnRate & 0xff;
-  st.sight = rec.fa5;
+  st.sight = s16(rec.fa4) / 256;   // +0xa4 = visão × 256 (o byte +0xa5 é a parte inteira; a fração vem do 0x51366b no herói)
   st.attack = s16(d.atk);
   st.damage = { min: d.dmin & 0xff, max: (d.dmin & 0xff) + (d.dadd & 0xff) };
   st.defense = s16(rec.fbe); st.absorption = s16(rec.fc0);
@@ -92,6 +92,7 @@ export function applyCreatedRec(dst: UnitRec, src: UnitRec): void {
   dst.f23c.set(src.f23c);
   dst.fd4 = src.fd4; dst.fd5 = src.fd5; dst.fd6 = src.fd6; dst.fd7 = src.fd7; dst.fd8 = src.fd8; dst.fda = src.fda; dst.fdc = src.fdc;
   dst.fde = src.fde; dst.fe0 = src.fe0; dst.fe2 = src.fe2; dst.fe4 = src.fe4;
+  dst.fa4 = src.fa4;   // visão × 256 (0x51366b no herói: a fração que o `World` só reescreve no byte alto +0xa5)
   Object.assign(dst.bdmg, { ...src.bdmg, sk: dst.bdmg.sk }); dst.bdmg.sk.set(src.bdmg.sk);
   Object.assign(dst.bdef, { ...src.bdef, prot: dst.bdef.prot, resist: dst.bdef.resist }); dst.bdef.prot.set(src.bdef.prot); dst.bdef.resist.set(src.bdef.resist);
   dst.ai.f4c = src.ai.f4c;

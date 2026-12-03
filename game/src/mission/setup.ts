@@ -208,13 +208,9 @@ export function createHeroRec(wd: WorldRec, hero: HeroState, data: MissionData):
     body: a.body, reaction: a.reaction, mind: a.mind, spirit: a.spirit, face: hero.face | 0,
     main: names.indexOf(heroAlignment(hero)) + 1, skillExp: [0, ...names.map(k => (sx[k] ?? 0) | 0)], items, packWeight,
   }, skillFromExp);
-  // a regeneração +0x98/+0x9e do herói: 100/50 no original (despejos m10_start_s1 lutador e m10_hydun_x1 maga), que o modelo Start_XX
-  // não traz [est: o caminho do exe que a põe não foi lido]; a dos dados do herói (`heroStats`) é essa
-  // a visão do motor: a fração (+0xe4 = visão × 256, 1648 no original: 6,44), não o byte +0xa5
-  if (c) {
-    c.stats.healthRegen = base.healthRegen; c.stats.manaRegen = base.manaRegen; c.stats.sight = base.sight;
-    c.rec.f98 = ((base.healthRegen ?? 0) << 16) >> 16; c.rec.f9e = ((base.manaRegen ?? 0) << 16) >> 16;
-  }
+  // a regeneração +0x98/+0x9e do herói (100/50 nos despejos m10_start_s1 lutador e m10_hydun_x1 maga) são os padrões do 0x50ec60: o
+  // leitor do modelo humano 0x514cf2 não lê as colunas de regeneração; e a visão é a do registro (+0xa4 = visão × 256 do 0x51366b,
+  // `recStats`). Nada dos dados do herói (`heroStats`) por cima.
   return c;
 }
 const HERO_SCHOOLS_MAGE = ["fire", "water", "air", "earth", "astral"] as const;
@@ -519,13 +515,13 @@ export function summonFactoryFor(data: MissionData): NonNullable<World["summonFa
 export function recomputeHero(u: Unit, hero: HeroState, data: MissionData, world?: World): void {
   if (!u.heroInfo) return;
   // o herói da criação portada: o 0x51366b já refez o registro; a vista segue no MESMO objeto `stats` (trocá-lo faria o `syncCombat`
-  // reescrever o registro com ele); a visão e a regeneração ficam as dos dados (ver `createHeroRec`)
+  // reescrever o registro com ele); a visão (+0xa4 ÷ 256) e a regeneração também são as do registro
   if (u.exeBase && world) {
     // a base do motor = o registro menos os efeitos (`buffSum` os soma por cima: Shield, Haste, Bless... da lista +0x20)
     const st = recStats(u.rec, u.stats), b = (k: BuffKind): number => world.buffSumOf(u, k);
     const res = st.resist as Record<string, number>;
     Object.assign(u.stats, {
-      ...st, sight: u.stats.sight, healthRegen: u.stats.healthRegen, manaRegen: u.stats.manaRegen, spellIds: u.stats.spellIds,
+      ...st, sight: st.sight - b("sight"), spellIds: u.stats.spellIds,
       attack: st.attack - b("attack"), defense: st.defense - b("defense"), absorption: st.absorption - b("absorption"), speed: st.speed - b("speed") / 16,
       resist: Object.fromEntries(Object.entries(res).map(([k, v]) => [k, v - b(`resist.${k}` as BuffKind)])),
     });

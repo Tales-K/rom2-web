@@ -91,6 +91,16 @@ console.log("inventário:");
   check(!inv.describe("33037").usable, "dica marca item que a classe não usa");
 }
 
+console.log("regeneração e visão do herói (registro do exe):");
+{
+  // 100/50 = os padrões do 0x50ec60 (o leitor humano 0x514cf2 não lê as colunas de regeneração; despejos m10_start_s1 lutador e
+  // m10_hydun_x1 maga); visão +0xa4 = ((Mind + Reaction) / 25 + 4) × 256 do 0x51366b (1648 no original)
+  const b = buildMission(data, fighter(), noop);
+  const u = b.hero;
+  check(u.rec.f98 === 100 && u.rec.f9e === 50, `regeneração +0x98/+0x9e = 100/50 no lutador (${u.rec.f98}/${u.rec.f9e})`);
+  check(u.rec.fa4 === 1648 && u.stats.sight === 1648 / 256, `visão +0xa4 = 1648 e a vista ${u.stats.sight} = 1648/256`);
+}
+
 console.log("espelho Unit.items ↔ mochila:");
 {
   const h = fighter();

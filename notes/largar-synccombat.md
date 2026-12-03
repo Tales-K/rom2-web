@@ -1298,3 +1298,18 @@ index fe52d35..c81b3ec 100644
   do `orderMove` saiu; quem resolve é o andar do servidor (0x56d032).
 - Porta: `World.commandGroup` ordena a seleção (balde do id +4 `rec.f04`, depois a mais nova); teste ai.ts "[seleção]" (ids 2, 1 no
   balde 0 e 16 no balde 1 → 2, 1, 16; sem o balde daria 16, 2, 1).
+
+# Regeneração e visão do herói pelo registro (item 3 da lista; 2026-12-03, noite)
+- O caminho do exe: 0x4ea6ab → Human_CreateByName → 0x50e173 → 0x50ec60 (padrões: +0x98 = 100, +0x9e = 0x32) → o leitor do modelo
+  humano 0x514cf2, que lê Body/Reaction/Mind/Spirit, vida, mana, velocidade, giro, visão, defesa e as habilidades, mas NÃO as colunas
+  healthregeneration/manaregeneration (o 0x5114f3 dos monstros também não). Então 100/50 é o padrão do construtor, em qualquer classe:
+  os despejos m10_start_s1 (lutador) e m10_hydun_x1 (maga) dão 100/50. A visão: o 0x51366b põe +0xa4 (i16) = ftol(((Mind + Reaction)
+  ÷ 25 + 4) × 256) — 1648 no original; o byte +0xa5 é a parte inteira.
+- Antes: o `createHeroRec` punha por cima os dados do herói (`heroStats`: mana 0 no lutador; visão 6,44 sem o truncamento ÷ 256) e o
+  `recomputeHero` os mantinha. Agora: nada por cima; `recStats` lê a visão de +0xa4 ÷ 256 (nos monstros o byte baixo é 0: a mesma
+  visão inteira), o `recomputeHero` a tira do registro menos os efeitos (`buffSum` "sight", como o ataque), e o `applyCreatedRec`
+  copia o +0xa4 do registro criado (o mundo só reescreve o byte alto pelo `sightOf`).
+- Conferido: lutador e maga com +0x98/+0x9e = 100/50 e +0xa4 = 1648 (vista 6,4375) depois de 40 tiques; inventory_test ganhou a
+  verificação (25/25).
+- Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, golden 80,95 % (CI ok), loadcmp 46/46 ×2, tickcmp `--all` 100 % e
+  `--joins` (só a m30 em 2037).
