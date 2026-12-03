@@ -1104,3 +1104,23 @@ index fe52d35..c81b3ec 100644
 - Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 % (assinaturas iguais às da corrida anterior),
   loadcmp 46/46 ×2, tickcmp `--all` 100 % e `--joins` sem divergência na corrida livre (só a m30 em 2037).
 - Fica: o reaproveitamento de [0x672f64] (os dois casos vão inteiros ao motor antigo: `summonCreature`/`raiseDead`) e o id 0x4f8d90.
+
+# trapCast: o laço e o fim da unidade-fantasma (2026-12-03, 13:45; pelo oráculo)
+- O `this` do 0x4f0832/0x4f086f é o registro [[0x6044c4]+0x7c] (0x68e218 na imagem da m10_mage): o 0x5503af passa
+  `*(DAT_006044c4 + 0x7c)`, e a fantasma entra na CList embutida em registro+0x2c. NÃO é a [[0x6044c4]+0x7c]+0x10: essa é outra estrutura
+  (um mapa, percorrido por 0x5434c0 em 0x57a47d e 0x5200xx; os objetos que lançam em quem chega perto e o fim do prédio destruído).
+- Quem percorre: Server_WorldTick 0x4f04cf (fastcall, `param_1` = o registro; exec 2880 no corpus, mas a lista sempre vazia), chamado
+  pelo Server_ClockTick 0x4f8521. Para cada fantasma da lista +0x2c: vtable+0x18 (= Unit_ActionMachine 0x50f12c nas duas vtables de
+  unidade, 0x5d0eb0 e 0x5d0fb8) e, se +0x136 ≠ 0 depois dela, 0x53ca10 (tira da lista com 0x53afb0 e chama o destrutor virtual
+  vtable+4(1)). Depois, no mesmo tique: 0x52c279 (objetos de magia, registro+4, já portado) e 0x52b321 (registro+0xc = contentor das
+  unidades + 0x40).
+- Medida (sonda de rascunho: 0x4f086f com Fireball, poder 50, a 6 células do mago, na imagem do tique 200, leituras/escritas ganchadas
+  no objeto): tique 1 = a máquina com 0x53a5a0, 0x5106d2, Spell_SpendMana 0x519998 e o pacote 0x5042ba; tique 2 = Spell_Apply 0x519db8
+  (e 0x543130, Dir_FromDelta16); tiques 3..14 = só a máquina (a espera da fase); tique 15 = o destrutor (0x50ed7b, 0x50ee14, 0x542150,
+  0x5421b0, 0x401950...) e a fantasma sai da lista. A ação +0x54 continua 0xe até o fim.
+- No nosso: o mundo já chama o 0x52c279 no lugar do Server_WorldTick (world.ts, "Server_ClockTick 0x4f8521 → Server_WorldTick 0x4f04cf");
+  o laço da lista +0x2c entra ali, antes dele, com a máquina portada (`unitActionMachine`) direto no registro da fantasma (sem `Unit`).
+- A fantasma (0x4f06ac): 0x50dc2b (o 0x50e173 sem nome, com o sorteio do rumo 0x50e2b6), +4 = 0, objeto de mapa na célula, livro novo
+  (0x53a600: CArray vazio), a magia (0x51906d: +8 id, +9 = 1, +0xa = 0, +4 = a definição por 0x51922e), Mind +0x88 = 30, habilidade
+  +0xa8 + 2 × esfera (0x519466 = coluna 2 da definição) = o poder, Unit_AddSpellToBook no índice do id, +0x64 = a magia, +0x134 =
+  +0x135 = 1. O chamador põe +0x54 = 0xd e +0x5c = a unidade (0x4f0832) ou +0x54 = 0xe e +0x60/+0x61 = x, y (0x4f086f).
