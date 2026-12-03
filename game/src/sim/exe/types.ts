@@ -242,28 +242,65 @@ export class BookSpellRec {
   set def5(v: number) { this.def[5] = v; }
 }
 
-/** Entrada da lista de efeitos mágicos do item (item+0x20; 0x5238c5 procura o tipo 0x29 = poder da magia que o item lança). */
-export class ItemMagicRec {
-  f3c = 0;        // +0x3c u8  tipo do efeito (0x29 = poder da magia)
-  f42 = 0;        // +0x42 i16 valor
-}
+/** Entrada da lista de efeitos mágicos do item (item+0x20): a carga "Effect" (0x48 bytes, Spell_WallObject 0x51ca4d; 0x5238c5 procura o
+ *  tipo 0x29 = poder da magia que o item lança). */
+export type ItemMagicRec = SpellPayloadRec;
 
-/** Item (alvo dos ponteiros unidade+0x68 em uso / +0x74 arma / +0x78). */
+/** Item (alvo dos ponteiros unidade+0x68 em uso / +0x74 arma / +0x78). Classes (exe/items.ts): o item "mágico" (vtable 0x5d1388,
+ *  0x54 bytes: poções, pergaminhos, livros), a armadura (0x5d13f8, 0x6c), o escudo (0x5d1450, 0x6c) e a arma (0x5d14a8, 0x88). */
 export class ItemRec {
   addr = 0;       // endereço no exe (identidade)
   vtbl = 0;       // +0x00 classe (0x5d13f8, 0x5d14a8, 0x5d1450, 0x5d1388...: vtable+0x50 = 0x5234c2 empilha? em todas)
+  f04 = 0;        // +0x04 u32 0 (0x50d6ae)
   f08 = 0;        // +0x08 u32 bits (OR ao empilhar: 0x529ae2)
+  f0c = 0;        // +0x0c u16 índice da classe na tabela do tipo (armaduras/escudos/armas/itens mágicos)
+  f0e = 0;        // +0x0e u16 (a base não escreve; a cópia 0x50d772 copia)
+  mapObj: MapObjRec = new MapObjRec(); // +0x10 ptr objeto de mapa (0x50d493: 0x54fa22, célula 0)
+  f14 = 0;        // +0x14 u32 0
+  f18 = 0;        // +0x18 u16 0 (0x50d6ae)
   f1c = 0;        // +0x1c i32 valor (o preço; Sack_UpdateValue 0x52a895 soma)
+  f3c = 0;        // +0x3c ptr o registro da classe na tabela (ExeData; [+0x3c]+8 = as colunas)
   f4d = 0;        // +0x4d u8  (0x529ae2: 0 ao entrar na mochila)
   f40 = 0;        // +0x40 u16 classe/forma: 0x53bff0 = (v >> 8) & 0xf (0xe = consumível: 0x50f12c solta o item e a magia)
   f42 = 0;        // +0x42 i16 cargas/contador (0x50f12c, 0x516b2f)
   f44 = 0;        // +0x44 u8  2 → 0x510745 não cancela
+  f45 = 0;        // +0x45 u8  shape (Common, Uncommon...: tabela 0x68f504)
+  f46 = 0;        // +0x46 u8  material (Iron, Bronze...: tabela 0x68f4f0)
+  f48 = 0;        // +0x48 i16 capacidade mágica (MagCap do material × do shape; o encantamento a consome)
   f4a = 0;        // +0x4a i16 peso (espera extra da arma em 0x50f12c)
+  f4c = 0;        // +0x4c u8  0
+  f50 = 0;        // +0x50 u32 0
+  /** +0x54..fim (até +0x84 na arma): os bytes da classe — armadura +0x54 u8 slot, +0x56 0x16 bytes (0x5155c7: +0x56 i16 defesa,
+   *  +0x58 i16 absorção); escudo +0x54 i16 defesa, +0x56 i16 absorção (+0x54 0x16 bytes); arma +0x54 u8 alcance, +0x56 0x16 bytes do dano
+   *  (0x515825: +0x56 i16 ataque, +0x64/+0x65 u8 dano mínimo/faixa), +0x6e 0x16 bytes (+0x6e i16 defesa) */
+  ext = new Uint8Array(0x30);
   tplF0f = 0;     // [+0x3c modelo do item → CArray +8][0xf]: ≠ 0 → a arma vai para a mochila na morte (0x510a70; exec 0)
   spell: BookSpellRec | null = null; // +0x84 ptr magia que a arma lança (0x542580 Weapon_CastsSpell)
-  /** +0x20 CList dos efeitos mágicos do item, na ordem da lista (0x5238c5: o poder da magia lançada pelo item, Spell_Apply 0x519db8) */
+  /** +0x20 CObList dos efeitos mágicos do item (cargas "Effect" em `WorldRec.payloads`), na ordem da lista (0x5238c5: o poder da magia
+   *  lançada pelo item, Spell_Apply 0x519db8) */
   magic: ItemMagicRec[] = [];
+  /** byte em +off (0x54 ≤ off < 0x84) */
+  e8(off: number): number { return this.ext[off - 0x54]!; }
+  /** short com sinal em +off */
+  e16(off: number): number { return ((this.ext[off - 0x54]! | (this.ext[off - 0x53]! << 8)) << 16) >> 16; }
+  set8(off: number, v: number): void { this.ext[off - 0x54] = v & 0xff; }
+  set16(off: number, v: number): void { this.ext[off - 0x54] = v & 0xff; this.ext[off - 0x53] = (v >> 8) & 0xff; }
 }
+
+/** Memória estática do exe lida pelos endereços: as tabelas de itens e da magia carregadas da data.bin na partida (CArray de registros
+ *  embutidos, exe/items.ts). A World monta uma imagem sintética das tabelas; o arnês lê a memória do par (e o despejo das tabelas). */
+export interface ExeData {
+  u8(a: number): number;
+  u16(a: number): number;
+  u32(a: number): number;
+  f64(a: number): number;
+}
+export const NO_EXE_DATA: ExeData = {
+  u8: (a) => { throw new Error(`ExeData não definido (0x${(a >>> 0).toString(16)})`); },
+  u16: (a) => { throw new Error(`ExeData não definido (0x${(a >>> 0).toString(16)})`); },
+  u32: (a) => { throw new Error(`ExeData não definido (0x${(a >>> 0).toString(16)})`); },
+  f64: (a) => { throw new Error(`ExeData não definido (0x${(a >>> 0).toString(16)})`); },
+};
 
 /** Modelo da unidade (alvo do ponteiro unidade+0x3c): nome em +4 e CArray<int> dos parâmetros em +8 (dados em [+0xc]). */
 export class TemplateRec {
@@ -714,6 +751,11 @@ export class WorldRec {
   /** os objetos de magia pelo endereço: os da lista `lists.spellObjs` e as cargas presas a eles (`SpellObjRec.f4c`) */
   readonly spellObjs = new Map<number, SpellObjRec>();
   readonly payloads = new Map<number, SpellPayloadRec>();
+  /** não é do exe: a memória estática das tabelas de itens (exe/items.ts) */
+  data: ExeData = NO_EXE_DATA;
+  /** as duas palavras da pilha que o comparador da loja 0x52571c lê sem inicializar (exe/shop.ts, `QsortStack`): o que sobrou das
+   *  chamadas de antes; persistem de uma ordenação para a outra (como no exe, em que a ordenação anterior as escreveu) */
+  qsortStack = { q1c: 0, q40: 0 };
   spellObjAt(addr: number): SpellObjRec {
     const o = this.spellObjs.get(addr >>> 0);
     if (!o) throw new Error(`objeto de magia 0x${(addr >>> 0).toString(16)} sem registro espelhado`);

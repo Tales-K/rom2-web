@@ -486,25 +486,25 @@ addr	name	size	file	line	status	ts	note
 0x51ca4d	Spell_WallObject	83	game/g_510000.c	8063	ported	spellWallObject	base de 0x51e505 (provada com ela); sozinha exec so no Shield (gancho)
 0x51caa0	FUN_0051caa0	248	game/g_510000.c	8082	ported	fn_0x51caa0	carga Effect; exe/effects.ts; test/exe_effects.ts 2/2
 0x51cb98	FUN_0051cb98	99	game/g_510000.c	8123	review	fn_0x51cb98	efeito novo na lista (exec 0 no corpus: os 2 Shields fundem); exe/effects.ts
-0x51cbfb	FUN_0051cbfb	88	game/g_510000.c	8139	pending		
+0x51cbfb	FUN_0051cbfb	88	game/g_510000.c	8139	ported	fn_0x52350b	exe/items.ts (efeitos iguais, inline); pares synth_m10_shop (exe_shop.ts) via 0x52350b
 0x51cc53	FUN_0051cc53	76	game/g_510000.c	8158	ported	fn_0x51cc53	com duração ou contínuo; em 0x51cc9f/0x51ce12 (pares); exe/effects.ts
 0x51cc9f	FUN_0051cc9f	371	game/g_510000.c	8176	ported	fn_0x51cc9f	tique do efeito; exe/effects.ts; test/exe_effects.ts 1920/1920
 0x51ce12	FUN_0051ce12	867	game/g_510000.c	8210	ported	fn_0x51ce12	aplicar/fundir na lista +0x20; exe/effects.ts; test/exe_effects.ts 2/2
 0x51d175	FUN_0051d175	450	game/g_510000.c	8324	ported	fn_0x51d175	vtable+0x40; veneno com proteção de água: x87 do assembly (lote 5); exe_effects.ts 2/2 + 79/79 sintéticos
 0x51d337	FUN_0051d337	255	game/g_510000.c	8377	ported	fn_0x51d337	vtable+0x44; exe/effects.ts; test/exe_effects.ts 2/2
 0x51d436	FUN_0051d436	3610	game/g_510000.c	8406	ported	fn_0x51d436	vtable+0x48 modificadores ±1; teachSpell NotPorted; exe/effects.ts; test/exe_effects.ts 4/4
-0x51e318	FUN_0051e318	258	game/g_510000.c	8815	pending		
+0x51e318	FUN_0051e318	258	game/g_510000.c	8815	ported	fn_0x51e318	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x51e505	Spell_DamageObject	97	game/g_510000.c	8946	ported	spellDamageObject	exe_spells.ts: pares 100% (m10_mage) 4/4
 0x51e5db	FUN_0051e5db	128	game/g_510000.c	8998	ported	fn_0x51e5db	exe_spells.ts: dentro de 0x518681 (synth_m10_fire, Fireball, 7 chamadas; cópia na pilha)
 0x51e65b	FUN_0051e65b	307	game/g_510000.c	9032	ported	fn_0x51e65b	exe_spells.ts: pares 100% (m10_mage) 4/4 (vtable+0x54 = 0x516f6f)
-0x51e78e	FUN_0051e78e	364	game/g_510000.c	9077	pending		
+0x51e78e	FUN_0051e78e	364	game/g_510000.c	9077	ported	fn_0x51e78e	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x51e8fa	FUN_0051e8fa	1912	game/g_510000.c	9139	ported	fn_0x51e8fa	texto do efeito → carga temporária; exe/effects.ts; test/exe_effects.ts 2/2
 0x51f072	FUN_0051f072	223	game/g_510000.c	9401	review	fn_0x51f072	folha de 0x51e8fa sem execução no corpus (castSpell/teachSpell/damage*); exe/effects.ts
 0x51f151	FUN_0051f151	114	game/g_510000.c	9444	review	fn_0x51f151	folha de 0x51e8fa sem execução no corpus (castSpell/teachSpell/damage*); exe/effects.ts
 0x51f1c3	FUN_0051f1c3	71	game/g_510000.c	9472	review	fn_0x51f1c3	folha de 0x51e8fa sem execução no corpus (castSpell/teachSpell/damage*); exe/effects.ts
 0x51f20a	FUN_0051f20a	146	game/g_510000.c	9493	ported	fn_0x51f20a	folha de 0x51e8fa (pares dele 2/2); exe/effects.ts
 0x51f29c	FUN_0051f29c	497	game/g_510000.c	9532	ported	fn_0x51f29c	folha de 0x51e8fa (pares dele 2/2); exe/effects.ts
-0x51f7d3	FUN_0051f7d3	549	game/g_510000.c	9771	pending		
+0x51f7d3	FUN_0051f7d3	549	game/g_510000.c	9771	ported	fn_0x51f7d3	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
 0x51fa0c	FUN_0051fa0c	25	game/g_510000.c	9877	pending		
 0x51fa25	Rand_Inclusive	41	game/g_510000.c	9891	ported	rand.ts:randInclusive	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 1) (346)
 0x51fa4e	Rand_One	23	game/g_510000.c	9913	ported	randOne	pares 0x51fa4e.jsonl 100% - 3; exe/rand.ts
@@ -549,49 +549,49 @@ addr	name	size	file	line	status	ts	note
 0x522baf	FUN_00522baf	105	game/g_520000.c	2219	pending		
 0x522c75	FUN_00522c75	85	game/g_520000.c	2260	pending		
 0x522d70	FUN_00522d70	56	game/g_520000.c	2309	pending		
-0x522e5c	FUN_00522e5c	132	game/g_520000.c	2399	pending		
-0x522ee0	FUN_00522ee0	203	game/g_520000.c	2422	pending		
-0x522fab	FUN_00522fab	413	game/g_520000.c	2458	pending		
-0x523148	FUN_00523148	343	game/g_520000.c	2529	pending		
+0x522e5c	FUN_00522e5c	132	game/g_520000.c	2399	ported	fn_0x522e5c	exe/items.ts; pares synth_m10_shop (exe_shop.ts) via construtores
+0x522ee0	FUN_00522ee0	203	game/g_520000.c	2422	ported	magicItemByClass	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x522fab	FUN_00522fab	413	game/g_520000.c	2458	ported	magicItemByName	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x523148	FUN_00523148	343	game/g_520000.c	2529	ported	fn_0x523148	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x52329f	FUN_0052329f	28	game/g_520000.c	2596	pending		
-0x5232bb	FUN_005232bb	340	game/g_520000.c	2607	pending		
-0x52350b	FUN_0052350b	264	game/g_520000.c	2708	pending		
+0x5232bb	FUN_005232bb	340	game/g_520000.c	2607	ported	fn_0x5232bb	exe/items.ts; pares synth_m10_shop (exe_shop.ts) via cópias
+0x52350b	FUN_0052350b	264	game/g_520000.c	2708	ported	fn_0x52350b	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x5238c5	FUN_005238c5	78	game/g_520000.c	2904	ported	fn_0x5238c5	exe_spells.ts: pares 100% (m10_mage) 4/4 (lista item+0x20, tipo 0x29)
-0x523913	FUN_00523913	43	game/g_520000.c	2925	pending		
+0x523913	FUN_00523913	43	game/g_520000.c	2925	ported	fn_0x523913	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x52393e	Item_NameValid	64	game/g_520000.c	2936	pending		
-0x52397e	FUN_0052397e	319	game/g_520000.c	2956	pending		
+0x52397e	FUN_0052397e	319	game/g_520000.c	2956	ported	fn_0x52397e	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
 0x523abd	FUN_00523abd	1232	game/g_520000.c	3007	pending		
 0x523f8d	FUN_00523f8d	227	game/g_520000.c	3168	pending		
 0x524070	FUN_00524070	215	game/g_520000.c	3203	pending		
 0x5241bf	FUN_005241bf	791	game/g_520000.c	3269	pending		
-0x52469e	FUN_0052469e	110	game/g_520000.c	3415	out		gancho DieHooks.lootItem (loja); exec 0 no corpus
-0x524768	FUN_00524768	115	game/g_520000.c	3465	pending		
-0x5247db	Shop_ClassMaterial	975	game/g_520000.c	3492	pending		
-0x524bca	Shop_BuildCategoryList	602	game/g_520000.c	3625	pending		
-0x524e31	Shop_BookList	1581	game/g_520000.c	3742	pending		
-0x52545e	FUN_0052545e	137	game/g_520000.c	3989	pending		
-0x5254e7	Shop_Init	287	game/g_520000.c	4012	out		gancho DieHooks.lootItem (loja de itens do motor antigo: itemPool); exec 0 no corpus
+0x52469e	FUN_0052469e	110	game/g_520000.c	3415	ported	shopNew	exe/shop.ts; pesos 0x5245d2 sem uso fora; pares synth_m10_shop (exe_shop.ts)
+0x524768	FUN_00524768	115	game/g_520000.c	3465	ported	shopDelete	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x5247db	Shop_ClassMaterial	975	game/g_520000.c	3492	ported	shopClassMaterial	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x524bca	Shop_BuildCategoryList	602	game/g_520000.c	3625	ported	shopBuildCategoryList	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x524e31	Shop_BookList	1581	game/g_520000.c	3742	ported	shopBookList	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x52545e	FUN_0052545e	137	game/g_520000.c	3989	ported	fn_0x52545e	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x5254e7	Shop_Init	287	game/g_520000.c	4012	ported	shopInit	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
 0x525606	Shop_GaussianWeightsDead	160	game/g_520000.c	4042	pending		
-0x525844	FUN_00525844	38	game/g_520000.c	4168	pending		
-0x5259af	FUN_005259af	208	game/g_520000.c	4247	pending		
-0x525f67	Shop_Gen	2153	game/g_520000.c	4479	out		gancho DieHooks.lootItem (loja de itens do motor antigo); exec 0 no corpus
-0x526b5d	Shop_EnchantShelves	871	game/g_520000.c	4910	pending		
-0x526ec4	FUN_00526ec4	651	game/g_520000.c	5016	pending		
-0x52714f	FUN_0052714f	292	game/g_520000.c	5125	pending		
-0x527273	FUN_00527273	81	game/g_520000.c	5182	pending		
+0x525844	FUN_00525844	38	game/g_520000.c	4168	ported	fn_0x525844	exe/shop.ts + crtQsort (CRT 0x583a80/0x583c30/0x583c90); pares synth_m10_shop (exe_shop.ts) com qsort_stack.jsonl
+0x5259af	FUN_005259af	208	game/g_520000.c	4247	ported	fn_0x5259af	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x525f67	Shop_Gen	2153	game/g_520000.c	4479	ported	shopGen	exe/shop.ts; pares synth_m10_shop (exe_shop.ts) (8/8, palavras da pilha do qsort pelo qsort_stack.jsonl)
+0x526b5d	Shop_EnchantShelves	871	game/g_520000.c	4910	ported	shopEnchantShelves	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x526ec4	FUN_00526ec4	651	game/g_520000.c	5016	ported	fn_0x526ec4	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x52714f	FUN_0052714f	292	game/g_520000.c	5125	ported	fn_0x52714f	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
+0x527273	FUN_00527273	81	game/g_520000.c	5182	ported	fn_0x527273	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
 0x5273f0	FUN_005273f0	482	game/g_520000.c	5302	pending		
-0x5275d2	FUN_005275d2	137	game/g_520000.c	5376	pending		
-0x52765b	FUN_0052765b	519	game/g_520000.c	5404	pending		
-0x527992	FUN_00527992	129	game/g_520000.c	5536	pending		
+0x5275d2	FUN_005275d2	137	game/g_520000.c	5376	ported	armorNew	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x52765b	FUN_0052765b	519	game/g_520000.c	5404	ported	fn_0x52765b	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x527992	FUN_00527992	129	game/g_520000.c	5536	ported	itemSplitOne	exe/items.ts (vtable+0x40 0x527bba); pares synth_m10_shop (exe_shop.ts)
 0x527e23	FUN_00527e23	609	game/g_520000.c	5769	pending		
-0x528084	FUN_00528084	137	game/g_520000.c	5862	pending		
-0x52810d	FUN_0052810d	301	game/g_520000.c	5890	pending		
-0x52836a	FUN_0052836a	117	game/g_520000.c	5988	pending		
+0x528084	FUN_00528084	137	game/g_520000.c	5862	ported	shieldNew	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x52810d	FUN_0052810d	301	game/g_520000.c	5890	ported	fn_0x52810d	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x52836a	FUN_0052836a	117	game/g_520000.c	5988	ported	itemSplitOne	exe/items.ts (vtable+0x40 0x5283df); pares synth_m10_shop (exe_shop.ts)
 0x528808	FUN_00528808	511	game/g_520000.c	6227	pending		
-0x528a07	FUN_00528a07	148	game/g_520000.c	6307	pending		
-0x528a9b	FUN_00528a9b	503	game/g_520000.c	6336	pending		
-0x528c92	FUN_00528c92	370	game/g_520000.c	6414	pending		
-0x528fd8	FUN_00528fd8	244	game/g_520000.c	6538	pending		
+0x528a07	FUN_00528a07	148	game/g_520000.c	6307	ported	weaponNew	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x528a9b	FUN_00528a9b	503	game/g_520000.c	6336	ported	fn_0x528a9b	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x528c92	FUN_00528c92	370	game/g_520000.c	6414	ported	fn_0x528c92	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
+0x528fd8	FUN_00528fd8	244	game/g_520000.c	6538	ported	itemSplitOne	exe/items.ts (vtable+0x40 0x52959a; arma com magia +0x84: NotPorted 0x51906d); pares synth_m10_shop (exe_shop.ts)
 0x5299b3	FUN_005299b3	42	game/g_520000.c	6885	ported	packNew	pares sintéticos synth_m10_sack (pela 0x510a70 e 0x578330)
 0x5299dd	~CAtlWinModule	72	game/g_520000.c	6897	pending		
 0x529ac2	Pack_AddItem	32	game/g_520000.c	6957	ported	packAddItem	pares sintéticos synth_m10_sack (pela 0x529ae2 e pela 0x529e5b)
@@ -1029,9 +1029,9 @@ addr	name	size	file	line	status	ts	note
 0x543f50	Add	43	game/g_540000.c	4091	pending		
 0x543f80	FUN_00543f80	58	game/g_540000.c	4114	pending		
 0x543fc0	FUN_00543fc0	119	game/g_540000.c	4127	pending		
-0x544120	FUN_00544120	63	game/g_540000.c	4205	pending		
+0x544120	FUN_00544120	63	game/g_540000.c	4205	ported	fn_0x544120	exe/items.ts; pares synth_m10_shop (exe_shop.ts) via construtores
 0x544160	FUN_00544160	18	game/g_540000.c	4214	pending		
-0x544180	FUN_00544180	30	game/g_540000.c	4223	pending		
+0x544180	FUN_00544180	30	game/g_540000.c	4223	ported	fn_0x52350b	exe/items.ts (efeitos iguais, inline); pares synth_m10_shop (exe_shop.ts) via 0x52350b
 0x5441a0	FUN_005441a0	20	game/g_540000.c	4235	pending		
 0x5441c0	FID_conflict:CArray<int,int_const&>	71	game/g_540000.c	4244	pending		
 0x544210	FUN_00544210	124	game/g_540000.c	4269	pending		
@@ -1043,10 +1043,10 @@ addr	name	size	file	line	status	ts	note
 0x5445e0	FUN_005445e0	25	game/g_540000.c	4457	pending		
 0x544600	FUN_00544600	31	game/g_540000.c	4466	pending		
 0x544620	FUN_00544620	17	game/g_540000.c	4481	pending		
-0x544660	FUN_00544660	20	game/g_540000.c	4499	pending		
-0x544680	FUN_00544680	56	game/g_540000.c	4508	pending		
+0x544660	FUN_00544660	20	game/g_540000.c	4499	out		MFC: CArray GetUpperBound (exe/shop.ts shelf.length − 1)
+0x544680	FUN_00544680	56	game/g_540000.c	4508	out		MFC: CArray Copy (exe/shop.ts shopGen)
 0x5446c0	FUN_005446c0	53	game/g_540000.c	4519	pending		
-0x544700	FUN_00544700	20	game/g_540000.c	4534	pending		
+0x544700	FUN_00544700	20	game/g_540000.c	4534	out		MFC: CArray GetUpperBound (exe/shop.ts tblCount − 1)
 0x544930	FUN_00544930	24	game/g_540000.c	4669	pending		
 0x544950	FUN_00544950	92	game/g_540000.c	4679	pending		
 0x544a50	FUN_00544a50	87	game/g_540000.c	4728	pending		

@@ -41,8 +41,8 @@ const HOOKS: MachineHooks = {};
  *  0x513128, morte 0x510a70 (lote 3)) ou uma tarefa do despachante sem porta (exec 0), não falha. */
 const HOOKED = new Set(["0x5106f4", "0x519db8", "0x50ee14", "0x53b120", "0x51cc53", "0x513128", "0x56ea24", "0x56ec3f", "0x56eb2d", "0x56ecbc",
   // a morte com saco (synth_m10_sack): o item que sai do humano (vtable+0x48 → item vtable+0x3c, o refazer dos atributos: 0x51266e,
-  // 0x512697) e a loja (Shop_Init 0x5254e7, etapa 3 do item 9) ficam em gancho
-  "0x51266e", "0x512697", "0x5254e7"]);
+  // 0x512697) fica em gancho; a loja (exe/shop.ts) é porta desde a etapa 3 do item 9
+  "0x51266e", "0x512697"]);
 /** Mapa/caminho do exe: [0x670e48]. */
 const MAP_PTR = 0x670e48;
 /** Mundo do exe: [0x66832c]. */

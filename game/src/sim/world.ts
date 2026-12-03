@@ -74,7 +74,7 @@ import { corpseDecay, unitDie } from "./exe/death";
 import { worldSecondTick } from "./exe/regen";
 import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
-import { DmgRec, ItemMagicRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
+import { DmgRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
 import type { PhantomJson, SpellObjsJson } from "./exe/recio";
 import { fn_0x4f0832, fn_0x4f086f, fn_0x51906d, serverWorldTick, unitAddSpellToBook } from "./exe/trap";
 import { spellCasterPower, unitVt58 } from "./exe/effects";
@@ -1063,7 +1063,7 @@ export class World {
     it.addr = (a ^ 0x08000000) >>> 0;
     it.f44 = 2;
     if (!it.spell || (it.spell.addr >>> 0) !== a) it.spell = this.exeWorld.spellAt(a);
-    const m = it.magic[0] ?? new ItemMagicRec();
+    const m = it.magic[0] ?? new SpellPayloadRec();
     m.f3c = 0x29; m.f42 = (Math.round(s.power ?? 0) << 16) >> 16;
     it.magic.length = 0; it.magic.push(m);
   }

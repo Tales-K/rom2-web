@@ -8,10 +8,11 @@
  */
 import { CListEvent, CListEventNode, CListNode, CListPtr, CListPtrNode, CListWord, CMapAssoc, CMapShortOcc } from "../exe/mfc";
 import {
-  BookSpellRec, CellStructRec, DefRec, DmgRec, PackRec, SackRec, EVENT_SIZE, EXE_GLOBALS, ItemMagicRec, ItemRec, MAP_OCC_MAP_OFF, MAP_RINGS_OFF, MAP_WORLD_OFF, MapObjRec,
+  BookSpellRec, CellStructRec, DefRec, DmgRec, PackRec, SackRec, EVENT_SIZE, EXE_GLOBALS, ItemRec, MAP_OCC_MAP_OFF, MAP_RINGS_OFF, MAP_WORLD_OFF, MapObjRec,
   MapRec, OccRec, PlayerRec, SPELL_DEF_N, SpellBookRec, SpellObjRec, SpellPayloadRec, TemplateRec, UnitListsRec, UnitRec, UnitTypeRec,
-  VT_DIRECT_DAMAGE, VT_SPELL_AREA, VT_TRANSPORT, WorldRec,
+  VT_DIRECT_DAMAGE, VT_SPELL_AREA, VT_TRANSPORT, WorldRec, type ExeData,
 } from "../exe/types";
+import { VT_ARMOR, VT_SHIELD, VT_WEAPON } from "../exe/items";
 import { Rng } from "../rng";
 import { NotPorted } from "../exe/walk_action";
 
@@ -567,17 +568,20 @@ export function itemFrom(cm: CallMem, p: number): ItemRec | null {
   if (p === 0) return null;
   const it = new ItemRec();
   it.addr = p >>> 0;
-  it.vtbl = cm.u32(p); it.f08 = cm.u32(p + 8); it.f1c = cm.u32(p + 0x1c) | 0; it.f4d = cm.u8(p + 0x4d);
-  it.f40 = cm.u16(p + 0x40); it.f42 = (cm.u16(p + 0x42) << 16) >> 16; it.f44 = cm.u8(p + 0x44); it.f4a = (cm.u16(p + 0x4a) << 16) >> 16;
-  const sp = cm.u32(p + 0x84);
+  fill(it as unknown as Rec, cm, p, ITEM_FULL_FIELDS);
+  it.f1c |= 0;
+  it.mapObj = mapObjFrom(cm, cm.u32(p + 0x10));
+  // os bytes da classe: todos os lidos (o método concreto da classe não lê a vtable)
+  for (let i = 0; i < 0x30; i++) if (i < itemExtLen(it.vtbl) || cm.has(p + 0x54 + i)) it.ext[i] = cm.u8(p + 0x54 + i);
+  const sp = it.vtbl === VT_WEAPON || !cm.has(p) ? cm.u32(p + 0x84) : 0;
   it.spell = sp === 0 ? null : spellFrom(cm, sp);
   // +0x20 CList dos efeitos mágicos (cabeça +0x24; nó +0 próximo, +8 dado), pelos nós lidos (0x5238c5)
   for (let n = cm.u32(p + 0x24), k = 0; n !== 0 && cm.has(n + 8) && k < 64; n = cm.u32(n), k++) {
-    const e = cm.u32(n + 8), m = new ItemMagicRec();
-    m.f3c = cm.u8(e + 0x3c); m.f42 = (cm.u16(e + 0x42) << 16) >> 16;
-    it.magic.push(m);
+    it.magic.push(payloadFrom(cm, cm.u32(n + 8)));
     if (!cm.has(n)) break;
   }
+  // só a contagem +0x2c lida (0x5234c2 empilha?): efeitos desconhecidos no lugar dos nós não lidos
+  if (cm.has(p + 0x2c)) while (it.magic.length < (cm.u32(p + 0x2c) | 0) && it.magic.length < 64) it.magic.push(new SpellPayloadRec());
   const itpl = cm.u32(p + 0x3c);
   if (itpl !== 0 && cm.has(cm.u32(itpl + 0xc) + 0xf * 4)) it.tplF0f = cm.u32(cm.u32(itpl + 0xc) + 0xf * 4) | 0;
   return it;
@@ -593,6 +597,58 @@ export function packFrom(cm: CallMem, p: number): PackRec {
 }
 export const PACK_FIELDS: Field[] = [[0x1c, 4, "f1c"], [0x20, 4, "f20"]];
 export const ITEM_FIELDS: Field[] = [[0x08, 4, "f08"], [0x42, 2, "f42", true], [0x4d, 1, "f4d"]];
+/** os campos da base do item (exe/items.ts); +0x54.. pela classe (`itemExtLen`) */
+export const ITEM_FULL_FIELDS: Field[] = [
+  [0x00, 4, "vtbl"], [0x04, 4, "f04"], [0x08, 4, "f08"], [0x0c, 2, "f0c"], [0x0e, 2, "f0e"], [0x14, 4, "f14"], [0x18, 2, "f18"], [0x1c, 4, "f1c"],
+  [0x3c, 4, "f3c"], [0x40, 2, "f40"], [0x42, 2, "f42", true], [0x44, 1, "f44"], [0x45, 1, "f45"], [0x46, 1, "f46"], [0x48, 2, "f48", true],
+  [0x4a, 2, "f4a", true], [0x4c, 1, "f4c"], [0x4d, 1, "f4d"], [0x50, 4, "f50"],
+];
+/** os bytes da classe a partir de +0x54 (armadura/escudo até 0x6c; arma até a magia +0x84) */
+export const itemExtLen = (vt: number): number => (vt === VT_WEAPON ? 0x30 : vt === VT_ARMOR || vt === VT_SHIELD ? 0x18 : 0);
+/** O item `it` contra a memória final do original: a base, os bytes da classe, o objeto de mapa, a lista dos efeitos (+0x20) e cada
+ *  efeito (os campos da carga). */
+export function checkItem(cm: CallMem, it: ItemRec, what: string, d: Pair | null = null): string | null {
+  const a = it.addr >>> 0, n = itemExtLen(it.vtbl);
+  // item novo (alocado na chamada): +0xe (a base não o escreve, a cópia sim) é o que sobrou no bloco, que pode ter servido a outra coisa
+  // antes na mesma chamada: sem escrita em +0xe depois da última alocação do bloco (0x5d1d74 sobre o que não é vtable de classe), vale
+  // o que ficou na memória
+  if (d !== null) {
+    let at = -1;
+    d.writes.forEach(([wa, s, before, after], i) => {
+      const b = before >>> 0;
+      if (wa === a && s === 4 && (after >>> 0) === 0x5d1d74 && !(b !== 0x5d1d74 && b >= 0x5c0000 && b < 0x5e0000)) at = i;
+    });
+    if (at >= 0) {
+      const since = new Set<number>();
+      for (let i = at + 1; i < d.writes.length; i++) { const [wa, s] = d.writes[i]!; for (let k = 0; k < s; k++) since.add(wa + k); }
+      const f = finView(cm), r = it as unknown as Rec;
+      for (const [off, size, key, signed] of ITEM_FULL_FIELDS) {
+        if (Array.from({ length: size }, (_, k) => a + off + k).some(x => since.has(x))) continue;
+        const v = size === 1 ? f.u8(a + off) : size === 2 ? f.u16(a + off) : f.u32(a + off);
+        r[key] = signed ? (size === 2 ? (v << 16) >> 16 : size === 1 ? (v << 24) >> 24 : v | 0) : v;
+      }
+      for (let i = 0; i < n; i++) if (!since.has(a + 0x54 + i)) it.ext[i] = f.u8(a + 0x54 + i);
+    }
+  }
+  const before = new Uint8Array(n);
+  for (let i = 0; i < n; i++) before[i] = cm.u8(a + 0x54 + i);
+  let e = checkFields(cm, a, it as unknown as Rec, ITEM_FULL_FIELDS, what)
+    ?? checkBytes(cm, a + 0x54, Array.from({ length: n }, (_, i) => i), before, it.ext.subarray(0, n), `${what}+0x54`);
+  if (e) return e;
+  const f = finView(cm), mo = f.u32(a + 0x10);
+  if (mo !== 0) { e = checkMapObj(cm, mo, it.mapObj); if (e) return `${what}.objeto de mapa ${e}`; }
+  // a lista +0x20: conferida se o original escreveu o cabeçalho (cabeça, cauda, contagem); senão a porta não pode tê-la mudado
+  const l = new CListPtr();
+  for (const m of it.magic) l.addTail(m.addr);
+  if (Array.from({ length: 0xc }, (_, i) => a + 0x24 + i).some(x => cm.written.has(x))) e = checkPtrList(cm, a + 0x20, l, `${what}.efeitos`);
+  else {
+    const was = ptrListFrom(cm, a + 0x20).values().filter(x => x !== 0);
+    if (was.length !== 0 && was.join() !== l.values().slice(0, was.length).join()) e = `${what}.efeitos: porta [${l.values()}] ≠ original intocada [${was}]`;
+  }
+  if (e) return e;
+  for (const m of it.magic) { if (m.addr === 0) continue; e = checkFields(cm, m.addr, m as unknown as Rec, PAYLOAD_FIELDS, `${what}.efeito 0x${m.addr.toString(16)}`); if (e) return e; }
+  return null;
+}
 export const SACK_FIELDS: Field[] = [[0x04, 4, "f04"], [0x14, 4, "f14"], [0x18, 2, "f18"], [0x1c, 4, "f1c"], [0x3c, 4, "f3c"], [0x44, 4, "f44"],
   [0x48, 2, "f48"], [0x4a, 2, "f4a"], [0x4c, 2, "f4c"]];
 /** Saco em `a` (exe/sack.ts): os campos, o objeto de mapa (+0x10) e a mochila (+0x40). */
@@ -813,8 +869,46 @@ export function checkEventList(cm: CallMem, hdr: number, l: CListEvent, what: st
   return null;
 }
 /** Mundo em `w` com o gerador na semente da chamada, o divisor do sorteio (mundo+0), a lista de eventos e o rascunho lidos pela chamada. */
+/** As tabelas de itens despejadas da imagem m10_mage_s102 (tools/re/oracle/dump_item_tables.py): memória esparsa endereço → byte. */
+let itemTablesDump: Map<number, number> | null | undefined;
+function itemTables(): Map<number, number> | null {
+  if (itemTablesDump !== undefined) return itemTablesDump;
+  const f = join(PAIRS, "..", "item_tables.json");
+  itemTablesDump = null;
+  if (!existsSync(f)) return null;
+  const j = JSON.parse(readFileSync(f, "utf8")) as Record<string, Record<string, string>>;
+  const m = new Map<number, number>();
+  for (const blob of Object.values(j)) {
+    for (const [k, hex] of Object.entries(blob)) {
+      const a = parseInt(k, 16);
+      for (let i = 0; i < hex.length / 2; i++) m.set(a + i, parseInt(hex.slice(2 * i, 2 * i + 2), 16));
+    }
+  }
+  return (itemTablesDump = m);
+}
+/** ExeData (exe/items.ts) da memória do par; o que o par não leu vem do despejo das tabelas, se ele é da mesma imagem (o ponteiro dos
+ *  dados de [0x68f504] igual). */
+export function exeDataFrom(cm: CallMem): ExeData {
+  const dump = itemTables();
+  const same = dump !== null && (!cm.has(0x68f504 + 4) || [0, 1, 2, 3].every(i => cm.u8(0x68f504 + 4 + i) === dump.get(0x68f504 + 4 + i)));
+  const u8 = (a: number): number => (cm.has(a) || !same ? cm.u8(a) : dump!.get(a) ?? 0);
+  const u32 = (a: number): number => (u8(a) | (u8(a + 1) << 8) | (u8(a + 2) << 16) | (u8(a + 3) << 24)) >>> 0;
+  const buf = new DataView(new ArrayBuffer(8));
+  return {
+    u8, u32,
+    u16: (a) => u8(a) | (u8(a + 1) << 8),
+    // as leituras de 8 bytes do par são u64 no JSON e o JSON.parse do JS perde os bits baixos (1,3 vira 1,2999999999999545): os
+    // doubles das tabelas vêm do despejo (bytes) quando ele os tem
+    f64: (a) => {
+      const fromDump = same && [0, 1, 2, 3, 4, 5, 6, 7].every(i => dump!.has(a + i));
+      for (let i = 0; i < 8; i++) buf.setUint8(i, fromDump ? dump!.get(a + i)! : u8(a + i));
+      return buf.getFloat64(0, true);
+    },
+  };
+}
 export function worldRec(c: Ctx, w: number, m: MapRec): WorldRec {
   const wr = new WorldRec(m);
+  wr.data = exeDataFrom(c.cm);
   c.rng = new CountingRng(c.d.rng0);
   wr.rng = c.rng;
   if (c.cm.has(w)) wr.divisor = c.cm.u32(w) | 0;
@@ -902,7 +996,7 @@ const AREA_FIELDS: Field[] = [
   ...SPELLOBJ_FIELDS.filter(f => f[0] !== 0x4c), [0x08, 4, "f08"], [0x4c, 1, "f4c"], [0x4d, 1, "f4d"], [0x4e, 1, "f4e"], [0x4f, 1, "f4f"],
   [0x50, 2, "f50", true],
 ];
-const PAYLOAD_FIELDS: Field[] = [
+export const PAYLOAD_FIELDS: Field[] = [
   [0x00, 4, "vtbl"], [0x04, 4, "f04"], [0x0c, 2, "fc"], [0x0e, 2, "fe"], [0x14, 4, "f14"], [0x18, 2, "f18"], [0x1c, 4, "f1c"], [0x3c, 1, "f3c"],
   [0x3d, 1, "f3d"], [0x40, 2, "f40", true], [0x42, 2, "f42", true], [0x44, 4, "f44"],
 ];
@@ -913,11 +1007,22 @@ const objFields = (o: SpellObjRec): Field[] => (o.vtbl === VT_TRANSPORT ? TRANSP
  *  temporária de 0x51e8fa destruída e o preso ao alvo no mesmo endereço). A 1.ª escrita com uma vtable de classe antes (0x5c0000..
  *  0x5dffff, ≠ 0x5d1d74) é o destrutor de um objeto de antes da chamada. */
 export function allocsOf(d: Pair): number[] {
-  const r: number[] = [], alive = new Map<number, boolean>(), lists = new Set<number>();
-  // a vtable do CList (0x5d0e60) em algum momento: é a lista embutida, mesmo que o destrutor a tenha devolvido a 0x5d1d74 (lote 4)
-  for (const [a, s, , after] of d.writes) if (s === 4 && (after >>> 0) === 0x5d0e60) lists.add(a);
-  for (const [a, s, before, after] of d.writes) {
-    if (s !== 4 || (after >>> 0) !== 0x5d1d74 || lists.has(a)) continue;
+  const r: number[] = [], alive = new Map<number, boolean>();
+  // o CList embutido (vtable 0x5d0e60): o construtor escreve 0x5d1d74 e logo 0x5d0e60 no mesmo endereço; o destrutor, 0x5d0e60 →
+  // 0x5d1d74 (lote 4). Cada escrita é classificada por si: o mesmo bloco pode servir depois a um objeto noutro deslocamento (item 9)
+  const W = d.writes, listCtor = new Set<number>();
+  for (let i = 0; i < W.length; i++) {
+    const [a, s, , after] = W[i]!;
+    if (s !== 4 || (after >>> 0) !== 0x5d1d74) continue;
+    for (let j = i + 1; j < W.length; j++) {
+      if (W[j]![0] !== a) continue;
+      if (W[j]![1] === 4 && (W[j]![3] >>> 0) === 0x5d0e60) listCtor.add(i);
+      break;
+    }
+  }
+  for (let i = 0; i < W.length; i++) {
+    const [a, s, before, after] = W[i]!;
+    if (s !== 4 || (after >>> 0) !== 0x5d1d74 || listCtor.has(i) || (before >>> 0) === 0x5d0e60) continue;
     const b = before >>> 0;
     const was = alive.get(a) ?? (b !== 0x5d1d74 && b >= 0x5c0000 && b < 0x5e0000);
     alive.set(a, !was);
@@ -1014,9 +1119,8 @@ export function checkSacks(c: Ctx): string | null {
       ?? eq(`${what}.+0x40 mochila`, s.pack?.addr ?? 0, f.u32(a + 0x40)) ?? (s.pack ? checkPack(c.cm, s.pack, `${what}.mochila`) : null);
     if (e) return e;
   }
-  for (const [a, it] of c.itemsSeen) {
-    if (!it || !w.items.has(a)) continue;
-    const e = checkFields(c.cm, a, it as unknown as Rec, ITEM_FIELDS, `item 0x${a.toString(16)}`);
+  for (const [a, it] of w.items) {
+    const e = checkItem(c.cm, it, `item 0x${a.toString(16)}`, c.d);
     if (e) return e;
   }
   return c.sacksAddr ? checkPtrList(c.cm, c.sacksAddr, w.sacks, "contentor dos sacos") : null;

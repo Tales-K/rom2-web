@@ -4,13 +4,13 @@
  * invocada (+0x148) → vida −10000; tarefa e ação 0x10; sai das células (0x553891) e volta ao centro (0x5551d6); itens +0x78/+0x74 para a
  * mochila (exec 0: NotPorted); vtable +0x4c; modelo com "NPC" no nome ou +0x1a0 → mochila nova vazia (gancho); monstro (modelo ≥ 0x40)
  * sem +0x1a0 → ouro (rand(100) < modelo[0x26] → modelo[0x27] + rand(modelo[0x28])) e item (rand(100) < modelo[0x29] → loja de
- * [0x2a]..[0x2b] com máscara [0x2c], 1 sorteado: gancho); mochila com itens ou ouro → saco (0x5109f5 Unit_DeathLoot: gancho) e mochila
+ * [0x2a]..[0x2b] com máscara [0x2c] (exe/shop.ts; o gancho `lootItem` é o motor antigo), 1 sorteado); mochila com itens ou ouro → saco (0x5109f5 Unit_DeathLoot: gancho) e mochila
  * nova; efeitos da lista +0x20 expiram (gancho); herói do dono (+0x38) → mortes +0xa54, evento, perfil (0x4e9e97: arquivo, stub), vida
  * −50; jogo não local com dono humano e modelo 0x21..0x3f → dono+0x40 (stub de envio); 0x5110b8 Corpse_Decay.
  * 0x5110b8 Corpse_Decay (também 1×/s em World_SecondTick para cada corpo): com vida > −10001, no segundo par ([[0x6044c4]+0]) vida −1
  * (modelos 0x21..0x24 só até −60); estado +0x13c por limiar (2 < −10, 3 < −20, 4 < −40, 5 < −600: vida −10001, id +4 liberado (0x4f8d3d
  * = stub: os ids são do motor) para +0x4a < 2); mudança de estado → Server_Event 1 (stub).
- * Os sorteios saem nos sítios 0x510cbc, 0x510cf3, 0x510d19 (e 0x510ddf no gancho do item) pelo `Rng` do mundo.
+ * Os sorteios saem nos sítios 0x510cbc, 0x510cf3, 0x510d19 e 0x510ddf (o item da loja) pelo `Rng` do mundo.
  */
 import { NotPorted, unitRemoveFromCells } from "./walk_action";
 import { mapObjCenterFraction } from "./walk";
@@ -18,9 +18,10 @@ import { randInclusive } from "./rand";
 import { vt4c } from "./vtables";
 import { unitEffectsOnDie } from "./effects";
 import type { CombatHooks } from "./combat";
-import { EXE_GLOBALS, type UnitRec, type WorldRec } from "./types";
+import { EXE_GLOBALS, type ItemRec, type UnitRec, type WorldRec } from "./types";
 import { fn_0x4f8d3d } from "./ids";
-import { packDelete, packNew, unitDeathLoot, type SackHooks } from "./sack";
+import { packAddItem, packDelete, packNew, unitDeathLoot, type SackHooks } from "./sack";
+import { shopDelete, shopGen, shopInit, shopNew } from "./shop";
 
 /** Ganchos da morte para o que vive no motor antigo (mochila, saque, loja, efeitos) e para a apresentação. Sem gancho → NotPorted. */
 export interface DieHooks extends SackHooks {
@@ -100,8 +101,23 @@ export function unitDie(wd: WorldRec, u: UnitRec, h: DieHooks = {}): void {
     const ichance = arr[0x29]! | 0;
     iVar3 = randInclusive(wd, 100, 0x510d19);
     if (iVar3 < ichance) {
-      if (!h.lootItem) throw new NotPorted("0x5254e7");
-      h.lootItem(u, arr[0x2a]! | 0, arr[0x2b]! | 0, arr[0x2c]! | 0);
+      if (h.lootItem) h.lootItem(u, arr[0x2a]! | 0, arr[0x2b]! | 0, arr[0x2c]! | 0);
+      else {
+        // a loja na pilha (0x52469e), Init com {min [0x2a], max [0x2b], 100, 1, máscara [0x2c]} e Gen(100, 1, min, max, saída)
+        // (exe/shop.ts); 1 item sorteado da saída (+0x42 = 1) vai para a mochila; o destrutor 0x524768 destrói a prateleira e o do
+        // CArray 0x420ce0 só o vetor: os outros itens da saída ficam vivos sem dono (vazamento do exe, mantido em `wd.items`)
+        const local_a4 = shopNew();
+        const local_4c = arr[0x2a]! | 0, local_48 = arr[0x2b]! | 0;
+        shopInit(wd, local_a4, [local_4c, local_48, 100, 1, arr[0x2c]! >>> 0]);
+        const local_38: ItemRec[] = [];
+        shopGen(wd, local_a4, 100, 1, local_4c, local_48, local_38);
+        if (local_38.length !== 0) {
+          const piVar2 = local_38[randInclusive(wd, local_38.length - 1, 0x510ddf)]!;
+          piVar2.f42 = 1;
+          packAddItem(wd, u.f7c!, piVar2);
+        }
+        shopDelete(wd, local_a4);
+      }
     }
   }
   const iVar3 = h.packCount ? h.packCount(u) | 0 : u.f7c !== null ? u.f7c.items.getCount() : 0;   // 0x53de20 (m_nCount)

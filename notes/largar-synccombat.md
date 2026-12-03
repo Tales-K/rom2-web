@@ -1507,3 +1507,40 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
   teste vem do objeto de mapa.
 - `death.ts`: sem os ganchos `packDrop`/`packCount`/`sackDrop` (o mundo ainda os passa), a morte usa a porta.
 
+## Item 9, etapa 3: os itens e a loja pelo exe (2026-12-03)
+
+- `sim/exe/items.ts`: as tabelas de itens lidas pelos endereços (`WorldRec.data`, ExeData: shapes 0x68f504, materiais 0x68f4f0,
+  armaduras 0x68f52c, escudos 0x68f518, armas 0x68f540, itens mágicos 0x68f554, parâmetros 0x68f568); `ItemRec` com todos os campos
+  da base e os bytes da classe (+0x54..). Portadas: os construtores (armadura 0x5275d2/0x52765b, escudo 0x528084/0x52810d, arma
+  0x528a07/0x528a9b/0x528c92, mágico pelo nome 0x522fab e pela classe 0x522ee0 com 0x523148/0x523913/0x51e78e), o preço (vtable+0x4c:
+  0x527862, 0x52823a, 0x528e04 com o "castSpell" 0x51f48d, 0x52340f; 0x51e318, 0x51e41a = ftol((1,5^(Σ/70) + 1) × Σ × 50)), a cópia
+  de uma unidade (vtable+0x40: 0x527bba, 0x52959a, 0x5283df, 0x523839 com 0x5232bb) e a igualdade para juntar (0x52350b).
+- `sim/exe/shop.ts`: a loja da Unit_Die (ShopRec: a prateleira +0x20, +0x34/+0x38/+0x54; os pesos gaussianos do +0 não têm leitor).
+  Portadas: 0x52469e, 0x524768, 0x52545e, Shop_Init 0x5254e7, 0x524bca, 0x5247db (o preço sem +0,5; mágico e (short)+0x48 <
+  pow(mínimo, 0,4) → destruído), Shop_BookList 0x524e31, Shop_Gen 0x525f67, 0x5259af, 0x525844 com o qsort do CRT (0x583a80, shortsort
+  0x583c30, swap 0x583c90), 0x52571c, Shop_EnchantShelves 0x526b5d, 0x526ec4, 0x52714f, 0x51f7d3, 0x51f6af, 0x52397e, 0x527273.
+  `death.ts`: sem o gancho `lootItem` (o mundo ainda o passa) a morte monta a loja, sorteia o item (0x510ddf) e o põe na mochila; os
+  outros itens da saída ficam vivos sem dono (o destrutor do CArray 0x420ce0 só libera o vetor: vazamento do exe).
+- A pilha não inicializada (justificado [est]): o 0x52571c, quando o 2.º item não é do tipo 1/2/7, zera local_14 em vez de local_10 e
+  compara 0 com o [ebp−0xc] que estava na pilha. No qsort do VC6 esse endereço é Q−0x1c (comparador chamado pelo qsort) ou Q−0x40
+  (chamado pelo shortsort), Q = esp do qsort depois do prólogo. Escrevem neles, durante a ordenação: o próprio comparador (local_10
+  quando o 2.º é 1/2/7), o push edi do shortsort (Q−0x1c = o lo dele) e o push ecx do 0x421310 que o 0x41e7e0 do comparador do nível
+  do qsort chama (Q−0x40 = o CArray das colunas); o swap e o resto não chegam lá (contado instrução a instrução). Antes do qsort elas têm
+  o que sobrou das chamadas de antes: no emulador, CRT 0x58b88e/0x58c0d3/0x58b8c9 (pow/log do encantamento) em Q−0x1c e o comparador da
+  ordenação ANTERIOR em Q−0x40 (persiste de uma morte para a outra). A porta modela as escritas (`QsortStack`) e guarda o par entre
+  ordenações (`WorldRec.qsortStack`, 0/0 no começo); o valor inicial depende de código que não é da loja e não tem como ser provado.
+  Só importa com 0x4000000 (poções e livros na saída) e muda a ordem da saída, logo o item sorteado.
+- Pares: `tools/re/oracle/synth_shop.py` (m10_mage_s102 a partir do tique 200: as oito configurações (min, max, máscara) do saque dos
+  modelos de monstro, um tique entre elas; ~37 s) e `dump_item_tables.py` (refs/oracle/item_tables.json: as tabelas inteiras da
+  imagem, para o que o par não leu); `qsort_stack.jsonl`: as duas palavras na entrada de cada qsort. `exe_shop.ts` (no test:sim,
+  ~33 s): os construtores 859/12/476/87/87, os preços 860/12/1158/366, as cópias 4028/97/1843/373, 0x52350b 2962, 0x51e318 25,
+  0x51e41a 2030, 0x51e78e 105, 0x52545e 16, 0x524768 8, Shop_Init 8/8, 0x524bca 18, 0x5247db 1419, 0x524e31 3, Shop_Gen 8/8, 0x5259af
+  567, 0x525844 8/8, 0x52571c 2960 (o resultado dos pares com a palavra não inicializada é conferido pela ordenação inteira), 0x526b5d
+  4955, 0x526ec4 3898, 0x52714f 1064, 0x51f7d3 43736, 0x52397e 683, 0x527273 16. `exe_combat.ts`: o Unit_Die 0x510a70 do monstro
+  24581 (a loja) passa pela porta (5/5 em synth_m10_sack, +2 em gancho: o humano).
+- Arnês (exe_recon.ts): as leituras de 8 bytes do par vêm como u64 no JSON e o `JSON.parse` perde os bits baixos (1,3 → 1,29999999999995):
+  os doubles das tabelas vêm do despejo; a lista de efeitos do item com só a contagem lida ganha efeitos desconhecidos; num item novo, os
+  bytes que o original não escreveu depois da alocação são o resto do bloco (o mesmo bloco serve de vetor do CArray entre duas vidas
+  de item); o `allocsOf` classifica cada escrita do CList embutido (construtor 0x5d1d74 → 0x5d0e60, destrutor 0x5d0e60 → 0x5d1d74) em
+  vez de excluir o endereço para sempre.
+

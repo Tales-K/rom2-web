@@ -333,7 +333,7 @@ export function spellProjectileDist(a: MapObjRec, b: MapObjRec): number {
 
 /** Base dos objetos de magia 0x50d493 (fastcall): +0x14 = 0, objeto de mapa novo (0x54fa22: célula 0, +8 = o mapa [0x670e48]),
  *  0x50d6ae (+0x18 = 0, +0x1c = 0, +4 = 0). */
-export function objBase(wd: WorldRec, o: SpellPayloadRec | SpellObjRec): void {
+export function objBase(wd: WorldRec, o: { f14: number; mapObj: MapObjRec; f18: number; f1c: number; f04: number }): void {
   o.f14 = 0;
   o.mapObj = mapObjInitPacked16(new MapObjRec(), 0, wd.map.addr);
   o.f18 = 0; o.f1c = 0; o.f04 = 0;

@@ -64,13 +64,13 @@ const SPELL_NAMES = [
 
 const isSpace = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\v" || c === "\f" || c === "\r";
 /** 0x59df77 CString::Left: n < 0 → 0; n ≥ tamanho → a cadeia inteira. */
-function cstrLeft(s: string, n: number): string { return n < 0 ? "" : n >= s.length ? s : s.slice(0, n); }
+export function cstrLeft(s: string, n: number): string { return n < 0 ? "" : n >= s.length ? s : s.slice(0, n); }
 /** 0x59defa CString::Right. */
-function cstrRight(s: string, n: number): string { return n < 0 ? "" : n >= s.length ? s : s.slice(s.length - n); }
+export function cstrRight(s: string, n: number): string { return n < 0 ? "" : n >= s.length ? s : s.slice(s.length - n); }
 /** 0x59e49c CString::TrimRight (_istspace). */
-function cstrTrimRight(s: string): string { let e = s.length; while (e > 0 && isSpace(s[e - 1]!)) e--; return s.slice(0, e); }
+export function cstrTrimRight(s: string): string { let e = s.length; while (e > 0 && isSpace(s[e - 1]!)) e--; return s.slice(0, e); }
 /** 0x59e453 CString::TrimLeft. */
-function cstrTrimLeft(s: string): string { let i = 0; while (i < s.length && isSpace(s[i]!)) i++; return s.slice(i); }
+export function cstrTrimLeft(s: string): string { let i = 0; while (i < s.length && isSpace(s[i]!)) i++; return s.slice(i); }
 /** 0x59dfee CString::SpanIncluding: o prefixo feito só de caracteres de `set`. */
 function cstrSpanIncluding(s: string, set: string): string { let i = 0; while (i < s.length && set.includes(s[i]!)) i++; return s.slice(0, i); }
 /** 0x584030 sscanf(s, "%d", &v): o número no começo (brancos, sinal, dígitos); sem número a variável fica sem valor: NotPorted. */
@@ -127,8 +127,8 @@ export function fn_0x51f29c(param_1: string, out: number[]): number {
 }
 
 /** +0x40 como i32 (valor + duração; os construtores e 0x51e8fa escrevem os 4 bytes de uma vez). */
-function setI40(o: SpellPayloadRec, v: number): void { o.f40 = (v << 16) >> 16; o.f42 = (v >>> 16) & 0xffff; }
-function getI40(o: SpellPayloadRec): number { return ((o.f40 & 0xffff) | ((o.f42 & 0xffff) << 16)) | 0; }
+export function setI40(o: SpellPayloadRec, v: number): void { o.f40 = (v << 16) >> 16; o.f42 = (v >>> 16) & 0xffff; }
+export function getI40(o: SpellPayloadRec): number { return ((o.f40 & 0xffff) | ((o.f42 & 0xffff) << 16)) | 0; }
 
 /** Destruição da carga (vtable+4 = 0x543300 → 0x50d6d6, 0x401860 libera). */
 export function deletePayload(wd: WorldRec, a: number): void {
