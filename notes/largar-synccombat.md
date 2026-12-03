@@ -971,3 +971,16 @@ index fe52d35..c81b3ec 100644
          // Teleport (0x51a554): Unit_TeleportTo 0x55a96c de quem lança para a célula do ponto/alvo (local_24); destino que não serve não
          // move (e não para); Server_Event 0x10 ao cliente (`clientTeleport`)
 ```
+
+# Onde parei (2026-12-03, 00:57; parada combinada às 03:10)
+- Feito hoje, cada um provado e com a bateria verde: a classe 8 (38d5c05), a Drain Life (d7988d5) e o Teleport (6ae1e5e); a cena earth
+  da Wall of Earth (f867fe1, a porta fica no patch acima).
+- Próximos, na ordem:
+  1. Wall of Earth: entender a forma da parede no enigma da m94 (ver a seção acima) e aplicar o patch.
+  2. Summon (0x19) e Animate Dead (0x16): criam unidade (0x50e173 → modelo; dono, grupo novo, AI_NewGroupStandGround, 0x55b5f1).
+     São grandes: pela criação portada (`createMapUnit`) com cena sintética.
+  3. trapCast (0x4f0832/0x4f086f → 0x4f06ac) junto com a lista [[0x6044c4]+0x7c]+0x10: 0x4f06ac cria um objeto que lança (0x208
+     bytes, 0x50dc2b, livro com a magia, tarefa 0xd/0xe) e o põe na lista +0x2c do mundo. É a mesma peça das duas pontes. Para os
+     pares: uma armadilha de magia num mapa (bloco 9 do .alm), ou uma cena sintética que chame 0x4f0832 no oráculo.
+  4. O modo "defend" do motor antigo pela classe 8 portada (0x570c84): `attachFollowers` e o comando 10 do script.
+  5. A formação do grupo (#25).
