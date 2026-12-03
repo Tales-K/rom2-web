@@ -251,6 +251,10 @@ export class ItemMagicRec {
 /** Item (alvo dos ponteiros unidade+0x68 em uso / +0x74 arma / +0x78). */
 export class ItemRec {
   addr = 0;       // endereço no exe (identidade)
+  vtbl = 0;       // +0x00 classe (0x5d13f8, 0x5d14a8, 0x5d1450, 0x5d1388...: vtable+0x50 = 0x5234c2 empilha? em todas)
+  f08 = 0;        // +0x08 u32 bits (OR ao empilhar: 0x529ae2)
+  f1c = 0;        // +0x1c i32 valor (o preço; Sack_UpdateValue 0x52a895 soma)
+  f4d = 0;        // +0x4d u8  (0x529ae2: 0 ao entrar na mochila)
   f40 = 0;        // +0x40 u16 classe/forma: 0x53bff0 = (v >> 8) & 0xf (0xe = consumível: 0x50f12c solta o item e a magia)
   f42 = 0;        // +0x42 i16 cargas/contador (0x50f12c, 0x516b2f)
   f44 = 0;        // +0x44 u8  2 → 0x510745 não cancela
@@ -296,10 +300,34 @@ export class DefRec {
   resist = new Uint8Array(6);  // +0x10 u8[6] resistências físicas
 }
 
-/** Alvo do ponteiro unidade+0x7c (0x51366b só lê [+0x20], o peso carregado). [est: o inventário] */
-export class Obj7cRec {
+/** Mochila (alvo do ponteiro unidade+0x7c; 0x24 bytes, construtor 0x5299b3; exe/sack.ts): CObList dos itens (0x544930, bloco 10:
+ *  cabeça +4, cauda +8, contagem +0xc; o dado é o endereço do `ItemRec`, resolvido por `WorldRec.items`), +0x1c índice de inserção da
+ *  Pack_AddItem 0x529ac2 (0x7fff = no fim) e +0x20 o peso carregado (Σ contagem × peso; 0x51366b o lê). */
+export class PackRec {
   addr = 0;
+  items = new CListPtr();         // +0x04 CObList (o cabeçalho começa em +0: vtable)
+  f1c = 0x7fff;   // +0x1c i32 índice de inserção
   f20 = 0;        // +0x20 i32 peso
+}
+
+/** vtable do saco (0x52a683/0x52a71d; destrutor 0x52a7fc). */
+export const VT_SACK = 0x5d1530;
+/** Saco no chão (0x50 bytes, base de objeto de mapa 0x50d549; exe/sack.ts): um por célula (o registro de ocupação +0x10 aponta para
+ *  ele, 0x5538c7/0x553ad1), no contentor [[0x6044c4]+0x7c]+8 (`WorldRec.sacks`). */
+export class SackRec {
+  addr = 0;
+  vtbl = VT_SACK;
+  f04 = 0;        // +0x04 u32 id (0x4f8d90; devolvido no destrutor 0x52a7fc por 0x4f8d3d)
+  f14 = 0;        // +0x14 u32 (0x50d549: 0)
+  mapObj = new MapObjRec(); // +0x10 ptr objeto de mapa (cópia do dado ao construtor; centro da célula, 0x52a780)
+  f18 = 0;        // +0x18 (0x50d6ae: 0)
+  f1c = 0;        // +0x1c i32 valor = ouro + Σ item+0x1c (Sack_UpdateValue 0x52a895)
+  f3c = 0;        // +0x3c i32 ouro
+  pack: PackRec | null = null; // +0x40 ptr a mochila
+  f44 = 0;        // +0x44 i32 1 = do herói (o 4.º argumento da Sack_Add, OR acumulado)
+  f48 = 0;        // +0x48 u16 (0x52a780: 0)
+  f4a = 0;        // +0x4a u16 (0x52a780: 0)
+  f4c = 0;        // +0x4c u16 (0x52a780: 0xffff; Sack_Add no multijogador: 0xffff = avisar o cliente)
 }
 
 /** Livro de magias (alvo do ponteiro unidade+0x140): CArray<BookSpellRec*> em +4 (m_pData +8, m_nSize +0xc). */
@@ -350,7 +378,7 @@ export class UnitRec {
   f74: ItemRec | null = null;  // +0x074 ptr arma equipada (0x50f12c, 0x516ceb)
   f78: ItemRec | null = null;  // +0x078 ptr escudo/item solto ao morrer (0x510a70)
   /** +0x07c ptr (0x51366b: [+0x20] i32 peso carregado → +0x90; nulo = nada) */
-  f7c: Obj7cRec | null = null;
+  f7c: PackRec | null = null;   // +0x07c ptr a mochila (exe/sack.ts)
   f84 = 0;                     // +0x084 i16 Body (0x51366b: vida máx., carga, dano; 0x51d436 tipo 2)
   f86 = 0;                     // +0x086 i16 Reaction (espera extra da arma em 0x50f12c)
   f88 = 0;                     // +0x088 i16 Mind (AI_TargetCost 0x5711ea: > 14 pesa o custo das classes 1 e 4)
@@ -707,6 +735,25 @@ export class WorldRec {
    *  (0x4ec95e/0x4eced5: devolve a lista salva, também vazia), o Remove do 0x5201b2 e o laço do 0x57a47d a tocam (varredura do .text por
    *  [[0x6044c4]+0x7c]+0x10; notes/largar-synccombat.md, item 7). Vazia em todo estado alcançável. */
   castObjs = new CListPtr();
+  /** [[0x6044c4]+0x7c]+8 o contentor dos sacos (0x1c bytes, 0x53ab10, criado na carga; CObList: dado = endereço do saco, `sackObjs`).
+   *  O save o grava por 0x52d5b2. */
+  sacks = new CListPtr();
+  readonly sackObjs = new Map<number, SackRec>();
+  /** os itens pelo endereço (os das mochilas: `PackRec.items`) */
+  readonly items = new Map<number, ItemRec>();
+  itemAt(addr: number): ItemRec {
+    const o = this.items.get(addr >>> 0);
+    if (!o) throw new Error(`item 0x${(addr >>> 0).toString(16)} sem registro espelhado`);
+    return o;
+  }
+  sackAt(addr: number): SackRec {
+    const o = this.sackObjs.get(addr >>> 0);
+    if (!o) throw new Error(`saco 0x${(addr >>> 0).toString(16)} sem registro espelhado`);
+    return o;
+  }
+  /** não é do exe: o endereço da mochila nova (new 0x24, 0x5a1e92: Unit_Die, 0x578330, 0x52a683); a World dá endereços sintéticos, o
+   *  arnês os do par */
+  allocPack: () => number = () => { throw new Error("WorldRec.allocPack não definido (0x5a1e92)"); };
   /** não é do exe: a coluna `col` da definição da magia `id` (0x53e260 na tabela [0x68f5cc]+4, passo 0x20; 0x41e7e0 na coluna); a World
    *  lê a tabela Spells (spellDefColumns), o arnês de remontagem a memória do par */
   spellDefCol: (id: number, col: number) => number = (id) => { throw new Error(`WorldRec.spellDefCol não definido (magia ${id})`); };

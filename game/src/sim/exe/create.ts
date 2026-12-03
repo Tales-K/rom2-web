@@ -24,7 +24,7 @@ import { vt30 } from "./vtables";
 import { fn_0x55f330 } from "./walk";
 import { aiAttackRange } from "./wave";
 import { fn_0x510745, fn_0x53bff0 } from "./combat";
-import { DefRec, DmgRec, Obj7cRec, SpellPayloadRec, VT_EFFECT, type UnitRec, type WorldRec } from "./types";
+import { DefRec, DmgRec, PackRec, SpellPayloadRec, VT_EFFECT, type UnitRec, type WorldRec } from "./types";
 import type { CombatHooks } from "./combat";
 
 const s16 = (v: number) => (v << 16) >> 16;
@@ -561,7 +561,7 @@ export function heroCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, sheet: H
   for (let i = 1; i < 6; i++) u.f130 = (u.f130 + u.f23c[i]!) | 0;
   unitRecompute(wd, u);   // vtable+0x58
   if (0 < s16(u.f9c)) { u.f4c = (u.f4c | 6) & 0xff; u.hasBook = true; }
-  u.f7c = new Obj7cRec();
+  u.f7c = new PackRec();
   u.f7c.f20 = sheet.packWeight | 0;
   let weapon: CreateItem | null = null;
   for (const it of sheet.items) if (fn_0x512573(wd, u, it, h, weapon) && it.kind === "weapon") weapon = it;

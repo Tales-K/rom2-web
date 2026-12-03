@@ -20,9 +20,10 @@ import { unitEffectsOnDie } from "./effects";
 import type { CombatHooks } from "./combat";
 import { EXE_GLOBALS, type UnitRec, type WorldRec } from "./types";
 import { fn_0x4f8d3d } from "./ids";
+import { packDelete, packNew, unitDeathLoot, type SackHooks } from "./sack";
 
 /** Ganchos da morte para o que vive no motor antigo (mochila, saque, loja, efeitos) e para a apresentação. Sem gancho → NotPorted. */
-export interface DieHooks {
+export interface DieHooks extends SackHooks {
   /** 0x493480 + 0x5299b3: a mochila é destruída e nasce vazia (NPC ou +0x1a0 — tudo o que carregava some). */
   packDrop?(u: UnitRec): void;
   /** 0x5254e7/0x525f67 Shop_Init/Shop_Gen + 0x510ddf: 1 item sorteado da loja de [min, max] com a máscara vai para a mochila (+0x42 = 1). */
@@ -76,13 +77,16 @@ export function unitDie(wd: WorldRec, u: UnitRec, h: DieHooks = {}): void {
   u.task = 0x10;
   unitRemoveFromCells(wd.map, u);
   mapObjCenterFraction(u.mapObj);
-  if (u.f78 !== null) throw new NotPorted("0x529ac2");   // vtable +0x48 (0x5108c6/0x51266e) + Pack_AddItem: exec 0
-  if (u.f74 !== null && (u.f74.tplF0f | 0) !== 0) throw new NotPorted("0x529ac2");   // arma com modelo[0xf] ≠ 0 → mochila: exec 0
+  // vtable +0x48 (0x5108c6/0x51266e: o item sai da unidade pela vtable+0x3c dele, 0x527b21.. — o refazer dos atributos, motor
+  // antigo) + Pack_AddItem: exec 0 no corpus; os pares synth_m10_sack chegam aqui (o aliado humano) e param no gancho esperado
+  if (u.f78 !== null) throw new NotPorted("0x51266e");
+  if (u.f74 !== null && (u.f74.tplF0f | 0) !== 0) throw new NotPorted("0x51266e");   // arma com modelo[0xf] ≠ 0 → mochila
   vt4c(u, h.onDieHuman);
   const local_1c = u.tpl!.name.indexOf("NPC") !== -1 ? 1 : 0;   // CString::Find (0x59e063): −1 = não achou
   if (local_1c !== 0 || (u.f1a0 >>> 0) !== 0) {
-    if (!h.packDrop) throw new NotPorted("0x493480");
-    h.packDrop(u);
+    // a mochila destruída com os itens (0x493480) e uma nova (0x5299b3); o gancho é o motor antigo (a mochila do jogo, `u.items`)
+    if (h.packDrop) h.packDrop(u);
+    else { if (u.f7c !== null) packDelete(wd, u.f7c); u.f7c = packNew(wd); }
   }
   let local_14 = 0;
   if (0x3f < (u.f0e & 0xffff) && (u.f1a0 >>> 0) === 0) {
@@ -100,11 +104,12 @@ export function unitDie(wd: WorldRec, u: UnitRec, h: DieHooks = {}): void {
       h.lootItem(u, arr[0x2a]! | 0, arr[0x2b]! | 0, arr[0x2c]! | 0);
     }
   }
-  const iVar3 = h.packCount ? h.packCount(u) | 0 : 0;   // 0x53de20: sem gancho a mochila espelhada está vazia
+  const iVar3 = h.packCount ? h.packCount(u) | 0 : u.f7c !== null ? u.f7c.items.getCount() : 0;   // 0x53de20 (m_nCount)
   if (0 < iVar3 || local_14 !== 0) {
     const local_d0 = (u.owner.f38 >>> 0) === 0 || (u.owner.f38 >>> 0) !== (u.addr >>> 0) ? 0 : 1;
-    if (!h.sackDrop) throw new NotPorted("0x5109f5");
-    h.sackDrop(u, local_14, local_d0);
+    // Unit_DeathLoot 0x5109f5 com a mochila e a unidade fica com uma nova (0x5299b3); o gancho é o motor antigo (`World.loot`)
+    if (h.sackDrop) h.sackDrop(u, local_14, local_d0);
+    else { unitDeathLoot(wd, u, u.f7c, local_14, local_d0, h); u.f7c = packNew(wd); }
   }
   unitEffectsOnDie(wd, u, h as CombatHooks);   // laço dos efeitos +0x20 (exe/effects.ts): +0x42 = 1 e um tique em cada
   h.effectsOnDie?.(u);   // não é do exe: os `buffs` do motor antigo

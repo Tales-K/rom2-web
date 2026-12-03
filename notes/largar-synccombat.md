@@ -1485,3 +1485,25 @@ Ordem da porta: (2) cenas sintéticas com saco (unidade com itens morta por dano
 herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_Create/0x529ae2/0x52a780/Sack_UpdateValue;
 (3) a loja (Shop_Init/Shop_Gen, máscara) com os pares; (4) o mundo lê os sacos do exe (apresentação, recolher, save) e sai o
 `World.loot`.
+
+## Item 9, etapa 2: a mochila e o saco pelo exe (2026-12-03)
+
+- `sim/exe/sack.ts`: PackRec (+0x7c: CObList dos itens, +0x1c índice de inserção 0x7fff, +0x20 peso), SackRec (vtable 0x5d1530, os
+  campos do levantamento), `WorldRec.sacks` (o contentor) / `sackObjs` / `items`. Portadas: 0x5299b3 (packNew), 0x493480
+  (packDelete), 0x5234c2, 0x529ae2, Pack_AddItem 0x529ac2, 0x529e5b, 0x52a895, 0x52a780, 0x52a71d, 0x52ad3d, Sack_Add 0x52ab07 (o
+  ⌊log10⌋ em x87 pelo `Math.log10` em double e truncamento; aviso ao cliente no gancho `SackHooks.clientSack`), Sack_Create 0x52acf6,
+  Unit_DeathLoot 0x5109f5, "Drop all" 0x578330. Review: 0x52a683 (saco com mochila vazia: sem pares, as mochilas das unidades nunca
+  são nulas) e 0x529fb6 (o item partido, contagem > pedida, faz clone pela vtable+0x40: NotPorted). MFC: CListPtr.addHead (0x544df0)
+  e insertBefore (0x544d70).
+- Pares: `tools/re/oracle/synth_sacks.py` (m10_mage_s102 a partir do tique 200: monstro com 2 itens morto, o dragão (+0x1a0), o
+  aliado humano, três "Drop all" do herói na mesma célula (saco novo, junta, vazio), o herói morto com itens, os monstros com saque
+  24581/24600/24583). `exe_sacks.ts` (no test:sim): 0x529ae2 43/43, 0x52a895 8/8, 0x52a780 5/5, 0x52a71d 5/5, 0x52ab07 8/8, 0x52acf6
+  8/8, 0x5109f5 8/8, 0x529e5b 3/3, 0x578330 3/3; o arnês confere o mapa de bits dos ids, a mochila +0x7c de cada unidade tocada, os
+  sacos vistos (campos, objeto de mapa, mochila), os itens vivos e a lista do contentor. `exe_combat.ts`: Unit_Die 0x510a70 4/4 nos
+  pares de saco (o monstro com itens vira saco pela porta), +3 em gancho: o aliado e o herói (o item +0x78 que sai pela vtable+0x48
+  → item vtable+0x3c 0x527b21/0x529392/0x528581/0x523754, o refazer dos atributos: ~4000 leituras no par; NotPorted 0x51266e e o
+  0x512697) e a 24581 (a loja, etapa 3).
+- Arnês: o 0x54fca8 lê o mapa por objeto+8 e a porta por `wd.map`; quando o par não leu [0x670e48] (0x52a780/0x52a71d), o mapa do
+  teste vem do objeto de mapa.
+- `death.ts`: sem os ganchos `packDrop`/`packCount`/`sackDrop` (o mundo ainda os passa), a morte usa a porta.
+

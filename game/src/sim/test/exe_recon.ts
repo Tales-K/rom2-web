@@ -8,7 +8,7 @@
  */
 import { CListEvent, CListEventNode, CListNode, CListPtr, CListPtrNode, CListWord, CMapAssoc, CMapShortOcc } from "../exe/mfc";
 import {
-  BookSpellRec, CellStructRec, DefRec, DmgRec, Obj7cRec, EVENT_SIZE, EXE_GLOBALS, ItemMagicRec, ItemRec, MAP_OCC_MAP_OFF, MAP_RINGS_OFF, MAP_WORLD_OFF, MapObjRec,
+  BookSpellRec, CellStructRec, DefRec, DmgRec, PackRec, SackRec, EVENT_SIZE, EXE_GLOBALS, ItemMagicRec, ItemRec, MAP_OCC_MAP_OFF, MAP_RINGS_OFF, MAP_WORLD_OFF, MapObjRec,
   MapRec, OccRec, PlayerRec, SPELL_DEF_N, SpellBookRec, SpellObjRec, SpellPayloadRec, TemplateRec, UnitListsRec, UnitRec, UnitTypeRec,
   VT_DIRECT_DAMAGE, VT_SPELL_AREA, VT_TRANSPORT, WorldRec,
 } from "../exe/types";
@@ -500,7 +500,7 @@ export function unitFrom(cm: CallMem, a: number, memo: Map<number, UnitRec>): Un
   u.bdmg = dmgFrom(cm, a + BDMG_OFF);
   u.bdef = defFrom(cm, a + BDEF_OFF);
   for (let i = 0; i < 6; i++) u.skBase[i] = (cm.u16(a + 0x116 + 2 * i) << 16) >> 16;
-  { const p7c = cm.u32(a + 0x7c); if (p7c !== 0) { u.f7c = new Obj7cRec(); u.f7c.addr = p7c; u.f7c.f20 = cm.u32(p7c + 0x20) | 0; } }
+  { const p7c = cm.u32(a + 0x7c); if (p7c !== 0) u.f7c = packFrom(cm, p7c); }
   u.fx = ptrListFrom(cm, a + FX_OFF);
   u.f130 = cm.u32(a + 0x130) | 0;   // experiência: só lida (a escrita é do gancho de experiência, fora da conferência)
   // experiência (exe/xp.ts, conferida em test/exe_xp.ts): o valor +0x1c, +0x23c[0..5] e os abates +0x1a8 (CDWordArray: dados +4, tamanho +8)
@@ -567,6 +567,7 @@ export function itemFrom(cm: CallMem, p: number): ItemRec | null {
   if (p === 0) return null;
   const it = new ItemRec();
   it.addr = p >>> 0;
+  it.vtbl = cm.u32(p); it.f08 = cm.u32(p + 8); it.f1c = cm.u32(p + 0x1c) | 0; it.f4d = cm.u8(p + 0x4d);
   it.f40 = cm.u16(p + 0x40); it.f42 = (cm.u16(p + 0x42) << 16) >> 16; it.f44 = cm.u8(p + 0x44); it.f4a = (cm.u16(p + 0x4a) << 16) >> 16;
   const sp = cm.u32(p + 0x84);
   it.spell = sp === 0 ? null : spellFrom(cm, sp);
@@ -580,6 +581,30 @@ export function itemFrom(cm: CallMem, p: number): ItemRec | null {
   const itpl = cm.u32(p + 0x3c);
   if (itpl !== 0 && cm.has(cm.u32(itpl + 0xc) + 0xf * 4)) it.tplF0f = cm.u32(cm.u32(itpl + 0xc) + 0xf * 4) | 0;
   return it;
+}
+/** Mochila em `p` (exe/sack.ts): o CObList (cabeça +4, contagem +0xc; dado = endereço do item), +0x1c e o peso +0x20. */
+export function packFrom(cm: CallMem, p: number): PackRec {
+  const k = new PackRec();
+  k.addr = p >>> 0;
+  k.items = ptrListFrom(cm, p);
+  k.f1c = cm.u32(p + 0x1c) | 0;
+  k.f20 = cm.u32(p + 0x20) | 0;
+  return k;
+}
+export const PACK_FIELDS: Field[] = [[0x1c, 4, "f1c"], [0x20, 4, "f20"]];
+export const ITEM_FIELDS: Field[] = [[0x08, 4, "f08"], [0x42, 2, "f42", true], [0x4d, 1, "f4d"]];
+export const SACK_FIELDS: Field[] = [[0x04, 4, "f04"], [0x14, 4, "f14"], [0x18, 2, "f18"], [0x1c, 4, "f1c"], [0x3c, 4, "f3c"], [0x44, 4, "f44"],
+  [0x48, 2, "f48"], [0x4a, 2, "f4a"], [0x4c, 2, "f4c"]];
+/** Saco em `a` (exe/sack.ts): os campos, o objeto de mapa (+0x10) e a mochila (+0x40). */
+export function sackFrom(cm: CallMem, a: number): SackRec {
+  const s = new SackRec();
+  s.addr = a >>> 0;
+  s.vtbl = cm.u32(a);
+  for (const [o, n, k] of SACK_FIELDS) (s as unknown as Rec)[k] = n === 4 ? cm.u32(a + o) | 0 : n === 2 ? cm.u16(a + o) : cm.u8(a + o);
+  s.mapObj = mapObjFrom(cm, cm.u32(a + 0x10));
+  const p = cm.u32(a + 0x40);
+  s.pack = p === 0 ? null : packFrom(cm, p);
+  return s;
 }
 /** Magia do livro em `p` (+8 id, +9 alcance, +0xc custo; definição [+4] → CArray em +8: elemento 0). */
 export function spellFrom(cm: CallMem, p: number): BookSpellRec {
@@ -729,6 +754,7 @@ export function checkUnit(cm: CallMem, d: Pair, a: number, u: UnitRec): string |
         // experiência do herói pelo golpe (0x513128 → 0x5128cb, motor antigo: gancho `xpOnHit`): +0x18, habilidades +0xa8.., +0x130, +0x240
         if ((x >= a + 0x18 && x < a + 0x1a) || (x >= a + 0xa8 && x < a + 0xb4) || (x >= a + 0x130 && x < a + 0x134) || (x >= a + 0x23c && x < a + 0x254)) continue;
         if (x >= a + 0x1a8 && x < a + 0x1bc) continue;   // abates +0x1a8 (CDWordArray; test/exe_xp.ts confere)
+        if (x >= a + 0x7c && x < a + 0x80) continue;     // a mochila +0x7c (exe/sack.ts): `checkSacks` confere
         return `escrita do original em unidade+0x${(x - a).toString(16)} não espelhada`;
       }
       if (x >= own && x < own + 0xb00 && !covered(own, PLAYER_FIELDS, x) && !(x >= own + 0xad8 && x < own + 0xae0) && !(x >= own + 0xaa0 && x < own + 0xaa4)) return `escrita do original em dono+0x${(x - own).toString(16)} não espelhada`;   // +0xaa0, +0xad8/+0xadc: estatísticas do cliente (Server_Event)
@@ -750,10 +776,14 @@ export interface Ctx {
   world: WorldRec | null; worldAddr: number; events: CListEvent | null; eventsAddr: number; ptrList: CListPtr | null; ptrListAddr: number;
   /** etapa 8b, lote 3: o cabeçalho da lista dos objetos de magia [[0x6044c4]+0x7c]+4 (+4), quando a chamada o leu */
   spellListAddr: number;
+  /** os itens e sacos que a porta tocou (exe/sack.ts) e o contentor dos sacos */
+  itemsSeen: Map<number, ItemRec>;
+  sacksSeen: Map<number, SackRec>;
+  sacksAddr: number;
 }
 
 export function ctx(d: Pair, cm: CallMem): Ctx {
-  return { d, cm, memo: new Map(), map: null, mapBefore: null, rng: null, world: null, worldAddr: 0, events: null, eventsAddr: 0, ptrList: null, ptrListAddr: 0, spellListAddr: 0 };
+  return { d, cm, memo: new Map(), map: null, mapBefore: null, rng: null, world: null, worldAddr: 0, events: null, eventsAddr: 0, ptrList: null, ptrListAddr: 0, spellListAddr: 0, itemsSeen: new Map(), sacksSeen: new Map(), sacksAddr: 0 };
 }
 /** Lista de eventos em `hdr` pela memória da chamada: contagem e, da cauda (o único nó que a chamada lê), o evento. */
 export function eventListFrom(cm: CallMem, hdr: number): CListEvent {
@@ -843,6 +873,17 @@ export function worldRec(c: Ctx, w: number, m: MapRec): WorldRec {
   };
   const allocs = allocsOf(c.d);
   wr.allocObj = () => { const a = allocs.shift(); if (a === undefined) throw new Error("new 0x401880: o par não alocou mais objetos"); return a; };
+  // a mochila, os itens e os sacos (exe/sack.ts): sob demanda da memória; o contentor [[0x6044c4]+0x7c]+8; a mochila nova (new 0x24,
+  // 0x5a1e92) é um CObject como o saco: os dois saem da mesma fila do `new`
+  wr.itemAt = (a: number) => { if ((a >>> 0) === 0) throw new Error("item no endereço 0"); let o = wr.items.get(a >>> 0); if (!o) { o = itemFrom(c.cm, a)!; wr.items.set(a >>> 0, o); } c.itemsSeen.set(a >>> 0, o); return o; };
+  wr.sackAt = (a: number) => { let o = wr.sackObjs.get(a >>> 0); if (!o) { o = sackFrom(c.cm, a); wr.sackObjs.set(a >>> 0, o); } c.sacksSeen.set(a >>> 0, o); return o; };
+  if (g !== 0) {
+    const reg = c.cm.u32(g + 0x7c);
+    if (reg !== 0 && c.cm.has(reg + 8) && c.cm.u32(reg + 8) !== 0) { c.sacksAddr = c.cm.u32(reg + 8); wr.sacks = ptrListFrom(c.cm, c.sacksAddr); }
+  }
+  wr.allocPack = () => wr.allocObj(0x24);
+  // o mapa de bits dos ids [0x6c9628] (exe/ids.ts): as palavras que o par leu
+  for (let i = 0; i < 0x300; i++) if (c.cm.has(ID_BITS + i * 4)) wr.idBits[i] = c.cm.u32(ID_BITS + i * 4);
   c.world = wr;
   c.worldAddr = w;
   return wr;
@@ -941,6 +982,45 @@ export function checkSpellWorld(c: Ctx): string | null {
   }
   return c.spellListAddr ? checkPtrList(c.cm, c.spellListAddr, w.lists.spellObjs, "lista dos objetos de magia") : null;
 }
+/** O mapa de bits dos ids [0x6c9628] (global do exe). */
+const ID_BITS = 0x6c9628;
+/** A mochila igual ao original: a lista (se a chamada a leu ou escreveu), +0x1c e o peso. */
+function checkPack(cm: CallMem, p: PackRec, what: string): string | null {
+  return checkFields(cm, p.addr, p as unknown as Rec, PACK_FIELDS, what) ?? checkPtrList(cm, p.addr, p.items, `${what}.itens`);
+}
+/** exe/sack.ts: o mapa de bits dos ids, a mochila +0x7c das unidades tocadas, os sacos (campos, objeto de mapa, mochila) e os itens que
+ *  a porta tocou e ainda vivem, e o contentor [[0x6044c4]+0x7c]+8. */
+export function checkSacks(c: Ctx): string | null {
+  const w = c.world;
+  if (!w) return null;
+  const f = finView(c.cm);
+  for (let i = 0; i < 0x300; i++) {
+    const a = ID_BITS + i * 4;
+    if (c.cm.written.has(a) || c.cm.written.has(a + 1) || c.cm.written.has(a + 2) || c.cm.written.has(a + 3)) {
+      const e = eq(`[0x6c9628][${i}]`, w.idBits[i]! >>> 0, f.u32(a));
+      if (e) return e;
+    }
+  }
+  for (const [a, u] of c.memo) {
+    if (!f.has(a + 0x7c)) continue;
+    const e = eq(`unidade 0x${a.toString(16)}.+0x7c mochila`, u.f7c?.addr ?? 0, f.u32(a + 0x7c));
+    if (e) return e;
+    if (u.f7c && f.has(u.f7c.addr + 0xc)) { const e2 = checkPack(c.cm, u.f7c, `unidade 0x${a.toString(16)}.mochila`); if (e2) return e2; }
+  }
+  for (const [a, s] of c.sacksSeen) {
+    if (!w.sackObjs.has(a)) continue;
+    const what = `saco 0x${a.toString(16)}`;
+    const e = checkFields(c.cm, a, s as unknown as Rec, SACK_FIELDS, what) ?? checkMapObj(c.cm, f.u32(a + 0x10), s.mapObj)
+      ?? eq(`${what}.+0x40 mochila`, s.pack?.addr ?? 0, f.u32(a + 0x40)) ?? (s.pack ? checkPack(c.cm, s.pack, `${what}.mochila`) : null);
+    if (e) return e;
+  }
+  for (const [a, it] of c.itemsSeen) {
+    if (!it || !w.items.has(a)) continue;
+    const e = checkFields(c.cm, a, it as unknown as Rec, ITEM_FIELDS, `item 0x${a.toString(16)}`);
+    if (e) return e;
+  }
+  return c.sacksAddr ? checkPtrList(c.cm, c.sacksAddr, w.sacks, "contentor dos sacos") : null;
+}
 /** Rascunho do evento e lista de eventos do mundo iguais ao original (e nada mudado no rascunho que o original não escreveu). */
 export function checkWorld(c: Ctx): string | null {
   if (!c.world) return null;
@@ -1008,7 +1088,7 @@ export function done(c: Ctx, r: number | null, ret?: (v: number) => number): str
     if (e) return `jogador 0x${a.toString(16)}: ${e}`;
   }
   const e = (c.rng ? eq("rand(): sorteios", c.rng.n, c.d.nrand) ?? eq("rand(): semente final", c.rng.state, c.d.rng1 >>> 0)
-    : c.d.nrand !== 0 || c.d.rng0 !== c.d.rng1 ? "rand() chamado no original" : null) ?? checkWorld(c)
+    : c.d.nrand !== 0 || c.d.rng0 !== c.d.rng1 ? "rand() chamado no original" : null) ?? checkWorld(c) ?? checkSacks(c)
     ?? (c.events ? checkEventList(c.cm, c.eventsAddr, c.events, "lista") : null)
     ?? (c.ptrList ? checkPtrList(c.cm, c.ptrListAddr, c.ptrList, "lista") : null);
   if (e) return e;

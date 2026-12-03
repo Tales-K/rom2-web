@@ -178,6 +178,33 @@ export class CListPtr {
     return n;
   }
 
+  /** 0x544df0 AddHead (thiscall; CObList da mochila): NewNode 0x544b40 (m_nCount++) na cabeça. */
+  addHead(v: number): CListPtrNode {
+    const n = new CListPtrNode();
+    n.next = this.head;
+    this.count = (this.count + 1) | 0;
+    n.data = v >>> 0;
+    if (this.head === null) this.tail = n;
+    else this.head.prev = n;
+    this.head = n;
+    return n;
+  }
+
+  /** 0x544d70 InsertBefore (thiscall; POSITION, dado; CObList da mochila): POSITION nula = AddHead 0x544df0; senão o nó novo entre
+   *  o anterior de `pos` e `pos`. */
+  insertBefore(pos: CListPtrNode | null, v: number): CListPtrNode {
+    if (pos === null) return this.addHead(v);
+    const n = new CListPtrNode();
+    n.prev = pos.prev;
+    n.next = pos;
+    this.count = (this.count + 1) | 0;
+    n.data = v >>> 0;
+    if (pos.prev === null) this.head = n;
+    else pos.prev.next = n;
+    pos.prev = n;
+    return n;
+  }
+
   /** 0x53afb0 (thiscall): Find 0x53b350 (1.º nó com dado == v a partir da cabeça; 0x53b5c0 compara os ponteiros) e, se há,
    *  RemoveAt 0x53b2e0 (desencadeia; FreeNode 0x53b540: m_nCount--). Sem o valor: nada. */
   remove(v: number): void {

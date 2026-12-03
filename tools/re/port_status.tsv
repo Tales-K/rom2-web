@@ -111,7 +111,7 @@ addr	name	size	file	line	status	ts	note
 0x475e30	FUN_00475e30	538	game/g_470000.c	4774	pending		
 0x4760e0	FUN_004760e0	71	game/g_470000.c	4882	pending		
 0x493130	FUN_00493130	30	game/g_490000.c	1959	pending		
-0x493480	FUN_00493480	46	game/g_490000.c	2203	out		gancho DieHooks.packDrop (mochila do motor antigo); exec 0 no corpus
+0x493480	FUN_00493480	46	game/g_490000.c	2203	ported	packDelete	pares sintéticos synth_m10_sack (o dragão, +0x1a0, pela 0x510a70)
 0x4936c0	FUN_004936c0	17	game/g_490000.c	2352	pending		
 0x4936e0	FUN_004936e0	20	game/g_490000.c	2361	pending		
 0x493700	FUN_00493700	14	game/g_490000.c	2370	out		iterador/ctor de CList genérico (despacho de pacote/UI; fora do andar)
@@ -384,7 +384,7 @@ addr	name	size	file	line	status	ts	note
 0x5106f4	FUN_005106f4	81	game/g_510000.c	225	ported	fn_0x5106f4	lote 5: anda na lista +0x20 da porta (gancho effectPower removido); exec 0, sem par próprio (lista: 0x51ce12/0x51cc9f provados)
 0x510745	FUN_00510745	271	game/g_510000.c	246	ported	combat.ts:fn_0x510745	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2) (72): ramo do item em uso (0x53ddf0, exec 0) = NotPorted
 0x5108fa	Sack_PickupAll	251	game/g_510000.c	320	out		saque no chão (caso 2 de 0x50f12c): exec 0; NotPorted
-0x5109f5	Unit_DeathLoot	49	game/g_510000.c	355	out		gancho DieHooks.sackDrop (saco do motor antigo: World.addLoot); exec 0 no corpus
+0x5109f5	Unit_DeathLoot	49	game/g_510000.c	355	ported	unitDeathLoot	pares sintéticos synth_m10_sack 8/8
 0x510a26	FUN_00510a26	74	game/g_510000.c	368	pending		
 0x510a70	Unit_Die	1608	game/g_510000.c	386	ported	death.ts:unitDie	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 3) (5 mortes; sorteios 0x510cbc/0x510d19); mochila/loja/saco/efeitos/equipamento = ganchos DieHooks (motor antigo); itens +0x78/+0x74 (exec 0) = NotPorted
 0x5110b8	Corpse_Decay	430	game/g_510000.c	553	ported	death.ts:corpseDecay	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 3) (99 chamadas); 0x4f8d3d (liberar id, exec 0) = NotPorted; Server_Event 1 = stub
@@ -592,24 +592,24 @@ addr	name	size	file	line	status	ts	note
 0x528a9b	FUN_00528a9b	503	game/g_520000.c	6336	pending		
 0x528c92	FUN_00528c92	370	game/g_520000.c	6414	pending		
 0x528fd8	FUN_00528fd8	244	game/g_520000.c	6538	pending		
-0x5299b3	FUN_005299b3	42	game/g_520000.c	6885	out		gancho DieHooks.packDrop/sackDrop (mochila nova do motor antigo); exec 0 no corpus
+0x5299b3	FUN_005299b3	42	game/g_520000.c	6885	ported	packNew	pares sintéticos synth_m10_sack (pela 0x510a70 e 0x578330)
 0x5299dd	~CAtlWinModule	72	game/g_520000.c	6897	pending		
-0x529ac2	Pack_AddItem	32	game/g_520000.c	6957	out		mochila do herói (Pack_AddItem): motor antigo; os ramos que a chamam em 0x510a70 têm exec 0 (NotPorted)
-0x529ae2	FUN_00529ae2	436	game/g_520000.c	6969	pending		
+0x529ac2	Pack_AddItem	32	game/g_520000.c	6957	ported	packAddItem	pares sintéticos synth_m10_sack (pela 0x529ae2 e pela 0x529e5b)
+0x529ae2	FUN_00529ae2	436	game/g_520000.c	6969	ported	fn_0x529ae2	pares sintéticos synth_m10_sack 43/43
 0x529c96	FUN_00529c96	453	game/g_520000.c	7029	pending		
-0x529e5b	FUN_00529e5b	138	game/g_520000.c	7089	pending		
+0x529e5b	FUN_00529e5b	138	game/g_520000.c	7089	ported	fn_0x529e5b	pares sintéticos synth_m10_sack 3/3
 0x529ee5	FUN_00529ee5	90	game/g_520000.c	7112	pending		
 0x529f3f	FUN_00529f3f	119	game/g_520000.c	7135	pending		
-0x529fb6	FUN_00529fb6	224	game/g_520000.c	7161	pending		
+0x529fb6	FUN_00529fb6	224	game/g_520000.c	7161	review	fn_0x529fb6	o item inteiro provado pela 0x529e5b 3/3; o item partido (contagem > pedida: vtable+0x40, clone) é NotPorted
 0x52a5d3	FUN_0052a5d3	28	game/g_520000.c	7477	pending		
-0x52a683	FUN_0052a683	154	game/g_520000.c	7525	pending		
-0x52a71d	FUN_0052a71d	99	game/g_520000.c	7560	pending		
-0x52a780	FUN_0052a780	124	game/g_520000.c	7584	pending		
-0x52a895	Sack_UpdateValue	94	game/g_520000.c	7640	pending		
+0x52a683	FUN_0052a683	154	game/g_520000.c	7525	review	sackNewEmpty	sem pares: as mochilas das unidades nunca são nulas (a Sack_Add só a chama com mochila 0)
+0x52a71d	FUN_0052a71d	99	game/g_520000.c	7560	ported	sackNewWithPack	pares sintéticos synth_m10_sack 5/5 (com o new 0x50)
+0x52a780	FUN_0052a780	124	game/g_520000.c	7584	ported	fn_0x52a780	pares sintéticos synth_m10_sack 5/5
+0x52a895	Sack_UpdateValue	94	game/g_520000.c	7640	ported	sackUpdateValue	pares sintéticos synth_m10_sack 8/8
 0x52a8f3	FUN_0052a8f3	532	game/g_520000.c	7661	pending		
-0x52ab07	Sack_Add	495	game/g_520000.c	7729	pending		
-0x52acf6	Sack_Create	71	game/g_520000.c	7821	pending		
-0x52ad3d	FUN_0052ad3d	105	game/g_520000.c	7843	pending		
+0x52ab07	Sack_Add	495	game/g_520000.c	7729	ported	sackAdd	pares sintéticos synth_m10_sack 8/8 (log10 em x87 conferido; cliente em gancho SackHooks.clientSack)
+0x52acf6	Sack_Create	71	game/g_520000.c	7821	ported	sackCreate	pares sintéticos synth_m10_sack 8/8
+0x52ad3d	FUN_0052ad3d	105	game/g_520000.c	7843	ported	fn_0x52ad3d	pares sintéticos synth_m10_sack (pela 0x52ab07 8/8)
 0x52ada6	FUN_0052ada6	85	game/g_520000.c	7866	pending		
 0x52ae43	FUN_0052ae43	188	game/g_520000.c	7911	pending		
 0x52aeff	FUN_0052aeff	141	game/g_520000.c	7949	pending		
@@ -1059,8 +1059,8 @@ addr	name	size	file	line	status	ts	note
 0x544d00	FUN_00544d00	20	game/g_540000.c	4886	pending		
 0x544d20	FUN_00544d20	19	game/g_540000.c	4895	pending		
 0x544d40	FUN_00544d40	39	game/g_540000.c	4905	pending		
-0x544d70	FUN_00544d70	115	game/g_540000.c	4918	pending		
-0x544df0	FUN_00544df0	88	game/g_540000.c	4943	pending		
+0x544d70	FUN_00544d70	115	game/g_540000.c	4918	out		MFC: exe/mfc.ts:CListPtr.insertBefore
+0x544df0	FUN_00544df0	88	game/g_540000.c	4943	out		MFC: exe/mfc.ts:CListPtr.addHead
 0x544ed0	FUN_00544ed0	25	game/g_540000.c	5007	pending		
 0x544f10	FUN_00544f10	46	game/g_540000.c	5027	pending		
 0x545520	scanset_storage<2>	24	game/g_540000.c	5402	pending		
@@ -1779,7 +1779,7 @@ addr	name	size	file	line	status	ts	note
 0x578291	FUN_00578291	41	game/g_570000.c	5145	pending		
 0x5782ba	FUN_005782ba	85	game/g_570000.c	5155	pending		
 0x57830f	FUN_0057830f	33	game/g_570000.c	5173	pending		
-0x578330	FUN_00578330	142	game/g_570000.c	5183	pending		
+0x578330	FUN_00578330	142	game/g_570000.c	5183	ported	scriptDropAll	pares sintéticos synth_m10_sack 3/3
 0x5783be	FUN_005783be	130	game/g_570000.c	5214	pending		
 0x578440	FUN_00578440	62	game/g_570000.c	5233	pending		
 0x57847e	FUN_0057847e	225	game/g_570000.c	5245	ported	World.exeSetTrap	os 6 bytes do Set trap → 0x55ba36 (C lido; sem par: o corpus não roda o script de armadilha)

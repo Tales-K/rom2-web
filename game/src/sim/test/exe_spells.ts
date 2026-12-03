@@ -14,6 +14,7 @@ import {
   fn_0x51e65bStruct, fn_0x5201b2, fn_0x54fca8, fn_0x54ff06, fn_0x552079, fn_0x55a8f8, fn_0x579d62, spellApply, spellAreaProgressive, spellPrismaticSpray, spellPrismaticTargets, spellAreaApplyAll, spellAreaConstruct, spellAreaHitCell, spellAreaHitStructure, spellAreaMarkCells, spellAreaProcess, spellAreaUnmark,
   spellAttachToTarget, spellDamageObject, spellFireDamageObj, spellInstance, spellProjectileDist, spellRelease, unitAddHeal, fn_0x510089,
 } from "../exe/spells";
+import { fn_0x4f8d90 } from "../exe/ids";
 import { randInclusive } from "../exe/rand";
 import { scriptSpellOnTile, scriptSpellOnUnit, scriptTileSpellDuration, scriptUnitSpellDuration } from "../exe/script";
 import { fn_0x4f0832, fn_0x4f06ac, fn_0x4f086f, serverWorldTick } from "../exe/trap";
@@ -146,8 +147,9 @@ function summonHooks(c: Ctx, w: WorldRec, d: Pair): CombatHooks {
     w.allocGroupAddr = () => ga;
     return u;
   };
-  // 0x52b246: +4 = 0x4f8d90() (o mapa de bits [0x6c9628] do mundo não está no par: o mundo o dá no `summonPlaced`, exe/ids.ts) — o do par
-  h.summonPlaced = (u) => { u.f04 = [0, 1, 2, 3].reduce((v, i) => v | ((c.cm.fin.get(u.addr + 4 + i) ?? 0) << (8 * i)), 0) >>> 0; };
+  // 0x52b246: +4 = 0x4f8d90() — o mundo o dá no `summonPlaced` (exe/ids.ts); aqui também, pelo mapa de bits [0x6c9628] remontado do par
+  // (exe_recon `worldRec`; `checkSacks` confere as palavras escritas)
+  h.summonPlaced = (u) => { u.f04 = fn_0x4f8d90(w); };
   return h;
 }
 

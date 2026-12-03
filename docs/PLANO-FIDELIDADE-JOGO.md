@@ -129,6 +129,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      sobram os saves antigos, os testes do motor antigo e o buff de absorção da poção (item 12).
   9. Morte (Unit_Die): mochila, loja (0x5254e7/0x525f67, máscara [est]), saco (0x52acf6; o herói morto não deixa saco; o saco tira
      id do mapa de bits pelo 0x52a780, e os ids das invocadas que vêm depois dele dependem disso) e equipamento (0x512697) [est].
+     Etapa 2 feita (2026-12-03): a mochila +0x7c, o saco 0x50 e o contentor [[0x6044c4]+0x7c]+8 espelhados (exe/sack.ts), com
+     Sack_Add/Sack_Create/Unit_DeathLoot/"Drop all" e o Unit_Die sem gancho de mochila provados nos pares synth_m10_sack
+     (exe_sacks.ts). Falta: a loja (etapa 3), o item que sai do humano (vtable+0x48 → item vtable+0x3c, o refazer dos atributos;
+     gancho `onDieHuman` e NotPorted 0x51266e) e ligar no mundo (etapa 4).
   10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
       modelo, 0x511959: NotPorted) que as criaria pelo exe.
   11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),
