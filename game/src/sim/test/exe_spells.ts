@@ -12,14 +12,15 @@
 import {
   fn_0x517949, fn_0x518024, fn_0x518d1e, fn_0x518efd, fn_0x51e65b, fn_0x52c279, fn_0x5238c5, fn_0x542d50, fn_0x543130, fn_0x54feae,
   fn_0x51e65bStruct, fn_0x5201b2, fn_0x54fca8, fn_0x54ff06, fn_0x552079, fn_0x55a8f8, fn_0x579d62, spellApply, spellAreaProgressive, spellPrismaticSpray, spellPrismaticTargets, spellAreaApplyAll, spellAreaConstruct, spellAreaHitCell, spellAreaHitStructure, spellAreaMarkCells, spellAreaProcess, spellAreaUnmark,
-  spellAttachToTarget, spellDamageObject, spellFireDamageObj, spellInstance, spellProjectileDist, spellRelease, unitAddHeal,
+  spellAttachToTarget, spellDamageObject, spellFireDamageObj, spellInstance, spellProjectileDist, spellRelease, unitAddHeal, fn_0x510089,
 } from "../exe/spells";
+import { randInclusive } from "../exe/rand";
 import type { CombatHooks } from "../exe/combat";
 import { fn_0x5131ef, unitXpOnHit } from "../exe/xp";
 import { VT_DIRECT_DAMAGE, VT_POINT_EFFECT, VT_SPELL_AREA, VT_TRANSPORT, type BookSpellRec, type SpellObjRec, type UnitRec, type WorldRec } from "../exe/types";
 import {
-  A, AL, EAX, M, U, checkFields, checkSpellWorld, ctx, done, eq, finView, itemFrom, mapObjFrom, packMapObj, payloadFrom, ptrListFrom, runPairs, runS, spellFrom, spellObjFrom,
-  worldRec, type CallMem, type Check, type Ctx, type Field, type Pair, type Rec,
+  A, AL, EAX, M, U, PAIRS, existsSync, join, readFileSync, readdirSync, unitFrom, checkFields, checkSpellWorld, ctx, done, eq, finView, itemFrom, mapObjFrom, packMapObj, payloadFrom, ptrListFrom, runPairs, runS, spellFrom, spellObjFrom,
+  worldRec, CallMem, type Check, type Ctx, type Field, type Pair, type Rec,
 } from "./exe_recon";
 
 /** Mapa/caminho do exe: [0x670e48]; mundo: [0x66832c]. */
@@ -68,7 +69,70 @@ function obj(c: Ctx, w: WorldRec, a: number, vt: number): SpellObjRec {
   return o;
 }
 
+/** Summon (Spell_Apply 0x19; synth_spells.py --scene summon): o objeto que o 0x50e173 com o nome devolveu, pelo estado FINAL do par
+ *  dele (o 0x50e173 nomeado é a 2.ª chamada depois do Spell_Apply, seq + 2, no mesmo tique), entra pelo gancho `summonCreate` com o 2.º
+ *  sorteio do rumo (0x50e2b6); o que a porta faz depois (a colocação 0x510089, as listas, o dono, +0x148, o grupo novo, o Guard) é
+ *  conferido contra o estado final do Spell_Apply. O grupo novo (new 0x50, 0x5a1e92) tem o endereço do par (unidade+0x70 no fim). */
+const NAMED_CREATE = new Map<string, Pair>();
+for (const ep of existsSync(PAIRS) ? readdirSync(PAIRS) : []) {
+  const f = join(PAIRS, ep, "0x50e173.jsonl");
+  if (!existsSync(f)) continue;
+  for (const line of readFileSync(f, "utf8").split(String.fromCharCode(10))) if (line) { const d = JSON.parse(line) as Pair; NAMED_CREATE.set(`${d.t}:${d.seq}:${d.this}`, d); }
+}
+function namedCreateOf(d: Pair): Pair | undefined {
+  for (const [k, v] of NAMED_CREATE) if (k.startsWith(`${d.t}:${d.seq + 2}:`)) return v;
+  return undefined;
+}
+/** O par do Summon com o "antes" do objeto novo = o estado final do 0x50e173 nomeado (o que a porta recebe do gancho): o `checkUnit` acha
+ *  os sub-registros (andar, IA) pelos ponteiros do "antes", que num objeto criado na chamada não existem. Escritas byte a byte. */
+function afterCreate(d: Pair, p: Pair): [Pair, CallMem] {
+  const fin = new Map<number, number>();
+  for (const [a, n, v] of p.reads) for (let i = 0; i < n; i++) fin.set(a + i, Math.floor(v / 2 ** (8 * i)) & 0xff);
+  for (const [a, n, , af] of p.writes) for (let i = 0; i < n; i++) fin.set(a + i, Math.floor(af / 2 ** (8 * i)) & 0xff);
+  // o que o construtor (0x50dc2b) escreveu e o 0x50e173 nomeado não tocou: no objeto novo e nos sub-objetos dele (objeto de mapa +0x10,
+  // andar +0x1c0, IA +0x1c4, o grupo novo +0x70 e os dados dele +0x3c), "antes" = o valor final (a porta tem de chegar a ele)
+  const after = new Map<number, number>();
+  for (const [a, n, , af] of d.writes) for (let i = 0; i < n; i++) after.set(a + i, Math.floor(af / 2 ** (8 * i)) & 0xff);
+  const u32 = (a: number) => [0, 1, 2, 3].reduce((v, i) => v | ((after.get(a + i) ?? fin.get(a + i) ?? 0) << (8 * i)), 0) >>> 0;
+  const g = u32(p.this + 0x70);
+  const regions: [number, number][] = [[p.this, 0x208], [u32(p.this + 0x10), 0xc], [u32(p.this + 0x1c0), 0xb4], [u32(p.this + 0x1c4), 0xb8], [g, 0x50],
+    [u32(g + 0x3c), 0x60]];
+  const isNew = (a: number) => regions.some(([b, n]) => b !== 0 && a >= b && a < b + n);
+  const writes: Pair["writes"] = [], reads: Pair["reads"] = [...d.reads];
+  // as escritas em sequência viram uma por byte (o 1.º "antes", o último "depois")
+  const first = new Map<number, number>();
+  for (const [a, n, b] of d.writes) for (let i = 0; i < n; i++) if (!first.has(a + i)) first.set(a + i, Math.floor(b / 2 ** (8 * i)) & 0xff);
+  for (const [a, b] of first) {
+    const ab = after.get(a)!, i = 0;
+    const bb = fin.get(a + i) ?? (isNew(a + i) ? ab : b);
+    // no objeto novo, o byte que já estava no valor final antes da parte da porta não é escrita dela: vira leitura
+    if (bb === ab && (fin.has(a + i) || isNew(a + i))) reads.push([a + i, 1, ab]);
+    else writes.push([a + i, 1, bb, ab] as Pair["writes"][number]);
+  }
+  const d2 = { ...d, reads, writes } as Pair;
+  return [d2, new CallMem(d2)];
+}
+function summonHooks(c: Ctx, w: WorldRec, d: Pair): CombatHooks {
+  const h = HX(w);
+  h.summonCreate = () => {
+    let p: Pair | undefined;
+    for (const [k, v] of NAMED_CREATE) if (k.startsWith(`${d.t}:${d.seq + 2}:`)) p = v;
+    if (!p) throw new Error("Summon: sem o par do 0x50e173 nomeado (seq + 2)");
+    const fin = new CallMem({ ...p, reads: [...p.reads, ...p.writes.map(([a, n, , af]) => [a, n, af] as [number, number, number])], writes: [] });
+    randInclusive(w, 0x80, 0x50e2b6);
+    const u = unitFrom(fin, p.this, c.memo);
+    w.map.units.set(u.addr, u);
+    const ga = [0, 1, 2, 3].reduce((v, i) => v | ((c.cm.fin.get(p!.this + 0x70 + i) ?? 0) << (8 * i)), 0) >>> 0;
+    w.allocGroupAddr = () => ga;
+    return u;
+  };
+  // 0x52b246: +4 = 0x4f8d90() (o alocador de ids pelo mapa de bits [0x6c9628], não espelhado: o motor dá o id) — o do par
+  h.summonPlaced = (u) => { u.f04 = [0, 1, 2, 3].reduce((v, i) => v | ((c.cm.fin.get(u.addr + 4 + i) ?? 0) << (8 * i)), 0) >>> 0; };
+  return h;
+}
+
 const CHECKS: Record<string, Check> = {
+  "0x510089": runS((c, d) => fn_0x510089(world(c), U(c, d.this), A(d, 0) & 0xff, A(d, 1) & 0xff, A(d, 2) & 0xff), EAX),
   "0x543130": runS((c, d) => fn_0x543130(U(c, d.this)), AL),
   "0x5195b1": runSp((_c, d, s) => { spellInstance(s, d.args[0]! & 0xff); return null; }),
   "0x510484": runS((c, d) => { unitAddHeal(U(c, d.this), (A(d, 0) << 16) >> 16, H); return null; }),
@@ -156,7 +220,15 @@ const CHECKS: Record<string, Check> = {
     const w = world(c), s = w.map.structAt(d.this);
     return fn_0x5201b2(w, s, A(d, 0) === 0 ? null : payloadFrom(c.cm, A(d, 0) - 0x48, VT_DIRECT_DAMAGE).dmg);
   }, EAX),
-  "0x519db8": runSp((c, d, s) => { const w = world(c); spellApply(w, s, bookAlias(U(c, A(d, 0)), s), T(c, A(d, 1)), A(d, 2) & 0xff, A(d, 3) & 0xff, HX(w)); return null; }),
+  "0x519db8": (d, cm) => {
+    const run = runSp((c, d, s) => {
+      const w = world(c);
+      spellApply(w, s, bookAlias(U(c, A(d, 0)), s), T(c, A(d, 1)), A(d, 2) & 0xff, A(d, 3) & 0xff, (s.id & 0xff) === 0x19 ? summonHooks(c, w, d) : HX(w));
+      return null;
+    });
+    const p = (cm.u8(d.this + 8) & 0xff) === 0x19 ? namedCreateOf(d) : undefined;
+    return p ? run(...afterCreate(d, p)) : run(d, cm);
+  },
   "0x519d7f": runSp((c, d, s) => { spellRelease(world(c), s, U(c, A(d, 0)), T(c, A(d, 1)), H); return null; }),
 };
 void finView;

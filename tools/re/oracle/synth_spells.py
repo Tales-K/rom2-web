@@ -34,7 +34,7 @@ import fnprobe as F  # noqa: E402
 EP, OUT = "m10_mage_s102", "synth_m10_mage"
 SPELL_APPLY = 0x519DB8
 DEF0, DEF_STRIDE = 0x29A16A0, 0x20          # definição do id k = DEF0 + k × 0x20 (a tabela de data.bin na imagem; nome +4, colunas +8, texto +0x1c)
-SPHERE = {2: 1, 3: 1, 4: 1, 6: 2, 7: 2, 8: 2, 9: 2, 0xB: 3, 0xC: 3, 0xD: 3, 0xE: 3, 0xF: 3, 0x11: 4, 0x12: 4, 0x13: 4, 0x14: 5, 0x15: 5, 0x17: 5, 0x1A: 5, 0x1B: 5, 0x1C: 5, 0x1D: 5}
+SPHERE = {2: 1, 3: 1, 4: 1, 6: 2, 7: 2, 8: 2, 9: 2, 0xB: 3, 0xC: 3, 0xD: 3, 0xE: 3, 0xF: 3, 0x11: 4, 0x12: 4, 0x13: 4, 0x14: 5, 0x15: 5, 0x16: 5, 0x17: 5, 0x19: 5, 0x1A: 5, 0x1B: 5, 0x1C: 5, 0x1D: 5}
 MAGE, ALLY, MONSTER, MONSTER2 = 1, 24608, 24611, 24612
 T0 = 200
 # (id, quem lança, alvo, poder): a cena aplicada e tiquetada
@@ -103,6 +103,11 @@ TELE_FNS = [SPELL_APPLY, 0x55A96C, 0x56DBA1, 0x56DBFB]
 EARTH_OUT = "synth_m10_earth"
 EARTH_SCENE = [(MAGE, 3, 0, 0), (MAGE, 0, 4, 80), (ALLY, 2, -3, 160), (MAGE, -4, 1, 255), (MAGE, 0, 0, 40)]
 EARTH_FNS = [SPELL_APPLY, 0x517C1A, 0x517CFE, 0x5182B6, 0x551EDB, 0x518681, 0x542D50, 0x55A8F8]
+# `--scene summon`: Summon (0x19, astral: 0x51a595) de quem lança, em si, com poderes que dão os 4 níveis (+0xb2 = poder + 30 − Mind:
+# nível = +0xb2 ÷ 25 + 1); o objeto novo (0x50dc2b), o modelo pelo nome (0x50e173), a colocação com raio 6 (0x510089), o grupo novo
+SUMMON_OUT = "synth_m10_summon"
+SUMMON_SCENE = [(MAGE, 0), (MAGE, 40), (ALLY, 90), (MAGE, 120), (MAGE, 200), (ALLY, 255), (MAGE, 70)]
+SUMMON_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
 PRISM_FNS = [0x519C04, 0x579DDF, 0x579D62, 0x57B080, SPELL_APPLY, 0x518D1E, 0x518EFD, 0x51E65B, 0x51366B, 0x5118BE]
 
 
@@ -169,6 +174,7 @@ def main():
     sc = opt("--scene", "")
     fire, bliz, prism, bldg, drain, tele, earth = (sc == "fire", sc == "bliz", sc == "prism", sc == "bldg", sc in ("drain", "drainmage"),
                                                    sc == "tele", sc == "earth")
+    summon = sc == "summon"
     drain_mage = sc == "drainmage"
     global OUT, FNS
     if fire:
@@ -185,6 +191,8 @@ def main():
         OUT, FNS = TELE_OUT, TELE_FNS
     if earth:
         OUT, FNS = EARTH_OUT, EARTH_FNS
+    if summon:
+        OUT, FNS = SUMMON_OUT, SUMMON_FNS
     if only:                                                         # só o replay dos pares já gravados
         verify(only)
         return
@@ -207,6 +215,10 @@ def main():
         for c, dx, dy, p in TELE_SCENE:
             mo = o.u32(us[c] + 0x10)
             cast(o, pr, 0x17, us[c], None, p, (o.read(mo, 1)[0] + dx) & 0xFF, (o.read(mo + 1, 1)[0] + dy) & 0xFF)
+        scene = []
+    if summon:                                                       # em si (o exe põe a criatura em volta de quem lança)
+        for c, p in SUMMON_SCENE:
+            cast(o, pr, 0x19, us[c], us[c], p)
         scene = []
     if earth:                                                        # no chão, em volta de quem lança; e na célula de um monstro
         for c, dx, dy, p in EARTH_SCENE:
@@ -237,7 +249,7 @@ def main():
     pr.t = T0 + ticks
     pr.refresh_objects()
     n = 0
-    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth else SWEEP):
+    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon else SWEEP):
         for p in range(0, 256, SWEEP_STEP.get(sid, 17)):
             tgt = us[MONSTER] if sid in (0x12, 0x1D, 0x1C, 0x1A) and MONSTER in us else us[MAGE]
             cast(o, pr, sid, us[MAGE], tgt, p, no_xp=True)

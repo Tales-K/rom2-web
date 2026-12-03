@@ -17,7 +17,7 @@ import { ANIM_BASE, timingFor, type AnimTable } from "./animTiming";
 import { MissionHost, type HostCallbacks } from "./host";
 import { applyAlmHealth, applyCreatedRec, createHeroUnit, createMapUnit, heroItem, recStats } from "./unitcreate";
 import type { ItemJsonLike } from "../sim/exe/create";
-import type { WorldRec } from "../sim/exe/types";
+import type { UnitRec, WorldRec } from "../sim/exe/types";
 
 export interface MissionMeta {
   diplomacy: number[][];
@@ -489,7 +489,7 @@ export function spawnCompanions(b: BuiltMission, data: MissionData, scriptIds: n
  *  Sem nome (chamada antiga): "Squirrel". */
 export function summonFactoryFor(data: MissionData): NonNullable<World["summonFactory"]> {
   let byName: Map<string, string> | undefined;
-  return (caster, _x, _y, _power, template = "Squirrel") => {
+  return (caster, _x, _y, _power, template = "Squirrel", exe) => {
     if (!byName) {
       byName = new Map();
       const ids = Object.keys(data.templates ?? {}).sort((a, b) => Number(a) - Number(b));
@@ -502,9 +502,13 @@ export function summonFactoryFor(data: MissionData): NonNullable<World["summonFa
     const tpl = tid ? data.templates?.[tid] as (TemplateJson & { typeId?: number }) | undefined : undefined;
     if (!tpl?.typeId) return undefined;
     const kind = String(tpl.typeId);
-    const stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);
+    let stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);
+    // `exe` (Summon portado, Spell_Apply 0x19): a criação portada do modelo pelo nome (0x50e173), como os companheiros
+    const created = exe ? createMapUnit(exe, tpl, stats, data.items as Record<string, ItemJsonLike> | undefined) : null;
+    if (created) stats = created.stats;
     return { kind, typeId: tpl.typeId, player: caster.player, x: caster.cx, y: caster.cy, stats,
-      timing: timingFor(data.anim[kind], stats, tpl.dyingTime as number | undefined), name: stats.name };
+      timing: timingFor(data.anim[kind], stats, tpl.dyingTime as number | undefined), name: stats.name,
+      ...(created ? { applyRec: (dst: UnitRec) => applyCreatedRec(dst, created.rec) } : {}) };
   };
 }
 

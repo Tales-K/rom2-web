@@ -711,12 +711,18 @@ export function checkUnit(cm: CallMem, d: Pair, a: number, u: UnitRec): string |
     if (wrote) { e = eq("unidade.type (+0x70)", u.type.addr >>> 0, finView(cm).u32(a + 0x70)); if (e) return e; }
     else if ((u.type.addr >>> 0) !== cm.u32(a + 0x70)) return "unidade.type (+0x70): porta mudou o ponteiro, original não escreveu";
   }
+  {
+    // o dono (+0x14): a invocação (Spell_Apply 0x19) recebe o de quem lança
+    let wrote = false;
+    for (let i = 0; i < 4; i++) if (cm.written.has(a + 0x14 + i)) wrote = true;
+    if (wrote) { e = eq("unidade.owner (+0x14)", u.owner.addr >>> 0, finView(cm).u32(a + 0x14)); if (e) return e; }
+  }
   const covered = (base: number, fields: Field[], x: number) => fields.some(([off, s]) => x >= base + off && x < base + off + s);
   for (const [wa, size] of d.writes) {
     for (let x = wa; x < wa + size; x++) {
       if (x >= a && x < a + 0x200) {
         if (UNIT_LISTS.some(([off]) => x >= a + off && x < a + off + 0x1c) || covered(a, UNIT_FIELDS, x)) continue;
-        if (UNIT_PTRS.some(([off]) => x >= a + off && x < a + off + 4) || (x >= a + 0x70 && x < a + 0x74)) continue;
+        if (UNIT_PTRS.some(([off]) => x >= a + off && x < a + off + 4) || (x >= a + 0x70 && x < a + 0x74) || (x >= a + 0x14 && x < a + 0x18)) continue;
         if ((x >= a + DMG_OFF && x < a + DMG_OFF + DMG_SIZE) || (x >= a + PROT_OFF && x < a + RESIST_OFF + 6)) continue;
         if ((x >= a + BONUS_OFF && x < a + BONUS_OFF + BONUS_SIZE) || (x >= a + FX_OFF && x < a + FX_OFF + 0x1c)) continue;
         if (x >= a + 0x114 && x < a + 0x154) continue;   // tabela por jogador do cliente (0x503672 's', 0x5039e2): fora do espelho

@@ -1049,3 +1049,25 @@ index fe52d35..c81b3ec 100644
   unidade "pela primeira vez", e o `syncCombat` só anotava.
 - Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 %, loadcmp 46/46 ×2, tickcmp `--all` (m10_mage
   reancorado 100 %) e `--joins` sem divergência na corrida livre (só a m30 em 2037).
+
+# Summon (Spell_Apply 0x19) pelo exe (2026-12-03, 10:35)
+- Porta em `exe/spells.ts` (case 0x19 + `fn_0x510089`, a colocação com raio): o objeto novo sorteia o rumo DUAS vezes (0x50dc2b chama
+  o 0x50e173 sem nome e o Spell_Apply chama de novo com o nome; 0x50e2b6 nos dois), depois Rand_One(3) do modelo (0x51a698) e a
+  colocação (0x51010c y, 0x510134 x; até raio²÷2 + 2 tentativas, depois o quadrado). O nível usa o +0xb2 (habilidade Astral) DEPOIS da
+  experiência do lançamento (vtable+0x70): no herói o 0x51366b refaz as habilidades antes do case (nos pares, o mago sai sempre nível 1).
+  Depois: [0x68d2dc] (0x52b246), dono, +0x148 = +4 de quem lança, grupo novo (0x52ae43, 0x53d690, 0x52af8c), 0x56dba1, Guard(0),
+  0x55b5f1.
+- Motor: `summonCreate` cria a unidade pela criação portada do modelo pelo nome (`summonFactoryFor(data)(…, exe)` → `createMapUnit`,
+  `exeBase`); ela só entra em `units` no `summonPlaced` (posição pela célula do registro, grupo e Guard já aplicados: as assinaturas
+  `groupCmdApplied`/`humanScriptCmd` pré-gravadas para o `exeGroupSync` não repetir o Guard). A fábrica dos testes (sem a criação
+  portada) cria a unidade pelos atributos do motor.
+- Fica no motor antigo: o ramo de reaproveitamento (o 1.º objeto de [0x672f64]+4 com +0x13c > 4; vai inteiro ao gancho, testado antes de
+  qualquer sorteio) e o id 0x4f8d90.
+- Prova: `synth_spells.py --scene summon` (7 lançamentos, poderes 0..255, mago e aliado; pasta synth_m10_summon) → exe_spells
+  0x519db8 7/7 e 0x510089 7/7. O arnês usa o estado final do 0x50e173 nomeado (par seq + 2) como o objeto que o gancho devolve e como
+  o "antes" do objeto novo; mutações (+0x1a0 = 0, Guard(3)) são pegas. O replay do próprio oráculo (`--verify`) não refaz o 0x519db8
+  do Summon numa imagem nova (o `new` dá outro endereço de heap): é do replay, não da porta.
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 % (as assinaturas `spawn|t74/t75/t76|ours_only`
+  trocam entre si pelo sorteio a mais do construtor; total igual), loadcmp 46/46 ×2, tickcmp `--all` 100 % e `--joins` sem divergência
+  na corrida livre (só a m30 em 2037).
+- Próximo: Animate Dead (0x16, 0x51a91f; mesma colocação, raio 0, StandGround) e depois o trapCast + a lista +0x10.

@@ -240,6 +240,8 @@ Formato: `- [FRENTE] o que não está decifrado / o que foi aproximado e como`
   (Resolvido em 2026-12-03: o reancorado da m10_mage_s102 voltou a 100 %; a importação reescreve os atributos do registro das unidades
   com `exeBase` depois de carregar a lista de efeitos.)
 - [F2] Fechamento (2026-11-10, `notes/largar-synccombat.md`): pontes e estimativas que ficam no sim.
+  - (2026-12-03) Summon pelo exe (Spell_Apply 0x19): o ramo que reaproveita o objeto guardado em [0x672f64] (corpo desfeito, +0x13c > 4)
+    ainda vai inteiro ao motor antigo (`summonCreature`); o id novo (0x52b246 → 0x4f8d90, mapa de bits [0x6c9628]) é o do motor.
   - O dano de área num prédio que o destrói não tira os objetos da célula da lista [[0x6044c4]+0x7c]+0x10 (não espelhada).
   - A vida inicial do prédio = máx. × vida do mapa ÷ 100 (medida na imagem da m10, não lida no C da carga).
   - O "Health of building" do script lê o +0x42 cru [est].

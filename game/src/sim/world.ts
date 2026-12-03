@@ -82,6 +82,7 @@ import { randInclusive } from "./exe/rand";
 import { vt30 } from "./exe/vtables";
 import { NotPorted, dirFromDelta16, unitPlaceOnCells, unitRemoveFromCells, unitTurnStep, unitWalkNear } from "./exe/walk_action";
 import { mapObjSetFine, mapObjSubCellCenter } from "./exe/walk";
+import { mapObjCellX, mapObjCellY } from "./exe/path";
 import { BACKTRACE_UB, fn_0x5538c7, fn_0x5539e5, fn_0x55ba36, fn_0x55be86 } from "./exe/wave";
 import { EXE_GLOBALS } from "./exe/types";
 import { VIS_COST, VIS_PARENT } from "./vision_tables";
@@ -587,7 +588,10 @@ export class World {
   spellTable?: SpellTable;
   /** cria a unidade de um template do data.bin pelo nome (`template`: "Squirrel.2", "F_Zombie.1", "Ghost"...) para Summon e Animate Dead
    *  (sim/necro.ts escolhe o nome pelas regras do exe); a cena/loader fornecem (mission/setup.ts `summonFactoryFor`) */
-  summonFactory?: (caster: Unit, x: number, y: number, power: number, template?: string) => UnitInit | undefined;
+  summonFactory?: (caster: Unit, x: number, y: number, power: number, template?: string, exe?: WorldRec) =>
+    (UnitInit & { applyRec?: (dst: UnitRec) => void }) | undefined;
+  /** a unidade do motor da invocação portada (Spell_Apply 0x19) entre o 0x50e173 e a colocação 0x510089, pelo endereço do registro */
+  private readonly pendingSummon = new Map<number, Unit>();
   /** vtable+0x58 do herói do motor antigo (0x51366b): os derivados refeitos com a experiência de agora (vida/mana máximas pela
    *  experiência +0x130) — na subida de nível (0x5128cb) e em todo outro chamador (efeito que entra/sai, 0x51d436); a missão fornece
    *  (mission/setup.ts `recomputeHero`); depois o `syncCombat` os põe no registro */
@@ -2363,6 +2367,42 @@ export class World {
       const u = this.unitByAddr(r.addr);
       if (u && (u.cx !== fx || u.cy !== fy)) this.events.push({ type: "teleport", unit: u.id, x: u.cx, y: u.cy, fromX: fx, fromY: fy });
     },
+    // Summon portado (Spell_Apply 0x19): a unidade do motor nasce pela criação portada do modelo (0x50e173, com o sorteio do rumo 0x50e2b6)
+    // e só entra no mundo depois da colocação 0x510089 (`summonPlaced`), com o grupo novo em Guard que a porta já criou
+    summonCreate: (name, r) => {
+      const c = this.unitByAddr(r.addr);
+      const init = c ? this.summonFactory?.(c, c.cx, c.cy, 0, name, this.exeWorld) : undefined;
+      if (!c || !init) { this.events.push({ type: "message", text: "Summon is not available" }); return null; }
+      const u = new Unit(this.nextId++, { ...init, player: c.player });
+      u.angle = (randInclusive(this.exeWorld, 0x80, 0x50e2b6) + 0x40) & 0xff;
+      this.syncCombat(u);
+      // a fábrica sem a criação portada (os testes com modelos do motor): o registro sai dos atributos do motor (`syncCombat`)
+      if (init.applyRec) { init.applyRec(u.rec); u.exeBase = true; }
+      this.exe.units.set(u.rec.addr, u.rec);
+      this.pendingSummon.set(u.rec.addr, u);
+      return u.rec;
+    },
+    summonPlaced: (r, cr, g) => {
+      const u = this.pendingSummon.get(r.addr), c = this.unitByAddr(cr.addr);
+      if (!u) return;
+      this.pendingSummon.delete(r.addr);
+      u.x = mapObjCellX(r.mapObj) + 0.5; u.y = mapObjCellY(r.mapObj) + 0.5; u.home = { x: u.cx, y: u.cy };
+      u.dynamic = true;
+      if (c) u.summoner = c.id;
+      u.ai = { type: "guard", range: MINIMAL_GUARD_RANGE };   // AI_GroupCmd_Guard(grupo, 0): o raio mínimo mundo+0xa8b8
+      g.owner = r.owner;
+      this.exeGroups.set(-u.id, g);
+      const key = this.exeGroupCmdKey(u);
+      if (key !== null) { this.groupCmdApplied.set(g.addr, key); this.humanScriptCmd.set(u.id, key); }
+      this.units.push(u);
+      this.byId.set(u.id, u);
+      this.grid.occ[this.grid.idx(u.cx, u.cy)] = u.id;   // a pegada do exe já foi marcada (Unit_PlaceOnCells na 0x510089)
+      u.rec.ai.f71 = (u.stats.seeInvisible ?? 0) & 0xff;
+      this.syncCombat(u);
+      this.exeGroupSync(u);
+      this.events.push({ type: "summon", unit: u.id, by: c?.id ?? 0 });
+    },
+    summonFailed: r => { this.pendingSummon.delete(r.addr); },
     // Drain Life portada (Spell_Apply 0x1a): o brilho no alvo, o golpe (HUD, agressor, alerta) e a cura de quem lançou
     clientDrain: (a, t, dmg) => {
       const u = this.unitByAddr(a.addr), v = this.unitByAddr(t.addr);

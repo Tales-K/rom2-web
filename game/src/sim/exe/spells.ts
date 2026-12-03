@@ -21,8 +21,9 @@
  *    10 em Lightning/Prismatic Spray) na lista do mundo (0x542e60); Heal (0x18): sem guerra (0x57994d inline), vida > −10 e período da
  *    regeneração +0x98 ≠ 0 → instância + Rand_One(faixa) até a vida máxima, +0x150 = 0, Unit_AddHeal 0x510484. Lotes 4–5: todos os
  *    `case` de carga "Effect" (exe/effects.ts `spellApplyEffect`: proteções, Poison, Invisibility, Light/Darkness, Stone Curse,
- *    Bless/Curse, Haste/Slow, Shield), presos ao alvo ou em SpellArea (definição[8] ≠ 1). Os outros (Wall of Earth 0x11, Animate Dead,
- *    Teleport, Summon, Drain Life) ficam no gancho `spellApply` (motor antigo) ANTES de qualquer efeito da porta (`spellApplyPorted`).
+ *    Bless/Curse, Haste/Slow, Shield), presos ao alvo ou em SpellArea (definição[8] ≠ 1). Wall of Earth 0x11, Teleport 0x17, Drain Life
+ *    0x1a e Summon 0x19 (com a colocação 0x510089; o reaproveitamento de [0x672f64] não) são portados; o Animate Dead fica no gancho
+ *    `spellApply` (motor antigo) ANTES de qualquer efeito da porta (`spellApplyPorted`).
  *  - Spell_Instance 0x5195b1 (thiscall; poder em byte): alcance +9 = [6] + poder ÷ 30 (só se [6] ≠ 0; Teleport + poder ÷ 3); +0xe =
  *    ftol([0x10] × k), +0xf = ftol([0x11] × k − +0xe) com k = poder/30 + 1 (double); +0x10 = duração: [0xe] < 1 → [0xb] × 16 + poder ×
  *    16 ÷ 10 (ou 0), Invisibility poder × 16, Stone Curse poder × 0x1e0 ÷ 100, senão ftol(pow(1,025, poder) × [0xe] × 16) (assembly).
@@ -48,20 +49,21 @@
  *  - NotPorted (exec 0, áreas de dano): SpellArea_ApplyAll 0x518833 (modo 0), SpellArea_Wall
  *    0x5182b6 ([8] = 4), a Fireball em 0x518681 (0x51e5db).
  */
-import { aiAngleTiebreak, fn_0x53a5a0 } from "./action";
+import { aiAngleTiebreak, fn_0x53a5a0, fn_0x56dba1 } from "./action";
+import { aiGroupCmdGuard, fn_0x52ae43, fn_0x52af8c, fn_0x53d690 } from "./orders";
 import { deletePayload as deleteFx, EFFECT_CASES, fn_0x51ce12, spellApplyEffect } from "./effects";
 import { fn_0x5106d2, fn_0x53b120fx, fn_0x542560, fn_0x56e6b8, unitPhysicalDamage, type CombatHooks } from "./combat";
 import { CListPtr, CListPtrIter } from "./mfc";
 import { crtFtol, mapObjCellX, mapObjCellY, mapObjFineX, mapObjFineY, unitCenterX, unitCenterY, vtGetSize } from "./path";
 import { randInclusive, randOne } from "./rand";
-import { aiGroupVisibleEnemies, fn_0x550d9f, fn_0x550db3, fn_0x55b507 } from "./think";
+import { aiGroupVisibleEnemies, fn_0x550d9f, fn_0x550db3, fn_0x55b507, fn_0x55b5f1 } from "./think";
 import { cellOff10000, crtAbs, fn_0x55f330, mapObjCellOf, mapObjInit, mapObjInitPacked16, mapObjSetFine, occRecIsEmpty } from "./walk";
-import { aiUnitDistance, dirFromDelta16, fn_0x5568e4, NotPorted, unitSetPosition, unitTeleportTo } from "./walk_action";
-import { fn_0x5508a0, fn_0x550966, fn_0x550a53, fn_0x551edb, fn_0x559bc9 } from "./wave";
+import { aiUnitDistance, dirFromDelta16, fn_0x5568e4, NotPorted, unitPlaceOnCells, unitSetPosition, unitTeleportTo } from "./walk_action";
+import { fn_0x5508a0, fn_0x550966, fn_0x550a53, fn_0x551edb, fn_0x5563ca, fn_0x559bc9 } from "./wave";
 import { vt2c, vt34, vt6c, vt70 } from "./vtables";
 import {
   CellStructRec, DmgRec, EXE_GLOBALS, MAP_MASK_OFF, MapObjRec, SpellObjRec, SpellPayloadRec, VT_DIRECT_DAMAGE, VT_EFFECT, VT_POINT_EFFECT, VT_SPELL_AREA,
-  VT_TRANSPORT, type BookSpellRec, type ItemMagicRec, type ItemRec, type MapRec, type UnitRec, type WorldRec,
+  VT_TRANSPORT, UnitTypeRec, type BookSpellRec, type ItemMagicRec, type ItemRec, type MapRec, type UnitRec, type WorldRec,
 } from "./types";
 
 /** O que a magia ainda não portou e a apresentação. Sem gancho do ramo não portado → NotPorted. */
@@ -80,6 +82,15 @@ export interface SpellHooks {
   clientDrain?(a: UnitRec, t: UnitRec, dmg: number): void;
   /** não é do exe: o Server_Event do Teleport (0x502019, 0x10) depois do Unit_TeleportTo — a apresentação (de onde saiu) */
   clientTeleport?(u: UnitRec, fromX: number, fromY: number): void;
+  /** não é do exe: o 0x50e173 com o nome do modelo ("Squirrel.3"; Monster_CreateByName sem o `new`) no objeto da invocação — o motor
+   *  cria a unidade dele pela criação portada (`createMapUnit`) com o registro já em `wd.map.unitAt`, fora do mapa e das listas. O sorteio
+   *  do rumo (Rand_Inclusive(0x80), 0x50e2b6) sai dentro dele. null = modelo ausente nos dados (sem ele, o Summon fica no gancho antigo). */
+  summonCreate?(name: string, caster: UnitRec): UnitRec | null;
+  /** não é do exe: a invocação foi colocada (0x510089 ≠ 0), com o dono, o grupo novo e o Guard: o motor põe a unidade na lista dele
+   *  (posição pela célula do registro), com o id que 0x52b246 dá (0x4f8d90) e o modo do grupo; e o Server_Event 0xa31fffff ao cliente. */
+  summonPlaced?(u: UnitRec, caster: UnitRec, g: UnitTypeRec): void;
+  /** não é do exe: a invocação não coube (0x510089 = 0): o objeto fica em [0x672f64] fora do mapa; o motor descarta a unidade dele. */
+  summonFailed?(u: UnitRec): void;
   /** não é do exe: o cliente desenha o projétil/efeito que sai (o pacote do gasto 0x5041d6 já levou o tempo de voo) — `ticks` de 16/s
    *  até chegar (0 = já no tique seguinte). */
   clientMissile?(spell: number, u: UnitRec, t: UnitRec | null, ticks: number): void;
@@ -411,13 +422,55 @@ export function fn_0x518d1e(wd: WorldRec, param_1: SpellObjRec, param_2: MapObjR
  *  ≠ 0) é o do exe; aqui vale o da definição ([0x10] ou [0x11] > 0 ⇒ instância ≠ 0, salvo o byte que dá a volta: NotPorted). */
 export function spellApplyPorted(s: BookSpellRec): boolean {
   const id = s.id & 0xff;
-  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17 || id === 0x11) return true;
+  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17 || id === 0x11 || id === 0x19) return true;
   if (EFFECT_CASES.has(id)) return true;   // lote 5: as cargas "Effect" (no alvo e em área: SpellArea)
   if (id === 0x1a || id === 0) return false;
   // dano preso ao alvo (distribuição 1), em área de uma vez ou com duração (3: Fireball → SpellArea_ApplyAll 0x518833; 4: Wall of Fire →
   // SpellArea_Wall 0x5182b6) ou em área progressiva (5: Blizzard/Acid Stream → 0x51806c); o prédio da célula leva o dano (0x5201b2, #94)
   const dist = s.def[8]! | 0;
   return ((s.def[0x10]! | 0) > 0 || (s.def[0x11]! | 0) > 0) && (dist === 1 || dist === 3 || dist === 4 || dist === 5);
+}
+
+/** O laço do Summon (0x51a595) em [0x672f64]+4: o 1.º objeto com +0x13c > 4 (0 = nenhum). */
+export function summonReusable(wd: WorldRec): number {
+  for (let a = wd.lists.magic.first(); a !== 0; a = wd.lists.magic.nextAfter(a)) {
+    let u: UnitRec;
+    try { u = wd.map.unitAt(a); } catch { continue; }
+    if (4 < (u.f13c & 0xff)) return a;
+  }
+  return 0;
+}
+
+/** 0x510089 (thiscall; unidade, x, y, raio em byte): até raio²÷2 + 2 sorteios de uma célula em (x, y) − raio÷2 + Rand_Inclusive(raio)
+ *  (y primeiro: sítios 0x51010c y, 0x510134 x) presa à borda (0x54fca8); serve a que tem y > 11 ou [0x6044c4]+0x74 = 0 e pegada livre
+ *  (0x5563ca). Sem nenhuma (e raio ≠ 0): o quadrado x−raio÷2..x+raio÷2 por colunas. Achou: Unit_PlaceOnCells (o retorno), senão 0. */
+export function fn_0x510089(wd: WorldRec, u: UnitRec, param_1: number, param_2: number, param_3: number): number {
+  param_1 &= 0xff; param_2 &= 0xff; param_3 &= 0xff;
+  let local_10 = 0;
+  const uVar2 = (param_3 / 2) | 0;
+  let bVar1 = false;
+  mapObjInit(u.mapObj, param_1, param_2, wd.map.addr);   // 0x54f9b9(x, y, [0x670e48])
+  do {
+    let iVar3 = randInclusive(wd, param_3, 0x51010c);
+    const bVar5 = (param_2 - uVar2 + iVar3) & 0xff;
+    iVar3 = randInclusive(wd, param_3, 0x510134);
+    fn_0x54fca8(wd, u.mapObj, (param_1 - uVar2 + iVar3) & 0xff, bVar5);
+    const y = mapObjCellY(u.mapObj) & 0xff;   // 0x54ffc0
+    if ((0xb < y || (EXE_GLOBALS.f74 | 0) === 0) && fn_0x5563ca(wd.map, u) !== 0) { bVar1 = true; break; }
+    local_10 = local_10 + 1;
+  } while (local_10 <= (((param_3 * param_3) >>> 1) + 1));
+  if (!bVar1 && param_3 !== 0) {
+    for (let local_20 = param_1 - uVar2; local_20 <= param_1 + uVar2; local_20++) {
+      for (let local_24 = param_2 - uVar2; local_24 <= param_2 + uVar2; local_24++) {
+        if (0xb < local_24 || (EXE_GLOBALS.f74 | 0) === 0) {
+          fn_0x54fca8(wd, u.mapObj, local_20 & 0xff, local_24 & 0xff);
+          if (fn_0x5563ca(wd.map, u) !== 0) { bVar1 = true; break; }
+        }
+      }
+      if (bVar1) break;
+    }
+  }
+  return bVar1 ? unitPlaceOnCells(wd.map, u) : 0;
 }
 
 /** `[unidade]+0x14` (dono) ≠ 0: todo registro espelhado tem dono; o endereço que saiu do espelho (objeto do exe destruído) conta como
@@ -431,7 +484,7 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
   const bVar1 = fn_0x543130(param_1);
   const local_14 = bVar1 === 0 ? 1 : 0;
   if (!s.hasDef) return;
-  if (!spellApplyPorted(s)) {
+  if (!spellApplyPorted(s) || ((s.id & 0xff) === 0x19 && (!h.summonCreate || summonReusable(wd) !== 0))) {
     if (!h.spellApply) throw new NotPorted("0x519db8");
     h.spellApply(s.addr, param_1, param_2, param_3, param_4);
     return;
@@ -511,6 +564,41 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
         const bVar1 = mapObjCellX(local_24) & 0xff;
         unitTeleportTo(wd.map, param_1, bVar1, uVar3);
         h.clientTeleport?.(param_1, fx, fy);
+        return;
+      }
+      case 0x19: {
+        // Summon (0x51a595): o objeto de [0x672f64] com o corpo desfeito (+0x13c > 4) é reaproveitado (esse ramo vai inteiro ao gancho
+        // antigo, ver o topo: `summonReusable`); sem ele, `new` 0x208 + 0x50dc2b (o construtor chama 0x50e173 sem nome: o 1.º sorteio do
+        // rumo, descartado) e 0x52b22a na [0x672f64]. vtable+0x38 (0x50ee14: solta os sub-objetos; no objeto novo só +0x44 = 0).
+        const local_68 = param_1.owner;
+        randInclusive(wd, 0x80, 0x50e2b6);   // 0x50dc2b → 0x50e173(""): o rumo do objeto novo, refeito pelo 0x50e173 com o nome
+        const local_6c = randOne(wd, 3, 0x51a698);
+        let local_64 = Math.trunc(((param_1.dmg.sk[5]! << 16) >> 16) / 0x19) + 1;   // +0xb2: habilidade Astral
+        if (local_64 < 1) local_64 = 1;
+        if (4 < local_64) local_64 = 4;
+        let local_7c = local_6c === 1 ? "Squirrel" : local_6c === 2 ? "Turtle" : local_6c === 3 ? "Foot_Animated" : "";
+        if (1 < local_64) local_7c += "." + String.fromCharCode(local_64 + 0x30);
+        const local_70 = h.summonCreate!(local_7c, param_1);   // 0x50e173(objeto, nome)
+        if (local_70 === null) return;   // não é do exe: modelo ausente nos dados (o motor avisa "Summon is not available")
+        wd.lists.magic.addTail(local_70.addr);                  // 0x52b22a(DAT_00672f64) do objeto novo
+        local_70.f1a0 = 1;
+        const local_78 = fn_0x510089(wd, local_70, mapObjCellX(param_1.mapObj) & 0xff, mapObjCellY(param_1.mapObj) & 0xff, 6);
+        if (local_78 === 0) { h.summonFailed?.(local_70); return; }
+        // 0x52b246: tira e põe no fim de [0x68d2dc]+4; +4 = 0x4f8d90() (o id novo: o motor, em `summonPlaced`)
+        wd.lists.all.remove(local_70.addr);
+        wd.lists.all.addTail(local_70.addr);
+        local_70.owner = local_68;
+        local_70.f148 = param_1.f04 >>> 0;
+        // 0x52b22a(dono+0x24, unidade): a lista de unidades do dono não é espelhada
+        const local_74 = fn_0x52ae43(new UnitTypeRec());           // new 0x50 + 0x52ae43
+        local_74.addr = wd.allocGroupAddr() >>> 0;
+        wd.groupsByAddr.set(local_74.addr, local_74);
+        fn_0x53d690(local_68.groups, local_74.addr);
+        fn_0x52af8c(local_74, local_70);
+        fn_0x56dba1(wd, local_70);
+        aiGroupCmdGuard(wd, local_74, 0);
+        fn_0x55b5f1(wd);
+        h.summonPlaced?.(local_70, param_1, local_74);   // + Server_Event(0xa31fffff) ao cliente (stub)
         return;
       }
       case 0x1a: {

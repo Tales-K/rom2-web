@@ -79,8 +79,8 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
   no começo do ciclo (0x57485b → 0x574899), a troca de dono pelo 0x4f0568 e o Heal do AI_Autocast repetido pela IA+0x60. A m60
   também (2026-12-02): os companheiros criados pelo exe (0x4f312a → 0x5145d1). Fora: só a m30 (2037/2400, artefato do episódio — lixo
   de pilha de 0x54e886 no Unicorn).
-- Sem divergência nomeada do motor antigo: **não cumprido**. Ficam: Summon/Animate Dead no gancho
-  `spellApply`; a regeneração e a visão fracionária do herói pelos dados [est] (o caminho do exe que as põe não foi lido); o modo
+- Sem divergência nomeada do motor antigo: **não cumprido**. Ficam: o Animate Dead no gancho `spellApply` e, no Summon (portado
+  em 2026-12-03), o ramo que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4) e o id 0x4f8d90 (mapa de bits não espelhado); a regeneração e a visão fracionária do herói pelos dados [est] (o caminho do exe que as põe não foi lido); o modo
   "defend" do motor antigo (o `attachFollowers` dos companheiros e o comando de grupo 10 do script; a classe 8 do exe, 0x570c84 →
   0x56d5b9 → 0x5696e8, já está portada e provada: falta ligar o modo a ela); o conjurador das armadilhas de magia (0x4f06ac,
   `trapCast`); a lista [[0x6044c4]+0x7c]+0x10 (objetos que lançam magia; também o fim do prédio destruído); e a formação do grupo (#25).
