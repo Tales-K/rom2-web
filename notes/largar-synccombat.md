@@ -1373,3 +1373,26 @@ index fe52d35..c81b3ec 100644
   `src` (os atributos do próprio corpo) não tem como cair no arnês: lá o "antes" do objeto já é o refeito; vale pela leitura do C.
 - necro.ts: a 9.ª invocação (o id 2 de volta) fica no endereço da 1.ª, que saiu do motor, no 1.º lugar da [0x672f64] e fora dos
   cadáveres; o save/load do teste já passa pela invocação reaproveitada.
+
+# Os chamadores do script pela fantasma (item 6 da lista; 2026-12-03, noite)
+
+- Exe: "Cast spell to unit" (ação 24 = 0x18, 0x578440) chama 0x4f0832(mundo, de x, de y, unidade, magia, (short)poder) e "Make spell
+  effect" (21 = 0x15, 0x5783be) chama 0x4f086f(mundo, de x, de y, para x, para y, magia, poder; poder 0 → 99). Os dois criam a
+  unidade-fantasma 0x4f06ac, que lança no tique seguinte (Spell_Apply 0x519db8), como as armadilhas. Ordem dos parâmetros da ação
+  conferida no oráculo: na m96 as três fantasmas nascem com a magia 0x12 e os poderes 0x64, 0x8000, 0x8000.
+- Porta: `World.scriptCastOnUnit`/`scriptSpellEffect` (exe/trap.ts `fn_0x4f0832`/`fn_0x4f086f`); `host.castSpellOnUnit` e
+  `host.spellEffect` saem de `castAtPoint`/`castFromPoint`/`releaseSpell` do motor antigo. As magias do script nos mapas são
+  Blizzard (m53), Poison Cloud (m60/m95), Wall of Earth (m71) e Stone Curse (m96): todas são `case` portados do Spell_Apply.
+- O que muda na partida (m96, oráculo `join_episode.py --mission 96 --ticks 400 --id m96_join`, +0x144 das estátuas): só a estátua 20
+  (poder 100) vira pedra, no tique 7, e a pedra acaba no 98. A 21 e a 22 (poder 0x8000 = −32768 como short) não viram pedra. A 21
+  (kind 105) lança Shield (27) em si no 13 e Invisibility na 22 no 50, que fica invisível até o fim (820). O motor antigo petrificava
+  as três e o teste esperava isso. No enigma, Invisibility na 20 e na 21 já abre o teleporte no original (a 22 está invisível pela 21).
+  O teste da m96 passou a conferir esse estado e a tentativa errada passou a ser só a 20.
+- Prova: m96_join entrou no `tickcmp --joins`. A corrida livre bate até o T=116 (a pedra, o Shield e a Invisibility nos mesmos
+  tiques). No T=117 o rng diverge: os 3 sorteios do 0x57afd0 (sítio 0x57aad9: o apoio da 21) são os do original (fnprobe, args
+  0/4/0), e depois deles o nosso faz 5 do olhar em volta (0x56e629), que o fnprobe não traçou no original. O passo reancorado do T=117
+  é idêntico, então a causa é estado que o tickcmp não compara (item 11). Os reancorados
+  T=6/38/42 são da importação: o applyState não traz as fantasmas nem a magia escolhida (+0x78, não modelada).
+- Save: o script lança agora em missões com save no meio (saveroundtrip m10/m77...), e as fantasmas já destruídas ficam no espelho
+  das unidades (0x53ca10 não as tira [est], desde as armadilhas). O snapshot passou a guardá-las (`spellObjs.pd`, mesmo formato das
+  vivas, fora da lista +0x2c). Reconhecidas pelo id +4 = 0, que nenhuma unidade tem (o 0 do mapa de bits é reservado pelo 0x4f8cc9).

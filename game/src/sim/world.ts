@@ -75,8 +75,8 @@ import { worldSecondTick } from "./exe/regen";
 import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
 import { DmgRec, ItemMagicRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
-import type { SpellObjsJson } from "./exe/recio";
-import { fn_0x51906d, serverWorldTick, unitAddSpellToBook } from "./exe/trap";
+import type { PhantomJson, SpellObjsJson } from "./exe/recio";
+import { fn_0x4f0832, fn_0x4f086f, fn_0x51906d, serverWorldTick, unitAddSpellToBook } from "./exe/trap";
 import { spellCasterPower, unitVt58 } from "./exe/effects";
 import { fn_0x512fcb, fn_0x5131ef, fn_0x542770, unitXpOnHit } from "./exe/xp";
 import { randInclusive } from "./exe/rand";
@@ -908,20 +908,25 @@ export class World {
       l: w.lists.spellObjs.values(), next: this.nextObjAddr,
       o: [...w.spellObjs.values()].map(o => ({ f: scalarFields(o), m: scalarFields(o.mapObj) })),
       p: [...w.payloads.values()].map(o => ({ f: scalarFields(o), m: scalarFields(o.mapObj), d: scalarFields(o.dmg), sk: [...o.dmg.sk] })),
-      ph: w.phantoms.values().map(a => {
-        const r = this.exe.unitAt(a), s = r.book.spells.find(x => x !== null && (x.addr >>> 0) === (r.f64 >>> 0)) ?? r.book.spells.find(x => x !== null)!;
-        return { u: scalarFields(r), w: scalarFields(r.walk), a: scalarFields(r.ai), m: scalarFields(r.mapObj), sk: [...r.dmg.sk], s: [s.id, s.addr, s.range, s.f0e, s.f0f, s.f10] };
-      }),
+      ph: w.phantoms.values().map(a => phantomJson(this.exe.unitAt(a))),
+      pd: this.exeDeadPhantoms().map(phantomJson),
     };
+  }
+  /** As fantasmas destruídas que ficam no espelho das unidades (0x53ca10 não as tira): registros de id +4 = 0 (o 0x4f06ac zera; o 0 do
+   *  mapa de bits fica ocupado pelo 0x4f8cc9, então nenhuma unidade tem esse id) fora do mundo e da lista +0x2c. */
+  private exeDeadPhantoms(): UnitRec[] {
+    const live = new Set<number>([...this.units.map(u => u.rec.addr >>> 0), ...this.exeWorld.phantoms.values().map(a => a >>> 0)]);
+    return [...this.exe.units].filter(([a, r]) => !live.has(a >>> 0) && (r.f04 & 0xffff) === 0 && r.hasBook).map(([, r]) => r);
   }
   /** Os objetos de magia de volta (sem `j`: nenhum — save antigo, estado do tique 0). */
   exeSpellObjsFromJson(j?: SpellObjsJson): void {
     const w = this.exeWorld;
     w.lists.spellObjs.removeAll(); w.spellObjs.clear(); w.payloads.clear();
+    for (const r of this.exeDeadPhantoms()) this.exe.units.delete(r.addr >>> 0);
     for (const a of w.phantoms.values()) this.exe.units.delete(a >>> 0);
     w.phantoms.removeAll();
     if (!j) return;
-    for (const x of j.ph ?? []) {
+    const back = (x: PhantomJson): UnitRec => {
       // a fantasma refeita como o 0x4f06ac a deixa (o livro com a magia própria, a definição pela tabela) com os campos salvos por cima
       const r = new UnitRec();
       Object.assign(r, x.u); Object.assign(r.walk, x.w); Object.assign(r.ai, x.a); Object.assign(r.mapObj, x.m); r.dmg.sk.set(x.sk);
@@ -931,8 +936,10 @@ export class World {
       r.book = new SpellBookRec(); r.hasBook = true;
       unitAddSpellToBook(r.book, id, sp);
       this.exe.units.set(r.addr >>> 0, r);
-      w.phantoms.addTail(r.addr);
-    }
+      return r;
+    };
+    for (const x of j.ph ?? []) w.phantoms.addTail(back(x).addr);
+    for (const x of j.pd ?? []) back(x);
     for (const x of j.o) { const o = new SpellObjRec(); Object.assign(o, x.f); Object.assign(o.mapObj, x.m); w.spellObjs.set(o.addr >>> 0, o); }
     for (const x of j.p) {
       const o = new SpellPayloadRec(); Object.assign(o, x.f); Object.assign(o.mapObj, x.m);
@@ -3574,6 +3581,16 @@ export class World {
     this.createArea(virt, spell, toX, toY);
   }
 
+  /** "Cast spell to unit" do script (0x578440): a unidade-fantasma de (x, y) com a ação 0xd na unidade (0x4f0832 no registro
+   *  [[0x6044c4]+0x7c]; o poder vai como short e a fantasma o guarda em u16). Ela lança no tique seguinte (Server_WorldTick 0x4f04cf). */
+  scriptCastOnUnit(fromX: number, fromY: number, target: Unit, spell: number, power: number): void {
+    fn_0x4f0832(this.exeWorld, fromX & 0xff, fromY & 0xff, target.rec, spell | 0, ((power << 16) >> 16) & 0xffff);
+  }
+  /** "Make spell effect" do script (0x5783be): a fantasma de (x, y) com a ação 0xe na célula (tx, ty) (0x4f086f); poder 0 vira 99. */
+  scriptSpellEffect(fromX: number, fromY: number, toX: number, toY: number, spell: number, power: number): void {
+    fn_0x4f086f(this.exeWorld, fromX & 0xff, fromY & 0xff, toX & 0xff, toY & 0xff, spell | 0, power === 0 ? 99 : ((power << 16) >> 16) & 0xffff);
+  }
+
   /** Lança uma magia "de fora" (ação de script "Cast spell on unit", armadilhas): projétil/efeito de (x,y) sem unidade de origem.
    *  Usa uma unidade-fonte virtual do jogador 0 só para o cálculo. */
   castFromPoint(spell: SpellDef, fromX: number, fromY: number, target: Unit): void {
@@ -3593,4 +3610,10 @@ export class World {
     this.events.push({ type: "blast", spell: spell.id, x: target.x, y: target.y, radius: Math.max(0.5, spell.radius ?? 0), unit: 0 });
     if (dmg > 0) this.damage(undefined, target, dmg, spell.element);
   }
+}
+
+/** Uma unidade-fantasma (exe/trap.ts) para o save: registro, andar, IA, objeto de mapa, habilidades e a magia do livro. */
+function phantomJson(r: UnitRec): PhantomJson {
+  const s = r.book.spells.find(x => x !== null && (x.addr >>> 0) === (r.f64 >>> 0)) ?? r.book.spells.find(x => x !== null)!;
+  return { u: scalarFields(r), w: scalarFields(r.walk), a: scalarFields(r.ai), m: scalarFields(r.mapObj), sk: [...r.dmg.sk], s: [s.id, s.addr, s.range, s.f0e, s.f0f, s.f10] };
 }

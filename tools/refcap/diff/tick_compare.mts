@@ -41,7 +41,8 @@ const gzLines = (p: string): string[] => {
 };
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const EPISODES = ["m10_start_s1", "m10_mage_s102", "m20_start_s203"];
-const JOINS = ["m30_join", "m31_join", "m50_join", "m60_join", "m70_join", "m110_join"];
+// m96_join (400 tiques): o "Cast spell to unit" do script pela fantasma (Stone Curse nas estátuas 20/21/22) e o Shield/Invisibility da 21
+const JOINS = ["m30_join", "m31_join", "m50_join", "m60_join", "m70_join", "m110_join", "m96_join"];
 
 /** Campos do oráculo que o nosso motor não representa (não contam como divergência). */
 export const NAO_MODELADO: Record<string, string> = {

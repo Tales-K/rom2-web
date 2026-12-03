@@ -247,8 +247,12 @@ export interface SpellObjsJson {
   p: { f: Record<string, number>; m: Record<string, number>; d: Record<string, number>; sk: number[] }[];
   /** as unidades-fantasma das armadilhas ([[0x6044c4]+0x7c]+0x2c, exe/trap.ts), na ordem da lista: registro, andar, IA, objeto de mapa,
    *  habilidades e a magia do livro (id, endereço e a instância +9/+0xe/+0xf/+0x10; a definição volta da tabela) */
-  ph?: { u: Record<string, number>; w: Record<string, number>; a: Record<string, number>; m: Record<string, number>; sk: number[]; s: number[] }[];
+  ph?: PhantomJson[];
+  /** as fantasmas já destruídas (0x53ca10) que ficam no espelho das unidades (memória liberada do exe [est]), no mesmo formato; fora da
+   *  lista +0x2c. A ação do script (0x578440/0x5783be) cria uma por lançamento, então um save depois de um lançamento as tem. */
+  pd?: PhantomJson[];
 }
+export interface PhantomJson { u: Record<string, number>; w: Record<string, number>; a: Record<string, number>; m: Record<string, number>; sk: number[]; s: number[] }
 
 /** Os campos numéricos próprios de um registro (dados do grupo, jogador). */
 export function scalarFields(o: object): Record<string, number> {

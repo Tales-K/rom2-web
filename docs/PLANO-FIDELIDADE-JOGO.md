@@ -105,8 +105,11 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      justificado: a fantasma das armadilhas nunca lança 0x19/0x16 (as armadilhas dos mapas são 1, 2, 5, 6, 8, 0x11 e 0x17) e, se
      lançasse, o gancho não acha unidade que invoca (não é do exe). Junto: +0x148 da invocação do motor antigo = id de quem invocou (a
      chave do CMap do desgaste 0x50fc5a), não o endereço.
-  6. Os chamadores do script: "Make spell effect"/"Cast spell to unit" (0x578440, 0x5783be; `host.spellEffect`/`castSpellOnUnit` →
-     `castAtPoint`/`castFromPoint`/`releaseSpell`) não chamam a fantasma 0x4f0832/0x4f086f.
+  6. ~~Os chamadores do script não chamam a fantasma~~ **feito (2026-12-03)**: "Cast spell to unit" (0x578440) → 0x4f0832 e "Make
+     spell effect" (0x5783be) → 0x4f086f (poder 0 → 99), com o poder como short (`World.scriptCastOnUnit`/`scriptSpellEffect`). Prova:
+     junção nova m96_join (400 tiques, no `tickcmp --joins`): a corrida livre bate até o T=116, com a Stone Curse só na estátua 20
+     (as 21/22 têm poder 0x8000 = −32768) e o Shield/Invisibility que a 21 lança. O motor antigo petrificava as três. Fica para o
+     item 11: a corrida livre da m96 diverge no T=117 nos sorteios do olhar em volta (0x56e629), num estado que o tickcmp não compara.
   7. A lista [[0x6044c4]+0x7c]+0x10 (0x57a47d: objetos que lançam magia; "Set trap" do script em `stepTraps`, e o fim do prédio
      destruído): hoje só os sorteios.
   8. Efeitos que não são a lista +0x20 do exe: o veneno (`poisonTick`, 1 dano/s na fase `(tique + id) % 16`), os `buffs` do motor

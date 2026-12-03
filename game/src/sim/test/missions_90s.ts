@@ -574,10 +574,18 @@ const SHRINES: Shrine[] = [
     pad: [56, 72], padTo: [13, 72], exit: [41, 39],
     id: 96, mage: true, female: false, label: "Ar", necro: 52, necroGroup: 13, necroExit: [137, 9], necroGone: true, books: ["3585"], dragon: 34, pyramid: 49, prize: "63109",
     puzzle: [18, 72], trap: [31, 71], trapTo: [40, 39],
-    // "dois ídolos se olham, o obstáculo não importa": as 3 estátuas (20, 21, 22; Stone Curse do script) ficam invisíveis (Invisibility, magia 12)
+    // "dois ídolos se olham, o obstáculo não importa": as 3 estátuas (20, 21, 22) ficam invisíveis (Invisibility, magia 12).
+    // O "Cast spell to unit" (Stone Curse) do script vai pela fantasma do exe (0x578440 → 0x4f0832): no oráculo (refs m96_join, +0x144 das
+    // 3 estátuas) só a 20 (poder 100) vira pedra, no tique 7, e a pedra acaba no 98; a 21 e a 22 (poder 0x8000 = −32768 como short) não. A 21
+    // (kind 105) lança Shield (27) em si no 13 e Invisibility na 22 no 50, que fica invisível até o fim (820). Então pôr a Invisibility só na
+    // 20 e na 21 já abre o teleporte no original; a tentativa errada é só a 20.
     solve(r) { for (const id of [20, 21, 22]) { const t = unit(r, id); at(r, r.b.hero, t.cx + 2, t.cy); scrollOn(r, 12, t); } },
-    wrong(r) { for (const id of [20, 21]) { const t = unit(r, id); at(r, r.b.hero, t.cx + 2, t.cy); scrollOn(r, 12, t); } },
-    before(r) { check([20, 21, 22].every(id => unit(r, id).buffs.some(b => b.kind === "stone")), "as 3 estátuas (20, 21, 22) começam em pedra (Cast spell to unit: Stone Curse)"); },
+    wrong(r) { const t = unit(r, 20); at(r, r.b.hero, t.cx + 2, t.cy); scrollOn(r, 12, t); },
+    before(r) {
+      const has = (id: number, sp: number): boolean => r.b.host.unitHasSpell(id, sp);
+      check(![20, 21, 22].some(id => has(id, 18)) && has(21, 27) && has(22, 12) && !has(20, 12) && !has(21, 12),
+        "no enigma: nenhuma estátua em pedra (a Stone Curse da 20 já acabou; 21/22 com poder 0x8000 nunca), a 21 com Shield e a 22 invisível pela 21 (oráculo m96_join)");
+    },
     after(r) { check([20, 21, 22].every(id => r.b.host.unitHasSpell(id, 12)), "Spell on Unit(12) vale nas 3 estátuas"); },
   },
 ];

@@ -308,18 +308,9 @@ export class MissionHost implements ScriptHost {
     for (const g of this.groups.values()) { const i = g.indexOf(a); if (i >= 0) { if (g.includes(b)) g.splice(i, 1); else g[i] = b; } }
     a.state = "dead"; a.hp = 0; a.bodyDead = true; a.corpseHp = CORPSE.CONSUMED; // a forma antiga sai de cena sem morte (não conta em grupos/jogador, não dispara onDeath nem é alvo)
   }
-  /** "Make spell effect": magia lançada do ponto de origem na unidade que estiver no ponto de destino (sem unidade: ignora). */
+  /** "Make spell effect" (0x5783be): a unidade-fantasma de (fx, fy) lança na célula (tx, ty) (0x4f086f; poder 0 = 99). */
   spellEffect(fx: number, fy: number, tx: number, ty: number, spell: number, power: number): void {
-    let best: Unit | undefined, bd = 2.01; // ≤ 2 células do destino
-    for (const u of this.world.units) {
-      if (!u.active || !u.alive) continue;
-      const d = Math.hypot(u.x - (tx + 0.5), u.y - (ty + 0.5));
-      if (d < bd) { bd = d; best = u; }
-    }
-    const def = buildSpell(spell, this.spellTable?.[String(spell)], power);
-    // campos/paredes (Poison Cloud no poço da missão 60) viram área NO PONTO de destino, haja ou não alguém lá; o resto precisa de uma unidade
-    if (def.kind === "field" || def.kind === "wall") this.world.castAtPoint(def, fx, fy, tx, ty);
-    else if (best) this.world.castFromPoint(def, fx, fy, best);
+    this.world.scriptSpellEffect(fx, fy, tx, ty, spell, power);
   }
   /** "Set trap" (0x57847e): a armadilha no registro de ocupação da célula do gatilho (Teleport da missão 53: leva quem pisar em
    *  (15,121) para (13,22)). */
@@ -344,11 +335,12 @@ export class MissionHost implements ScriptHost {
   /** "Set formation" (0x577c8d → 0x5737ba): o byte cru na formação do jogador (o andar de grupo 0x5703c0 a lê). */
   setFormation(player: number, formation: number): void { this.world.setFormation(player, formation, false); }
   setScenarioVariable(i: number, v: number): void { this.scenarioVars.set(i, v); }
-  /** "Cast spell to unit": magia lançada de um ponto (sem conjurador) na unidade (World.castFromPoint, frente MOTOR-C). */
+  /** "Cast spell to unit" (0x578440): a unidade-fantasma de (fromX, fromY) lança na unidade (0x4f0832; no m96 o original passa a Stone
+   *  Curse 0x12 com o poder 100/0x8000 às estátuas, conferido no oráculo). */
   castSpellOnUnit(fromX: number, fromY: number, unit: number, spell: number, power: number): void {
     const t = this.u(unit);
-    if (!t || !t.active) return;
-    this.world.castFromPoint(buildSpell(spell, this.spellTable?.[String(spell)], power), fromX, fromY, t);
+    if (!t) return;
+    this.world.scriptCastOnUnit(fromX, fromY, t, spell, power);
   }
   giveAll(from: number, to: number): void {
     const a = this.u(from), b = this.u(to);
