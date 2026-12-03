@@ -39,6 +39,14 @@ re-capturado. A comparação de pixels (`tools/refcap/run_all.py`) roda à mão,
 
 ## Frentes, em ordem
 
+**Ordem decidida pelo usuário em 2026-12-02:** logo depois de fechar a F2, e antes do resto, entram as três comparações que nunca
+foram feitas contra o original, uma frente por vez:
+1. F5 (scripts das missões rodando no original): não depende da linha de base visual.
+2. F3.3 (visual das magias): capturas próprias no `a2_lab`, com relógio e sorteio fixos.
+3. F3.2 (animações quadro a quadro): capturas próprias no `a2_lab`, no mesmo tique.
+
+Depois disso seguem F0, o resto da F3 (1 e 4) e a F4, depois F6, F7 e, por último, a F8.
+
 ### F0 — Linha de base nova (1 sessão; antes de F3–F7)
 Rodar de novo `run_all.py` nos dois lados (440 cenários), pôr a comparação num script `npm run visualcmp` com relatório ordenado por
 gravidade, e levar as telas da missão ao overlay de cliques (`overlay/compare.py`). Pronto quando: relatório novo em
