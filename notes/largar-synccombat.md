@@ -846,3 +846,17 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
   divergência; `--joins` sem divergência em m31, m50, **m60**, m70 e m110 (m30 2037, artefato). O reancorado da m60 caiu de 93,1 % para
   92,8 %: a mana máx. da Dina diverge depois de T=302 porque a importação de cada tique não traz a experiência +0x23c.
 - Falta no item 2: o herói pelo exe (o recálculo dele ainda é o `heroRecompute`/`syncCombat` do motor antigo).
+
+# Unidades com `exeBase`: o registro é a fonte dos atributos (2026-12-02)
+- O `syncCombat` roda para todas as unidades a cada passo e reescrevia no registro ataque, dano, defesa, absorção, proteções e perícias
+  a partir de `u.stats`, também nas unidades da criação portada (`exeBase`). Com isso o recálculo vtable+0x58 (0x51366b/0x5118be)
+  era desfeito no passo seguinte (subida de nível, efeito que entra ou sai).
+- Agora, com `exeBase`, esses campos só vão ao registro quando o objeto `stats` da unidade foi trocado por fora (estado importado do
+  oráculo, testes, polimorfia). Fica um `WeakMap` na World, fora do snapshot, e na primeira vez só se anota, porque o registro veio
+  da criação ou do save. O resto (bits de +0x4c, modelo, saque, regeneração, arma, efeitos) segue no `syncCombatRest`.
+- Importação (sim/test/import_state.ts): a caída com `exeBase` leva a defesa do despejo ao registro. A máquina 0x50f12c a corta pela
+  metade na queda, e o motor antigo a refazia pela metade no `defenseOf` (m20_start_s203 T=740, lobo caído com 30 × 15 no reancorado).
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,75 % (assinaturas iguais), loadcmp 46/46 ×2,
+  tickcmp `--all` sem divergência (m20 reancorado 100 %), `--joins` igual (só a m30 em 2037).
+- Próximo: o herói pela criação do exe (Start_XX, 0x4ea6ab), com `exeBase`; levantamento na nota partilhada
+  heroi-pelo-exe-levantamento.md.

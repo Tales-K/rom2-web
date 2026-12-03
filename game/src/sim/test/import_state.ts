@@ -411,6 +411,9 @@ export function applyState(w: World, st: OrigState, idmap: Map<number, number>, 
       // apontava para um registro avulso sem dono e AI_EnemyFilter pelo 1.º membro (caído) tirava todos os candidatos (m10_start,
       // 24593–24595 em T=609: o original atribui o herói a 24595)
       if (o.state !== 0x10 && o.exe && (u.alive || u.state === "dying")) unitRecFromOrig(u.rec, o, addrOf);
+      // a defesa da caída: a máquina 0x50f12c a corta pela metade na queda; com a criação portada (`exeBase`) o registro é a fonte e o
+      // `syncCombat` não a refaz (m20_start_s203 T=740: o lobo caído com 30 em vez de 15 mudava o sorteio do golpe 0x5170d3)
+      if (o.state !== 0x10 && u.exeBase) u.rec.fbe = (o.defense << 16) >> 16;
       continue;
     }
     if (!u.alive) { dead.push(o.id); continue; }

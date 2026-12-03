@@ -1585,8 +1585,19 @@ export class World {
    *  +0xb7..+0xbb, defesa +0xbe (÷ 2 caída), absorção +0xc0, proteções +0xc4..+0xcc, resistências físicas +0xce.., bit 0x10 de +0x4c
    *  (acerta sempre), vida e vida máxima, bits de efeito +0x144 (1 << id da magia) dos `buffs`. No estado importado do oráculo
    *  (`exeExact`) os efeitos já vêm do original. */
+  /** O `stats` já posto no registro de cada unidade com `exeBase` (fora do snapshot: o registro é o que se grava). */
+  private readonly statsSynced = new WeakMap<Unit, UnitStats>();
+  /** Os atributos do motor antigo (ataque, dano, defesa, absorção, proteções, perícias) no registro do exe, e o resto (`syncCombatRest`).
+   *  Na unidade com `exeBase` (a criação portada: as do mapa e os companheiros) o registro é a fonte — o recálculo vtable+0x58 (0x51366b)
+   *  o refaz com os efeitos da lista +0x20 — e os atributos só vão ao registro quando o `stats` dela foi trocado por fora (estado
+   *  importado do oráculo, testes, polimorfia); na primeira vez só se anota (o registro veio da criação ou do save). */
   syncCombat(u: Unit): void {
     const r = u.rec, s = u.stats, d = r.dmg;
+    if (u.exeBase) {
+      const seen = this.statsSynced.get(u);
+      this.statsSynced.set(u, s);
+      if (seen === undefined || seen === s) { this.syncCombatRest(u); return; }
+    }
     d.atk = ((this.attackOf(u) | 0) << 16) >> 16;
     d.dmin = s.damage.min & 0xff;
     d.dadd = Math.max(0, s.damage.max - s.damage.min) & 0xff;
@@ -1601,6 +1612,11 @@ export class World {
     r.prot[4] = this.resistOf(u, "earth"); r.prot[5] = this.resistOf(u, "astral");
     const rp = s.resistPhysical;
     for (let i = 0; i < WTYPE_KEYS.length; i++) r.resist[i] = rp ? Math.min(100, rp[WTYPE_KEYS[i]!] ?? 0) & 0xff : 0;
+    this.syncCombatRest(u);
+  }
+  /** O resto do `syncCombat` (bits, modelo, saque, regeneração, arma, efeitos): também nas unidades com `exeBase`. */
+  private syncCombatRest(u: Unit): void {
+    const r = u.rec, s = u.stats;
     r.f4c = (r.f4c & ~0x14) | (s.alwaysHit ? 0x10 : 0) | (u.spells.length ? 4 : 0);   // bit 4 = tem livro de magias (0x53a5a0: conjurador)
     // bit 2 = humano com mana (a criação 0x5145d1 o liga com modelo[0x30] > 0: exe/create.ts; o herói mago do oráculo tem +0x4c = 6):
     // Spell_Apply só chama a vtable+0x70 (experiência pela magia, 0x5131ef) com ele (0x543130)
