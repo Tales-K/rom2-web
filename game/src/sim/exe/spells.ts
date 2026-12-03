@@ -56,7 +56,7 @@ import { crtFtol, mapObjCellX, mapObjCellY, mapObjFineX, mapObjFineY, unitCenter
 import { randInclusive, randOne } from "./rand";
 import { aiGroupVisibleEnemies, fn_0x550d9f, fn_0x550db3, fn_0x55b507 } from "./think";
 import { cellOff10000, crtAbs, fn_0x55f330, mapObjCellOf, mapObjInit, mapObjInitPacked16, mapObjSetFine, occRecIsEmpty } from "./walk";
-import { aiUnitDistance, dirFromDelta16, fn_0x5568e4, NotPorted, unitSetPosition } from "./walk_action";
+import { aiUnitDistance, dirFromDelta16, fn_0x5568e4, NotPorted, unitSetPosition, unitTeleportTo } from "./walk_action";
 import { fn_0x5508a0, fn_0x550966, fn_0x550a53, fn_0x551edb, fn_0x559bc9 } from "./wave";
 import { vt2c, vt34, vt6c, vt70 } from "./vtables";
 import {
@@ -78,6 +78,8 @@ export interface SpellHooks {
   clientSpellHit?(a: UnitRec | null, t: UnitRec, dmg: number, id: number): void;
   /** não é do exe: os dois Server_Event da Drain Life (0x502019: o alvo e quem lança, depois da vida e da cura), a apresentação */
   clientDrain?(a: UnitRec, t: UnitRec, dmg: number): void;
+  /** não é do exe: o Server_Event do Teleport (0x502019, 0x10) depois do Unit_TeleportTo — a apresentação (de onde saiu) */
+  clientTeleport?(u: UnitRec, fromX: number, fromY: number): void;
   /** não é do exe: o cliente desenha o projétil/efeito que sai (o pacote do gasto 0x5041d6 já levou o tempo de voo) — `ticks` de 16/s
    *  até chegar (0 = já no tique seguinte). */
   clientMissile?(spell: number, u: UnitRec, t: UnitRec | null, ticks: number): void;
@@ -409,7 +411,7 @@ export function fn_0x518d1e(wd: WorldRec, param_1: SpellObjRec, param_2: MapObjR
  *  ≠ 0) é o do exe; aqui vale o da definição ([0x10] ou [0x11] > 0 ⇒ instância ≠ 0, salvo o byte que dá a volta: NotPorted). */
 export function spellApplyPorted(s: BookSpellRec): boolean {
   const id = s.id & 0xff;
-  if (id === 0x18 || id === 0x1b || id === 0x1a) return true;
+  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17) return true;
   if (EFFECT_CASES.has(id)) return true;   // lote 5: as cargas "Effect" (no alvo e em área: SpellArea)
   if (id === 0x1a || id === 0) return false;
   // dano preso ao alvo (distribuição 1), em área de uma vez ou com duração (3: Fireball → SpellArea_ApplyAll 0x518833; 4: Wall of Fire →
@@ -494,6 +496,16 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
           unitAddHeal(t, (local_1a8 << 16) >> 16, h);
           h.clientHeal?.(t, local_1a8);   // stub: cliente (Server_Event com +0x150)
         }
+        return;
+      }
+      case 0x17: {
+        // Teleport (0x51a554): Unit_TeleportTo 0x55a96c de quem lança para a célula do ponto/alvo (local_24); destino que não serve não
+        // move (e não para); Server_Event 0x10 ao cliente (`clientTeleport`)
+        const fx = mapObjCellX(param_1.mapObj) & 0xff, fy = mapObjCellY(param_1.mapObj) & 0xff;
+        const uVar3 = mapObjCellY(local_24) & 0xff;
+        const bVar1 = mapObjCellX(local_24) & 0xff;
+        unitTeleportTo(wd.map, param_1, bVar1, uVar3);
+        h.clientTeleport?.(param_1, fx, fy);
         return;
       }
       case 0x1a: {

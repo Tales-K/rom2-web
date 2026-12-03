@@ -2352,6 +2352,11 @@ export class World {
     revive: r => { const u = this.unitByAddr(r.addr); if (u && !u.alive) this.revive(u, u.hp); },
     clientHeal: (t, amount) => { const u = this.unitByAddr(t.addr); if (u) this.events.push({ type: "heal", unit: u.id, amount }); },
     clientSpellHit: (a, t, dmg, id) => this.hookSpellHit(a, t, dmg, id),
+    // Teleport portado (Spell_Apply 0x17): o salto na apresentação (de onde saiu; o registro já está no destino)
+    clientTeleport: (r, fx, fy) => {
+      const u = this.unitByAddr(r.addr);
+      if (u && (u.cx !== fx || u.cy !== fy)) this.events.push({ type: "teleport", unit: u.id, x: u.cx, y: u.cy, fromX: fx, fromY: fy });
+    },
     // Drain Life portada (Spell_Apply 0x1a): o brilho no alvo, o golpe (HUD, agressor, alerta) e a cura de quem lançou
     clientDrain: (a, t, dmg) => {
       const u = this.unitByAddr(a.addr), v = this.unitByAddr(t.addr);

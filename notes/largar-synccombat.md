@@ -916,3 +916,15 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
   Não está provado se é coisa da cena (a instância do livro com a definição e o poder trocados) ou da porta (0x5128cb/0x51366b/0x51c3e4).
   Próximo passo: comparar as escritas em +0xa8/+0x116 do mago nesse par.
 - Teste (ai.ts): o dano por magia é contado também pelo `clientDrain`, porque a Drain avisa o cliente por Server_Event, não por 0x504b1d.
+
+# Teleport pelo exe (Spell_Apply 0x17) (2026-12-03)
+- O `case` 0x17 (0x51a554): Unit_TeleportTo 0x55a96c de quem lança para a célula do ponto/alvo (`local_24`). Destino que não serve
+  (0x55a8f8 recusa) não move e não para; o que serve passa por 0x56dba1 (parar + Stand ground). Depois vem o Server_Event 0x10 ao
+  cliente (gancho `clientTeleport`, que é o salto na apresentação). O motor antigo fazia ainda `command(none)` e um "+0x64 = 0" [est];
+  nenhum dos dois é do exe, e a máquina segue com o registro.
+- Pares sintéticos: `synth_spells.py --scene tele` (refs/oracle/pairs/synth_m10_tele): o mago e o aliado saltam para células em volta,
+  livres e ocupadas, com poderes 0..255. Spell_Apply 7/7; as outras pastas do 0x519db8 continuam 100 %.
+- Teste (m91, patrulheiro orc): o grupo usa `makeImmortal`. O herói nasce pelo exe e os 5000 de vida postos uma vez caíam no recálculo
+  (causa 2); passou a aparecer com o fluxo novo de sorteios.
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 %, loadcmp 46/46 ×2, tickcmp `--all` e `--joins`
+  sem divergência na corrida livre (só a m30 em 2037).

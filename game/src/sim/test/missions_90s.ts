@@ -204,7 +204,9 @@ async function m91(): Promise<void> {
   // chegar à 2ª conversa sem o ingrediente: nada; um orc patrulheiro hostil perto do herói: combate real sem desfecho
   r = start(); w = r.b.world; h = r.b.hero; settle(r, 5);
   const pat = group(r, 5)[0]!;
-  at(r, h, pat.cx + 3, pat.cy); for (const id of [10001, 10002, 10003]) { const u = unit(r, id); u.maxHp = u.hp = 5000; }
+  // o grupo "imortal" (`makeImmortal`): o herói e os companheiros nascem pelo exe e o recálculo 0x51366b refaz a vida máx. (5000 uma vez
+  // só não segurava: o herói morria, causa 2) — o objeto é o combate do patrulheiro
+  at(r, h, pat.cx + 3, pat.cy); for (const id of [10001, 10002, 10003]) makeImmortal(unit(r, id));
   let engaged = false;
   run(r, TICKS_PER_SEC * 15, () => { keep(r); if (pat.state === "attack") engaged = true; });
   console.log(`  info: patrulheiro orc (${pat.name}) vida ${Math.ceil(pat.hp)}/${pat.maxHp}, estado ${pat.state}`);
