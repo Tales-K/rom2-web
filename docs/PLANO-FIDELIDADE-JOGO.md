@@ -80,12 +80,40 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
   no começo do ciclo (0x57485b → 0x574899), a troca de dono pelo 0x4f0568 e o Heal do AI_Autocast repetido pela IA+0x60. A m60
   também (2026-12-02): os companheiros criados pelo exe (0x4f312a → 0x5145d1). Fora: só a m30 (2037/2400, artefato do episódio — lixo
   de pilha de 0x54e886 no Unicorn).
-- Sem divergência nomeada do motor antigo: **não cumprido**. Ficam: no Summon e no Animate Dead (portados em 2026-12-03), o ramo
-  que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4) e o id 0x4f8d90 (mapa de bits não espelhado); a regeneração e a visão fracionária do herói pelos dados [est] (o caminho do exe que as põe não foi lido); a lista [[0x6044c4]+0x7c]+0x10 (objetos que lançam
-  magia; também o fim do prédio destruído). O conjurador das armadilhas de magia (0x4f06ac, a
-  unidade-fantasma da lista [[0x6044c4]+0x7c]+0x2c) é porta desde 2026-12-03 (exe/trap.ts; a ponte `trapCast` saiu), e o modo
-  "defend" também (a classe 8 do exe, 0x570c84 → 0x56d5b9 → 0x5696e8: o Defend do script e o do cliente, pacote 0x1b), e a formação do grupo (#25: a do motor antigo saiu; a do exe é a do andar de
-  grupo, 0x5703c0, com o byte do jogador pelo 0x5737ba).
+- Sem divergência nomeada do motor antigo: **não cumprido**. Já são porta (2026-12-03): Summon, Animate Dead, Drain Life, Teleport,
+  Wall of Earth (as 29 do Spell_Apply), a fantasma das armadilhas (0x4f06ac, exe/trap.ts), o "defend" (classe 8, 0x570c84) e a
+  formação (#25, 0x5703c0/0x5737ba). **Lista do que ainda passa pelo motor antigo ou é [est] na partida real** (2026-12-03, do
+  menor/mais isolado ao maior; cada item sai num commit com pares e a bateria, e é riscado aqui):
+  1. Enxame com vários selecionados: o pacote 0x1a (0x5709b8 → Swarm2) ainda vai como andar no `command` [est].
+  2. Ordem dos membros no andar de grupo: a da nossa seleção; o original percorre o CMap +0x9d0 [est]. A célula clicada bloqueada
+     vai à livre mais perto (`nearestFree` no `orderMove`) [est, cliente].
+  3. Regeneração (100/50) e visão fracionária do herói pelos dados (`syncCombat`, `heroCreate`): o caminho do exe que as põe (modelo
+     "Start_XX" / 0x4ea6ab) não foi lido [est].
+  4. O id 0x4f8d90 (alocador pelo mapa de bits [0x6c9628], não espelhado): o motor dá o id da unidade nova (`summonPlaced`).
+  5. Summon/Animate Dead: o ramo que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4; `summonReusable`) vai à ponte
+     `hookRelease`/`castFromPoint` (releaseSpell, projéteis e áreas do motor antigo); a fantasma, no mesmo caso, também.
+  6. Os chamadores do script: "Make spell effect"/"Cast spell to unit" (0x578440, 0x5783be; `host.spellEffect`/`castSpellOnUnit` →
+     `castAtPoint`/`castFromPoint`/`releaseSpell`) não chamam a fantasma 0x4f0832/0x4f086f.
+  7. A lista [[0x6044c4]+0x7c]+0x10 (0x57a47d: objetos que lançam magia; "Set trap" do script em `stepTraps`, e o fim do prédio
+     destruído): hoje só os sorteios.
+  8. Efeitos que não são a lista +0x20 do exe: o veneno (`poisonTick`, 1 dano/s na fase `(tique + id) % 16`), os `buffs` do motor
+     (`applyBuffs`, invisibilidade, Stone Curse do script) e as durações [est] dos efeitos/áreas (+0x42, +0x50; a dissipação das nuvens
+     de Blizzard, Wall of Fire e Fireball).
+  9. Morte (Unit_Die): mochila, loja (0x5254e7/0x525f67, máscara [est]), saco (0x52acf6; o herói morto não deixa saco) e
+     equipamento (0x512697) [est].
+  10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
+      modelo, 0x511959: NotPorted) que as criaria pelo exe.
+  11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),
+      `heroLegacy` (guarda do herói), `pickOffensive` (AI_CasterOffensiveSpell 0x57a769) e `exeFlee` (0x56cb8c/0x56cef3); os
+      adaptadores da tarefa 9 (0x56ec3f) e do pós-despacho (0x56b059/0x56acc8).
+  12. As ordens do lado humano sem `case` executado no corpus (0x4f515d; `legacyOrder`): pegar/andar perto (0x22/0x21), guarda (5),
+      patrulha (0xb), recuar, vagar, usar (0x24: 0x56d22b/0x56ecbc) e magia no chão (0xd: 0x57033d).
+  13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
+      alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
+  14. As funções do servidor com exec 0 no corpus (NotPorted): 0x529ac2, 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,
+      0x56d572, 0x56c8da, 0x56af23, 0x569857, 0x569638, 0x553ab3, 0x53ddf0, 0x52c129, 0x52b321, 0x5254e7, 0x5201b2, 0x51c29e (fora da
+      fantasma), 0x516ea0, 0x5131ef, 0x513128, 0x512697, 0x5109f5, 0x510534, 0x493480 e os `case` restantes do 0x4f515d. Sem par no
+      corpus: cada uma pede um cenário de junção que a execute, ou fica justificada na nota.
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
   reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.

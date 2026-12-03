@@ -1256,3 +1256,12 @@ index fe52d35..c81b3ec 100644
     antes].
   - O cliente ajusta a célula clicada bloqueada para a livre mais próxima (`nearestFree` no `orderMove`) [est].
   - A ordem dos membros é a da nossa seleção; o original percorre o CMap +0x9d0 [est].
+
+# O que falta para "sem divergência nomeada do motor antigo" (2026-12-03, noite)
+- A fila da F2 acabou; a lista completa e atual das pontes do motor antigo e dos [est] da partida real está no PLANO (estado da F2),
+  em 14 itens do menor/mais isolado ao maior. Cada item sai num commit com pares e a bateria, e é riscado lá. O que sobrar sem como
+  provar pelo exe (funções com exec 0 sem cenário que as execute) fica justificado aqui.
+- Levantamento por grep nas pontes: `hookRelease`/`castFromPoint` (só o ramo de [0x672f64] no Summon/Animate), `releaseSpell`
+  (script), `stepTraps` (0x57a47d), `poisonTick` e `applyBuffs` (efeitos fora da lista +0x20), `legacyAi`/`legacyOrder`/`legacyThink`
+  (modos e ordens sem `case` executado), `syncCombat` nas unidades sem `exeBase`, e os 32 [est] do world.ts.
+- Começo pelo enxame (pacote 0x1a → 0x5709b8).
