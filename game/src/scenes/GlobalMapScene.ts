@@ -1,10 +1,11 @@
-import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Container, Rectangle, Sprite, Texture, type FederatedPointerEvent } from "pixi.js";
 import { Scene } from "../core/scene";
 import { makeText } from "../ui/text";
 import { loadStrip, loadTexOr, maskReader, onKey, safeEnter, spr, Nav, type StripInfo } from "../town/common";
 import type { Game } from "../core/game";
 import { warmTextures } from "../ui/prefetch";
 import { frame640, type Frame640 } from "../ui/frame640";
+import { frameHitLabel, setHitProbe, type HitProbe } from "../ui/hitdebug";
 import { openGameMenuIn } from "../ui/gamemenu";
 import { campaignCtx, missionText, townDef, type CampaignCtx } from "../campaign/runtime";
 import { enterLocation, globalMapNodes } from "../campaign/engine";
@@ -14,6 +15,7 @@ import type { MissionParams } from "../core/state";
 import { PathNet } from "../ui/mappath";
 import { applyThemeCursor, cursorCss } from "../ui/cursor";
 import { centeredWords } from "../ui/tipwin";
+import { playSound } from "../core/sounds";
 
 const D = "assets/ui/globalmap/";
 type Pt = { x: number; y: number };
@@ -35,7 +37,7 @@ const CROSS_FPS = 13;
  * missões concluídas não têm marca. Clicar: as bolinhas se desenham de novo, em ~0,1 px/ms, e a missão (ou a cidade) abre.
  * Sem botão "Return to town" (o original não tem; o portão da cidade é o único caminho de ida).
  */
-export default class GlobalMapScene extends Scene {
+export default class GlobalMapScene extends Scene implements HitProbe {
   private removeKey?: () => void;
   private restoreCursor?: () => void;
   private modal?: Container;
@@ -62,6 +64,8 @@ export default class GlobalMapScene extends Scene {
   private from: Pt = { x: 0, y: 0 };
   private pathCache = new Map<MapNode, Pt[]>();
   private dotsShown = -1;
+  /** som da última bolinha da viagem (0 = Point1, 1 = Point2) */
+  private dotSnd = 1;
   private dots: Pt[] = [];
   private walk?: { t: number; total: number; node: MapNode };
   private pending?: MapNode;
@@ -118,17 +122,30 @@ export default class GlobalMapScene extends Scene {
       const s = this.flag(frames, n);
       this.marks.set(n, { sprite: s, isHere });
       if (isHere) continue;
+      // sem `label`: o clique sobre a bandeira sobe ao quadro e vale o local MAIS PRÓXIMO (a sonda abaixo dá o nome)
       s.eventMode = "static"; s.cursor = "select";   // seta dourada no mapa; mão prateada sobre as bandeiras (refs/original/gm_*)
       s.hitArea = new Rectangle(0, 0, frames[0].width, frames[0].height);
-      s.on("pointerover", () => { if (!this.busy) this.select(n); })
-        .on("pointerout", () => { if (!this.busy) this.select(this.defaultSel); })
-        .on("pointertap", () => this.go(n));
     }
-    if (gm.map === "uimoir" && gm.hero) this.flag(smallFlag, { kind: "town", id: st.lastTown, x: gm.hero.x, y: gm.hero.y }, { x: -10, y: -24 });   // estandarte xadrez (pequeno) em Plagat
-    f.addChild(this.title, this.body);
+    if (gm.map !== "uimoir") {
+      // como o exe (0x4716aa/0x471918, conferido na memória por tools/refcap/overlay): o mapa INTEIRO é clicável; o movimento escolhe o
+      // local disponível mais próximo do cursor (distância² mínima, sem limite; o local atual também conta) e o clique viaja até ele
+      // (células de Voronoi). Antes: só as bandeiras reagiam.
+      f.on("pointermove", (e: FederatedPointerEvent) => { if (!this.busy && !this.modal) this.select(this.nearest(f.local(e))); });
+      f.on("pointertap", (e: FederatedPointerEvent) => {
         // clique DURANTE a viagem: o original pula o resto da animação e entra no local na hora (sonda no allods2.exe, mapa de Yases,
         // 28/10: 2º clique ~140 ms após o 1º → missão carregada em ~0,3 s em vez de ~1,5 s; notes/bugs-2026-10-28.md)
         if (this.walk) { this.walk.t = this.walk.total; return; }
+        const n = this.nearest(f.local(e));
+        if (n && !this.marks.get(n)?.isHere) this.go(n);
+      });
+      setHitProbe(f, (x, y) => {
+        if (this.busy || this.modal || x < 0 || y < 0 || x >= 640 || y >= 480) return "";
+        const n = this.nearest({ x, y });
+        return n ? `${this.marks.get(n)?.isHere ? "here" : "flag"}_${n.kind}_${n.id}` : "";
+      });
+    }
+    if (gm.map === "uimoir" && gm.hero) this.flag(smallFlag, { kind: "town", id: st.lastTown, x: gm.hero.x, y: gm.hero.y }, { x: -10, y: -24 });   // estandarte xadrez (pequeno) em Plagat
+    f.addChild(this.title, this.body);
 
     this.restoreCursor = applyThemeCursor(game.app, "default");
     game.app.renderer.events.cursorStyles.select = cursorCss("select");
@@ -157,6 +174,9 @@ export default class GlobalMapScene extends Scene {
     }
   }
 
+  /** Área clicável no ponto (x, y) do quadro 640×480 (ui/hitdebug.ts): teste do Pixi + rótulos dos objetos interativos. */
+  debugHitAt(x: number, y: number): string { return this.frame ? frameHitLabel(this.game.app, this.frame, x, y) : ""; }
+
   /** Inicia a viagem automática de Uimoir (a cena aberta com `hold` espera esta chamada — usado pelas capturas de referência). */
   startTravel(): void {
     const n = this.pending;
@@ -165,6 +185,13 @@ export default class GlobalMapScene extends Scene {
     this.crossT = 0;
     if (this.crossMark) this.crossMark.visible = true;
     this.go(n);
+  }
+
+  /** local disponível mais próximo do ponto (empate: o primeiro da lista, como o `jge` do exe) */
+  private nearest(p: Pt): MapNode | undefined {
+    let best: MapNode | undefined, bd = Infinity;
+    for (const n of this.nodes) { const d = (n.x - p.x) ** 2 + (n.y - p.y) ** 2; if (d < bd) { bd = d; best = n; } }
+    return best;
   }
 
   private info(n: MapNode): { title: string; text: string } {
@@ -263,7 +290,13 @@ export default class GlobalMapScene extends Scene {
     const w = this.walk;
     if (w) {
       w.t = Math.min(w.total, w.t + dtMs);
+      const before = this.dotsShown;
       this.drawTrail(Math.min(this.dots.length, 2 + Math.floor(w.t / DOT_MS)));
+      // cada bolinha nova da viagem: Point1/Point2 alternados, sem sobrepor (exe 0x4703a7: só troca se o atual já acabou)
+      if (this.dotsShown > before && !this.game.audio.isSfxPlaying(this.dotSnd ? "point2" : "point1")) {
+        this.dotSnd ^= 1;
+        playSound(this.game.audio, this.dotSnd ? "mapDot2" : "mapDot1");
+      }
       if (w.t >= w.total) { this.walk = undefined; this.enterNode(w.node); }
     }
   }

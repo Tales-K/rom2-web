@@ -2,6 +2,7 @@ import { Container, Graphics, Sprite } from "pixi.js";
 import { Scene } from "../core/scene";
 import { frame640, ART_H, ART_W, type Frame640 } from "../ui/frame640";
 import { makeText } from "../ui/text";
+import { setHitProbe } from "../ui/hitdebug";
 import { addToFameHall, hallStatsOf, hallXp, readFameHall } from "../campaign/runtime";
 
 interface CreditsFile { kind: "lines"; lines: string[]; }
@@ -35,6 +36,7 @@ export default class CreditsScene extends Scene {
   override async enter(params?: unknown): Promise<void> {
     this.view = frame640(this.root);
     this.view.on("pointerdown", this.onDown); this.view.on("pointerup", this.onUp); this.view.on("pointerupoutside", this.onUp);
+    setHitProbe(this.view, () => "fast_scroll");   // ui/hitdebug.ts: apertar em qualquer ponto acelera a rolagem
     if ((params as { ending?: boolean } | undefined)?.ending) await this.fameHall();
 
     this.game.audio.attach(this.game.state);
@@ -82,7 +84,7 @@ export default class CreditsScene extends Scene {
     this.game.audio.playMusic("credit", { loop: false, fadeMs: 800 });
     await new Promise<void>(resolve => {
       const done = () => { window.removeEventListener("keydown", done, true); c.off("pointertap", done); resolve(); };
-      c.eventMode = "static";
+      c.eventMode = "static"; c.label = "fame_continue";
       c.on("pointertap", done);
       window.addEventListener("keydown", done, true);
     });

@@ -10,6 +10,7 @@ import { openMultiCharacter, type MultiChar } from "../ui/multichar";
 import { openLoadGame } from "../ui/saveui";
 import { installGameHotkeys } from "../ui/hotkeys";
 import { HitMap, bindHitRegions, loadHitMap } from "../ui/hitmap";
+import { frameHitLabel, setHitProbe, type HitProbe } from "../ui/hitdebug";
 import { loadFonts, makeText, type GameText } from "../ui/text";
 import type { Game } from "../core/game";
 import { warm, warmTextures } from "../ui/prefetch";
@@ -43,6 +44,8 @@ const CLOCKWISE = [1, 5, 6, 7, 8, 4, 3, 2];
 type Action = "new" | "multi" | "cuts" | "credits" | "load" | "server" | "fame" | "exit";
 const ACTION: Record<number, Action> = { 1: "new", 2: "multi", 3: "cuts", 4: "credits", 5: "load", 6: "server", 7: "fame", 8: "exit" };
 const UNAVAILABLE: Action[] = [];
+/** nomes estáveis das regiões (ui/hitdebug.ts) */
+const DEBUG_NAME: Record<string, string> = { new: "new", multi: "multiplayer", cuts: "cutscenes", credits: "credits", load: "load_game", server: "server", fame: "hall_of_fame", exit: "exit" };
 const HOTKEYS: Record<string, number> = { n: 1, m: 2, s: 3, c: 4, l: 5, h: 7, x: 8, q: 8 };
 
 /**
@@ -55,7 +58,7 @@ const HOTKEYS: Record<string, number> = { n: 1, m: 2, s: 3, c: 4, l: 5, h: 7, x:
  *   Hall da Fama -> fame (scenes/FameScene.ts). Multijogador = tela "New Character" (ui/multichar.ts; sem rede); Servidor = diálogo só visual.
  * Teclado: setas/Tab percorrem o disco, Enter/Espaço ativam, N=novo, L=carregar, C=créditos, S=cenas, X/Q/Esc=sair.
  */
-export default class MenuScene extends Scene {
+export default class MenuScene extends Scene implements HitProbe {
   private hit!: HitMap;
   private frame!: Frame640;
   private artK = 1;                                // escala da arte gerada (menu.json "scale")
@@ -79,7 +82,7 @@ export default class MenuScene extends Scene {
     if (k === "ArrowDown" || k === "ArrowRight" || (k === "Tab" && !e.shiftKey)) { e.preventDefault(); this.step(1); }
     else if (k === "ArrowUp" || k === "ArrowLeft" || (k === "Tab" && e.shiftKey)) { e.preventDefault(); this.step(-1); }
     else if (k === "Enter" || k === " ") { e.preventDefault(); if (this.focus) this.activate(this.focus); }
-    else if (k === "Escape") { e.preventDefault(); void this.askExit(); }
+    else if (k === "Escape") { e.preventDefault(); }   // Esc no menu principal do original não faz nada (árvore de janelas igual após 1,2 s)
     else if (HOTKEYS[k.toLowerCase()] && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); this.setFocus(HOTKEYS[k.toLowerCase()]); this.activate(HOTKEYS[k.toLowerCase()]); }
   };
 
@@ -133,6 +136,12 @@ export default class MenuScene extends Scene {
       },
       cancel: () => { this.pressed = 0; this.refresh(); },
     });
+    // ui/hitdebug.ts: região da máscara (mesma conversão de bindHitRegions) → nome da ação (new, load_game...)
+    setHitProbe(f, (x, y) => {
+      if (!idle()) return "";
+      const id = this.hit.at(x * this.artK, y * this.artK);
+      return id ? DEBUG_NAME[ACTION[id] ?? ""] ?? `button_${id}` : "";
+    });
 
     this.fade = new Graphics().rect(0, 0, SCREEN_W, SCREEN_H).fill(0x000000);
     this.fade.eventMode = "none";
@@ -143,6 +152,9 @@ export default class MenuScene extends Scene {
     window.addEventListener("keydown", this.onKey, true);
     installGameHotkeys(this.game);                   // F2/F3 globais (F3 aqui abre "Load Game")
   }
+
+  /** Área clicável no ponto (x, y) do quadro 640×480 (ui/hitdebug.ts): botões do disco ou janelas por cima (Load, Cutscenes...). */
+  debugHitAt(x: number, y: number): string { return this.frame ? frameHitLabel(this.game.app, this.frame, x, y) : ""; }
 
   override update(dtMs: number): void {
     if (!this.fade) return;                        // enter() ainda carregando
@@ -210,7 +222,7 @@ export default class MenuScene extends Scene {
         openCutscenes(this.game, this.root, { onPlay: id => void this.playCutscene(id) });
         break;
       case "credits": this.game.audio.playSfx("click_ok"); this.leave(() => this.game.go("credits")); break;
-      case "server": this.game.audio.playSfx("click_ok"); this.setFocus(0); openServerDialog(this.root); break;
+      case "server": this.game.audio.playSfx("click_ok"); this.setFocus(0); openServerDialog(this.root, { app: this.game.app, onOk: () => this.openMulti() }); break;
       case "fame": this.game.audio.playSfx("click_ok"); this.leave(() => this.game.go("fame")); break;
       case "exit": this.game.audio.playSfx("click_ok"); void this.askExit(); break;
     }
@@ -251,9 +263,8 @@ export default class MenuScene extends Scene {
   }
 
   private async askExit(): Promise<void> {
-    if (ConfirmDialog.active || this.busy) return;
-    const ok = await ConfirmDialog.ask(this.root, "Exit the game?", { title: "Exit Game", yes: "Yes", no: "No" });
-    if (!ok || this.root.destroyed) return;
+    // original (tools/refcap/overlay, 19/10): o botão Exit encerra o allods2.exe NA HORA (código 0, sem janela de confirmação)
+    if (ConfirmDialog.active || this.busy || this.root.destroyed) return;
     this.busy = true;
     this.game.audio.stopMusic(600);
     const cover = new Graphics().rect(0, 0, SCREEN_W, SCREEN_H).fill(0x000000);

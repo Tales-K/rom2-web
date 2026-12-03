@@ -13,6 +13,15 @@ import { openGameMenuIn } from "../ui/gamemenu";
 import { showTipWindow, tipsEnabled, type TipWindow } from "../ui/tipwin";
 import { Hint } from "../ui/hint";
 import { ShopVoices, type ShopDir } from "../town/shopvoices";
+import { playLoopSound, playSound, townKeyOf, type TownKey } from "../core/sounds";
+import type { LoopVoice } from "../core/audio";
+import { Ambience } from "../core/ambience";
+import { LoopAnim, ORIG_TIMING, RampLoop, StepClock, exeRandom, shopIdleDue } from "../ui/anim";
+import { HeroPanel } from "../town/heropanel";
+import { loadShopHit, type ShopRegion, type ShopTownKey } from "../town/shophit";
+import type { RegionSet } from "../ui/hitmap";
+import { applyThemeCursor } from "../ui/cursor";
+import { pixiHitLabel, type HitProbe } from "../ui/hitdebug";
 
 /** shop.json das lojas de Kaarg/acampamento (tools/pipeline/town.py:build_shop_variant). */
 type Box = { x: number; y: number; w: number; h: number };
@@ -36,8 +45,16 @@ const TEX = ["scene", "frame", "inv", "menu", "table", "cell_shop", "cell_mine",
 const OWN = new Set(["scene", "frame", "inv", "menu", "table", "arrow1", "arrow2", "arrow3", "arrow4"]);
 type KeeperMeta = { x: number; y: number; idle?: StripInfo; rest?: StripInfo; yes: StripInfo; no: StripInfo };
 type ShopMeta = { anims: Record<string, { x: number; y: number } & StripInfo>; keeper?: KeeperMeta };
-/** lojista (vídeo movies/shopanim*): quadro de repouso, gesto ocioso (Plagat), "yes" depois de comprar/vender, "no" sem dinheiro */
-interface Keeper { sprite: Sprite; rest: Texture; idle: Texture[]; yes: Texture[]; no: Texture[]; cur?: Texture[]; pos: number; t: number; wait: number }
+/** um gesto do lojista: quadros da faixa + LoopAnim "once" com a faixa de índices que o exe mostra */
+interface Gesture { frames: Texture[]; anim: LoopAnim }
+/**
+ * Lojista (vídeo movies/shopanim*), como no exe (notes/anim-loop.md): passo de 100 ms; parado no quadro de repouso; a cada passo, se nada
+ * toca e `shopIdleDue(desde o fim do último gesto)`, começa um gesto ocioso. Plagat (0x4bb3d7): Pose2-3 quadros 2..28 (o "ida e volta" está
+ * nos próprios quadros), "yes" (Yes 2..12) depois de comprar/vender e "no" (No 2..12) sem dinheiro, enfileirados se o ocioso estiver tocando.
+ * Kaarg (0x4c28c6) / acampamento (0x4bf908): ocioso = a1 OU a2 sorteados (random(2)); comprar/vender = a2 (o mesmo bit 0x20 de Plagat, só se
+ * nada estiver tocando); sem dinheiro = nada (o bit 0x40 não tem animação nessas lojas).
+ */
+interface Keeper { sprite: Sprite; rest: Texture; idle: Gesture[]; yes?: Gesture; no?: Gesture; cur?: Gesture; queue: Gesture[]; since: number; variant: boolean }
 
 /** Pré-carrega a loja em segundo plano (as imagens fixas, as animações e os dados de itens; os ícones são carregados sob demanda). */
 export async function prefetch(game: Game): Promise<void> {
@@ -70,14 +87,6 @@ const PLAQUES = [
 const TXT_GOLD = 0xc8a860;
 const NUM_GOLD = 0xbd9e4a;
 
-/** Regiões clicáveis (relativas à cena) que escolhem a prateleira (Plagat; as lojas de Kaarg/acampamento usam os `hili_*` medidos). */
-const HOTSPOTS: Array<{ shelf: Shelf; x: number; y: number; w: number; h: number }> = [
-  { shelf: "weapon", x: 0, y: 70, w: 70, h: 218 },
-  { shelf: "armor", x: 150, y: 150, w: 138, h: 138 },
-  { shelf: "magic", x: 70, y: 84, w: 100, h: 44 },
-  { shelf: "potion", x: 170, y: 40, w: 118, h: 100 },
-];
-
 /** "1,000" */
 export function fmtMoney(n: number): string { return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
@@ -92,7 +101,7 @@ interface Spot extends Box { shelf: number; kind: string; hili?: Sprite }
  * Itens: arrastar ou clicar na grade/inventário os coloca na mesa; Buy/Sell executam; Undo esvazia a mesa. A etiqueta pequena do mouse
  * (ui/hint.ts) diz o que é cada lugar. A dica abre numa janela própria (ui/tipwin.ts).
  */
-export default class ShopScene extends Scene {
+export default class ShopScene extends Scene implements HitProbe {
   private texts!: Texts;
   private cat!: ItemCatalog;
   private tex: Record<string, Texture> = {};
@@ -112,13 +121,24 @@ export default class ShopScene extends Scene {
   private flashTimer = 0;
   private hotSpots: Spot[] = [];
   private keeper?: Keeper;
-  private anims: Array<{ sprite: Sprite; frames: Texture[]; t: number; pos: number; fps: number }> = [];
+  /** relógio único de 100 ms da loja (lojista, brilhos, fogo), como o tick 0x4bb3d7 */
+  private clock = new StepClock(ORIG_TIMING.shopStepMs);
+  /** Plagat: brilho de cada prateleira 0..3 (graphics/interface/shopanim/0(4-i)): só o da prateleira escolhida anima (0x4bbe9d) */
+  private glows: Array<{ sprite: Sprite; frames: Texture[]; anim: LoopAnim; outro: boolean } | undefined> = [];
+  private glowSel = -1;
+  /** Kaarg: fogo da forja (fire/dark lite+burn+cicle = 18 quadros), rampa para o laço alto quando a prateleira 3 é escolhida */
+  private fire?: { sprite: Sprite; frames: Texture[]; ramp: RampLoop };
   private drag?: { entry: Entry; sx: number; sy: number; ghost?: Sprite; fromTable: boolean };
   private justDragged = false;
   private removeKey?: () => void;
   private modal?: Container;
   private tip?: TipWindow;
   private doll?: Container;
+  private panel!: HeroPanel;
+  /** áreas clicáveis/dica lidas do exe (town/shophit.ts) */
+  private hit!: RegionSet<ShopRegion>;
+  private restoreCursor?: () => void;
+  private tableBg!: Sprite;
   private dollTicket = 0;
   private iconCache = new Map<string, Texture>();
   private mouse = { x: 0, y: 0, inside: false };
@@ -135,6 +155,13 @@ export default class ShopScene extends Scene {
   /** vozes do lojista (town/shopvoices.ts): fala o nome/descrição da classe do item ao selecioná-lo na grade [est: o momento no original não foi capturado] */
   private voices?: ShopVoices;
   private voiceDir: ShopDir = "shop";
+  /** cidade da loja para os sons (core/sounds.ts) */
+  private tk: TownKey = "plagat";
+  /** laço de ambiente da loja (InShop / Kvox5 / Dforest2, 0x4a0ff0) e cronômetros A/B de Kaarg e do acampamento (core/ambience.ts) */
+  private loopVoice?: LoopVoice;
+  private amb?: Ambience;
+  /** Plagat: ms desde o último "start" (0x4b988d: toca quando passam 30 s + rand(30 s) e o lojista não fala) */
+  private startSince = 0;
 
   override async enter(params?: unknown): Promise<void> {
     await safeEnter(this.game, this.root, "shop", () => this.build(params), "town");
@@ -149,16 +176,24 @@ export default class ShopScene extends Scene {
     this.townId = typeof asked === "number" ? asked : this.ctx.st.lastTown;
     const town = townDef(this.ctx.data, this.townId);
     game.audio.playMusic(town.music);
+    this.tk = townKeyOf(town.key);
+    // sequência medida ao abrir a loja no original: prateleira inicial (depart/Dotdel/Kotdel), enter (Kin2/Din2 sem arquivo em Kaarg), laço de ambiente e, em
+    // Plagat, o "start" do lojista (volume de fala). Os sons de "enter"/Kenter2/Denter2 ao passar o mouse na porta são da cidade (TownScene).
+    playSound(game.audio, "shopShelf", this.tk);
+    playSound(game.audio, "shopEnter", this.tk);
+    this.loopVoice = playLoopSound(game.audio, "shopLoop", this.tk);
+    if (this.tk === "plagat") playSound(game.audio, "shopStart", this.tk);
+    else this.amb = new Ambience(this.tk === "kaarg" ? "kaarg-shop" : "camp-shop", n => { try { game.audio.playSfx(n, 1, { mode: "ifIdle", tag: "shop" }); } catch { /* sem áudio */ } });
     this.voiceDir = town.key === "kaarg" ? "shop_kaarg" : town.key === "druids" ? "shop_druid" : "shop";
     void ShopVoices.load(game).then(v => { this.voices = v; }).catch(() => undefined);
     // Kaarg / acampamento: cena, moldura, inventário, menu, mesa e setas próprios + realces das prateleiras (assets/ui/shop/<cidade>/)
     const VAR = town.art === "base" ? undefined : `${BASE}${town.key}/`;
-    const hudNames = ["invframe", "backinv", "invarrow1", "invarrow2", "invarrow3", "invarrow4", "humanbackl", "humanbackr", "bookclosed"];
-    const [texts, cat, loaded, hudT, eyeT, gl0, gl1, gr0, gr1, baseMeta, vmeta, shops, pool] = await Promise.all([
+    const hudNames = ["invframe", "backinv", "invarrow1", "invarrow2", "invarrow3", "invarrow4", "humanbackl", "humanbackr", "bookclosed",
+      "bookopened", "humanmode", "textmode", "textbackl", "textbackr", "spellbook", "spellback"];
+    const [texts, cat, loaded, hudT, gl0, gl1, gr0, gr1, baseMeta, vmeta, shops, pool] = await Promise.all([
       Texts.load(game), ItemCatalog.load(game),
       Promise.all(TEX.map(n => loadTexOr(game, VAR && OWN.has(n) ? `${VAR}${n}.webp` : `${BASE}${n}.webp`))),
       Promise.all(hudNames.map(n => loadTexOr(game, `${HUD}${n}.png`))),
-      loadTexOr(game, `${INN}eye.webp`),
       loadTexOr(game, `${INN}gem_lbuttonoff.webp`), loadTexOr(game, `${INN}gem_lbuttonon.webp`),
       loadTexOr(game, `${INN}gem_rbuttonoff.webp`), loadTexOr(game, `${INN}gem_rbuttonon.webp`),
       game.data.getJson<ShopMeta>(BASE + "shop.json"),
@@ -176,15 +211,29 @@ export default class ShopScene extends Scene {
 
     const view = (this.frame = frame640(this.root));
     view.addChild(spr(this.tex.inv, INV.x, INV.y), spr(this.tex.frame, FRAME.x, FRAME.y), spr(this.tex.scene, SCENE.x, SCENE.y));
-    // brilhos animados da loja (Plagat) / fogo (Kaarg)
-    const animEntries = Object.values(meta.anims);
-    const animFrames = await Promise.all(animEntries.map(a => loadStrip(game, animDir, a)));
-    animEntries.forEach((a, i) => {
-      const frames = animFrames[i];
-      const s = spr(frames[0], SCENE.x + a.x, SCENE.y + a.y);
-      view.addChild(s);
-      this.anims.push({ sprite: s, frames, t: Math.random(), pos: 0, fps: VAR ? 8 : 11 });
-    });
+    // brilhos das prateleiras (Plagat: a..d = shopanim/01..04; a prateleira i usa a pasta 4-i) / fogo da forja (Kaarg)
+    const animEntries = Object.entries(meta.anims);
+    const animFrames = await Promise.all(animEntries.map(([, a]) => loadStrip(game, animDir, a)));
+    const strips = new Map(animEntries.map(([k, a], i) => [k, { a, frames: animFrames[i] }]));
+    if (!VAR) {
+      ["d", "c", "b", "a"].forEach((k, i) => {
+        const g = strips.get(k);
+        if (!g || g.frames.length < 10) return;
+        const s = spr(g.frames[0], SCENE.x + g.a.x, SCENE.y + g.a.y);
+        s.visible = false;
+        view.addChild(s);
+        // 0,1,2 de entrada e laço 3..8; ao trocar de prateleira mostra o 9 por um passo e some (o 10 nunca aparece)
+        this.glows[i] = { sprite: s, frames: g.frames, anim: new LoopAnim({ count: g.frames.length, periodMs: ORIG_TIMING.shopStepMs, from: 0, to: 8, loopFrom: 3 }), outro: false };
+      });
+    } else {
+      const parts = ["lite", "burn", "cicle"].map(k => strips.get(k));
+      if (parts.every(p => p && p.frames.length >= 6)) {
+        const frames = parts.flatMap(p => p!.frames.slice(0, 6));
+        const s = spr(frames[0], SCENE.x + parts[0]!.a.x, SCENE.y + parts[0]!.a.y);
+        view.addChild(s);
+        this.fire = { sprite: s, frames, ramp: new RampLoop(5, 12, 17) };
+      }
+    }
     // lojista
     const km = meta.keeper;
     if (km) {
@@ -194,43 +243,64 @@ export default class ShopScene extends Scene {
       const r0 = rest[0] ?? idle[0] ?? yes[0];
       const sprite = spr(r0, SCENE.x + km.x, SCENE.y + km.y);
       view.addChild(sprite);
-      this.keeper = { sprite, rest: r0, idle, yes, no, pos: 0, t: 0, wait: 4 + Math.random() * 4 };
+      const ges = (frames: Texture[], from: number, to: number): Gesture =>
+        ({ frames, anim: new LoopAnim({ count: frames.length, periodMs: ORIG_TIMING.shopStepMs, mode: "once", from, to: Math.min(to, frames.length - 1), autoplay: false }) });
+      if (!VAR) {
+        // Pose2-3\2..28 (índices 1..27 da faixa de 29), Yes\2..12 e No\2..12 (índices 1..11)
+        this.keeper = { sprite, rest: r0, idle: idle.length > 1 ? [ges(idle, 1, 27)] : [], yes: ges(yes, 1, 11), no: ges(no, 1, 11), queue: [], since: 0, variant: false };
+      } else {
+        // a1/a2 com contador módulo 20 (Kaarg) / 30 (acampamento): mostra a?(contador+1) para contador 1..n-1
+        const steps = Math.min(yes.length, no.length) - 1;
+        const g1 = ges(yes, yes.length - steps, yes.length - 1), g2 = ges(no, no.length - steps, no.length - 1);
+        this.keeper = { sprite, rest: r0, idle: [g1, g2], yes: g2, queue: [], since: 0, variant: true };
+      }
     }
     // prateleira Elven do acampamento: só aparece depois da conversa com o druida gabola (675/78 → bit 0x80000)
     const elven = vmeta?.extra?.elven;
     if (VAR && elven && this.shelfKind.includes("elven") && this.stockData.shelves[this.shelfKind.indexOf("elven")]?.length) {
       view.addChild(spr(await loadTexOr(game, VAR + "elven.webp"), SCENE.x + elven.x, SCENE.y + elven.y));
     }
-    // regiões das prateleiras sobre a cena (com o realce `hili_*` nas lojas que o têm)
-    const boxes: Array<Box & { kind: string }> = VAR
-      ? Object.entries(vmeta?.hili ?? {}).map(([k, h]) => ({ kind: k, ...h }))
-      : HOTSPOTS.map(h => ({ kind: h.shelf, ...h }));
-    for (const b of boxes) {
-      const shelf = this.shelfKind.indexOf(b.kind);
-      if (shelf < 0) continue;
-      const spot: Spot = { shelf, kind: b.kind, x: SCENE.x + b.x, y: SCENE.y + b.y, w: b.w, h: b.h };
-      if (VAR) {
-        const t = await loadTexOr(game, `${VAR}hili_${b.kind}.webp`);
-        if (t !== Texture.EMPTY) { spot.hili = spr(t, spot.x, spot.y); spot.hili.visible = false; spot.hili.eventMode = "none"; view.addChild(spot.hili); }
+    // áreas das 4 prateleiras e do lojista: retângulos do exe (town/shophit.ts; o clique testa as prateleiras 0..3 na ordem). `hili_*` é só a imagem do realce.
+    this.hit = await loadShopHit(game, town.key as ShopTownKey);
+    for (let i = 0; i < 4; i++) {
+      const reg = this.hit.get(`shelf${i}`);
+      if (!reg) continue;
+      const [l, t, r, b] = reg.rects[0];
+      const spot: Spot = { shelf: i, kind: reg.kind ?? "", x: l, y: t, w: r - l, h: b - t };
+      const hb = VAR ? vmeta?.hili?.[spot.kind] : undefined;
+      if (VAR && hb) {
+        const tx = await loadTexOr(game, `${VAR}hili_${spot.kind}.webp`);
+        if (tx !== Texture.EMPTY) { spot.hili = spr(tx, SCENE.x + hb.x, SCENE.y + hb.y); spot.hili.visible = false; spot.hili.eventMode = "none"; view.addChild(spot.hili); }
       }
       this.hotSpots.push(spot);
     }
     for (const s of this.hotSpots) {
       const z = new Container();
-      z.hitArea = new Rectangle(s.x, s.y, s.w, s.h);
+      z.label = `shelf${s.shelf}`;
+      z.hitArea = this.hit.area(`shelf${s.shelf}`);
       z.eventMode = "static"; z.cursor = "pointer";
-      z.on("pointertap", () => { if (this.blocked()) return; this.setShelf(s.shelf); });
+      z.on("pointertap", () => { if (this.blocked()) return; playSound(this.game.audio, "shopShelf", this.tk); this.setShelf(s.shelf); });
       view.addChild(z);
     }
-    view.addChild(spr(this.tex.menu, MENU.x, MENU.y), spr(this.tex.table, TABLE.x, TABLE.y), spr(this.hud.invframe, BAR.x, BAR.y));
-    view.addChild(this.arrowsC, this.gridC, this.tableC, this.barC);
+    this.tableBg = spr(this.tex.table, TABLE.x, TABLE.y);
+    view.addChild(spr(this.tex.menu, MENU.x, MENU.y), this.tableBg, spr(this.hud.invframe, BAR.x, BAR.y));
+    // painel do herói (town/heropanel.ts): moldura oval com a boneca ↔ ficha (olho/Tab) e livro de magias sobre a mesa (livro/Q/B)
+    const panel = this.panel = new HeroPanel({
+      game, texts, tex: this.hud, hero: () => this.hero, panel: { x: MENU.x, y: OVAL.y }, book: { x: 0, y: 305 }, enabled: () => !this.blocked(),
+      areas: { book: this.hit.area("book"), eye: this.hit.area("eye") },
+      onChange: () => { this.tableBg.visible = this.tableC.visible = !this.panel.bookOpen; if (this.doll) this.doll.visible = !this.panel.statsMode; this.refreshHint(); },
+    });
+    view.addChild(this.arrowsC, this.gridC, this.tableC, this.barC, panel.book);
     this.buildMenu(view);
 
     // retrato do herói na moldura oval de 176 px do HUD (humanbackl + humanbackr; a mesma boneca da taverna/missão), livro e olho dos cantos
-    view.addChild(spr(this.hud.humanbackl, MENU.x, OVAL.y), spr(this.hud.humanbackr, OVAL.x, OVAL.y), spr(this.hud.bookclosed, 480, 242), spr(eyeT, 608, 242));
+    view.addChild(panel.picture, panel.stats, panel.buttons);
     // gemas dos cantos (as setas douradas de rolar entre os personagens do grupo; só há um herói, então o clique não muda nada)
-    for (const [off, on, x] of [[gl0, gl1, 476], [gr0, gr1, 598]] as const) {
+    for (const [off, on, x, id] of [[gl0, gl1, 476, "prev_hero"], [gr0, gr1, 598, "next_hero"]] as const) {
       const g = spr(off, x, 446);
+      g.label = id;
+      const [gl, gt, gr, gb] = this.hit.get(id)!.rects[0];
+      g.hitArea = new Rectangle(gl - x, gt - 446, gr - gl, gb - gt);   // área do exe (32×32), não a da imagem da gema
       g.eventMode = "static"; g.cursor = "pointer";
       // original (sonda de 31/10): sob o mouse a gema NÃO acende (só a etiqueta Previous/Next Hero); o bitmap aceso fica para o botão apertado [est]
       g.on("pointerdown", () => { g.texture = on; }).on("pointerup", () => { g.texture = off; }).on("pointerupoutside", () => { g.texture = off; }).on("pointerout", () => { g.texture = off; });
@@ -247,7 +317,9 @@ export default class ShopScene extends Scene {
     view.on("wheel", (e: FederatedWheelEvent) => this.onWheel(e));
     this.root.eventMode = "static";
 
+    this.restoreCursor = applyThemeCursor(game.app, "default");   // cursor temático (o original usa o mesmo da cidade; capturas compõem o cursor)
     this.removeKey = onKey(e => {
+      if (this.panel.key(e)) return;
       if (e.key !== "Escape" || this.tip) return;
       this.toggleMenu();
     });
@@ -337,17 +409,18 @@ export default class ShopScene extends Scene {
   }
 
   private setShelf(s: number): void {
+    this.selectGlow(s);
     this.shelf = s;
     this.shopRow = 0;
     this.game.audio.stopSpeech();
     this.renderGrid();
   }
 
-  /** Lojista descreve a classe do item (interrompe a fala anterior; classe sem arquivo = silêncio). */
-  private sayItem(id: string): void {
+  /** Ao vestir um item na loja o lojista às vezes comenta (30%, uma parte ao acaso, se não estiver falando; exe 0x4b5ffa). */
+  private commentOnEquip(id: string): void {
     const base = Number(id.split("#")[0]);
-    if (!this.voices || !Number.isFinite(base) || base <= 0) { this.game.audio.stopSpeech(); return; }
-    this.voices.sayItem(this.game, this.voiceDir, base);
+    if (!this.voices || !Number.isFinite(base) || base <= 0) return;
+    this.voices.commentOnEquip(this.game, this.voiceDir, base);
   }
 
   private addToTable(e: Entry): void {
@@ -355,10 +428,12 @@ export default class ShopScene extends Scene {
     if (e.src === "mine" && this.held(e.id) - this.onTable("mine", e.id) <= 0) return;
     if (e.src === "shop" && this.onTable("shop", e.id) >= this.stockCount(e.id)) return;
     this.table.push(e);
+    playSound(this.game.audio, "putOn", this.tk);      // soltar o item numa casa da mesa: Put_On (0x4b5ffa) [medido] + 30% de comentário do lojista
+    this.commentOnEquip(e.id);
     this.renderAll();
   }
 
-  private removeFromTable(i: number): void { this.table.splice(i, 1); this.renderAll(); }
+  private removeFromTable(i: number): void { this.table.splice(i, 1); playSound(this.game.audio, "putOff", this.tk); this.renderAll(); }
 
   private buyTotal(): number { return this.table.filter(t => t.src === "shop").reduce((s, t) => s + this.cat.get(t.id).price, 0); }
   private sellTotal(): number { return this.table.filter(t => t.src === "mine").reduce((s, t) => s + this.cat.sellPrice(this.cat.get(t.id)), 0); }
@@ -378,7 +453,8 @@ export default class ShopScene extends Scene {
     const items = this.table.filter(t => t.src === "shop");
     if (!items.length) return;
     const total = this.buyTotal();
-    if (this.hero.gold < total) { this.note("Not enough money"); this.keeperDo("no"); return; }
+    if (this.hero.gold < total) { this.note("Not enough money"); this.keeperDo("no"); playSound(this.game.audio, "shopNoMoney", this.tk); return; }
+    playSound(this.game.audio, "shopBuy", this.tk);
     this.hero.gold -= total;
     for (const t of items) {
       this.addInv(t.id);
@@ -395,6 +471,7 @@ export default class ShopScene extends Scene {
     const items = this.table.filter(t => t.src === "mine");
     if (!items.length) return;
     const total = this.sellTotal();
+    playSound(this.game.audio, "shopSell", this.tk);
     for (const t of items) {
       this.removeInv(t.id);
       // o item vendido vai para a prateleira cuja máscara aceita a categoria [exe 0x521d4c]
@@ -417,6 +494,8 @@ export default class ShopScene extends Scene {
     this.removeInv(id);
     this.hero.equipment[it.slot] = id;
     if (old) this.addInv(old);
+    this.commentOnEquip(id);
+    playSound(this.game.audio, "putOn", this.tk);
     this.game.state.save();
     this.renderAll();
     void this.drawDoll();
@@ -427,6 +506,7 @@ export default class ShopScene extends Scene {
     if (!id) return;
     this.hero.equipment[slot] = undefined;
     this.addInv(id);
+    playSound(this.game.audio, "putOff", this.tk);
     this.game.state.save();
     this.renderAll();
     void this.drawDoll();
@@ -435,6 +515,7 @@ export default class ShopScene extends Scene {
   // ------------------------------------------------------------ desenho
   private renderAll(): void {
     this.renderGrid(); this.renderBar(); this.renderTable(); this.renderPlaques();
+    if (this.panel?.statsMode || this.panel?.bookOpen) void this.panel.refresh();   // peso/equipamento/magias mudaram
   }
 
   private clear(c: Container): void { for (const ch of c.removeChildren()) ch.destroy({ children: true }); }
@@ -469,8 +550,9 @@ export default class ShopScene extends Scene {
     return c;
   }
 
-  private bindItem(c: Container, entry: Entry, fromTable: boolean, onTap: () => void): void {
-    c.hitArea = new Rectangle(0, 0, 80, 80);
+  /** `dy` = deslocamento do retângulo de acerto do exe em relação à arte da célula (grade −1, mesa −4, faixa −1) */
+  private bindItem(c: Container, entry: Entry, fromTable: boolean, onTap: () => void, dy = 0): void {
+    c.hitArea = new Rectangle(0, dy, 80, 80);
     c.eventMode = "static"; c.cursor = "pointer";
     c.on("pointerdown", (e: FederatedPointerEvent) => {
       if (e.button !== 0 || this.blocked()) return;
@@ -497,8 +579,10 @@ export default class ShopScene extends Scene {
       const c = new Container();
       c.addChild(new Sprite(this.tex.backinvs), this.makeCell(it, false, String(Math.max(0, n))));
       c.position.set(GRID_X + (i % GRID_COLS) * 80, GRID_Y + Math.floor(i / GRID_COLS) * 80);
+      c.label = `grid_${Math.floor(i / GRID_COLS)}_${i % GRID_COLS}`;
       if (n <= 0) c.alpha = 0.35;
-      this.bindItem(c, { src: "shop", id: it.id }, false, () => { this.sayItem(it.id); this.addToTable({ src: "shop", id: it.id }); });
+      // escolher na grade não faz o lojista falar no original (a fala só sai ao vestir: commentOnEquip)
+      this.bindItem(c, { src: "shop", id: it.id }, false, () => this.addToTable({ src: "shop", id: it.id }), -1);
       this.gridC.addChild(c);
     });
     this.renderArrows();
@@ -511,6 +595,7 @@ export default class ShopScene extends Scene {
     const up = this.shopRow > 0, down = this.shopRow < maxRow;
     const u = spr(this.tex[up ? "arrow1" : "arrow3"], ARROW_UP.x, ARROW_UP.y);
     const d = spr(this.tex[down ? "arrow4" : "arrow2"], ARROW_DOWN.x, ARROW_DOWN.y);
+    u.label = "grid_up"; d.label = "grid_down";
     for (const [s, on, dir] of [[u, up, -1], [d, down, 1]] as const) {
       if (on) { s.eventMode = "static"; s.cursor = "pointer"; s.on("pointertap", () => { if (!this.blocked()) { this.shopRow += dir; this.renderGrid(); } }); }
     }
@@ -542,20 +627,22 @@ export default class ShopScene extends Scene {
       const it = this.cat.get(e.id);
       const c = new Container();
       c.position.set(SLOT0 + SLOT_W * (i + 1), BAR_Y);
+      c.label = `bar_${i + 1}`;
       c.addChild(new Sprite(back));
       c.addChild(this.makeCell(it, true, e.left > 1 ? String(e.left) : undefined));
-      this.bindItem(c, { src: "mine", id: e.id }, false, () => this.addToTable({ src: "mine", id: e.id }));
+      this.bindItem(c, { src: "mine", id: e.id }, false, () => this.addToTable({ src: "mine", id: e.id }), 395 - BAR_Y);
       this.barC.addChild(c);
     });
     // setas das pontas
     const can = [this.invOff > 0, this.invOff < list.length - vis];
     [0, 1].forEach(k => {
       const z = new Container();
-      z.hitArea = new Rectangle(k ? 432 : 0, BAR.y, 32, 90);
+      z.hitArea = new Rectangle(k ? 432 : 0, BAR.y, k ? 48 : 32, 90);
+      z.label = k ? "bar_right" : "bar_left";
       z.eventMode = can[k] ? "static" : "none"; z.cursor = "pointer";
       z.on("pointerover", () => { this.hoverArrow = k + 1; this.refreshBarArrow(); })
         .on("pointerout", () => { this.hoverArrow = 0; this.refreshBarArrow(); })
-        .on("pointerdown", () => { if (!this.blocked()) { this.invOff += k ? 1 : -1; this.renderBar(); } });
+        .on("pointerdown", () => { if (!this.blocked()) { this.invOff += k ? 1 : -1; playSound(this.game.audio, "itemScroll", this.tk); this.renderBar(); } });
       this.barC.addChild(z);
     });
     this.barArrow = new Sprite(Texture.EMPTY);
@@ -580,7 +667,8 @@ export default class ShopScene extends Scene {
       const it = this.cat.get(e.id);
       const c = this.makeCell(it, e.src === "mine");
       c.position.set(SLOT0 + SLOT_W * i, TABLE_Y);
-      this.bindItem(c, e, true, () => this.removeFromTable(i));
+      c.label = `table_${i}`;
+      this.bindItem(c, e, true, () => this.removeFromTable(i), 303 - TABLE_Y);
       this.tableC.addChild(c);
     });
   }
@@ -597,7 +685,8 @@ export default class ShopScene extends Scene {
       l.eventMode = v.eventMode = "none";
       this.plaqueTxt.push([l, v]);
       const z = new Container();
-      z.hitArea = new Rectangle(MENU.x + p.x, MENU.y + p.y, p.w, p.h);
+      z.label = ["undo", "buy", "sell", "exit"][i];
+      z.hitArea = this.hit.area(z.label);   // formas do exe: Undo/Exit com cantos chanfrados (notes/hitareas.md)
       z.eventMode = "static"; z.cursor = "pointer";
       z.on("pointertap", () => { if (!this.blocked()) hits[i](); });
       view.addChild(z, l, v);
@@ -610,8 +699,8 @@ export default class ShopScene extends Scene {
     vals.forEach((v, i) => { this.plaqueTxt[i][1].text = fmtMoney(v); });
   }
 
-  private undo(): void { this.table = []; this.renderAll(); }
-  private leave(): void { this.game.audio.stopSpeech(); this.game.state.save(); this.nav.go("town", { town: this.townId }); }
+  private undo(): void { playSound(this.game.audio, "shopUndo", this.tk); this.table = []; this.renderAll(); }
+  private leave(): void { playSound(this.game.audio, "shopOut", this.tk); if (this.table.length) playSound(this.game.audio, "putOff", this.tk); /* itens da mesa voltam: Put_Off [medido em Kaarg] */ this.game.audio.stopSpeech(); this.game.state.save(); this.nav.go("town", { town: this.townId }); }
 
   // ------------------------------------------------------------ boneca do herói
   /** Retrato do herói na moldura oval (a mesma boneca da taverna/missão: mission/hud buildDoll). */
@@ -627,8 +716,9 @@ export default class ShopScene extends Scene {
       this.doll = doll;
       doll.position.set(OVAL.x, OVAL.y + 2);
       doll.eventMode = "none";
-      // por cima do oval, abaixo das gemas e da etiqueta
-      this.frame.addChildAt(doll, this.frame.children.indexOf(this.hint));
+      doll.visible = !this.panel.statsMode;
+      // por cima do oval, abaixo dos botões livro/olho, das gemas e da etiqueta
+      this.frame.addChildAt(doll, this.frame.children.indexOf(this.panel.buttons));
     } catch (err) { console.warn("[loja] retrato do herói indisponível:", (err as Error)?.message ?? err); }
   }
 
@@ -663,38 +753,38 @@ export default class ShopScene extends Scene {
       l.push(`${sell ? "Sell" : "Price"} ${fmtMoney(price)}`);
       return l;
     };
-    // plaquetas
-    for (let i = 0; i < 4; i++) if (inR(MENU.x + PLAQUES[i].x, MENU.y + PLAQUES[i].y, PLAQUES[i].w, PLAQUES[i].h)) return [T([68, 66, 67, 69][i], "")];
-    // grade
-    if (inR(GRID_X, GRID_Y, GRID_COLS * 80, GRID_ROWS * 80)) {
-      const c = Math.floor((x - GRID_X) / 80), r = Math.floor((y - GRID_Y) / 80);
-      const it = this.shelfItems(this.shelf)[(this.shopRow + r) * GRID_COLS + c];
-      return it ? itemLines(it, it.price, false) : [T(60, "Shop Shelf")];
-    }
-    if (inR(ARROW_UP.x, ARROW_UP.y, ARROW_UP.w, ARROW_UP.h)) return [T(56, "Scroll up")];
-    if (inR(ARROW_DOWN.x, ARROW_DOWN.y, ARROW_DOWN.w, ARROW_DOWN.h)) return [T(57, "Scroll down")];
-    // mesa
-    if (inR(TABLE.x, TABLE.y, TABLE.w, TABLE.h)) {
-      const i = Math.floor((x - SLOT0) / SLOT_W);
-      const e = x >= SLOT0 && y >= TABLE_Y && y < TABLE_Y + 80 ? this.table[i] : undefined;
-      if (e) { const it = this.cat.get(e.id); return itemLines(it, e.src === "shop" ? it.price : this.cat.sellPrice(it), e.src === "mine"); }
-      return [T(59, "Put items here to buy/sell")];
-    }
-    // faixa do inventário
-    if (inR(BAR.x, BAR.y, 480, 90)) {
-      if (x >= 0 && x < 32) return [T(55, "Scroll left")];
-      if (x >= 432) return [T(54, "Scroll right")];
-      const i = Math.floor((x - SLOT0) / SLOT_W);
-      if (i === 0) return [T(74, "Money")];
-      const e = this.bagList()[this.invOff + i - 1];
+    // regiões do exe por prioridade (town/shophit.ts): prateleiras, lojista, plaquetas, gemas, setas, células da grade/mesa/faixa
+    const r = this.hit.at(x, y);
+    if (!r) return [];
+    const m = /^(grid|table|bar)_(\d)(?:_(\d))?$/.exec(r.id);
+    if (m) {
+      if (m[1] === "grid") {
+        const it = this.shelfItems(this.shelf)[(this.shopRow + Number(m[2])) * GRID_COLS + Number(m[3])];
+        return it ? itemLines(it, it.price, false) : [T(60, "Shop Shelf")];
+      }
+      if (m[1] === "table") {
+        if (this.panel.bookOpen) return [];   // o livro cobre a mesa
+        const e = this.table[Number(m[2])];
+        if (e) { const it = this.cat.get(e.id); return itemLines(it, e.src === "shop" ? it.price : this.cat.sellPrice(it), e.src === "mine"); }
+        return [T(59, "Put items here to buy/sell")];
+      }
+      // faixa: a 1ª célula (dinheiro) também mostra "Your hero's inventory" (refs/original/shop_*: 19/10)
+      const i = Number(m[2]);
+      const e = i === 0 ? undefined : this.bagList()[this.invOff + i - 1];
       if (e) { const it = this.cat.get(e.id); return itemLines(it, this.cat.sellPrice(it), true); }
       return [T(58, "Your hero's inventory")];
     }
-    // prateleiras na cena
-    for (const s of this.hotSpots) {
-      if (inR(s.x, s.y, s.w, s.h)) return [T({ armor: 62, weapon: 63, magic: 64, potion: 65 }[s.kind] ?? 64, s.kind === "elven" ? "Elven Items" : "Magic Items")];
-    }
+    if (typeof r.text === "number") return [T(r.text, "")];
     return [];
+  }
+
+  /** Nome da região que RECEBERIA o clique no ponto (x, y) do quadro 640×480 (teste do Pixi, como o mouse real); "" = nada. Usado por tools/refcap/shop_hit_compare.mjs. */
+  debugHitAt(x: number, y: number): string {
+    const g = this.frame.toGlobal({ x, y });
+    let o: Container | null = this.game.app.renderer.events.rootBoundary.hitTest(g.x, g.y) as Container | null;
+    while (o && o !== this.frame) { if (o.label && /^(shelf\d|undo|buy|sell|exit|book|eye|prev_hero|next_hero|grid_|table_|bar_)/.test(o.label)) return o.label; o = o.parent; }
+    // janelas por cima (menu Esc, dica, conversa, diálogos): rótulos genéricos (ui/hitdebug.ts)
+    return pixiHitLabel(this.game.app, g.x, g.y);
   }
 
   private refreshHint(): void {
@@ -702,8 +792,10 @@ export default class ShopScene extends Scene {
     // realce das prateleiras (lojas com `hili_*`)
     const p = this.mouse;
     for (const s of this.hotSpots) if (s.hili) s.hili.visible = p.inside && !this.blocked() && p.x >= s.x && p.y >= s.y && p.x < s.x + s.w && p.y < s.y + s.h;
-    const lines = p.inside ? this.hintLines(p.x, p.y) : [];
-    if (lines.length) this.hint.show(lines, p.x, p.y); else this.hint.hide();
+    // botões livro/olho, magias do livro e linhas da ficha (town/heropanel.ts) têm prioridade sobre o resto
+    const ph = p.inside && !this.blocked() && !this.drag?.ghost ? this.panel.hintAt(p.x, p.y) : undefined;
+    const lines = ph ? ph.lines : p.inside ? this.hintLines(p.x, p.y) : [];
+    if (lines.length) this.hint.show(lines, p.x, p.y, ph?.blank); else this.hint.hide();
   }
 
   private onMove(e: FederatedPointerEvent): void {
@@ -749,7 +841,7 @@ export default class ShopScene extends Scene {
       if (ent) this.equip(ent.id);
       return;
     }
-    if (p.x >= OVAL.x && p.y >= OVAL.y) void this.dollSlotAt(p.x, p.y).then(slot => { if (slot) this.unequip(slot); });
+    if (p.x >= OVAL.x && p.y >= OVAL.y && !this.panel.statsMode) void this.dollSlotAt(p.x, p.y).then(slot => { if (slot) this.unequip(slot); });
   }
 
   private onWheel(e: FederatedWheelEvent): void {
@@ -762,31 +854,74 @@ export default class ShopScene extends Scene {
   /** gesto do lojista: "yes" (negócio feito) ou "no" (sem dinheiro) */
   private keeperDo(which: "yes" | "no"): void {
     const k = this.keeper;
-    if (!k) return;
-    k.cur = k[which]; k.pos = 0; k.t = 0;
+    const g = k?.[which];
+    if (!k || !g) return;
+    // o exe só liga um bit (0x20 yes / 0x40 no): repetir o pedido não enfileira de novo; Kaarg/acampamento só reagem se nada estiver tocando
+    if (k.cur === g || k.queue.includes(g) || (k.variant && (k.cur || k.queue.length))) return;
+    k.queue.push(g);
+    if (k.yes && k.queue.length > 1) k.queue.sort((a, b) => (a === k.yes ? 0 : 1) - (b === k.yes ? 0 : 1));   // yes antes de no (ordem dos bits)
+  }
+
+  /** Plagat: a prateleira escolhida anima (entrada 0..2, laço 3..8); a anterior mostra o quadro 9 por um passo e some. Kaarg: rampa do fogo. */
+  private selectGlow(s: number): void {
+    if (s === this.glowSel) return;
+    const old = this.glows[this.glowSel];
+    if (old) { old.outro = true; old.sprite.texture = old.frames[9]; }
+    const g = this.glows[s];
+    if (g) { g.outro = false; g.anim.play(); g.sprite.texture = g.frames[0]; g.sprite.visible = true; }
+    if (this.fire && this.glowSel >= 0) { if (s === 3) this.fire.ramp.raise(); else this.fire.ramp.lower(); }
+    this.glowSel = s;
+  }
+
+  /**
+   * Sons do gesto do lojista (medidos no original). Plagat (0x4b978f, chamado todo passo): no gesto ocioso, quadro 1 Povorot1, quadros 10/14/18/22 step1,
+   * quadro 24 Povorot2. Kaarg/acampamento (0x4be1ac/0x4c09c2): no 1º quadro do gesto "0x10" (a1) toca +0xb4 (Kman4 / Ddruid5) e no do "0x20" (a2, também o
+   * "yes") +0xb8 (Kman4 / Ddruid6).
+   */
+  private keeperStart(k: Keeper, g: Gesture): void {
+    if (!k.variant) return;
+    if (g === k.idle[0]) playSound(this.game.audio, "shopGestureA", this.tk);
+    else if (g === k.idle[1]) playSound(this.game.audio, "shopGestureB", this.tk);
+  }
+
+  private keeperFrameSound(k: Keeper): void {
+    if (k.cur !== k.idle[0]) return;
+    const f = k.cur.anim.frame;
+    if (f === 1) playSound(this.game.audio, "shopTurn1", this.tk);
+    else if (f === 10 || f === 14 || f === 18 || f === 22) playSound(this.game.audio, "shopStep", this.tk);
+    else if (f === 24) playSound(this.game.audio, "shopTurn2", this.tk);
+  }
+
+  /** um passo de 100 ms (tick 0x4bb3d7 / 0x4bf908 / 0x4c28c6) */
+  private step100(): void {
+    const k = this.keeper;
+    if (k) {
+      k.since += ORIG_TIMING.shopStepMs;
+      if (!k.cur && !k.queue.length && k.idle.length && shopIdleDue(k.since)) k.queue.push(k.idle[k.variant ? exeRandom(2) : 0]);
+      if (k.cur) k.cur.anim.step();
+      else if (k.queue.length) { k.cur = k.queue.shift(); k.cur!.anim.play(); this.keeperStart(k, k.cur!); }
+      if (k.cur && !k.variant) this.keeperFrameSound(k);
+      if (k.cur && !k.cur.anim.playing) { k.cur = undefined; k.since = 0; }
+      k.sprite.texture = k.cur ? k.cur.frames[k.cur.anim.frame] ?? k.rest : k.rest;
+    }
+    for (const g of this.glows) {
+      if (!g || !g.sprite.visible) continue;
+      if (g.outro) { g.outro = false; g.sprite.visible = false; continue; }
+      g.anim.step();
+      g.sprite.texture = g.frames[g.anim.frame];
+    }
+    if (this.fire) { this.fire.ramp.step(); this.fire.sprite.texture = this.fire.frames[this.fire.ramp.frame]; }
   }
 
   override update(dtMs: number): void {
-    const k = this.keeper;
-    if (k) {
-      k.t += dtMs / 1000;
-      if (!k.cur) {
-        k.wait -= dtMs / 1000;
-        if (k.wait <= 0 && k.idle.length > 1) { k.cur = [...k.idle, ...k.idle.slice(0, -1).reverse()]; k.pos = 0; k.t = 0; }
-      } else {
-        while (k.t >= 1 / 12 && k.cur) {
-          k.t -= 1 / 12; k.pos++;
-          if (k.pos >= k.cur.length) { k.cur = undefined; k.wait = 5 + Math.random() * 6; k.sprite.texture = k.rest; }
-        }
-        if (k.cur) k.sprite.texture = k.cur[k.pos];
-      }
-    }
-    for (const a of this.anims) {
-      a.t += dtMs / 1000;
-      while (a.t >= 1 / a.fps) { a.t -= 1 / a.fps; a.pos = (a.pos + 1) % a.frames.length; }
-      a.sprite.texture = a.frames[a.pos];
+    for (let n = this.clock.advance(dtMs); n > 0; n--) this.step100();
+    this.amb?.update(dtMs);
+    // Plagat (0x4b988d): a cada quadro, se passaram 30 s + rand(30 s) desde o último "start" e o lojista não está falando, toca Start (volume de fala)
+    if (this.tk === "plagat" && this.keeper) {
+      this.startSince += dtMs;
+      if (this.startSince > 30000 + Math.random() * 30000 && !this.game.audio.speaking) { this.startSince = 0; playSound(this.game.audio, "shopStart", this.tk); }
     }
   }
 
-  override exit(): void { this.removeKey?.(); this.tip?.close(); clearTimeout(this.iconTimer); clearTimeout(this.flashTimer); this.game.audio.stopSpeech(); }
+  override exit(): void { this.loopVoice?.stop(); this.removeKey?.(); this.tip?.close(); clearTimeout(this.iconTimer); clearTimeout(this.flashTimer); this.game.audio.stopSpeech(); this.restoreCursor?.(); this.panel?.destroy(); }
 }

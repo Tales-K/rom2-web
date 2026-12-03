@@ -11,7 +11,8 @@ import { readFameHall } from "../campaign/runtime";
  * passo de 24 px a partir de y=145. Esc NÃO fecha no original; só o selo "Ok" (canto inferior direito) volta ao menu.
  */
 const ROW = { y: 143, pitch: 24, rank: 145, name: 175, score: 484 };
-const SEAL = new Rectangle(540, 415, 70, 62);
+// área do selo no exe: [hall+0xa8] = (560,416)-(604,448) no quadro (0x45c023/0x45bf50; lida da memória, tools/refcap/overlay)
+const SEAL = new Rectangle(560, 416, 44, 32);
 
 export default class FameScene extends Scene {
   private restoreCursor?: () => void;
@@ -34,6 +35,7 @@ export default class FameScene extends Scene {
     });
     view.addChild(lay);
     const hit = new Container();
+    hit.label = "seal";   // ui/hitdebug.ts
     hit.hitArea = SEAL; hit.eventMode = "static"; hit.cursor = "pointer";
     hit.on("pointertap", () => this.back());
     view.addChild(hit);

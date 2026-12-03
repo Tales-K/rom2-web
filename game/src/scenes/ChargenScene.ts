@@ -6,6 +6,8 @@ import { applyThemeCursor, setThemeCursor } from "../ui/cursor";
 import { ConfirmDialog } from "../ui/dialog";
 import { frame640, type Frame640 } from "../ui/frame640";
 import { HitMap, bindHitRegions, loadHitMap } from "../ui/hitmap";
+import { addHeroPanelAreas } from "../ui/heroareas";
+import { frameHitLabel, setHitProbe, type HitProbe } from "../ui/hitdebug";
 import { drawHeroSheet, type HeroSheet } from "../ui/herosheet";
 import { loadFonts, makeText, type GameText } from "../ui/text";
 import { Hint } from "../ui/hint";
@@ -77,6 +79,8 @@ const skillExpOf = (v: number, table: number[]): number => table[v] ?? Math.floo
 const log11 = (x: number): number => Math.log(x) / Math.log(1.1);
 
 type Stage = "A" | "B";
+/** nomes das regiões de pc_hit.png (etapa A; ui/hitdebug.ts): ids 1..3 dificuldade, 4..7 janelas, 8 ossos esq. (cancelar), 9 dir. (ok), 10 nome */
+const DEBUG_A = ["", "level_easy", "level_normal", "level_hard", "win_male_fighter", "win_female_fighter", "win_female_mage", "win_male_mage", "cancel", "ok", "name"];
 
 /**
  * Criação de personagem, como o original em 1024×768 (tela 640×480 no centro, borda preta; ui/frame640.ts):
@@ -89,7 +93,7 @@ type Stage = "A" | "B";
  *    placas Accept/Reset/Back; retrato do herói (boneca do painel da missão) na moldura oval. Cursor "default" (seta).
  * Imagens: tools/pipeline/menu.py (graphics/interface/chrgen). Dados: data/classes.json.
  */
-export default class ChargenScene extends Scene {
+export default class ChargenScene extends Scene implements HitProbe {
   private meta!: Meta;
   private data!: ChargenData;
   private items: Record<string, { slot?: string; kind?: string; weight?: number }> | undefined;
@@ -182,6 +186,11 @@ export default class ChargenScene extends Scene {
     this.artK = meta.scale ?? 1;
     this.main = mainJson?.lines ?? [];
     [this.hitA, this.hitCol.fighter, this.hitCol.mag] = hits;
+    // o original não trata o valor 200 da máscara (0x436d48: só 20..140, 160, 180): o campo do nome é a janela-filha de edição
+    // (492,577)-(656,593) na tela = (300,433)-(464,449) no quadro; fora dela a tabuleta não reage (tools/refcap/overlay)
+    // no Multiplayer são duas janelas de edição: Name (300,422)-(464,438) e Clan (300,444)-(464,460) (memória do original)
+    { const k = this.artK; this.hitA = this.hitA.clipRegion(10, this.multi
+      ? [[300 * k, 422 * k, 464 * k, 438 * k], [300 * k, 444 * k, 464 * k, 460 * k]] : [[300 * k, 433 * k, 464 * k, 449 * k]]); }
     await this.preload();
 
     this.win = 1; this.level = 1; this.nameTouched = false; this.name = this.multi ? "" : this.defaultName();
@@ -207,6 +216,7 @@ export default class ChargenScene extends Scene {
       hover: id => { if (id !== this.hoverA) { this.hoverA = id; this.refreshA(); } },
       down: id => this.downA(id),
     });
+    setHitProbe(f, (x, y) => this.debugFrameHit(x, y));
     f.on("pointermove", (e: FederatedPointerEvent) => { const p = f.local(e); this.onMove(p.x, p.y); });
     f.on("pointerleave", () => this.onMove(-1, -1));
     f.on("pointerdown", (e: FederatedPointerEvent) => { const p = f.local(e); this.onDown(p.x, p.y); });
@@ -242,6 +252,37 @@ export default class ChargenScene extends Scene {
   }
 
   private defaultName(): string { return DEFAULT_NAMES[0]; }
+
+  /** Área clicável no ponto (x, y) do quadro 640×480 (ui/hitdebug.ts): teste do Pixi (janelas por cima) e, no quadro, debugFrameHit. */
+  debugHitAt(x: number, y: number): string { return this.frame ? frameHitLabel(this.game.app, this.frame, x, y) : ""; }
+
+  /** mesma lógica de bindHitRegions/downA (etapa A) e onMove/onDown (etapa B), sem mudar estado */
+  private debugFrameHit(x: number, y: number): string {
+    if (this.busy || ConfirmDialog.active || x < 0 || y < 0 || x >= 640 || y >= 480) return "";
+    const K = this.artK;
+    if (this.stage === "A") {
+      const h = this.hitA.at(x * K, y * K);
+      if (h === 10 && this.multi && y >= 441) return "clan";   // downA: no Multiplayer a tabuleta tem Name e Clan
+      return h ? DEBUG_A[h] ?? `region_${h}` : "";
+    }
+    const kind = this.colKind();
+    const col = this.box(this.meta.columns[kind]);
+    let icon = 0;
+    if (x >= col.x && x < col.x + col.w) icon = this.hitCol[kind]!.at((x - col.x) * K, y * K);
+    if (icon === NO_ICON[kind]) icon = 0;
+    if (icon) return `icon_${ICON_ALIGN[kind][icon - 1] ?? icon}`;
+    const sz = this.meta.pm_size / K;
+    let pm = "";
+    for (const row of this.pmBtns) {
+      const m0 = row.minus[0], p0 = row.plus[0];
+      if (x >= m0.x && x < m0.x + sz && y >= m0.y && y < m0.y + sz) pm = `minus_${row.attr}`;
+      else if (x >= p0.x && x < p0.x + sz && y >= p0.y && y < p0.y + sz) pm = `plus_${row.attr}`;
+    }
+    if (pm) return pm;
+    let plate = 0;
+    for (let i = 0; i < 3; i++) { const r = this.plateRect(i); if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) plate = i + 1; }
+    return plate ? ["", "accept", "reset", "back"][plate]! : "";
+  }
 
   private async preload(): Promise<void> {
     const names = textureNames(this.meta);
@@ -423,6 +464,9 @@ export default class ChargenScene extends Scene {
     // retrato (boneca) sobre a moldura oval
     this.portrait.position.set(P.portrait.x / this.artK, P.portrait.y / this.artK + 2);
     B.addChild(this.portrait);
+    // painel do herói (0x5cef00 no exe): livro, olho e gemas também testam o clique na etapa B (memória, tools/refcap/overlay);
+    // acima da boneca, senão ela cobre as áreas
+    addHeroPanelAreas(B, 480, 238);
     this.tip = new Hint(B);   // por cima de tudo na etapa B
   }
 
@@ -606,7 +650,7 @@ export default class ChargenScene extends Scene {
       this.refreshA();
     } else if (h === 8) this.cancel();
     else if (h === 9) this.okA();
-    else if (h === 10) { if (this.multi) this.field = this.pointerY >= 432 ? "clan" : "name"; this.editing = true; this.caret = true; this.caretMs = 0; this.updateName(); }
+    else if (h === 10) { if (this.multi) this.field = this.pointerY >= 441 ? "clan" : "name"; this.editing = true; this.caret = true; this.caretMs = 0; this.updateName(); }
   }
 
   private onDown(x: number, y: number): void {

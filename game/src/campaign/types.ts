@@ -74,6 +74,8 @@ export interface MercDef {
 export interface NpcDef {
   id: number; name: string; template: string | null; serverId: number | null; typeId: number | null;
   portrait: string | null; roles: string[]; offers: number[]; towns: number[]; merc?: MercDef;
+  /** nome no painel verde da taverna: [linha 1] ou [linha 1, tipo] (notes/inn-npcs.md); null = não frequenta a taverna */
+  innTitle?: string[] | null;
 }
 
 export interface ShelfCfg { index?: number; min: number; max: number | null; count: number; qty: number; mask: number }

@@ -244,10 +244,14 @@ export function hiredMercs(st: CampaignState): number[] {
   return out;
 }
 
-/** Template de unidade do mercenário n no estágio atual: 10000 + 10·n + estágio/10 − 2 [exe 0x4f36c0]. */
+/**
+ * Template de unidade do mercenário n no estágio atual: 10000 + 10·n + estágio/10 − 2 SE esse template existir, senão o base
+ * 10000 + 10·n [exe 0x4f31ca..0x4f3322 / 0x4f36c0]. `merc.templates` só lista os que existem (druida/orc/mago: a partir do 60;
+ * troll 70; catapulta só 110) — antes caíamos num template inexistente (ex. 10033) e o mercenário não nascia na missão.
+ */
 export function mercTemplate(data: CampaignData, n: number, stage: number): number {
   const t = data.npcs[String(n)]?.merc?.templates?.[String(stage)];
-  return t ?? 10000 + 10 * n + Math.max(0, Math.floor(stage / 10) - 2);
+  return t ?? 10000 + 10 * n;
 }
 
 /** Quem vai para a missão além do herói: Igles/Dina (unidades 10002/10003) e os mercenários contratados (templates). */

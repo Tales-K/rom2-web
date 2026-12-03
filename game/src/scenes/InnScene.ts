@@ -1,21 +1,31 @@
-import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
+import { HERO_PANEL_AREAS, addHeroPanelAreas } from "../ui/heroareas";
 import { Scene } from "../core/scene";
 import { makeText } from "../ui/text";
 import { Nav, Texts, ensureHero, loadStrip, loadTex, loadTexOr, onKey, safeEnter, spr, type StripInfo } from "../town/common";
 import type { Game } from "../core/game";
 import { warm, warmTextures } from "../ui/prefetch";
 import { buildPatrons, patronSprites, type Patron } from "../town/patrons";
+import { CardSpin, INN_PATRON_PORTRAIT, innCardPos, innInfoPicture, innTitleLines } from "../town/innview";
 import { Voices } from "../town/voices";
 import type { Line } from "../town/common";
 import { campaignCtx, townDef, type CampaignCtx } from "../campaign/runtime";
 import { mercTemplate, stageOf, talkTo, toggleHire } from "../campaign/engine";
 import { syncLegacy } from "../campaign/progress";
 import { frame640, type Frame640 } from "../ui/frame640";
+import { frameHitLabel, type HitProbe } from "../ui/hitdebug";
 import { openGameMenuIn } from "../ui/gamemenu";
 import { drawHeroSheet } from "../ui/herosheet";
 import { showTipWindow, tipsEnabled, type TipWindow } from "../ui/tipwin";
 import { showTalk, type TalkWindow } from "../ui/talkwin";
 import type { TemplateJson } from "../sim/stats";
+import { LoopAnim, ORIG_TIMING, uniformMs } from "../ui/anim";
+import { playLoopSound, playSound, townKeyOf, type TownKey } from "../core/sounds";
+import type { LoopVoice } from "../core/audio";
+import { Ambience } from "../core/ambience";
+
+/** espera do taverneiro de Plagat entre gestos (0x497b2f: 3000 + rand()/16 ms) */
+const BARKEEPER_GAP = uniformMs(ORIG_TIMING.innPlagatGap[0], ORIG_TIMING.innPlagatGap[1]);
 
 const BASE = "assets/ui/inn/";
 const STATIC = ["left_picture", "left_stats", "center", "buttons_area", "card_man", "card_quest", "btn1_off", "btn1_on", "btn2_off", "btn2_on", "btn3_off", "btn3_on"];
@@ -26,27 +36,28 @@ export async function prefetch(game: Game): Promise<void> {
   if (!meta) return;
   await Promise.all(["data/texts/town.json", "data/texts/npcnames.json", "data/texts/main.json", BASE + "voices.json"].map(p => game.data.tryJson(p)));
   await warmTextures(game, [...STATIC.map(n => `${BASE}${n}.webp`), ...Object.entries(meta.anims).filter(([n]) => n !== "drink").map(([, a]) => BASE + "anim/" + a.strip),
-    ...patronSprites().map(n => `${BASE}units/${n}_0.webp`)]);
+    ...patronSprites().flatMap(n => meta.units?.[n] ? [`${BASE}units/${meta.units[n]!.strip}`] : [])]);
 }
 
-interface InnMeta { anims: Record<string, { x: number; y: number } & StripInfo> }
-interface Loop { sprite: Sprite; frames: Texture[]; t: number; fps: number; pos: number }
+interface InnMeta { anims: Record<string, { x: number; y: number } & StripInfo>; units?: Record<string, StripInfo> }
+interface Loop { sprite: Sprite; frames: Texture[]; anim: LoopAnim }
 
 /** Ficha do herói/frequentador em unit-templates.json (campos usados pela taverna). */
 interface UnitTpl extends TemplateJson {
   attributes?: { body: number; reaction: number; mind: number; spirit: number };
   skills?: Record<string, number>;
-  female?: boolean; face?: number; mage?: boolean; equipment?: Array<{ id: number }>;
+  female?: boolean; face?: number; mage?: boolean; equipment?: Array<{ id: number }>; typeId?: number; kind?: string;
 }
 
 /**
  * Taverna (Plagat, Kaarg, acampamento): tela 640×480 do original (ui/frame640.ts) SEM título, ouro nem rótulos inventados.
  *   estatísticas do frequentador (em cima à esquerda, ficha font2)   |  taverneiro animado  |  botões [Hire/Fire] Talk Exit (em cima à direita)
  *   retrato do frequentador (embaixo à esquerda, boneca na moldura oval) | cartões embaixo no centro | retrato do herói (embaixo à direita)
- * O 1º frequentador já vem selecionado; o selecionado aparece iluminado e os demais escurecidos. Talk abre a janela de conversa
+ * O 1º frequentador já vem selecionado; o selecionado gira pelos 8 quadros do sprite (125 ms) e os demais ficam parados no quadro em
+ * que estavam, sem escurecer (town/innview.ts, notes/inn-npcs.md). Talk abre a janela de conversa
  * (ui/talkwin.ts) falante a falante; a dica abre numa janela própria (ui/tipwin.ts).
  */
-export default class InnScene extends Scene {
+export default class InnScene extends Scene implements HitProbe {
   private texts!: Texts;
   private voices!: Voices;
   private patrons: Patron[] = [];
@@ -57,12 +68,24 @@ export default class InnScene extends Scene {
   private scripted: { sprite: Sprite; frames: Texture[]; script: number[] }[] = [];
   private scriptTickMs = 100;
   private scriptT = 0;
-  /** taverneiro: parado no quadro 0 (= drink[0]) e, de tempos em tempos, toca UMA vez o `breath` (24 quadros) ou o `drink` (40 quadros, ida e volta), a 12 quadros/s (original: 150 quadros a cada 100 ms) */
-  private breath?: { sprite: Sprite; breath: Texture[]; drink: Texture[]; t: number; mode: "idle" | "breath" | "drink"; pos: number; wait: number };
+  /**
+   * taverneiro (0x497adf): parado no quadro 0 (= drink[0]) e, depois de 3000..5047 ms (3000 + rand()/16, contados do fim do gesto anterior),
+   * toca UMA vez o `breath` (CAnimSprite::StepOnce) ou o `drink` em ida e volta (StepOnce até o fim + StepBack até 0, sem pausa no meio),
+   * 50% cada (paridade da espera); 12 quadros/s (o exe dá um passo por quadro desenhado; medido em 150 quadros a cada 100 ms)
+   */
+  private breath?: { sprite: Sprite; breath: Texture[]; drink: Texture[]; bAnim: LoopAnim; dAnim?: LoopAnim; cur?: LoopAnim; wait: number; drank?: boolean };
+  /** cidade para os sons (core/sounds.ts) e relógio do caldeirão de Plagat (steam a cada 10 s, exe 0x497adf) */
+  private tk: TownKey = "plagat";
+  private steamT = 0;
   private frame!: Frame640;
-  private cards: Array<{ unit?: Sprite }> = [];
+  /** cartões: sprite do frequentador, quadros (faixa de 8) e quadro atual (o escolhido gira; os outros param onde estavam) */
+  private cards: Array<{ unit?: Sprite; frames: Texture[]; frame: number }> = [];
+  private spin = new CardSpin();
   private unitTex = new Map<string, Texture>();
+  private unitFrames = new Map<string, Texture[]>();
+  private unitMeta: Record<string, StripInfo> = {};
   private tpls: Record<string, UnitTpl> = {};
+  private anim?: Record<string, { InfoPicture?: string }>;
   private stats = new Container();
   private patronDoll = new Container();
   private btnLabels: ReturnType<typeof makeText>[] = [];
@@ -80,6 +103,9 @@ export default class InnScene extends Scene {
   private nav = new Nav(this.game);
   private ctx!: CampaignCtx;
   private townId = 1;
+  /** laço de ambiente da taverna (Inn\water / Kvox5 / Dforest2, 0x4a0ff0) e cronômetros A/B de Kaarg e do acampamento (core/ambience.ts; 0x49f467 / 0x49cf22) */
+  private loopVoice?: LoopVoice;
+  private amb?: Ambience;
 
   override async enter(params?: unknown): Promise<void> {
     await safeEnter(this.game, this.root, "inn", () => this.build(params), "town");
@@ -94,6 +120,10 @@ export default class InnScene extends Scene {
     this.townId = typeof asked === "number" ? asked : this.ctx.st.lastTown;
     const town = townDef(this.ctx.data, this.townId);
     game.audio.playMusic(town.music);
+    this.tk = townKeyOf(town.key);
+    playSound(game.audio, "innEnter", this.tk);
+    this.loopVoice = playLoopSound(game.audio, "innLoop", this.tk);   // [medido] água / Kvox5 / Dforest2
+    if (this.tk !== "plagat") this.amb = new Ambience(this.tk === "kaarg" ? "kaarg-inn" : "camp-inn", n => { try { game.audio.playSfx(n, 1, { mode: "ifIdle", tag: "inn" }); } catch { /* sem áudio */ } });
     [this.texts, this.voices] = await Promise.all([Texts.load(game), Voices.load(game)]);
     this.patrons = buildPatrons(game, this.texts, this.ctx.st, this.ctx.data, this.townId);
     const meta = await game.data.getJson<InnMeta>(BASE + "inn.json");
@@ -112,7 +142,8 @@ export default class InnScene extends Scene {
     const [breathF, candleF, cauldronF] = VAR ? [[Texture.EMPTY], [Texture.EMPTY], [Texture.EMPTY]]
       : await Promise.all([loadStrip(game, BASE + "anim/", A.breath), loadStrip(game, BASE + "anim/", A.candle), loadStrip(game, BASE + "anim/", A.cauldron)]);
     const varAnims = vmeta ? await Promise.all(Object.values(vmeta.anims).map(async a => ({ a, f: await loadStrip(game, VAR + "anim/", a) }))) : [];
-    // retratos dos cartões (só o quadro 0 de cada sprite), retrato de conversa do herói e fichas das unidades
+    // retratos dos cartões (faixas de 8 quadros), retrato de conversa do herói e fichas das unidades
+    this.unitMeta = meta.units ?? {};
     const tplFile = game.data.tryJson<Record<string, UnitTpl>>("data/unit-templates.json");
     const [itemsJ, classesJ] = await Promise.all([game.data.tryJson<Record<string, { weight?: number }>>("data/items.json"), game.data.tryJson<{ skillExpTable?: number[] }>("data/classes.json")]);
     this.itemWeights = itemsJ ?? {}; this.skillExp = classesJ?.skillExpTable ?? [];
@@ -144,56 +175,67 @@ export default class InnScene extends Scene {
         if ((a as { seq?: number }).seq) continue;
         const s = spr(f[0], 160 + a.x, a.y);
         view.addChild(s);
-        this.loops.push({ sprite: s, frames: [...f], t: 0, fps: 10, pos: 0 });
+        this.loops.push({ sprite: s, frames: [...f], anim: new LoopAnim({ count: f.length, periodMs: ORIG_TIMING.innLoopMs }) });
       }
     } else {
-      // sequência de 150 quadros a cada 100 ms do original (scratch/cap2/c_inn, 19/10): vela = quadros 0..8 e caldeirão = 0..19 em laço, a 10 quadros/s;
-      // o ÚLTIMO quadro de cada faixa (9 e 20) nunca é mostrado
-      for (const [name, f, fps, n] of [["candle", candleF, 10, 9], ["cauldron", cauldronF, 10, 20]] as const) {
+      // vela e caldeirão: CAnimSprite::StepLoop a cada 100 ms (0x497cc0), que faz `(i + 1) % (n - 1)`: o ÚLTIMO quadro de cada faixa
+      // (9 e 20) nunca aparece (conferido na sequência de 150 quadros a cada 100 ms, scratch/cap2/c_inn)
+      for (const [name, f] of [["candle", candleF], ["cauldron", cauldronF]] as const) {
         const s = spr(f[0], 160 + A[name].x, A[name].y);
         view.addChild(s);
-        this.loops.push({ sprite: s, frames: f.slice(0, n), t: 0, fps, pos: 0 });
+        this.loops.push({ sprite: s, frames: f, anim: new LoopAnim({ count: f.length, periodMs: ORIG_TIMING.innLoopMs, to: Math.max(0, f.length - 2) }) });
       }
       const bs = spr(breathF[0], 160 + A.breath.x, A.breath.y);
       view.addChild(bs);
-      this.breath = { sprite: bs, breath: breathF, drink: [], t: 0, mode: "idle", pos: 0, wait: 1 + Math.random() * 3 };
+      const bAnim = new LoopAnim({ count: breathF.length, periodMs: ORIG_TIMING.innBarkeeperMs, mode: "once", autoplay: false });
+      this.breath = { sprite: bs, breath: breathF, drink: [], bAnim, wait: BARKEEPER_GAP() };
       void loadStrip(game, BASE + "anim/", A.drink).then(f => { if (this.breath && !this.root.destroyed && f.length > 1) {
-        // a faixa "drink" termina numa pose diferente da primeira (diferença ~10 contra ~1,3 entre quadros vizinhos: pegar a caneca e não
-        // soltá-la): tocar só para a frente fazia o taverneiro "pular" de volta ao quadro 0 do "breath". Vai e volta (ping-pong) → ciclo contínuo.
-        this.breath.drink = [...f, ...f.slice(0, -1).reverse()];
+        // "drink" termina numa pose diferente da primeira (pega a caneca): o exe toca a faixa até o fim e volta na hora (StepBack 0x401612)
+        this.breath.drink = f;
+        this.breath.dAnim = new LoopAnim({ count: f.length, periodMs: ORIG_TIMING.innBarkeeperMs, mode: "pingpong", autoplay: false });
       }
     });
     }
 
     // ornamentos das bordas do centro, olho (Switch to Picture/Stats) e gemas dos cantos da moldura do herói (posições medidas em inn_default.png)
     view.addChild(spr(ldover, 160, 238), spr(luover, 160, 0), spr(ruover, 464, 0), spr(tav09, 464, 238), spr(eyeT, 608, 242));
+
+    // fichas e retratos (bonecas): esquerda = frequentador selecionado, direita = o herói
+    view.addChild(this.stats, this.patronDoll);
+    this.patronDoll.position.set(INN_PATRON_PORTRAIT.x, INN_PATRON_PORTRAIT.y);
+    void this.heroDoll(view);
+
+    // painel do herói (classe 0x5cef00 do exe, a mesma da loja): livro, olho e gemas recebem o clique em áreas 32×32/28×36 do exe
+    // (ui/heroareas.ts); as gemas ficam ACIMA da boneca (antes a boneca as cobria: prev_hero tinha 112 px e next_hero nenhum)
+    addHeroPanelAreas(view, 480, 238);
     for (const [off, on, x] of [[gl0, gl1, 476], [gr0, gr1, 598]] as const) {
       const g = spr(off, x, 446);
+      const id = x < 500 ? "prev_hero" : "next_hero";
+      g.label = id;   // ui/hitdebug.ts (mesmos nomes da loja; só há um herói: o clique não muda nada)
+      const [l, t, r, b] = HERO_PANEL_AREAS[id];
+      g.hitArea = new Rectangle(480 + l - x, 238 + t - 446, r - l, b - t);
       g.eventMode = "static"; g.cursor = "pointer";
       // original (sonda de 31/10): sob o mouse a gema NÃO acende (só a etiqueta Previous/Next Hero); o bitmap aceso fica para o botão apertado [est]
       g.on("pointerdown", () => { g.texture = on; }).on("pointerup", () => { g.texture = off; }).on("pointerupoutside", () => { g.texture = off; }).on("pointerout", () => { g.texture = off; });
       view.addChild(g);
     }
 
-    // fichas e retratos (bonecas): esquerda = frequentador selecionado, direita = o herói
-    view.addChild(this.stats, this.patronDoll);
-    this.patronDoll.position.set(11, 240);
-    void this.heroDoll(view);
-
-    // cartões dos frequentadores: 48×64 a partir de x=176, passo 48 (medido em inn_default.png); selecionado claro, demais escurecidos
-    const n = this.patrons.length;
-    const step = n > 6 ? Math.floor(288 / n) : 48;
-    for (let i = 0; i < n; i++) {
+    // cartões dos frequentadores (town/innview.ts): 48×64, 6 por fileira a partir de (176, 416), a 7ª em diante na fileira de cima;
+    // fundo manback (mercenário) / manbacktalk (os demais), conferido nas capturas do original
+    for (let i = 0; i < this.patrons.length; i++) {
       const p = this.patrons[i];
       const card = new Container();
-      card.position.set(176 + i * step, 416);
+      const pos = innCardPos(i);
+      card.position.set(pos.x, pos.y);
       card.addChild(spr(p.kind === "merc" ? cardMan : cardQuest));
-      const ut = this.unitTex.get(p.sprite);
+      const frames = this.unitFrames.get(p.sprite) ?? [];
+      const ut = frames[0];
       let u: Sprite | undefined;
       if (ut) { u = spr(ut, 0, 0); u.position.set(Math.round((48 - ut.width) / 2), Math.round((64 - ut.height) / 2)); card.addChild(u); }
-      this.cards.push({ unit: u });
+      this.cards.push({ unit: u, frames, frame: 0 });
+      card.label = `card_${i}`;   // ui/hitdebug.ts
       card.eventMode = "static"; card.cursor = "pointer";
-      card.on("pointertap", () => { if (!this.modal && !this.talk && !this.tip) this.select(i); });
+      card.on("pointertap", () => { if (!this.modal && !this.talk && !this.tip) { if (i !== this.sel) playSound(this.game.audio, "innHelper"); this.select(i); } });   // Town\Inn\Helper ao escolher um frequentador [medido]
       view.addChild(card);
     }
 
@@ -203,6 +245,7 @@ export default class InnScene extends Scene {
       const y = 44 + i * 47;                 // medido pixel a pixel em inn_default.png: x 484 (não 490), passo 47 (não 48)
       const s = spr(this.btnTex[i].off, 484, y);
       // as 3 cavidades aparecem sempre (a 1ª vazia quando não há Hire/Fire); com o mouse em cima o botão acende
+      s.label = ["btn_hire", "btn_talk", "btn_exit"][i]!;   // ui/hitdebug.ts (a 1ª placa é Hire/Fire, vazia sem mercenário)
       s.eventMode = "static"; s.cursor = "pointer";
       // original (inn_hover_* / inn_press_*, 19/10): sob o mouse só o rótulo acende (amarelo 0xffff73); a placa só muda (bitmap `on`) com o botão apertado
       const lit = (on: boolean) => { this.btnLabels[i].tint = on ? 0xffff73 : 0xbd9e4a; };
@@ -230,6 +273,9 @@ export default class InnScene extends Scene {
     this.openTip();
   }
 
+  /** Área clicável no ponto (x, y) do quadro 640×480 (ui/hitdebug.ts): teste do Pixi + rótulos dos objetos interativos. */
+  debugHitAt(x: number, y: number): string { return this.frame ? frameHitLabel(this.game.app, this.frame, x, y) : ""; }
+
   /** Janela de dica ao entrar (ver ui/tipwin.ts; cenários de captura usam `openTip`/`closeTip`). */
   openTip(): void {
     if (!this.frame || this.tip || !tipsEnabled()) return;
@@ -244,9 +290,17 @@ export default class InnScene extends Scene {
     this.modal = openGameMenuIn(this.game, this.root, () => { this.modal = undefined; });
   }
 
+  /** Faixa de 8 quadros do retrato `name` (inn.json units); `unitTex` guarda o quadro 0 (janela de conversa). */
   private async unit(name: string): Promise<Texture | undefined> {
     if (this.unitTex.has(name)) return this.unitTex.get(name);
-    try { const t = await loadTex(this.game, `${BASE}units/${name}_0.webp`); this.unitTex.set(name, t); return t; } catch { return undefined; }
+    const info = this.unitMeta[name];
+    if (!info) return undefined;
+    try {
+      const f = (await loadStrip(this.game, `${BASE}units/`, info)).filter(t => t !== Texture.EMPTY);
+      if (!f.length) return undefined;
+      this.unitFrames.set(name, f); this.unitTex.set(name, f[0]!);
+      return f[0];
+    } catch { return undefined; }
   }
 
   private get patron(): Patron | undefined { return this.sel >= 0 ? this.patrons[this.sel] : undefined; }
@@ -289,13 +343,15 @@ export default class InnScene extends Scene {
     const at = t.attributes ?? { body: 0, reaction: 0, mind: 0, spirit: 0 };
     const sk = t.skills ?? {}, rs = t.resist ?? {};
     const skillKeys = mage ? ["fire", "water", "air", "earth", "astral"] : ["blade", "axe", "bludgeon", "pike", "shooting"];
-    // Igles e Dina (npc 22/23, "heróis" do grupo) mostram a ficha completa (com WEIGHT e XP) sob o próprio nome; os demais, "Mercenary" + tipo
+    // Igles e Dina (npc 22/23, "heróis" do grupo) mostram a ficha completa (com WEIGHT e XP) sob o próprio nome; os demais, o nome do
+    // original (campaign.json innTitle: npcnames.txt ou "Mercenary" + tipo; monstro sem nome = só o tipo na 2ª linha)
     const hero = p.npc === 22 || p.npc === 23;
+    const [name1, name2] = innTitleLines(p.title, t.name ?? "");
     const weight = (t.equipment ?? []).reduce((a, e) => a + (this.itemWeights[String(e.id)]?.weight ?? 0), 0) / 10;
     const xp = skillKeys.reduce((a, k) => a + ((sk[k] ?? 0) > 0 ? this.skillExp[sk[k]!] ?? Math.floor((Math.pow(1.1, sk[k]!) - 1) * 1000) : 0), 0);
     drawHeroSheet(this.stats, {
-      name: hero ? p.name : "Mercenary",
-      inn: hero ? undefined : { name2: t.name ?? "", hideAttack: mage, footer: mage ? this.texts.label(190, "spellcaster") : undefined },
+      name: name1,
+      inn: hero ? undefined : { name2, hideAttack: mage, footer: mage ? this.texts.label(190, "spellcaster") : undefined },
       labels: {
         attrs: [L(15, "Body"), L(16, "Agility"), L(17, "Mind"), L(18, "Spirit")], health: L(19, "Health"), mana: L(20, "Mana"), dmg: L(23, "Dmg"), absorb: L(24, "Absorb"),
         attack: L(25, "Attack"), defense: L(26, "Defense"), skills: L(27, "Skills"), resistance: L(28, "Resistance"),
@@ -332,6 +388,12 @@ export default class InnScene extends Scene {
     const t = p ? this.tplOf(p) : undefined;
     if (!p || !t) return;
     try {
+      if (t.kind === "monster") {   // monstro/catapulta: bitmap de infowindow (InfoPicture do tipo + face), não a boneca humana
+        const tex = await this.monsterPicture(t);
+        if (!tex || this.dollKey !== key || this.patronDoll.destroyed) return;
+        this.patronDoll.addChild(new Sprite(tex));
+        return;
+      }
       const { buildDoll } = await import("../mission/hud");
       const items = (t.equipment ?? []).map(e => e.id);
       const doll = await buildDoll(this.game, { female: !!t.female, mage: !!t.mage, face: t.face ?? 0, items, hero: false });
@@ -340,11 +402,20 @@ export default class InnScene extends Scene {
     } catch (err) { console.warn("[taverna] retrato indisponível:", (err as Error)?.message ?? err); }
   }
 
+  /** Textura 160×240 (fundo preto = transparente) de graphics/infowindow para o monstro; sem bitmap, nada (como o original). */
+  private async monsterPicture(t: UnitTpl): Promise<Texture | undefined> {
+    this.anim ??= (await this.game.data.tryJson<Record<string, { InfoPicture?: string }>>("assets/ui/hud/anim/units.json")) ?? {};
+    const name = innInfoPicture(this.anim[String(t.typeId)]?.InfoPicture, t.face);
+    if (!name) return undefined;
+    try { return await this.game.data.texture(`assets/ui/hud/info/${name}.png`); } catch { return undefined; }
+  }
+
   private select(i: number): void {
     this.game.audio.stopSpeech();
+    // o original não escurece os outros cartões: o escolhido só passa a girar (update) e os demais param no quadro em que estão
+    if (this.sel !== i) this.spin = new CardSpin();
     this.sel = i;
     const p = this.patron;
-    this.cards.forEach((c, k) => { if (c.unit) c.unit.tint = k === i ? 0xffffff : 0x808080; });
     this.drawStats(p);
     void this.drawPatronDoll(p);
     this.refreshButtons();
@@ -414,9 +485,10 @@ export default class InnScene extends Scene {
   private press(i: number): void {
     const g = this.game, hero = ensureHero(g);
     const p = this.patron;
-    if (i === 2) { this.nav.go("town", { town: this.townId }); return; }
+    if (i === 2) { playSound(g.audio, "innOut", this.tk); this.nav.go("town", { town: this.townId }); return; }
     if (!p) return;
     if (i === 1) {
+      playSound(g.audio, "innTalk", this.tk);
       const lines = p.talk ? this.texts.pick(p.talk, hero) : [];
       // ScenarioTalkTo: quem oferece missão já a põe no mapa; efeitos de conversa (portão de Plagat, mercenários...)
       if (!this.talked.has(p.npc)) {
@@ -430,6 +502,8 @@ export default class InnScene extends Scene {
     if (i === 0 && p.kind === "merc" && p.src.merc) {
       // contratar/dispensar (grátis); quem foi na última missão recusa (npc<n>reject<estágio>) [exe 0x49b812]
       const r = toggleHire(this.ctx.st, this.ctx.data, p.src.merc);
+      // 0x49b812 (pedido de contratação) toca Add.wav tanto se aceita quanto se recusa; 0x49b989 (dispensar: apaga o bit de contratado) toca NoAdd.wav [lido no exe; aceito medido]
+      playSound(g.audio, r.hired || r.refused ? "innHire" : "innNoHire", this.tk);
       const sec = r.textKey;
       this.save();
       this.refreshButtons();
@@ -441,37 +515,43 @@ export default class InnScene extends Scene {
   }
 
   override update(dtMs: number): void {
-    const dt = dtMs / 1000;
+    this.amb?.update(dtMs);
     if (this.scripted.length) {
       this.scriptT += dtMs;
       const tick = Math.floor(this.scriptT / this.scriptTickMs);
       for (const sc of this.scripted) sc.sprite.texture = sc.frames[sc.script[tick % sc.script.length] ?? 0] ?? sc.frames[0]!;
     }
-    for (const l of this.loops) {
-      l.t += dt;
-      while (l.t >= 1 / l.fps) { l.t -= 1 / l.fps; l.pos = (l.pos + 1) % l.frames.length; }
-      l.sprite.texture = l.frames[l.pos];
+    for (const l of this.loops) if (l.anim.update(dtMs)) l.sprite.texture = l.frames[l.anim.frame];
+    // cartão escolhido gira pelos 8 quadros (exe 0x4980ad, 125 ms); os demais seguram o quadro atual
+    const c = this.sel >= 0 ? this.cards[this.sel] : undefined;
+    if (c?.unit && c.frames.length > 1) {
+      const f = this.spin.step(c.frame, c.frames.length, dtMs);
+      if (f !== c.frame) { c.frame = f; c.unit.texture = c.frames[f]!; }
     }
     const b = this.breath;
     if (b) {
-      b.t += dt;
-      if (b.mode === "idle") {
-        b.wait -= dt;
-        b.t = 0;
-        if (b.wait <= 0) { b.mode = b.drink.length && Math.random() < 0.5 ? "drink" : "breath"; b.pos = 0; }
+      // sons do taverneiro de Plagat (exe 0x497adf): gesto "breath" começa com chair + breath; "drink" toca drink no quadro 30 e glotok ao voltar ao 0
+      if (this.tk === "plagat" && (this.steamT += dtMs) > 10000) { this.steamT = 0; playSound(this.game.audio, "innSteam"); }
+      if (!b.cur) {
+        b.wait -= dtMs;
+        if (b.wait <= 0) {
+          b.cur = b.dAnim && Math.random() < 0.5 ? b.dAnim : b.bAnim; b.cur.play(); b.drank = false;
+          if (b.cur === b.bAnim && this.tk === "plagat") { playSound(this.game.audio, "innChair"); playSound(this.game.audio, "innBreath"); }
+        }
+      } else b.cur.update(dtMs);
+      // 0x497db7: o ajudante "toca se ocioso" roda todo quadro enquanto o índice é 30 — na ida e na volta do vai-e-vem (medido: drink duas vezes, ~1,5 s entre elas)
+      if (b.cur && b.cur === b.dAnim && b.cur.frame === Math.min(30, b.drink.length - 1) && this.tk === "plagat") playSound(this.game.audio, "innDrink");
+      if (b.cur && !b.cur.playing) {
+        if (b.cur === b.dAnim && this.tk === "plagat") playSound(this.game.audio, "innGulp");
+        b.cur = undefined; b.wait = BARKEEPER_GAP();
       }
-      while (b.mode !== "idle" && b.t >= 1 / 12) {
-        b.t -= 1 / 12;
-        b.pos++;
-        const n = (b.mode === "drink" ? b.drink : b.breath).length;
-        if (b.pos >= n) { b.mode = "idle"; b.pos = 0; b.wait = 2 + Math.random() * 4; }
-      }
-      const f = b.mode === "drink" ? b.drink : b.breath;
-      b.sprite.texture = b.mode === "idle" ? (b.drink[0] ?? b.breath[0]) : f[Math.min(b.pos, f.length - 1)];
+      const f = b.cur === b.dAnim ? b.drink : b.breath;
+      b.sprite.texture = !b.cur ? (b.drink[0] ?? b.breath[0]) : f[Math.min(b.cur.frame, f.length - 1)];
     }
   }
 
   override exit(): void {
+    this.loopVoice?.stop();
     this.removeKey?.();
     this.talk?.close();
     this.tip?.close();

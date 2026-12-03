@@ -15,9 +15,14 @@ import { warm, warmTextures } from "../ui/prefetch";
 import { frame640, ART_W, type Frame640 } from "../ui/frame640";
 import { showTipWindow, tipsEnabled, type TipWindow } from "../ui/tipwin";
 import { showTalk, type TalkWindow } from "../ui/talkwin";
+import { frameHitLabel, setHitProbe, type HitProbe } from "../ui/hitdebug";
 import { enterTown, routeTownArrival, townDef, type CampaignCtx } from "../campaign/runtime";
 import { getVar, leaveTown, stageOf, V_M10_TAKEN } from "../campaign/engine";
 import type { TownDef } from "../campaign/types";
+import { LoopAnim, uniformMs } from "../ui/anim";
+import { playLoopSound, playSound, townKeyOf, type SoundName } from "../core/sounds";
+import type { LoopVoice } from "../core/audio";
+import { Ambience } from "../core/ambience";
 
 interface Region {
   name: string; x: number; y: number; w: number; h: number; cx: number; cy: number; top: number; speech?: string;
@@ -43,10 +48,12 @@ interface TownMeta {
  */
 interface AnimSeq { x: number; y: number; frames: Texture[] }
 interface Anim {
-  sprite: Sprite; seqs: AnimSeq[]; seq: number; t: number; fps: number; mode: "loop" | "hover" | "once"; pos: number; target: number;
-  region: string; rest: number; hoverTo: number; wait: number; playing: boolean;
+  sprite: Sprite; seqs: AnimSeq[]; seq: number; fps: number; mode: "loop" | "hover" | "once";
+  region: string; rest: number; hoverTo: number;
   /** modo loop: pausa (s) entre execuções no quadro 0; `continuous` = sem pausa (dervixe de Plagat) */
-  gap: [number, number]; pause: number; continuous: boolean;
+  gap: [number, number]; continuous: boolean;
+  /** passos (ui/anim.ts): loop sem pausa = "loop"; loop com pausa e once = "once" com `gapMs`; hover = "toward" */
+  anim?: LoopAnim;
 }
 /**
  * Cadência das animações, medida em sequências de 100 ms do original (scratch/cap2/c_town|c_kaarg|c_druids, 19/10): cada grupo repousa no quadro 0
@@ -62,6 +69,36 @@ const ANIM_CFG: Record<string, Record<string, { fps?: number; gap?: [number, num
   kaarg: { dervish: { gap: [0.3, 1] }, girl1: { gap: [3.5, 5] }, girl2: { gap: [3.5, 5] }, guard: { gap: [2.5, 4.5] } },
   druids: { man: { gap: [2, 6] }, woman: { gap: [3, 6] }, lizard: { gap: [0.5, 1.5] } },
 };
+/**
+ * Passos de um grupo (ui/anim.ts LoopAnim), mesmos tempos de antes:
+ *   loop com pausa → "once" 0..último com pausa `gap` (1ª pausa sorteada em 0..gap[1]) e, a cada execução, a próxima sequência do grupo;
+ *   loop contínuo  → "loop"; ao voltar ao quadro 0 em geral repete a principal, às vezes (35%) um gesto (outra sequência do grupo);
+ *   once           → parado em `rest`, toca 0..penúltimo a cada 8–18 s (1ª vez em 2–8 s);
+ *   hover          → "toward": anda ±1 por passo até o alvo (aberto com o mouse na região, `rest` fora dela).
+ */
+function townAnim(a: Anim): LoopAnim {
+  const n = a.seqs[0].frames.length, periodMs = 1000 / a.fps;
+  const placeSeq = (i: number) => { a.seq = i; const s = a.seqs[i]; a.sprite.position.set(s.x, s.y); an.to = s.frames.length - 1; };
+  let an: LoopAnim;
+  if (a.mode === "hover") {
+    an = new LoopAnim({ count: n, periodMs, mode: "toward", phaseMs: Math.random() * 200 });
+    an.frame = a.rest; an.target = 0;
+  } else if (a.mode === "once") {
+    const last = n - 1;
+    an = new LoopAnim({ count: n, periodMs, mode: "once", from: 0, to: Math.max(0, last - 1), rest: Math.min(a.rest, last), gapMs: uniformMs(8000, 18000), firstGapMs: 2000 + Math.random() * 6000 });
+  } else if (!a.continuous) {
+    an = new LoopAnim({ count: n, periodMs, mode: "once", from: 0, rest: 0, gapMs: uniformMs(a.gap[0] * 1000, a.gap[1] * 1000), firstGapMs: Math.random() * a.gap[1] * 1000 });
+    an.onPlay = () => { if (a.seqs.length > 1) placeSeq((a.seq + 1) % a.seqs.length); };
+  } else {
+    an = new LoopAnim({ count: n, periodMs, mode: "loop", phaseMs: Math.random() * 200 });
+    an.frame = a.rest;
+    an.onLoop = () => {
+      if (a.seqs.length > 1) placeSeq(a.seq !== 0 ? 0 : Math.random() < 0.35 ? 1 + Math.floor(Math.random() * (a.seqs.length - 1)) : 0);
+    };
+  }
+  return an;
+}
+
 /** Pássaros: de tempos em tempos um dos 9 voos (recortes justos de quadros 552×92) cruza o céu. */
 interface Birds { sprite: Sprite; flights: { tex: Texture; cells: BirdFlight["cells"]; cache: Texture[] }[]; flight: number; pos: number; fps: number; t: number; wait: number; x: number; y: number }
 
@@ -87,9 +124,19 @@ export async function prefetch(game: Game): Promise<void> {
  * É também o ponto de chegada da missão: `routeTownArrival` aplica o resultado no motor de campanha, toca os vídeos e
  * redireciona (mapa-múndi, a missão seguinte direto, ou o fim do jogo).
  */
-export default class TownScene extends Scene {
+export default class TownScene extends Scene implements HitProbe {
   private anims: Anim[] = [];
   private birds?: Birds;
+  private hoverName = new Map<Anim, string>();
+  /** laço de ambiente da cidade (Crowd / Kvox1 / Dforest1, ajudante 0x4a0ff0 ao entrar) */
+  private loopVoice?: LoopVoice;
+  /** cronômetros de som de Kaarg e do acampamento (core/ambience.ts; 0x4d26a4 / 0x4d00de) */
+  private amb?: Ambience;
+  /** ms desde o último som repetido enquanto o mouse fica sobre a taverna (Plagat: a ave da taverna, 0x4ccfbf) ou a estátua (estrelas) */
+  private hoverRepeat = 0;
+  /** variante da carroça de Plagat (0..2, exe 0x4cb05d: param_1[0x51]) */
+  private cartVariant = 0;
+  private cartAnim?: Anim;
   private hili = new Map<number, Sprite>();
   private hover = 0;
   private texts!: Texts;
@@ -158,14 +205,33 @@ export default class TownScene extends Scene {
         const cfg = ANIM_CFG[town.art === "base" ? "plagat" : town.key]?.[g] ?? {};
         const fps = cfg.fps ?? a.fps ?? (mode === "hover" ? 14 : town.art === "base" ? 15 : 10);
         const gap = cfg.gap ?? [2, 5];
-        an = { sprite: s, seqs: [], seq: 0, t: Math.random() * 0.2, fps, mode, pos: a.rest ?? 0, target: 0, region, rest: a.rest ?? 0, hoverTo: a.hoverTo ?? -1, wait: 2 + Math.random() * 6, playing: false,
-          gap, pause: Math.random() * gap[1], continuous: !!cfg.continuous };
+        an = { sprite: s, seqs: [], seq: 0, fps, mode, region, rest: a.rest ?? 0, hoverTo: a.hoverTo ?? -1, gap, continuous: !!cfg.continuous };
         groups.set(g, an);
         this.anims.push(an);
       }
       an.seqs[a.seq ?? 0] = { x: a.x, y: a.y, frames: animFrames[i] };
     });
-    for (const an of this.anims) an.seqs = an.seqs.filter(Boolean);
+    for (const an of this.anims) { an.seqs = an.seqs.filter(Boolean); if (an.seqs.length) an.anim = townAnim(an); }
+    // sons das animações de Plagat (exe 0x4cdee4): placa → flag e cata-vento → flugel no 1º quadro de cada execução; carroça (0x4cb05d) por quadro,
+    // sorteando a variante a cada execução (0: Horse2 no quadro 14; 1: Horse2 nos quadros 8 e 14; 2: Horse1 no quadro 1 e Horse2 no 14) [medido];
+    // as estrelas da estátua só soam com o mouse em cima (não há som nas execuções soltas: 60 s parado no original sem Stars)
+    if (town.art === "base") {
+      const snd: Record<string, SoundName> = { sign: "townSign", vane: "townVane" };
+      for (const [g, an] of groups) {
+        const la = an.anim;
+        if (!la || an.mode === "hover") continue;
+        const prev = la.onPlay;
+        if (snd[g]) { const s = snd[g]!; la.onPlay = () => { prev?.(); this.sfx(s); }; }
+        else if (g === "cart") { this.cartAnim = an; la.onPlay = () => { prev?.(); this.cartVariant = Math.floor(Math.random() * 3); }; }
+      }
+      for (const [g, an] of groups) if (an.mode === "hover") this.hoverName.set(an, g);
+    }
+    for (const [g, an] of groups) if (an.mode === "hover") this.hoverName.set(an, g);
+    // laço de ambiente + cronômetros (Kaarg/acampamento)
+    this.loopVoice = playLoopSound(game.audio, "townLoop", townKeyOf(town.key));
+    if (town.key === "kaarg" || town.key === "druids") {
+      this.amb = new Ambience(town.key === "kaarg" ? "kaarg-town" : "camp-town", n => { try { game.audio.playSfx(n, 1, { mode: "ifIdle", tag: "town" }); } catch { /* sem áudio */ } });
+    }
     // a grade do portão fica na frente dos guardas
     for (const an of this.anims) if (an.mode === "hover" && an.region === "gate") view.addChild(an.sprite);
     if (meta.birds || meta.overlay) await this.buildSky(view, BASE, meta);
@@ -190,6 +256,8 @@ export default class TownScene extends Scene {
       if (text) this.hint.show(text, p.x + 4, p.y); else this.hint.hide();
     });
     view.on("pointerout", () => { this.setHover(0); this.hint.hide(); });
+    // ui/hitdebug.ts: região da máscara sob o ponto (mesmo teste de pointermove/pointerdown)
+    setHitProbe(view, (x, y) => (this.modal || this.tip || this.talk ? "" : this.debugRegionName(this.readMask(x, y))));
     // o original age ao APERTAR o botão (town_press_*: a taverna/loja já abrem, a estátua abre o menu e o portão mostra o guarda com o botão ainda apertado)
     view.on("pointerdown", (e: FederatedPointerEvent) => {
       if (e.button !== 0 || this.modal || this.tip || this.talk) return;
@@ -219,6 +287,19 @@ export default class TownScene extends Scene {
       this.birds = { sprite, flights, flight: 0, pos: 0, fps: meta.birds!.fps, t: 0, wait: 1 + Math.random() * 5, x: meta.birds!.x, y: meta.birds!.y };
     }
     if (meta.overlay) view.addChild(spr(await loadTexOr(this.game, BASE + "anim/" + meta.overlay.strip), meta.overlay.x, meta.overlay.y));
+  }
+
+  /** Área clicável no ponto (x, y) do quadro 640×480 (ui/hitdebug.ts): janelas por cima (menu Esc, conversa, dica) ou a máscara. */
+  debugHitAt(x: number, y: number): string { return this.frame ? frameHitLabel(this.game.app, this.frame, x, y) : ""; }
+  /** a escola só acende e mostra a etiqueta (activate não faz nada): contorno tracejado */
+  debugHitHintOnly(name: string): boolean { return name === "trainer" || name.startsWith("hint_"); }
+
+  /** nome estável da região `id`: inn, shop, gate, statue, trainer; moradores = <fala>_<id> (sem fala = não clicável) */
+  private debugRegionName(id: number): string {
+    const r = this.regions.get(id);
+    if (!r) return "";
+    if (r.name === "person") return r.speech ? `${r.speech}_${id}` : "";
+    return r.name;
   }
 
   /** Janela de dica ao entrar (a caixa "Show tips next time" desliga; ver ui/tipwin.ts). */
@@ -252,10 +333,29 @@ export default class TownScene extends Scene {
 
   private setHover(id: number): void {
     if (id === this.hover) return;
+    const was = this.regions.get(this.hover)?.name, name = this.regions.get(id)?.name;
     this.hover = id;
-    const name = this.regions.get(id)?.name;
-    for (const a of this.anims) if (a.mode === "hover") a.target = name === a.region ? (a.hoverTo >= 0 ? a.hoverTo : a.seqs[0].frames.length - 1) : a.rest;
+    this.hoverRepeat = 0;
+    for (const a of this.anims) {
+      if (a.mode !== "hover" || !a.anim) continue;
+      const open = name === a.region, to = open ? (a.hoverTo >= 0 ? a.hoverTo : a.seqs[0].frames.length - 1) : a.rest;
+      // portão de Plagat com a variável 769 (missão 10 aceita) abre: GateUp ao abrir, GateDn ao fechar (0x4cd0ea); fechado, o mouse só mexe os guardas (abaixo)
+      if (to !== a.anim.target && this.town.art === "base" && this.gateOpen()) { const s = this.hoverName.get(a) === "door" ? (open ? "townGateUp" : "townGateDown") : undefined; if (s) this.sfx(s); }
+      a.anim.target = to;
+    }
+    // sons ao passar o mouse (medidos no original com o anel de som; regiões da máscara): taverna, loja, estátua (Plagat) e portão
+    if (name === "inn") this.sfx("townInnHover");
+    else if (name === "shop") this.sfx("townShopHover");
+    else if (name === "statue" && this.town.art === "base") this.sfx("townStars");
+    if (name === "gate" && !(this.town.art === "base" && this.gateOpen())) this.sfx("townGateIn");
+    if (was === "gate" && name !== "gate" && !(this.town.art === "base" && this.gateOpen())) this.sfx("townGateOut");
   }
+
+  /** Plagat: o portão só abre com a missão 10 aceita (vars[769], 0x4cd100; é o que 0x4cd0ea testa com a variável 0x301). */
+  private gateOpen(): boolean { return !!getVar(this.ctx.st, V_M10_TAKEN); }
+
+  /** Som de ambiente da cidade (core/sounds.ts; só toca se o mesmo arquivo não estiver tocando). */
+  private sfx(name: SoundName): void { playSound(this.game.audio, name, townKeyOf(this.town.key)); }
 
   /** Seção de fala por estágio (kaargwoman30..110, druidinnkeeper60..110): a maior ≤ estágio atual. */
   private speechSection(base: string): string | undefined {
@@ -280,9 +380,9 @@ export default class TownScene extends Scene {
     else if (name === "shop") this.nav.go("shop", { town });
     else if (name === "statue") this.toggleMenu();
     else if (name === "trainer") {
-      // Escola ("School of Magic and Martial Arts"): o original tem a região (realce e etiqueta ao passar o mouse), mas não há tela de
-      // treino nos dados da campanha (graphics/interface/training vazio); o aviso "School is not open yet" era invenção nossa e saiu.
-      // O clique não faz nada até haver captura do original (docs/PROVENANCE.md, docs/GAPS.md).
+      // Escola ("School of Magic and Martial Arts"): o original tem a região (realce Trener_l e etiqueta 234), mas o clique NÃO faz nada:
+      // o tratador de clique de Plagat (exe 0x4cace7) não trata o bit 4 da máscara 192 (cai no "return 1"), nem com herói mago; não há tela
+      // de treino no exe (o texto "Train" 231 não é usado) nem nos dados. Conferido no original rodando com guerreiro e mago (notes/magic-original.md).
     } else if (name === "person" && r?.speech) {
       const sec = this.speechSection(r.speech);
       const lines = sec ? this.texts.pick(sec, ensureHero(g)) : [];
@@ -343,58 +443,34 @@ export default class TownScene extends Scene {
   override update(dtMs: number): void {
     const dt = dtMs / 1000;
     for (const a of this.anims) {
-      let seq = a.seqs[a.seq];
-      if (!seq) continue;
-      const last = seq.frames.length - 1;
-      const step = 1 / a.fps;
-      if (a.mode === "loop" && !a.continuous) {
-        // repouso no quadro 0 e uma sequência por vez (alterna as do grupo)
-        if (!a.playing) {
-          a.pause -= dt;
-          if (a.pause > 0) { a.sprite.texture = seq.frames[0]; continue; }
-          a.playing = true; a.pos = 0; a.t = 0;
-          if (a.seqs.length > 1) { a.seq = (a.seq + 1) % a.seqs.length; seq = a.seqs[a.seq]; a.sprite.position.set(seq.x, seq.y); }
-        } else a.t += dt;
-        while (a.playing && a.t >= step) {
-          a.t -= step;
-          a.pos++;
-          if (a.pos >= seq.frames.length) { a.playing = false; a.pos = 0; a.pause = a.gap[0] + Math.random() * (a.gap[1] - a.gap[0]); }
-        }
-        a.sprite.texture = seq.frames[Math.max(0, Math.min(seq.frames.length - 1, a.pos))];
-        continue;
-      }
-      a.t += dt;
-      if (a.mode === "once" && !a.playing) {
-        a.wait -= dt;
-        if (a.wait <= 0) { a.playing = true; a.pos = 0; a.t = 0; }
-      }
-      while (a.t >= step) {
-        a.t -= step;
-        if (a.mode === "hover") { a.pos += Math.sign(a.target - a.pos); continue; }
-        if (a.mode === "once") {
-          if (!a.playing) continue;
-          a.pos++;
-          if (a.pos >= last) { a.pos = Math.min(a.rest, last); a.playing = false; a.wait = 8 + Math.random() * 10; }
-          continue;
-        }
-        a.pos++;
-        if (a.pos >= seq.frames.length) {
-          a.pos = 0;
-          // fim da sequência: em geral repete a principal; às vezes um gesto (outra sequência do grupo)
-          if (a.seqs.length > 1) {
-            a.seq = a.seq !== 0 ? 0 : Math.random() < 0.35 ? 1 + Math.floor(Math.random() * (a.seqs.length - 1)) : 0;
-            seq = a.seqs[a.seq];
-            a.sprite.position.set(seq.x, seq.y);
-          }
-        }
-      }
-      a.sprite.texture = seq.frames[Math.max(0, Math.min(seq.frames.length - 1, a.pos))];
+      if (!a.anim) continue;
+      a.anim.update(dtMs);
+      const seq = a.seqs[a.seq];
+      a.sprite.texture = seq.frames[Math.max(0, Math.min(seq.frames.length - 1, a.anim.frame))];
+    }
+    this.amb?.update(dtMs);
+    this.cartSounds();
+    // mouse parado na taverna / estátua de Plagat: o som se repete a cada volta da animação (medido: Point a cada 1,36 s; Stars a cada 1,23 s)
+    const hn = this.regions.get(this.hover)?.name;
+    if (this.town?.art === "base" && (hn === "inn" || hn === "statue") && !this.modal && !this.tip && !this.talk) {
+      this.hoverRepeat += dtMs;
+      const period = hn === "inn" ? 1360 : 1230;
+      if (this.hoverRepeat >= period) { this.hoverRepeat -= period; this.sfx(hn === "inn" ? "townInnHover" : "townStars"); }
     }
     this.updateBirds(dt);
     for (const [id, h] of this.hili) {
       const want = id === this.hover && !this.modal && !this.tip && !this.talk ? 1 : 0;
       h.alpha = want;   // original: o realce acende e apaga no mesmo quadro (town_hover_*, sequência de 40 ms)
     }
+  }
+
+  /** Carroça de Plagat (0x4cb05d): a cada quadro da animação em curso, o ajudante "toca se ocioso" do som do quadro (medido: variantes 0/1/2). */
+  private cartSounds(): void {
+    const a = this.cartAnim;
+    if (!a?.anim || !a.anim.playing) return;
+    const f = a.anim.frame, v = this.cartVariant;
+    if (f === 14 || (v === 1 && f === 8)) this.sfx("townHorse2");
+    if (v === 2 && f === 1) this.sfx("townHorse");
   }
 
   private updateBirds(dt: number): void {
@@ -405,6 +481,7 @@ export default class TownScene extends Scene {
       if (b.wait > 0) return;
       b.flight = Math.floor(Math.random() * b.flights.length);
       b.pos = 0; b.t = 0; b.sprite.visible = true;
+      if (this.town.art === "base") this.sfx(Math.random() < 0.5 ? "townBirds" : "townBirds2");   // bando: birds1/birds2 (exe 0x4caaed)
     }
     const f = b.flights[b.flight];
     b.t += dt;
@@ -417,6 +494,7 @@ export default class TownScene extends Scene {
   }
 
   override exit(): void {
+    this.loopVoice?.stop();
     this.removeKey?.();
     this.tip?.close();
     this.talk?.close();
