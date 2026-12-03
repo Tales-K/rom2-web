@@ -1,0 +1,765 @@
+{
+ "frame": [
+  640,
+  480
+ ],
+ "convention": "rects = [left, top, right, bottom] half-open; 'union' = qualquer um; menor priority vence; areas FORA de toda regiao deixam passar (nada)",
+ "common": [
+  {
+   "id": "book",
+   "type": "rect",
+   "rects": [
+    [
+     480,
+     238,
+     508,
+     274
+    ]
+   ],
+   "priority": 1,
+   "text": "8|9",
+   "group": "panel",
+   "note": "livro de magias (texto 8 fechado / 9 aberto)"
+  },
+  {
+   "id": "eye",
+   "type": "rect",
+   "rects": [
+    [
+     608,
+     238,
+     640,
+     274
+    ]
+   ],
+   "priority": 2,
+   "text": "13|12",
+   "group": "panel",
+   "note": "olho = imagem/ficha (13 na imagem, 12 na ficha)"
+  },
+  {
+   "id": "prev_hero",
+   "type": "rect",
+   "rects": [
+    [
+     481,
+     443,
+     513,
+     475
+    ]
+   ],
+   "priority": 3,
+   "text": 52,
+   "group": "panel",
+   "note": "gema esquerda"
+  },
+  {
+   "id": "next_hero",
+   "type": "rect",
+   "rects": [
+    [
+     599,
+     443,
+     631,
+     475
+    ]
+   ],
+   "priority": 4,
+   "text": 53,
+   "group": "panel",
+   "note": "gema direita"
+  },
+  {
+   "id": "undo",
+   "type": "union",
+   "rects": [
+    [
+     515,
+     15,
+     590,
+     35
+    ],
+    [
+     494,
+     35,
+     614,
+     67
+    ]
+   ],
+   "priority": 5,
+   "text": 68,
+   "group": "menu",
+   "note": "plaqueta 0: so dentro de B(+0xb8) u C(+0xc8) (cantos chanfrados)"
+  },
+  {
+   "id": "buy",
+   "type": "rect",
+   "rects": [
+    [
+     483,
+     67,
+     623,
+     113
+    ]
+   ],
+   "priority": 6,
+   "text": 66,
+   "group": "menu"
+  },
+  {
+   "id": "sell",
+   "type": "rect",
+   "rects": [
+    [
+     483,
+     114,
+     623,
+     160
+    ]
+   ],
+   "priority": 7,
+   "text": 67,
+   "group": "menu"
+  },
+  {
+   "id": "exit",
+   "type": "union",
+   "rects": [
+    [
+     494,
+     160,
+     614,
+     192
+    ],
+    [
+     515,
+     192,
+     590,
+     212
+    ]
+   ],
+   "priority": 8,
+   "text": 69,
+   "group": "menu",
+   "note": "plaqueta 3: so dentro de D(+0xd8) u E(+0xe8)"
+  },
+  {
+   "id": "grid_up",
+   "type": "rect",
+   "rects": [
+    [
+     46,
+     0,
+     118,
+     32
+    ]
+   ],
+   "priority": 9,
+   "text": 56,
+   "group": "arrow"
+  },
+  {
+   "id": "grid_down",
+   "type": "rect",
+   "rects": [
+    [
+     46,
+     271,
+     118,
+     303
+    ]
+   ],
+   "priority": 10,
+   "text": 57,
+   "group": "arrow"
+  },
+  {
+   "id": "bar_left",
+   "type": "rect",
+   "rects": [
+    [
+     0,
+     390,
+     32,
+     480
+    ]
+   ],
+   "priority": 11,
+   "text": 54,
+   "group": "arrow"
+  },
+  {
+   "id": "bar_right",
+   "type": "rect",
+   "rects": [
+    [
+     432,
+     390,
+     480,
+     480
+    ]
+   ],
+   "priority": 12,
+   "text": 55,
+   "group": "arrow"
+  },
+  {
+   "id": "table_left",
+   "type": "rect",
+   "rects": [
+    [
+     0,
+     303,
+     32,
+     390
+    ]
+   ],
+   "priority": 13,
+   "group": "arrow",
+   "note": "sem funcao/etiqueta conhecida"
+  },
+  {
+   "id": "table_right",
+   "type": "rect",
+   "rects": [
+    [
+     432,
+     303,
+     480,
+     390
+    ]
+   ],
+   "priority": 14,
+   "group": "arrow",
+   "note": "sem funcao/etiqueta conhecida"
+  },
+  {
+   "id": "grid_0_0",
+   "type": "rect",
+   "rects": [
+    [
+     1,
+     31,
+     81,
+     111
+    ]
+   ],
+   "priority": 15,
+   "text": 60,
+   "group": "cell",
+   "note": "texto 60 se vazia, senao nome/atributos do item"
+  },
+  {
+   "id": "grid_0_1",
+   "type": "rect",
+   "rects": [
+    [
+     81,
+     31,
+     161,
+     111
+    ]
+   ],
+   "priority": 16,
+   "text": 60,
+   "group": "cell",
+   "note": "texto 60 se vazia, senao nome/atributos do item"
+  },
+  {
+   "id": "grid_1_0",
+   "type": "rect",
+   "rects": [
+    [
+     1,
+     111,
+     81,
+     191
+    ]
+   ],
+   "priority": 17,
+   "text": 60,
+   "group": "cell",
+   "note": "texto 60 se vazia, senao nome/atributos do item"
+  },
+  {
+   "id": "grid_1_1",
+   "type": "rect",
+   "rects": [
+    [
+     81,
+     111,
+     161,
+     191
+    ]
+   ],
+   "priority": 18,
+   "text": 60,
+   "group": "cell",
+   "note": "texto 60 se vazia, senao nome/atributos do item"
+  },
+  {
+   "id": "grid_2_0",
+   "type": "rect",
+   "rects": [
+    [
+     1,
+     191,
+     81,
+     271
+    ]
+   ],
+   "priority": 19,
+   "text": 60,
+   "group": "cell",
+   "note": "texto 60 se vazia, senao nome/atributos do item"
+  },
+  {
+   "id": "grid_2_1",
+   "type": "rect",
+   "rects": [
+    [
+     81,
+     191,
+     161,
+     271
+    ]
+   ],
+   "priority": 20,
+   "text": 60,
+   "group": "cell",
+   "note": "texto 60 se vazia, senao nome/atributos do item"
+  },
+  {
+   "id": "table_0",
+   "type": "rect",
+   "rects": [
+    [
+     32,
+     303,
+     112,
+     383
+    ]
+   ],
+   "priority": 21,
+   "text": 59,
+   "group": "cell",
+   "note": "texto 59 se vazia"
+  },
+  {
+   "id": "table_1",
+   "type": "rect",
+   "rects": [
+    [
+     112,
+     303,
+     192,
+     383
+    ]
+   ],
+   "priority": 22,
+   "text": 59,
+   "group": "cell",
+   "note": "texto 59 se vazia"
+  },
+  {
+   "id": "table_2",
+   "type": "rect",
+   "rects": [
+    [
+     192,
+     303,
+     272,
+     383
+    ]
+   ],
+   "priority": 23,
+   "text": 59,
+   "group": "cell",
+   "note": "texto 59 se vazia"
+  },
+  {
+   "id": "table_3",
+   "type": "rect",
+   "rects": [
+    [
+     272,
+     303,
+     352,
+     383
+    ]
+   ],
+   "priority": 24,
+   "text": 59,
+   "group": "cell",
+   "note": "texto 59 se vazia"
+  },
+  {
+   "id": "table_4",
+   "type": "rect",
+   "rects": [
+    [
+     352,
+     303,
+     432,
+     383
+    ]
+   ],
+   "priority": 25,
+   "text": 59,
+   "group": "cell",
+   "note": "texto 59 se vazia"
+  },
+  {
+   "id": "bar_0",
+   "type": "rect",
+   "rects": [
+    [
+     32,
+     395,
+     112,
+     475
+    ]
+   ],
+   "priority": 26,
+   "text": 58,
+   "group": "cell",
+   "note": "texto 58 se vazia (a 1a celula = dinheiro tambem mostra 58)"
+  },
+  {
+   "id": "bar_1",
+   "type": "rect",
+   "rects": [
+    [
+     112,
+     395,
+     192,
+     475
+    ]
+   ],
+   "priority": 27,
+   "text": 58,
+   "group": "cell",
+   "note": "texto 58 se vazia (a 1a celula = dinheiro tambem mostra 58)"
+  },
+  {
+   "id": "bar_2",
+   "type": "rect",
+   "rects": [
+    [
+     192,
+     395,
+     272,
+     475
+    ]
+   ],
+   "priority": 28,
+   "text": 58,
+   "group": "cell",
+   "note": "texto 58 se vazia (a 1a celula = dinheiro tambem mostra 58)"
+  },
+  {
+   "id": "bar_3",
+   "type": "rect",
+   "rects": [
+    [
+     272,
+     395,
+     352,
+     475
+    ]
+   ],
+   "priority": 29,
+   "text": 58,
+   "group": "cell",
+   "note": "texto 58 se vazia (a 1a celula = dinheiro tambem mostra 58)"
+  },
+  {
+   "id": "bar_4",
+   "type": "rect",
+   "rects": [
+    [
+     352,
+     395,
+     432,
+     475
+    ]
+   ],
+   "priority": 30,
+   "text": 58,
+   "group": "cell",
+   "note": "texto 58 se vazia (a 1a celula = dinheiro tambem mostra 58)"
+  }
+ ],
+ "towns": {
+  "plagat": {
+   "scene_window": [
+    164,
+    0,
+    480,
+    303
+   ],
+   "scene": [
+    {
+     "id": "shelf0",
+     "type": "rect",
+     "rects": [
+      [
+       354,
+       110,
+       459,
+       295
+      ]
+     ],
+     "priority": 1,
+     "text": 62,
+     "kind": "armor",
+     "group": "scene"
+    },
+    {
+     "id": "shelf1",
+     "type": "rect",
+     "rects": [
+      [
+       169,
+       110,
+       274,
+       295
+      ]
+     ],
+     "priority": 2,
+     "text": 63,
+     "kind": "weapon",
+     "group": "scene"
+    },
+    {
+     "id": "shelf2",
+     "type": "rect",
+     "rects": [
+      [
+       314,
+       5,
+       454,
+       105
+      ]
+     ],
+     "priority": 3,
+     "text": 64,
+     "kind": "magic",
+     "group": "scene"
+    },
+    {
+     "id": "shelf3",
+     "type": "rect",
+     "rects": [
+      [
+       172,
+       5,
+       314,
+       105
+      ]
+     ],
+     "priority": 4,
+     "text": 65,
+     "kind": "potion",
+     "group": "scene"
+    },
+    {
+     "id": "keeper",
+     "type": "rect",
+     "rects": [
+      [
+       274,
+       110,
+       354,
+       295
+      ]
+     ],
+     "priority": 5,
+     "text": 61,
+     "group": "scene",
+     "note": "so dica (sem clique)"
+    }
+   ]
+  },
+  "kaarg": {
+   "scene_window": [
+    164,
+    0,
+    480,
+    303
+   ],
+   "scene": [
+    {
+     "id": "shelf0",
+     "type": "rect",
+     "rects": [
+      [
+       169,
+       5,
+       229,
+       207
+      ]
+     ],
+     "priority": 1,
+     "text": 278,
+     "kind": "armor",
+     "group": "scene"
+    },
+    {
+     "id": "shelf1",
+     "type": "rect",
+     "rects": [
+      [
+       229,
+       63,
+       277,
+       213
+      ]
+     ],
+     "priority": 2,
+     "text": 279,
+     "kind": "magic",
+     "group": "scene"
+    },
+    {
+     "id": "shelf2",
+     "type": "rect",
+     "rects": [
+      [
+       229,
+       5,
+       353,
+       63
+      ]
+     ],
+     "priority": 3,
+     "text": 280,
+     "kind": "potion",
+     "group": "scene"
+    },
+    {
+     "id": "shelf3",
+     "type": "rect",
+     "rects": [
+      [
+       359,
+       5,
+       457,
+       265
+      ]
+     ],
+     "priority": 4,
+     "text": 281,
+     "kind": "weapon",
+     "group": "scene"
+    },
+    {
+     "id": "keeper",
+     "type": "rect",
+     "rects": [
+      [
+       289,
+       113,
+       361,
+       209
+      ]
+     ],
+     "priority": 5,
+     "text": 61,
+     "group": "scene",
+     "note": "so dica (sem clique)"
+    }
+   ]
+  },
+  "druids": {
+   "scene_window": [
+    164,
+    0,
+    480,
+    303
+   ],
+   "scene": [
+    {
+     "id": "shelf0",
+     "type": "rect",
+     "rects": [
+      [
+       169,
+       109,
+       257,
+       221
+      ]
+     ],
+     "priority": 1,
+     "text": 274,
+     "kind": "armor",
+     "group": "scene"
+    },
+    {
+     "id": "shelf1",
+     "type": "rect",
+     "rects": [
+      [
+       169,
+       49,
+       265,
+       109
+      ]
+     ],
+     "priority": 2,
+     "text": 275,
+     "kind": "magic",
+     "group": "scene"
+    },
+    {
+     "id": "shelf2",
+     "type": "rect",
+     "rects": [
+      [
+       285,
+       33,
+       357,
+       145
+      ]
+     ],
+     "priority": 3,
+     "text": 276,
+     "kind": "potion",
+     "group": "scene"
+    },
+    {
+     "id": "shelf3",
+     "type": "rect",
+     "rects": [
+      [
+       257,
+       169,
+       353,
+       273
+      ]
+     ],
+     "priority": 4,
+     "text": 277,
+     "kind": "elven",
+     "group": "scene"
+    },
+    {
+     "id": "keeper",
+     "type": "rect",
+     "rects": [
+      [
+       361,
+       89,
+       433,
+       253
+      ]
+     ],
+     "priority": 5,
+     "text": 61,
+     "group": "scene",
+     "note": "so dica (sem clique)"
+    }
+   ]
+  }
+ }
+}

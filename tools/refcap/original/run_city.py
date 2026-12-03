@@ -129,6 +129,19 @@ def enter_inn(ctx, state):
     ctx.g.wait(0.6)
 
 
+SHOP_TOWN = {"plagat_start": "plagat", "kaarg_30": "kaarg", "druids_60": "druids", "plagat_mage": "plagat", "kaarg_mage": "kaarg", "druids_mage": "druids"}
+
+
+def enter_shop(ctx, state):
+    """Da cidade para a loja (centro da regiao shop da cidade) e fecha a dica (frente SHOP-FIDELIDADE, 19/10)."""
+    ctx.inp.click(*flows.TOWN_SPOTS[SHOP_TOWN[state]]["shop"])
+    ctx.g.wait(2.5)
+    ctx.inp.click(587, 410)   # CLOSE da dica da loja
+    ctx.g.wait(0.6)
+    ctx.inp.move(*MOUSE_AWAY)
+    ctx.g.wait(0.6)
+
+
 def run_group(state, start, items, a, meta):
     closer = None
     todo = list(items)
@@ -143,6 +156,8 @@ def run_group(state, start, items, a, meta):
             g.wait(0.5)
             if start == "inn":
                 enter_inn(ctx, state)
+            elif start == "shop":
+                enter_shop(ctx, state)
             home = capture.grab(g)
             home.save(os.path.join(ROOT, "scratch", "cap2", f"home_{state}_{start}.png"))
             while todo:

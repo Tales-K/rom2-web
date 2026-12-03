@@ -29,7 +29,7 @@ LOCK = os.path.join(ROOT, "scratch", "refcap.lock")
 import numpy as np  # noqa: E402
 
 
-def acquire(tries=10, wait=30):
+def acquire(tries=90, wait=20):
     os.makedirs(os.path.dirname(LOCK), exist_ok=True)
     for i in range(tries):
         try:
@@ -102,6 +102,10 @@ class Runner:
             elif cmd in ("click", "rclick"):
                 x, y = map(int, arg.split(","))
                 inp.click(x, y, button="left" if cmd == "click" else "right")
+            elif cmd == "dblclick":   # dois cliques seguidos (intervalo curto, dentro do tempo de duplo clique do Windows)
+                x, y = map(int, arg.split(","))
+                inp.click(x, y, after=0.08)
+                inp.click(x, y)
             elif cmd == "move":
                 x, y = map(int, arg.split(","))
                 inp.move(x, y, steps=3)

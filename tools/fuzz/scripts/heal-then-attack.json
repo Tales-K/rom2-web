@@ -1,0 +1,8 @@
+[
+  { "t": "key", "k": "1", "f": 6 },
+  { "t": "click", "at": "hero", "b": "left", "f": 40 },
+  { "t": "poke", "o": { "tele": "enemy", "idx": 0 }, "f": 6 },
+  { "t": "key", "k": "Home", "f": 4 },
+  { "t": "click", "at": "enemy", "b": "left", "f": 200 },
+  { "t": "wait", "f": 120 }
+]

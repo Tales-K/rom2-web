@@ -1,0 +1,80 @@
+{
+"screen": "inn_talk",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "w5d02e8",
+"regions": [
+{
+"id": "w5d02e8/w5d0160",
+"order": 0,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5d0160 @0x2e7e730",
+"text": "",
+"rects": [
+[
+298,
+322,
+386,
+436
+]
+]
+},
+{
+"id": "w5d02e8/tip_text#10",
+"order": 1,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfdc8 @0x2e7e7b0",
+"text": "",
+"rects": [
+[
+396,
+304,
+696,
+439
+]
+]
+},
+{
+"id": "w5d02e8/button#11",
+"order": 2,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e7ea20",
+"text": "",
+"rects": [
+[
+468,
+440,
+548,
+466
+]
+]
+},
+{
+"id": "w5d02e8",
+"order": 3,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5d02e8 @0x2e7e660",
+"text": "",
+"rects": [
+[
+268,
+268,
+756,
+500
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+512,
+384
+],
+"computed": "w5d02e8/tip_text#10",
+"memory": {}
+},
+"errors": []
+}

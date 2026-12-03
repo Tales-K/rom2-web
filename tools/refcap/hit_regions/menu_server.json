@@ -1,0 +1,112 @@
+{
+"screen": "menu_server",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "dlg_server",
+"regions": [
+{
+"id": "dlg_server/label#1",
+"order": 0,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfd50 @0x2e68410",
+"text": "",
+"rects": [
+[
+260,
+300,
+764,
+324
+]
+]
+},
+{
+"id": "dlg_server/label#-1",
+"order": 1,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfd50 @0x2e68540",
+"text": "",
+"rects": [
+[
+260,
+328,
+764,
+344
+]
+]
+},
+{
+"id": "dlg_server/edit#2",
+"order": 2,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfed0 @0x2e686a0",
+"text": "",
+"rects": [
+[
+260,
+348,
+764,
+372
+]
+]
+},
+{
+"id": "dlg_server/button#4",
+"order": 3,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e68790",
+"text": "",
+"rects": [
+[
+303,
+440,
+470,
+464
+]
+]
+},
+{
+"id": "dlg_server/button#5",
+"order": 4,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e68820",
+"text": "",
+"rects": [
+[
+553,
+440,
+720,
+464
+]
+]
+},
+{
+"id": "dlg_server",
+"order": 5,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cc8a0 @0x2e68390",
+"text": "",
+"rects": [
+[
+220,
+268,
+804,
+500
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+385,
+452
+],
+"computed": "dlg_server/button#4",
+"memory": {}
+},
+"errors": []
+}

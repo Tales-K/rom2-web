@@ -1,0 +1,764 @@
+{
+"screen": "shop_plagat_tip",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "shop",
+"regions": [
+{
+"id": "shop/shop_grid/grid_up",
+"order": 0,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "56",
+"rects": [
+[
+238,
+144,
+310,
+176
+]
+]
+},
+{
+"id": "shop/shop_grid/grid_down",
+"order": 1,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "57",
+"rects": [
+[
+238,
+415,
+310,
+447
+]
+]
+},
+{
+"id": "shop/shop_grid/grid_0_0",
+"order": 2,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+193,
+175,
+273,
+255
+]
+]
+},
+{
+"id": "shop/shop_grid/grid_0_1",
+"order": 3,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+273,
+175,
+353,
+255
+]
+]
+},
+{
+"id": "shop/shop_grid/grid_1_0",
+"order": 4,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+193,
+255,
+273,
+335
+]
+]
+},
+{
+"id": "shop/shop_grid/grid_1_1",
+"order": 5,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+273,
+255,
+353,
+335
+]
+]
+},
+{
+"id": "shop/shop_grid/grid_2_0",
+"order": 6,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+193,
+335,
+273,
+415
+]
+]
+},
+{
+"id": "shop/shop_grid/grid_2_1",
+"order": 7,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+273,
+335,
+353,
+415
+]
+]
+},
+{
+"id": "shop/shop_grid",
+"order": 8,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf0c0 @0x2a3ff90",
+"text": "",
+"rects": [
+[
+192,
+144,
+356,
+447
+]
+]
+},
+{
+"id": "shop/shop_bar/bar_left",
+"order": 9,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "54",
+"rects": [
+[
+192,
+534,
+224,
+624
+]
+]
+},
+{
+"id": "shop/shop_bar/bar_right",
+"order": 10,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "55",
+"rects": [
+[
+624,
+534,
+672,
+624
+]
+]
+},
+{
+"id": "shop/shop_bar/bar_0",
+"order": 11,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+224,
+539,
+304,
+619
+]
+]
+},
+{
+"id": "shop/shop_bar/bar_1",
+"order": 12,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+304,
+539,
+384,
+619
+]
+]
+},
+{
+"id": "shop/shop_bar/bar_2",
+"order": 13,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+384,
+539,
+464,
+619
+]
+]
+},
+{
+"id": "shop/shop_bar/bar_3",
+"order": 14,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+464,
+539,
+544,
+619
+]
+]
+},
+{
+"id": "shop/shop_bar/bar_4",
+"order": 15,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+544,
+539,
+624,
+619
+]
+]
+},
+{
+"id": "shop/shop_bar",
+"order": 16,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf180 @0x2a3de98",
+"text": "",
+"rects": [
+[
+192,
+534,
+672,
+624
+]
+]
+},
+{
+"id": "shop/shop_table/table_left",
+"order": 17,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "",
+"rects": [
+[
+192,
+447,
+224,
+534
+]
+]
+},
+{
+"id": "shop/shop_table/table_right",
+"order": 18,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "",
+"rects": [
+[
+624,
+447,
+672,
+534
+]
+]
+},
+{
+"id": "shop/shop_table/table_0",
+"order": 19,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+224,
+447,
+304,
+527
+]
+]
+},
+{
+"id": "shop/shop_table/table_1",
+"order": 20,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+304,
+447,
+384,
+527
+]
+]
+},
+{
+"id": "shop/shop_table/table_2",
+"order": 21,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+384,
+447,
+464,
+527
+]
+]
+},
+{
+"id": "shop/shop_table/table_3",
+"order": 22,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+464,
+447,
+544,
+527
+]
+]
+},
+{
+"id": "shop/shop_table/table_4",
+"order": 23,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+544,
+447,
+624,
+527
+]
+]
+},
+{
+"id": "shop/shop_table",
+"order": 24,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf240 @0x2a3bd80",
+"text": "",
+"rects": [
+[
+192,
+447,
+672,
+534
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/tip/tip_text#13",
+"order": 25,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfdc8 @0x2e5c5b0",
+"text": "",
+"rects": [
+[
+376,
+330,
+640,
+402
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/tip/button#14",
+"order": 26,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e5c710",
+"text": "",
+"rects": [
+[
+548,
+402,
+628,
+420
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/tip/checkbox#15",
+"order": 27,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5ccdf8 @0x2e5c960",
+"text": "",
+"rects": [
+[
+396,
+402,
+544,
+418
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/tip",
+"order": 28,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5d0568 @0x2e5c530",
+"text": "",
+"rects": [
+[
+356,
+306,
+668,
+442
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/shelf0",
+"order": 29,
+"kind": "rect",
+"role": "action",
+"src": "0x4bbfa6 [this+0x60]",
+"text": "",
+"rects": [
+[
+546,
+254,
+651,
+439
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/shelf1",
+"order": 30,
+"kind": "rect",
+"role": "action",
+"src": "0x4bbfa6 [this+0x70]",
+"text": "",
+"rects": [
+[
+361,
+254,
+466,
+439
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/shelf2",
+"order": 31,
+"kind": "rect",
+"role": "action",
+"src": "0x4bbfa6 [this+0x80]",
+"text": "",
+"rects": [
+[
+506,
+149,
+646,
+249
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/shelf3",
+"order": 32,
+"kind": "rect",
+"role": "action",
+"src": "0x4bbfa6 [this+0x90]",
+"text": "",
+"rects": [
+[
+364,
+149,
+506,
+249
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat/keeper",
+"order": 33,
+"kind": "rect",
+"role": "hint",
+"src": "0x4c3036 [this+0xe0]",
+"text": "61",
+"rects": [
+[
+466,
+254,
+546,
+439
+]
+]
+},
+{
+"id": "shop/shop_scene_plagat",
+"order": 34,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf398 @0x2a420e8",
+"text": "",
+"rects": [
+[
+356,
+144,
+672,
+447
+]
+]
+},
+{
+"id": "shop/shop_plaques/undo",
+"order": 35,
+"kind": "union",
+"role": "action",
+"src": "shop_hit_regions.json",
+"text": "68",
+"rects": [
+[
+707,
+159,
+782,
+179
+],
+[
+686,
+179,
+806,
+211
+]
+]
+},
+{
+"id": "shop/shop_plaques/buy",
+"order": 36,
+"kind": "rect",
+"role": "action",
+"src": "shop_hit_regions.json",
+"text": "66",
+"rects": [
+[
+675,
+211,
+815,
+257
+]
+]
+},
+{
+"id": "shop/shop_plaques/sell",
+"order": 37,
+"kind": "rect",
+"role": "action",
+"src": "shop_hit_regions.json",
+"text": "67",
+"rects": [
+[
+675,
+258,
+815,
+304
+]
+]
+},
+{
+"id": "shop/shop_plaques/exit",
+"order": 38,
+"kind": "union",
+"role": "action",
+"src": "shop_hit_regions.json",
+"text": "69",
+"rects": [
+[
+686,
+304,
+806,
+336
+],
+[
+707,
+336,
+782,
+356
+]
+]
+},
+{
+"id": "shop/shop_plaques",
+"order": 39,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf458 @0x2e34d80",
+"text": "",
+"rects": [
+[
+656,
+144,
+832,
+382
+]
+]
+},
+{
+"id": "shop/hero_panel/panel_book",
+"order": 40,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "8|9",
+"rects": [
+[
+672,
+382,
+700,
+418
+]
+]
+},
+{
+"id": "shop/hero_panel/panel_eye",
+"order": 41,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "13|12",
+"rects": [
+[
+800,
+382,
+832,
+418
+]
+]
+},
+{
+"id": "shop/hero_panel/panel_prev_hero",
+"order": 42,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "52",
+"rects": [
+[
+673,
+587,
+705,
+619
+]
+]
+},
+{
+"id": "shop/hero_panel/panel_next_hero",
+"order": 43,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "53",
+"rects": [
+[
+791,
+587,
+823,
+619
+]
+]
+},
+{
+"id": "shop/hero_panel",
+"order": 44,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cef00 @0x2e31e10",
+"text": "",
+"rects": [
+[
+672,
+382,
+832,
+624
+]
+]
+},
+{
+"id": "shop",
+"order": 45,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf300 @0x2e32100",
+"text": "",
+"rects": [
+[
+192,
+144,
+832,
+624
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+587,
+410
+],
+"computed": "shop/shop_scene_plagat/tip/button#14",
+"memory": {}
+},
+"errors": []
+}

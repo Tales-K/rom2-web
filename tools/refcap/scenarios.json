@@ -270,6 +270,12 @@
    "mouse": [
     389,
     523
+   ],
+   "roi": [
+    337,
+    508,
+    443,
+    540
    ]
   },
   {
@@ -287,6 +293,12 @@
    "mouse": [
     511,
     523
+   ],
+   "roi": [
+    459,
+    508,
+    565,
+    540
    ]
   },
   {
@@ -304,6 +316,12 @@
    "mouse": [
     633,
     523
+   ],
+   "roi": [
+    581,
+    508,
+    687,
+    540
    ]
   },
   {
@@ -322,7 +340,13 @@
     389,
     523
    ],
-   "press": true
+   "press": true,
+   "roi": [
+    337,
+    508,
+    443,
+    540
+   ]
   },
   {
    "id": "load_game_hover_scroll_down",
@@ -360,6 +384,12 @@
    "mouse": [
     1000,
     750
+   ],
+   "roi": [
+    402,
+    436,
+    621,
+    468
    ]
   },
   {
@@ -955,4364 +985,13 @@
    "mouse": [
     1000,
     750
+   ],
+   "roi": [
+    296,
+    432,
+    725,
+    472
    ]
-  },
-  {
-   "id": "town_hover_none",
-   "desc": "plagat: mouse sobre 'none' (regiao 0 da mascara), parado 0,9 s",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    739,
-    287
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_hover_gate",
-   "desc": "plagat: mouse sobre 'gate' (regiao 3 da mascara), parado 0,9 s",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    393,
-    299
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_hover_statue",
-   "desc": "plagat: mouse sobre 'statue' (regiao 4 da mascara), parado 0,9 s",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    565,
-    497
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_hover_trainer",
-   "desc": "plagat: mouse sobre 'trainer' (regiao 5 da mascara), parado 0,9 s",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    695,
-    513
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_press_inn",
-   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'inn'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    360,
-    512
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_press_shop",
-   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'shop'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    486,
-    450
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_press_gate",
-   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'gate'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    393,
-    299
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_press_statue",
-   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'statue'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    565,
-    497
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_press_trainer",
-   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'trainer'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    695,
-    513
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_seq",
-   "desc": "plagat: 40 quadros a cada 83 ms (animacoes da cidade; mouse no canto)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "mouse": [
-    1000,
-    750
-   ],
-   "sequence": 40,
-   "interval_ms": 83
-  },
-  {
-   "id": "town_kaarg_hover_none",
-   "desc": "kaarg: mouse sobre 'none' (regiao 0 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    516,
-    268
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_kaarg_hover_kaargman",
-   "desc": "kaarg: mouse sobre 'kaargman' (regiao 1 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    661,
-    554
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_kaarg_hover_kaargguard",
-   "desc": "kaarg: mouse sobre 'kaargguard' (regiao 2 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    384,
-    342
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_kaarg_hover_kaargwoman",
-   "desc": "kaarg: mouse sobre 'kaargwoman' (regiao 3 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    426,
-    480
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_kaarg_hover_shop",
-   "desc": "kaarg: mouse sobre 'shop' (regiao 5 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    539,
-    440
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_kaarg_hover_gate",
-   "desc": "kaarg: mouse sobre 'gate' (regiao 6 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    377,
-    441
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_kaarg_hover_statue",
-   "desc": "kaarg: mouse sobre 'statue' (regiao 7 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    244,
-    387
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_kaarg_hover_kaargwoman2",
-   "desc": "kaarg: mouse sobre 'kaargwoman2' (regiao 8 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    471,
-    481
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_kaarg_talk_kaargman",
-   "desc": "kaarg: clique em 'kaargman' -> janela de conversa (1a fala), mouse no canto",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     661,
-     554
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 900,
-   "orig_note": "se a conversa tiver varias falas so a 1a"
-  },
-  {
-   "id": "town_kaarg_talk_kaargman_hover_ok",
-   "desc": "kaarg: conversa com 'kaargman', mouse sobre Ok",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     661,
-     554
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_kaarg_talk_kaargman_press_ok",
-   "desc": "kaarg: conversa com 'kaargman', Ok APERTADO",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     661,
-     554
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "press": true
-  },
-  {
-   "id": "town_kaarg_talk_kaargguard",
-   "desc": "kaarg: clique em 'kaargguard' -> janela de conversa (1a fala), mouse no canto",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     384,
-     342
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 900,
-   "orig_note": "se a conversa tiver varias falas so a 1a"
-  },
-  {
-   "id": "town_kaarg_talk_kaargguard_hover_ok",
-   "desc": "kaarg: conversa com 'kaargguard', mouse sobre Ok",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     384,
-     342
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_kaarg_talk_kaargguard_press_ok",
-   "desc": "kaarg: conversa com 'kaargguard', Ok APERTADO",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     384,
-     342
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "press": true
-  },
-  {
-   "id": "town_kaarg_talk_kaargwoman",
-   "desc": "kaarg: clique em 'kaargwoman' -> janela de conversa (1a fala), mouse no canto",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     426,
-     480
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 900,
-   "orig_note": "se a conversa tiver varias falas so a 1a"
-  },
-  {
-   "id": "town_kaarg_talk_kaargwoman_hover_ok",
-   "desc": "kaarg: conversa com 'kaargwoman', mouse sobre Ok",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     426,
-     480
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_kaarg_talk_kaargwoman_press_ok",
-   "desc": "kaarg: conversa com 'kaargwoman', Ok APERTADO",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     426,
-     480
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "press": true
-  },
-  {
-   "id": "town_kaarg_press_inn",
-   "desc": "kaarg: botao esquerdo APERTADO (sem soltar) sobre 'inn'",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    738,
-    462
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_kaarg_press_gate",
-   "desc": "kaarg: botao esquerdo APERTADO (sem soltar) sobre 'gate'",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    377,
-    441
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_kaarg_talk_kaargwoman2",
-   "desc": "kaarg: clique em 'kaargwoman2' -> janela de conversa (1a fala), mouse no canto",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     471,
-     481
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 900,
-   "orig_note": "se a conversa tiver varias falas so a 1a"
-  },
-  {
-   "id": "town_kaarg_talk_kaargwoman2_hover_ok",
-   "desc": "kaarg: conversa com 'kaargwoman2', mouse sobre Ok",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     471,
-     481
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_kaarg_talk_kaargwoman2_press_ok",
-   "desc": "kaarg: conversa com 'kaargwoman2', Ok APERTADO",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     471,
-     481
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "press": true
-  },
-  {
-   "id": "town_kaarg_seq",
-   "desc": "kaarg: 40 quadros a cada 83 ms (animacoes da cidade; mouse no canto)",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town"
-   },
-   "mouse": [
-    1000,
-    750
-   ],
-   "sequence": 40,
-   "interval_ms": 83
-  },
-  {
-   "id": "town_druids_hover_none",
-   "desc": "druids: mouse sobre 'none' (regiao 0 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town"
-   },
-   "mouse": [
-    548,
-    280
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_druids_hover_druidshopkeeper",
-   "desc": "druids: mouse sobre 'druidshopkeeper' (regiao 1 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town"
-   },
-   "mouse": [
-    555,
-    455
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_druids_hover_druidinnkeeper",
-   "desc": "druids: mouse sobre 'druidinnkeeper' (regiao 2 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town"
-   },
-   "mouse": [
-    376,
-    379
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_druids_hover_shop",
-   "desc": "druids: mouse sobre 'shop' (regiao 4 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town"
-   },
-   "mouse": [
-    660,
-    459
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_druids_hover_gate",
-   "desc": "druids: mouse sobre 'gate' (regiao 5 da mascara), parado 0,9 s",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town"
-   },
-   "mouse": [
-    273,
-    476
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_druids_talk_druidshopkeeper",
-   "desc": "druids: clique em 'druidshopkeeper' -> janela de conversa (1a fala), mouse no canto",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     555,
-     455
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 900,
-   "orig_note": "se a conversa tiver varias falas so a 1a"
-  },
-  {
-   "id": "town_druids_talk_druidshopkeeper_hover_ok",
-   "desc": "druids: conversa com 'druidshopkeeper', mouse sobre Ok",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     555,
-     455
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_druids_talk_druidshopkeeper_press_ok",
-   "desc": "druids: conversa com 'druidshopkeeper', Ok APERTADO",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     555,
-     455
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "press": true
-  },
-  {
-   "id": "town_druids_talk_druidinnkeeper",
-   "desc": "druids: clique em 'druidinnkeeper' -> janela de conversa (1a fala), mouse no canto",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     376,
-     379
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 900,
-   "orig_note": "se a conversa tiver varias falas so a 1a"
-  },
-  {
-   "id": "town_druids_talk_druidinnkeeper_hover_ok",
-   "desc": "druids: conversa com 'druidinnkeeper', mouse sobre Ok",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     376,
-     379
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_druids_talk_druidinnkeeper_press_ok",
-   "desc": "druids: conversa com 'druidinnkeeper', Ok APERTADO",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     376,
-     379
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "press": true
-  },
-  {
-   "id": "town_druids_press_inn",
-   "desc": "druids: botao esquerdo APERTADO (sem soltar) sobre 'inn'",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town"
-   },
-   "mouse": [
-    338,
-    376
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_druids_press_gate",
-   "desc": "druids: botao esquerdo APERTADO (sem soltar) sobre 'gate'",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town"
-   },
-   "mouse": [
-    273,
-    476
-   ],
-   "press": true,
-   "orig_release": "away"
-  },
-  {
-   "id": "town_druids_seq",
-   "desc": "druids: 40 quadros a cada 83 ms (animacoes da cidade; mouse no canto)",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "town"
-   },
-   "mouse": [
-    1000,
-    750
-   ],
-   "sequence": 40,
-   "interval_ms": 83
-  },
-  {
-   "id": "town_click_trainer",
-   "desc": "Plagat: clique na School of Magic (o que acontece), 1,5 s depois",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town"
-   },
-   "pre": [
-    [
-     "click",
-     696,
-     516
-    ],
-    [
-     "wait",
-     1.5
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_click_gate_guard",
-   "desc": "Plagat: clique no portao antes de aceitar a missao 10 -> fala do guarda",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     393,
-     299
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_click_gate_guard_hover_ok",
-   "desc": "Plagat: fala do guarda, mouse sobre Ok",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     393,
-     299
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_click_gate_guard_press_ok",
-   "desc": "Plagat: fala do guarda, Ok APERTADO",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     393,
-     299
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "press": true
-  },
-  {
-   "id": "town_esc_menu",
-   "desc": "Plagat: Esc -> menu do jogo da cidade (5 itens), mouse no canto",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "town_esc_hover_save",
-   "desc": "Plagat: menu Esc, mouse sobre 'save'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ]
-   ],
-   "mouse": [
-    506,
-    322
-   ],
-   "wait_ms": 600
-  },
-  {
-   "id": "town_esc_hover_load",
-   "desc": "Plagat: menu Esc, mouse sobre 'load'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ]
-   ],
-   "mouse": [
-    506,
-    352
-   ],
-   "wait_ms": 600
-  },
-  {
-   "id": "town_esc_hover_sound",
-   "desc": "Plagat: menu Esc, mouse sobre 'sound'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ]
-   ],
-   "mouse": [
-    506,
-    382
-   ],
-   "wait_ms": 600
-  },
-  {
-   "id": "town_esc_hover_abort",
-   "desc": "Plagat: menu Esc, mouse sobre 'abort'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ]
-   ],
-   "mouse": [
-    506,
-    412
-   ],
-   "wait_ms": 600
-  },
-  {
-   "id": "town_esc_hover_return",
-   "desc": "Plagat: menu Esc, mouse sobre 'return'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ]
-   ],
-   "mouse": [
-    506,
-    442
-   ],
-   "wait_ms": 600
-  },
-  {
-   "id": "town_esc_press_save",
-   "desc": "Plagat: menu Esc, botao apertado sobre Save Game",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ]
-   ],
-   "mouse": [
-    506,
-    322
-   ],
-   "press": true
-  },
-  {
-   "id": "town_save_screen",
-   "desc": "Plagat: Esc > Save Game (janela Save, mouse no canto)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500,
-   "saves": 1
-  },
-  {
-   "id": "town_save_hover_row2",
-   "desc": "Plagat: janela Save, mouse em hover_row2",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    500,
-    360
-   ],
-   "wait_ms": 700,
-   "saves": 1
-  },
-  {
-   "id": "town_save_hover_ok",
-   "desc": "Plagat: janela Save, mouse em hover_ok",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    389,
-    502
-   ],
-   "wait_ms": 700,
-   "saves": 1
-  },
-  {
-   "id": "town_save_hover_delete",
-   "desc": "Plagat: janela Save, mouse em hover_delete",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    511,
-    502
-   ],
-   "wait_ms": 700,
-   "saves": 1
-  },
-  {
-   "id": "town_save_hover_cancel",
-   "desc": "Plagat: janela Save, mouse em hover_cancel",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    633,
-    502
-   ],
-   "wait_ms": 700,
-   "saves": 1
-  },
-  {
-   "id": "town_save_hover_name",
-   "desc": "Plagat: janela Save, mouse em hover_name",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    500,
-    285
-   ],
-   "wait_ms": 700,
-   "saves": 1
-  },
-  {
-   "id": "town_save_hover_scroll_up",
-   "desc": "Plagat: janela Save, mouse em hover_scroll_up",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    703,
-    342
-   ],
-   "wait_ms": 700,
-   "saves": 1
-  },
-  {
-   "id": "town_save_hover_scroll_down",
-   "desc": "Plagat: janela Save, mouse em hover_scroll_down",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    703,
-    457
-   ],
-   "wait_ms": 700,
-   "saves": 1
-  },
-  {
-   "id": "town_save_press_ok",
-   "desc": "Plagat: janela Save, botao apertado em ok",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    389,
-    502
-   ],
-   "press": true,
-   "saves": 1
-  },
-  {
-   "id": "town_save_press_cancel",
-   "desc": "Plagat: janela Save, botao apertado em cancel",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    633,
-    502
-   ],
-   "press": true,
-   "saves": 1
-  },
-  {
-   "id": "town_save_press_delete",
-   "desc": "Plagat: janela Save, botao apertado em delete",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    511,
-    502
-   ],
-   "press": true,
-   "saves": 1
-  },
-  {
-   "id": "town_save_select_row",
-   "desc": "Plagat: janela Save, clique na linha 'plagat start' (o campo de nome muda?)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ],
-    [
-     "click",
-     500,
-     360
-    ],
-    [
-     "wait",
-     0.4
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500,
-   "saves": 1
-  },
-  {
-   "id": "town_save_typed",
-   "desc": "Plagat: janela Save, digitado 'Test' (linha vazia escolhida)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ],
-    [
-     "type",
-     "Test"
-    ],
-    [
-     "wait",
-     0.4
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500,
-   "saves": 1
-  },
-  {
-   "id": "town_save_typed_row2",
-   "desc": "Plagat: janela Save, digitado 'Test' depois de clicar na linha 'plagat start'",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ],
-    [
-     "click",
-     500,
-     360
-    ],
-    [
-     "wait",
-     0.3
-    ],
-    [
-     "type",
-     "Test"
-    ],
-    [
-     "wait",
-     0.4
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500,
-   "saves": 1
-  },
-  {
-   "id": "town_load_screen",
-   "desc": "Plagat: Esc > Load Game (janela Load na cidade)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     352
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500,
-   "saves": 1
-  },
-  {
-   "id": "town_sound_options",
-   "desc": "Plagat: Esc > Sound Options (mouse no canto)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "town_sound_hover_ok",
-   "desc": "Plagat: Sound Options, mouse em hover_ok",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    412,
-    505
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_sound_hover_play",
-   "desc": "Plagat: Sound Options, mouse em hover_play",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    358,
-    471
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_sound_hover_stop",
-   "desc": "Plagat: Sound Options, mouse em hover_stop",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    468,
-    471
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_sound_hover_check",
-   "desc": "Plagat: Sound Options, mouse em hover_check",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    321,
-    407
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_sound_hover_music_left",
-   "desc": "Plagat: Sound Options, mouse em hover_music_left",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    535,
-    406
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_sound_hover_track",
-   "desc": "Plagat: Sound Options, mouse em hover_track",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    500,
-    293
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_sound_hover_slider",
-   "desc": "Plagat: Sound Options, mouse em hover_slider",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    637,
-    406
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_sound_press_ok",
-   "desc": "Plagat: Sound Options, Ok apertado",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    412,
-    505
-   ],
-   "press": true
-  },
-  {
-   "id": "town_sound_press_play",
-   "desc": "Plagat: Sound Options, Play apertado",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    358,
-    471
-   ],
-   "press": true
-  },
-  {
-   "id": "town_sound_check_off",
-   "desc": "Plagat: Sound Options, clique em Acknowledgments (desmarca)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     382
-    ],
-    [
-     "wait",
-     1.0
-    ],
-    [
-     "click",
-     321,
-     407
-    ],
-    [
-     "wait",
-     0.4
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "town_abort_menu",
-   "desc": "Plagat: Esc > Abort Game (janela de 3 itens)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     412
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "inn_seq",
-   "desc": "plagat: taverna parada, 48 quadros a cada 83 ms (taverneiro; mouse no canto)",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "mouse": [
-    1000,
-    750
-   ],
-   "sequence": 48,
-   "interval_ms": 83
-  },
-  {
-   "id": "inn_kaarg_seq",
-   "desc": "kaarg: taverna parada, 48 quadros a cada 83 ms (taverneiro; mouse no canto)",
-   "enter": "inn",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "inn"
-   },
-   "mouse": [
-    1000,
-    750
-   ],
-   "sequence": 48,
-   "interval_ms": 83
-  },
-  {
-   "id": "inn_druids_seq",
-   "desc": "druids: taverna parada, 48 quadros a cada 83 ms (taverneiro; mouse no canto)",
-   "enter": "inn",
-   "campaign": {
-    "done": [
-     10,
-     20,
-     30,
-     40,
-     50
-    ],
-    "town": 3,
-    "stage": 60
-   },
-   "town": 3,
-   "orig": {
-    "state": "druids_60",
-    "start": "inn"
-   },
-   "mouse": [
-    1000,
-    750
-   ],
-   "sequence": 48,
-   "interval_ms": 83
-  },
-  {
-   "id": "inn_hover_talk",
-   "desc": "Plagat: taverna, mouse em talk",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "mouse": [
-    745,
-    255
-   ],
-   "wait_ms": 800
-  },
-  {
-   "id": "inn_hover_exit",
-   "desc": "Plagat: taverna, mouse em exit",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "mouse": [
-    745,
-    302
-   ],
-   "wait_ms": 800
-  },
-  {
-   "id": "inn_hover_card1",
-   "desc": "Plagat: taverna, mouse em card1",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "mouse": [
-    392,
-    592
-   ],
-   "wait_ms": 800
-  },
-  {
-   "id": "inn_hover_card3",
-   "desc": "Plagat: taverna, mouse em card3",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "mouse": [
-    488,
-    592
-   ],
-   "wait_ms": 800
-  },
-  {
-   "id": "inn_hover_card5",
-   "desc": "Plagat: taverna, mouse em card5",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "mouse": [
-    584,
-    592
-   ],
-   "wait_ms": 800
-  },
-  {
-   "id": "inn_press_talk",
-   "desc": "Plagat: taverna, botao talk APERTADO",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "mouse": [
-    745,
-    255
-   ],
-   "press": true
-  },
-  {
-   "id": "inn_press_exit",
-   "desc": "Plagat: taverna, botao exit APERTADO",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "mouse": [
-    745,
-    302
-   ],
-   "press": true
-  },
-  {
-   "id": "inn_talk_hover_ok",
-   "desc": "Plagat: taverna, mensageiro (cartao 3) > Talk > mouse sobre Ok",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     488,
-     592
-    ],
-    [
-     "wait",
-     0.5
-    ],
-    [
-     "click",
-     745,
-     255
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "inn_talk_press_ok",
-   "desc": "Plagat: taverna, mensageiro > Talk > Ok APERTADO",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     488,
-     592
-    ],
-    [
-     "wait",
-     0.5
-    ],
-    [
-     "click",
-     745,
-     255
-    ],
-    [
-     "wait",
-     1.0
-    ]
-   ],
-   "mouse": [
-    507,
-    452
-   ],
-   "press": true
-  },
-  {
-   "id": "inn_card3_selected_hover_talk",
-   "desc": "Plagat: taverna, cartao 3 escolhido, mouse sobre Talk",
-   "enter": "inn",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "inn"
-   },
-   "pre": [
-    [
-     "click",
-     488,
-     592
-    ],
-    [
-     "wait",
-     0.5
-    ]
-   ],
-   "mouse": [
-    745,
-    255
-   ],
-   "wait_ms": 700
-  },
-  {
-   "id": "town_kaarg_talk_kaargwoman_line2",
-   "desc": "kaarg: conversa com a mulher, 2a fala (npc 99), mouse no canto",
-   "enter": "town",
-   "campaign": {
-    "done": [
-     10,
-     20
-    ],
-    "town": 2,
-    "stage": 30
-   },
-   "town": 2,
-   "orig": {
-    "state": "kaarg_30",
-    "start": "town",
-    "post": [
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.8
-     ],
-     [
-      "click",
-      507,
-      452
-     ],
-     [
-      "wait",
-      0.6
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "click",
-     426,
-     480
-    ],
-    [
-     "wait",
-     1.2
-    ],
-    [
-     "click",
-     507,
-     452
-    ],
-    [
-     "wait",
-     1.2
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 900
-  },
-  {
-   "id": "town_save_caret_seq",
-   "desc": "Plagat: janela Save, digitado 'ab', 30 quadros a cada 100 ms (piscar do cursor de texto)",
-   "enter": "town",
-   "town": 1,
-   "orig": {
-    "state": "plagat_start",
-    "start": "town",
-    "post": [
-     [
-      "key",
-      "esc"
-     ],
-     [
-      "wait",
-      0.8
-     ]
-    ]
-   },
-   "pre": [
-    [
-     "key",
-     "esc"
-    ],
-    [
-     "wait",
-     0.8
-    ],
-    [
-     "click",
-     506,
-     322
-    ],
-    [
-     "wait",
-     1.0
-    ],
-    [
-     "type",
-     "ab"
-    ],
-    [
-     "wait",
-     0.3
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "sequence": 30,
-   "interval_ms": 100,
-   "saves": 1
-  },
-  {
-   "id": "chargen_a_sel_0_fighter_f",
-   "desc": "criacao A: clique em fighter_f (passo 0), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_sel_1_mage_f",
-   "desc": "criacao A: clique em mage_f (passo 1), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     620,
-     370
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_sel_2_mage_m",
-   "desc": "criacao A: clique em mage_m (passo 2), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_sel_3_fighter_m",
-   "desc": "criacao A: clique em fighter_m (passo 3), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     345,
-     330
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_sel_4_fighter_f",
-   "desc": "criacao A: clique em fighter_f (passo 4), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_sel_5_fighter_f",
-   "desc": "criacao A: clique em fighter_f (passo 5), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_sel_6_mage_m",
-   "desc": "criacao A: clique em mage_m (passo 6), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     685,
-     370
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_sel_7_mage_m",
-   "desc": "criacao A: clique em mage_m (passo 7), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_sel_8_fighter_m",
-   "desc": "criacao A: clique em fighter_m (passo 8), nome padrao da janela",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     685,
-     370
-    ],
-    [
-     "click",
-     345,
-     330
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_typed",
-   "desc": "criacao A: nome editado para 'Zed'",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     420,
-     560
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "type",
-     "Zed"
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_typed_then_mage_f",
-   "desc": "criacao A: depois de digitar 'Zed', clique na maga: o nome NAO muda",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     420,
-     560
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "type",
-     "Zed"
-    ],
-    [
-     "click",
-     620,
-     370
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_typed_then_fighter_f",
-   "desc": "criacao A: depois, clique na guerreira: continua 'Zed'",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     420,
-     560
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "type",
-     "Zed"
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     405,
-     330
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_empty",
-   "desc": "criacao A: nome apagado",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     420,
-     560
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "type",
-     "Zed"
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     420,
-     560
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
-  },
-  {
-   "id": "chargen_a_empty_then_mage_m",
-   "desc": "criacao A: nome vazio e clique no mago: continua vazio",
-   "scene": "chargen",
-   "pre": [
-    [
-     "click",
-     345,
-     330
-    ],
-    [
-     "click",
-     420,
-     560
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "type",
-     "Zed"
-    ],
-    [
-     "click",
-     620,
-     370
-    ],
-    [
-     "click",
-     405,
-     330
-    ],
-    [
-     "click",
-     420,
-     560
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "key",
-     "backspace"
-    ],
-    [
-     "click",
-     685,
-     370
-    ]
-   ],
-   "mouse": [
-    1000,
-    750
-   ],
-   "wait_ms": 500
   },
   {
    "id": "chargen_b_fighter_m",
@@ -5329,10 +1008,10 @@
    "desc": "Missao 10: Esc > Game Options",
    "scene": "mission",
    "roi": [
-    190,
-    150,
-    830,
-    620
+    301,
+    536,
+    723,
+    568
    ]
   },
   {
@@ -5351,10 +1030,10 @@
    "desc": "Missao 10: Esc > Sound Options",
    "scene": "mission",
    "roi": [
-    190,
-    200,
-    830,
-    570
+    305,
+    490,
+    522,
+    522
    ]
   },
   {
@@ -6009,10 +1688,10 @@
    ],
    "wait_ms": 700,
    "roi": [
-    60,
-    540,
-    440,
-    768
+    165,
+    682,
+    332,
+    714
    ],
    "orig": {
     "state": "m10_start",
@@ -6066,10 +1745,10 @@
    "press": true,
    "wait_ms": 500,
    "roi": [
-    60,
-    540,
-    440,
-    768
+    165,
+    682,
+    332,
+    714
    ],
    "orig": {
     "state": "m10_start",
@@ -6122,10 +1801,10 @@
    ],
    "wait_ms": 700,
    "roi": [
-    60,
-    540,
-    440,
-    768
+    165,
+    682,
+    332,
+    714
    ],
    "orig": {
     "state": "m10_start",
@@ -7949,7 +3628,13 @@
    "orig_install": [
     "mp_char_tester.a2c"
    ],
-   "orig_steps": "click:746,231 wait:1.2 move:1012,756 wait:0.5"
+   "orig_steps": "click:746,231 wait:1.2 move:1012,756 wait:0.5",
+   "roi": [
+    402,
+    436,
+    621,
+    468
+   ]
   },
   {
    "id": "mp_char_rename",
@@ -15360,7 +11045,6821 @@
    },
    "orig_group": "dr_inn",
    "orig_start": "druids_60"
+  },
+  {
+   "id": "srv_hover_ok",
+   "desc": "Server: mouse sobre Ok",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "move",
+     387,
+     452
+    ]
+   ],
+   "mouse": [
+    387,
+    452
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "click:655,333 wait:1.5 move:387,452 wait:1.2",
+   "roi": [
+    296,
+    432,
+    476,
+    472
+   ]
+  },
+  {
+   "id": "srv_press_ok",
+   "desc": "Server: botao esquerdo apertado sobre Ok",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "mouse": [
+    387,
+    452
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "rel move:1012,756 wait:0.4 down:387,452 wait:0.4",
+   "press": true,
+   "roi": [
+    296,
+    432,
+    476,
+    472
+   ]
+  },
+  {
+   "id": "srv_hover_cancel",
+   "desc": "Server: mouse sobre Cancel",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "move",
+     636,
+     452
+    ]
+   ],
+   "mouse": [
+    636,
+    452
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "rel move:636,452 wait:1.2",
+   "roi": [
+    545,
+    432,
+    725,
+    472
+   ]
+  },
+  {
+   "id": "srv_press_cancel",
+   "desc": "Server: botao esquerdo apertado sobre Cancel",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "mouse": [
+    636,
+    452
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "rel move:1012,756 wait:0.4 down:636,452 wait:0.4",
+   "press": true,
+   "roi": [
+    545,
+    432,
+    725,
+    472
+   ]
+  },
+  {
+   "id": "srv_idle",
+   "desc": "Server: dialogo aberto, mouse longe (foco ficou em Cancel)",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "move",
+     636,
+     452
+    ],
+    [
+     "move",
+     1012,
+     756
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "rel move:1012,756 wait:1.0",
+   "roi": [
+    296,
+    432,
+    725,
+    472
+   ]
+  },
+  {
+   "id": "srv_tab1",
+   "desc": "Server: depois de Tab (foco por teclado)",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "move",
+     636,
+     452
+    ],
+    [
+     "move",
+     1012,
+     756
+    ],
+    [
+     "key",
+     "Tab"
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "key:tab wait:0.8",
+   "roi": [
+    296,
+    432,
+    725,
+    472
+   ]
+  },
+  {
+   "id": "srv_tab2",
+   "desc": "Server: depois de Tab, Tab",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "move",
+     636,
+     452
+    ],
+    [
+     "move",
+     1012,
+     756
+    ],
+    [
+     "key",
+     "Tab"
+    ],
+    [
+     "key",
+     "Tab"
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "key:tab wait:0.8",
+   "roi": [
+    296,
+    432,
+    725,
+    472
+   ]
+  },
+  {
+   "id": "srv_field_typed",
+   "desc": "Server: clique no campo da URL e 'x' digitado",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "move",
+     636,
+     452
+    ],
+    [
+     "move",
+     1012,
+     756
+    ],
+    [
+     "key",
+     "Tab"
+    ],
+    [
+     "key",
+     "Tab"
+    ],
+    [
+     "click",
+     512,
+     361
+    ],
+    [
+     "type",
+     "x"
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "click:512,361 wait:0.5 type:x wait:0.6",
+   "roi": [
+    296,
+    340,
+    780,
+    380
+   ]
+  },
+  {
+   "id": "srv_after_cancel",
+   "desc": "Server: clique em Cancel (volta ao menu?)",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "click",
+     636,
+     452
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "click:636,452 wait:1.5 move:1012,756 wait:0.6"
+  },
+  {
+   "id": "srv_after_ok",
+   "desc": "Server: Ok clicado (3 s depois)",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "click",
+     387,
+     452
+    ],
+    [
+     "wait",
+     3
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "click:655,333 wait:1.5 click:387,452 wait:3 move:1012,756 wait:0.5"
+  },
+  {
+   "id": "srv_after_ok_late",
+   "desc": "Server: Ok clicado (10 s depois)",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "click",
+     387,
+     452
+    ],
+    [
+     "wait",
+     10
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv",
+   "orig_start": "menu",
+   "orig_steps": "wait:7 move:1012,756 wait:0.5"
+  },
+  {
+   "id": "srv_esc",
+   "desc": "Server: Esc com o dialogo aberto",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv2",
+   "orig_start": "menu",
+   "orig_steps": "click:655,333 wait:1.5 key:esc wait:1.5 move:1012,756 wait:0.6"
+  },
+  {
+   "id": "srv_enter",
+   "desc": "Server: Enter com o dialogo aberto (= Ok?)",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "key",
+     "enter"
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv2",
+   "orig_start": "menu",
+   "orig_steps": "click:655,333 wait:1.5 key:enter wait:2 move:1012,756 wait:0.6"
+  },
+  {
+   "id": "srv_tab_typed",
+   "desc": "Server: Tab e 'x' digitado",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "key",
+     "Tab"
+    ],
+    [
+     "type",
+     "x"
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv2",
+   "orig_start": "menu",
+   "orig_steps": "click:746,327 wait:1.5 click:655,333 wait:1.5 key:tab wait:0.4 type:x wait:0.6",
+   "roi": [
+    296,
+    340,
+    780,
+    380
+   ]
+  },
+  {
+   "id": "srv_tab_ok_enter",
+   "desc": "Server: Tab,Tab (Ok) e Enter",
+   "scene": "menu",
+   "pre": [
+    [
+     "click",
+     655,
+     333
+    ],
+    [
+     "wait",
+     1
+    ],
+    [
+     "key",
+     "Tab"
+    ],
+    [
+     "key",
+     "Tab"
+    ],
+    [
+     "key",
+     "Tab"
+    ],
+    [
+     "key",
+     "enter"
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    1012,
+    756
+   ],
+   "orig_group": "srv2",
+   "orig_start": "menu",
+   "orig_steps": "click:746,327 wait:1.5 click:655,333 wait:1.5 key:tab key:tab key:enter wait:2 move:1012,756 wait:0.6"
+  },
+  {
+   "id": "mp2_click_row",
+   "desc": "Multiplayer sem personagem: clique na linha New Character",
+   "scene": "menu",
+   "mouse": [
+    1012,
+    756
+   ],
+   "pre": [
+    [
+     "click",
+     368,
+     328
+    ],
+    [
+     "wait",
+     1.5
+    ],
+    [
+     "click",
+     512,
+     222
+    ]
+   ],
+   "orig_group": "mp2_dbl",
+   "orig_start": "menu",
+   "orig_steps": "click:368,328 wait:1.5 click:512,222 wait:1 move:1012,756 wait:0.8"
+  },
+  {
+   "id": "mp2_dblclick_row",
+   "desc": "Multiplayer sem personagem: duplo clique na linha New Character",
+   "scene": "menu",
+   "mouse": [
+    1012,
+    756
+   ],
+   "pre": [
+    [
+     "click",
+     368,
+     328
+    ],
+    [
+     "wait",
+     1.5
+    ],
+    [
+     "dblclick",
+     512,
+     222
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "orig_group": "mp2_dbl",
+   "orig_start": "menu",
+   "orig_steps": "dblclick:512,222 wait:1.5 move:1012,756 wait:0.8"
+  },
+  {
+   "id": "mp2_enter",
+   "desc": "Multiplayer sem personagem: Enter",
+   "scene": "menu",
+   "mouse": [
+    1012,
+    756
+   ],
+   "pre": [
+    [
+     "click",
+     368,
+     328
+    ],
+    [
+     "wait",
+     1.5
+    ],
+    [
+     "key",
+     "enter"
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "orig_group": "mp2_enter",
+   "orig_start": "menu",
+   "orig_steps": "click:368,328 wait:1.5 key:enter wait:1.5 move:1012,756 wait:0.8"
+  },
+  {
+   "id": "mp2_cancel",
+   "desc": "Multiplayer: Cancel volta ao menu",
+   "scene": "menu",
+   "mouse": [
+    1012,
+    756
+   ],
+   "pre": [
+    [
+     "click",
+     368,
+     328
+    ],
+    [
+     "wait",
+     1.5
+    ],
+    [
+     "click",
+     746,
+     327
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "orig_group": "mp2_misc",
+   "orig_start": "menu",
+   "orig_steps": "click:368,328 wait:1.5 click:746,327 wait:1.5 move:1012,756 wait:0.8"
+  },
+  {
+   "id": "shop_mage_default",
+   "desc": "Loja de Plagat, mago: estado inicial (livro fechado, imagem)",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_hover_book",
+   "desc": "Plagat/mago: mouse sobre o livro (etiqueta Open Spellbook)",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop"
+   },
+   "mouse": [
+    686,
+    406
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_hover_eye",
+   "desc": "Plagat/mago: mouse sobre o olho (etiqueta Switch to Stats)",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop"
+   },
+   "mouse": [
+    814,
+    402
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_press_book",
+   "desc": "Plagat/mago: botao esquerdo APERTADO sobre o livro (sem soltar)",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop"
+   },
+   "mouse": [
+    686,
+    406
+   ],
+   "press": true,
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_press_eye",
+   "desc": "Plagat/mago: botao esquerdo APERTADO sobre o olho (sem soltar)",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop"
+   },
+   "mouse": [
+    814,
+    402
+   ],
+   "press": true,
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_book",
+   "desc": "Plagat/mago: livro de magias aberto (tecla Q), mouse no canto",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "q"
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "q"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    440,
+    832,
+    540
+   ]
+  },
+  {
+   "id": "shop_mage_book_hover_book",
+   "desc": "Plagat/mago: livro aberto, mouse sobre o botao (Close Spellbook)",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "q"
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "q"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    686,
+    406
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_book_hover_heal",
+   "desc": "Plagat/mago: livro aberto, mouse sobre Heal",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "q"
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "q"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    367,
+    472
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_book_hover_shield",
+   "desc": "Plagat/mago: livro aberto, mouse sobre Shield",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "q"
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "q"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    481,
+    510
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_stats",
+   "desc": "Plagat/mago: ficha do heroi (clique no olho), mouse no canto",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    656,
+    380,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_stats_hover_eye",
+   "desc": "Plagat/mago: ficha aberta, mouse sobre o olho (Switch to Picture)",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    814,
+    402
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_stats_hover_body",
+   "desc": "Plagat/mago: ficha aberta, mouse sobre BODY",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    690,
+    432
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_stats_hover_fire",
+   "desc": "Plagat/mago: ficha aberta, mouse sobre a habilidade Fire",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    690,
+    560
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_stats_hover_speed",
+   "desc": "Plagat/mago: ficha aberta, mouse sobre SPEED",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    735,
+    600
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_stats_book",
+   "desc": "Plagat/mago: ficha e livro abertos ao mesmo tempo",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "q"
+     ],
+     [
+      "wait",
+      0.7
+     ],
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ],
+    [
+     "key",
+     "q"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_key_tab",
+   "desc": "Plagat/mago: tecla Tab alterna para a ficha",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "tab"
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "tab"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    656,
+    380,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_fighter_book",
+   "desc": "Plagat/guerreiro: livro aberto (Q): sem magias",
+   "enter": "shop",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "q"
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "q"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    440,
+    832,
+    540
+   ]
+  },
+  {
+   "id": "shop_fighter_stats",
+   "desc": "Plagat/guerreiro: ficha (clique no olho)",
+   "enter": "shop",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    656,
+    380,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_kaarg",
+   "desc": "kaarg/mago: loja, estado inicial",
+   "enter": "shop",
+   "town": 2,
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "hero": "mage",
+   "orig": {
+    "state": "kaarg_mage",
+    "start": "shop"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_kaarg_book",
+   "desc": "kaarg/mago: livro aberto (Q)",
+   "enter": "shop",
+   "town": 2,
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "hero": "mage",
+   "orig": {
+    "state": "kaarg_mage",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "q"
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "q"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    440,
+    832,
+    540
+   ]
+  },
+  {
+   "id": "shop_mage_kaarg_stats",
+   "desc": "kaarg/mago: ficha (clique no olho)",
+   "enter": "shop",
+   "town": 2,
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "hero": "mage",
+   "orig": {
+    "state": "kaarg_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    656,
+    380,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_druids",
+   "desc": "druids/mago: loja, estado inicial",
+   "enter": "shop",
+   "town": 3,
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "hero": "mage",
+   "orig": {
+    "state": "druids_mage",
+    "start": "shop"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_druids_book",
+   "desc": "druids/mago: livro aberto (Q)",
+   "enter": "shop",
+   "town": 3,
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "hero": "mage",
+   "orig": {
+    "state": "druids_mage",
+    "start": "shop",
+    "post": [
+     [
+      "key",
+      "q"
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "q"
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    440,
+    832,
+    540
+   ]
+  },
+  {
+   "id": "shop_mage_druids_stats",
+   "desc": "druids/mago: ficha (clique no olho)",
+   "enter": "shop",
+   "town": 3,
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "hero": "mage",
+   "orig": {
+    "state": "druids_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      814,
+      402
+     ],
+     [
+      "wait",
+      0.7
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     814,
+     402
+    ],
+    [
+     "wait",
+     0.7
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    656,
+    380,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_hit_plagat",
+   "desc": "mapa de acerto da loja de plagat (nome da regiao em cada pixel 640x480): refs/ours/shop_hit_plagat.json"
+  },
+  {
+   "id": "shop_hit_kaarg",
+   "desc": "mapa de acerto da loja de kaarg (nome da regiao em cada pixel 640x480): refs/ours/shop_hit_kaarg.json"
+  },
+  {
+   "id": "shop_hit_druids",
+   "desc": "mapa de acerto da loja de druids (nome da regiao em cada pixel 640x480): refs/ours/shop_hit_druids.json"
+  },
+  {
+   "id": "hit_menu",
+   "desc": "[hitmap] Menu principal: refs/ours/hit/menu.hit.json + docs/COMPARE/overlay/menu_ours.png",
+   "hitmap": "menu",
+   "scene": "menu"
+  },
+  {
+   "id": "hit_menu_load",
+   "desc": "[hitmap] Menu > Load Game (3 saves): refs/ours/hit/menu_load.hit.json + docs/COMPARE/overlay/menu_load_ours.png",
+   "hitmap": "menu_load",
+   "scene": "menu",
+   "saves": 3,
+   "click_before": [
+    [
+     577,
+     243
+    ]
+   ]
+  },
+  {
+   "id": "hit_menu_load_delete",
+   "desc": "[hitmap] Menu > Load Game > Delete (confirmacao Yes/No): refs/ours/hit/menu_load_delete.hit.json + docs/COMPARE/overlay/menu_load_delete_ours.png",
+   "hitmap": "menu_load_delete",
+   "scene": "menu",
+   "saves": 3,
+   "click_before": [
+    [
+     577,
+     243
+    ],
+    [
+     511,
+     523
+    ]
+   ]
+  },
+  {
+   "id": "hit_menu_server",
+   "desc": "[hitmap] Menu > Server (dialogo da URL): refs/ours/hit/menu_server.hit.json + docs/COMPARE/overlay/menu_server_ours.png",
+   "hitmap": "menu_server",
+   "scene": "menu",
+   "click_before": [
+    [
+     655,
+     333
+    ]
+   ]
+  },
+  {
+   "id": "hit_menu_hall",
+   "desc": "[hitmap] Hall of Fame (cena fame): refs/ours/hit/menu_hall.hit.json + docs/COMPARE/overlay/menu_hall_ours.png",
+   "hitmap": "menu_hall",
+   "scene": "fame"
+  },
+  {
+   "id": "hit_menu_cutscenes",
+   "desc": "[hitmap] Menu > Cut Scenes: refs/ours/hit/menu_cutscenes.hit.json + docs/COMPARE/overlay/menu_cutscenes_ours.png",
+   "hitmap": "menu_cutscenes",
+   "scene": "menu",
+   "click_before": [
+    [
+     362,
+     434
+    ]
+   ]
+  },
+  {
+   "id": "hit_menu_credits",
+   "desc": "[hitmap] Creditos (cena credits; apertar acelera): refs/ours/hit/menu_credits.hit.json + docs/COMPARE/overlay/menu_credits_ours.png",
+   "hitmap": "menu_credits",
+   "scene": "credits",
+   "settle_ms": 1200
+  },
+  {
+   "id": "hit_dialog_okcancel",
+   "desc": "[hitmap] Menu > Esc: confirmacao \"Exit the game?\" (Yes/No): refs/ours/hit/dialog_okcancel.hit.json + docs/COMPARE/overlay/dialog_okcancel_ours.png",
+   "hitmap": "dialog_okcancel",
+   "scene": "menu",
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ]
+  },
+  {
+   "id": "hit_mp_newchar",
+   "desc": "[hitmap] Menu > Multiplayer: tela New Character: refs/ours/hit/mp_newchar.hit.json + docs/COMPARE/overlay/mp_newchar_ours.png",
+   "hitmap": "mp_newchar",
+   "scene": "menu",
+   "click_before": [
+    [
+     368,
+     328
+    ]
+   ],
+   "wait_ms": 1200
+  },
+  {
+   "id": "hit_mp_chargen_a",
+   "desc": "[hitmap] Multiplayer > New Character > Accept: criacao etapa A (Name/Clan): refs/ours/hit/mp_chargen_a.hit.json + docs/COMPARE/overlay/mp_chargen_a_ours.png",
+   "hitmap": "mp_chargen_a",
+   "scene": "chargen",
+   "scene_params": {
+    "multi": true
+   },
+   "settle_ms": 1500,
+   "pre": [
+    [
+     "click",
+     751,
+     297
+    ]
+   ]
+  },
+  {
+   "id": "hit_mp_chargen_b",
+   "desc": "[hitmap] Multiplayer: criacao etapa B: refs/ours/hit/mp_chargen_b.hit.json + docs/COMPARE/overlay/mp_chargen_b_ours.png",
+   "hitmap": "mp_chargen_b",
+   "scene": "chargen",
+   "scene_params": {
+    "multi": true
+   },
+   "settle_ms": 1500,
+   "pre": [
+    [
+     "click",
+     751,
+     297
+    ],
+    [
+     "type",
+     "Tester"
+    ],
+    [
+     "key",
+     "Tab"
+    ],
+    [
+     "type",
+     "Clan"
+    ],
+    [
+     "key",
+     "enter"
+    ],
+    [
+     "click",
+     584,
+     592
+    ]
+   ]
+  },
+  {
+   "id": "hit_chargen_a",
+   "desc": "[hitmap] Criacao de personagem, etapa A: refs/ours/hit/chargen_a.hit.json + docs/COMPARE/overlay/chargen_a_ours.png",
+   "hitmap": "chargen_a",
+   "scene": "chargen",
+   "settle_ms": 800,
+   "setup": "sc.pickWin(1);"
+  },
+  {
+   "id": "hit_chargen_b",
+   "desc": "[hitmap] Criacao de personagem, etapa B (guerreiro): refs/ours/hit/chargen_b.hit.json + docs/COMPARE/overlay/chargen_b_ours.png",
+   "hitmap": "chargen_b",
+   "scene": "chargen",
+   "settle_ms": 800,
+   "setup": "sc.pickWin(1); if (!sc.name || !sc.name.trim()) sc.name = 'Aldor'; sc.setStage('B');"
+  },
+  {
+   "id": "hit_town_plagat",
+   "desc": "[hitmap] Cidade Plagat (dica fechada): refs/ours/hit/town_plagat.hit.json + docs/COMPARE/overlay/town_plagat_ours.png",
+   "hitmap": "town_plagat",
+   "enter": "town",
+   "town": 1
+  },
+  {
+   "id": "hit_town_kaarg",
+   "desc": "[hitmap] Cidade Kaarg (estagio 30): refs/ours/hit/town_kaarg.hit.json + docs/COMPARE/overlay/town_kaarg_ours.png",
+   "hitmap": "town_kaarg",
+   "enter": "town",
+   "town": 2,
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "stage": 30
+   }
+  },
+  {
+   "id": "hit_town_druids",
+   "desc": "[hitmap] Cidade dos druidas (estagio 60): refs/ours/hit/town_druids.hit.json + docs/COMPARE/overlay/town_druids_ours.png",
+   "hitmap": "town_druids",
+   "enter": "town",
+   "town": 3,
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "stage": 60
+   }
+  },
+  {
+   "id": "hit_town_talk",
+   "desc": "[hitmap] Plagat: portao > fala do guarda (Ok): refs/ours/hit/town_talk.hit.json + docs/COMPARE/overlay/town_talk_ours.png",
+   "hitmap": "town_talk",
+   "enter": "town",
+   "town": 1,
+   "setup": "sc.activate(3);",
+   "wait_ms": 1500
+  },
+  {
+   "id": "hit_town_kaarg_talk",
+   "desc": "[hitmap] Kaarg: morador (kaargman) > fala (Ok): refs/ours/hit/town_kaarg_talk.hit.json + docs/COMPARE/overlay/town_kaarg_talk_ours.png",
+   "hitmap": "town_kaarg_talk",
+   "enter": "town",
+   "town": 2,
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "stage": 30
+   },
+   "setup": "sc.activate(1);",
+   "wait_ms": 1500
+  },
+  {
+   "id": "hit_town_esc",
+   "desc": "[hitmap] Plagat > Esc: menu do jogo: refs/ours/hit/town_esc.hit.json + docs/COMPARE/overlay/town_esc_ours.png",
+   "hitmap": "town_esc",
+   "enter": "town",
+   "town": 1,
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "hit_town_esc_save",
+   "desc": "[hitmap] Plagat > Esc > Save Game: refs/ours/hit/town_esc_save.hit.json + docs/COMPARE/overlay/town_esc_save_ours.png",
+   "hitmap": "town_esc_save",
+   "enter": "town",
+   "town": 1,
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "wait_ms": 500,
+   "saves": 1
+  },
+  {
+   "id": "hit_town_esc_load",
+   "desc": "[hitmap] Plagat > Esc > Load Game: refs/ours/hit/town_esc_load.hit.json + docs/COMPARE/overlay/town_esc_load_ours.png",
+   "hitmap": "town_esc_load",
+   "enter": "town",
+   "town": 1,
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     352
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "wait_ms": 500,
+   "saves": 3
+  },
+  {
+   "id": "hit_town_esc_options",
+   "desc": "[hitmap] Plagat > Esc > Sound Options: refs/ours/hit/town_esc_options.hit.json + docs/COMPARE/overlay/town_esc_options_ours.png",
+   "hitmap": "town_esc_options",
+   "enter": "town",
+   "town": 1,
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "hit_town_esc_abort",
+   "desc": "[hitmap] Plagat > Esc > Abort Game: refs/ours/hit/town_esc_abort.hit.json + docs/COMPARE/overlay/town_esc_abort_ours.png",
+   "hitmap": "town_esc_abort",
+   "enter": "town",
+   "town": 1,
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     412
+    ],
+    [
+     "wait",
+     1
+    ]
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "hit_inn_plagat",
+   "desc": "[hitmap] Taverna de Plagat (dica fechada): refs/ours/hit/inn_plagat.hit.json + docs/COMPARE/overlay/inn_plagat_ours.png",
+   "hitmap": "inn_plagat",
+   "enter": "inn",
+   "town": 1
+  },
+  {
+   "id": "hit_inn_kaarg",
+   "desc": "[hitmap] Taverna de Kaarg: refs/ours/hit/inn_kaarg.hit.json + docs/COMPARE/overlay/inn_kaarg_ours.png",
+   "hitmap": "inn_kaarg",
+   "enter": "inn",
+   "town": 2,
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "stage": 30
+   }
+  },
+  {
+   "id": "hit_inn_druids",
+   "desc": "[hitmap] Taverna dos druidas: refs/ours/hit/inn_druids.hit.json + docs/COMPARE/overlay/inn_druids_ours.png",
+   "hitmap": "inn_druids",
+   "enter": "inn",
+   "town": 3,
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "stage": 60
+   }
+  },
+  {
+   "id": "hit_inn_talk",
+   "desc": "[hitmap] Taverna de Plagat: conversa com o mensageiro (Ok): refs/ours/hit/inn_talk.hit.json + docs/COMPARE/overlay/inn_talk_ours.png",
+   "hitmap": "inn_talk",
+   "enter": "inn",
+   "town": 1,
+   "setup": "const i = sc.patrons.findIndex(p => p.npc === 517); if (i >= 0) sc.select(i); sc.press(1);",
+   "wait_ms": 1500
+  },
+  {
+   "id": "hit_shop_plagat",
+   "desc": "[hitmap] Loja de Plagat: refs/ours/hit/shop_plagat.hit.json + docs/COMPARE/overlay/shop_plagat_ours.png",
+   "hitmap": "shop_plagat",
+   "enter": "shop",
+   "town": 1
+  },
+  {
+   "id": "hit_shop_kaarg",
+   "desc": "[hitmap] Loja de Kaarg: refs/ours/hit/shop_kaarg.hit.json + docs/COMPARE/overlay/shop_kaarg_ours.png",
+   "hitmap": "shop_kaarg",
+   "enter": "shop",
+   "town": 2,
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "stage": 30
+   }
+  },
+  {
+   "id": "hit_shop_druids",
+   "desc": "[hitmap] Loja dos druidas: refs/ours/hit/shop_druids.hit.json + docs/COMPARE/overlay/shop_druids_ours.png",
+   "hitmap": "shop_druids",
+   "enter": "shop",
+   "town": 3,
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "stage": 60
+   }
+  },
+  {
+   "id": "hit_globalmap",
+   "desc": "[hitmap] Mapa-multi de Yases saindo de Kaarg (bandeiras; Uimoir nao tem nada clicavel): refs/ours/hit/globalmap.hit.json + docs/COMPARE/overlay/globalmap_ours.png",
+   "hitmap": "globalmap",
+   "gmap": {
+    "town": 2,
+    "stage": 30,
+    "done": [
+     10,
+     20
+    ],
+    "locs": [
+     [
+      "T",
+      2
+     ],
+     [
+      "M",
+      30
+     ],
+     [
+      "M",
+      31
+     ]
+    ]
+   }
+  },
+  {
+   "id": "town_hover_none",
+   "desc": "plagat: mouse sobre 'none' (regiao 0 da mascara), parado 0,9 s",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    754,
+    287
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_hover_gate",
+   "desc": "plagat: mouse sobre 'gate' (regiao 3 da mascara), parado 0,9 s",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    393,
+    300
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_hover_statue",
+   "desc": "plagat: mouse sobre 'statue' (regiao 4 da mascara), parado 0,9 s",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    565,
+    497
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_hover_trainer",
+   "desc": "plagat: mouse sobre 'trainer' (regiao 5 da mascara), parado 0,9 s",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    695,
+    513
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_press_inn",
+   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'inn'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    360,
+    512
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_press_shop",
+   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'shop'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    486,
+    450
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_press_gate",
+   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'gate'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    393,
+    300
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_press_statue",
+   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'statue'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    565,
+    497
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_press_trainer",
+   "desc": "plagat: botao esquerdo APERTADO (sem soltar) sobre 'trainer'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    695,
+    513
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_seq",
+   "desc": "plagat: 40 quadros a cada 83 ms (animacoes da cidade; mouse no canto)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "sequence": 40,
+   "interval_ms": 83
+  },
+  {
+   "id": "town_kaarg_hover_none",
+   "desc": "kaarg: mouse sobre 'none' (regiao 0 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    516,
+    268
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_kaarg_hover_kaargman",
+   "desc": "kaarg: mouse sobre 'kaargman' (regiao 1 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    661,
+    554
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_kaarg_hover_kaargguard",
+   "desc": "kaarg: mouse sobre 'kaargguard' (regiao 2 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    384,
+    342
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_kaarg_hover_kaargwoman",
+   "desc": "kaarg: mouse sobre 'kaargwoman' (regiao 3 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    426,
+    480
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_kaarg_hover_shop",
+   "desc": "kaarg: mouse sobre 'shop' (regiao 5 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    539,
+    440
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_kaarg_hover_gate",
+   "desc": "kaarg: mouse sobre 'gate' (regiao 6 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    377,
+    441
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_kaarg_hover_statue",
+   "desc": "kaarg: mouse sobre 'statue' (regiao 7 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    244,
+    387
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_kaarg_hover_kaargwoman2",
+   "desc": "kaarg: mouse sobre 'kaargwoman2' (regiao 8 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    471,
+    481
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_kaarg_talk_kaargman",
+   "desc": "kaarg: clique em 'kaargman' -> janela de conversa (1a fala), mouse no canto",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     661,
+     554
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "orig_note": "se a conversa tiver varias falas so a 1a"
+  },
+  {
+   "id": "town_kaarg_talk_kaargman_hover_ok",
+   "desc": "kaarg: conversa com 'kaargman', mouse sobre Ok",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     661,
+     554
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_kaarg_talk_kaargman_press_ok",
+   "desc": "kaarg: conversa com 'kaargman', Ok APERTADO",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     661,
+     554
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "press": true
+  },
+  {
+   "id": "town_kaarg_talk_kaargguard",
+   "desc": "kaarg: clique em 'kaargguard' -> janela de conversa (1a fala), mouse no canto",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     384,
+     342
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "orig_note": "se a conversa tiver varias falas so a 1a"
+  },
+  {
+   "id": "town_kaarg_talk_kaargguard_hover_ok",
+   "desc": "kaarg: conversa com 'kaargguard', mouse sobre Ok",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     384,
+     342
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_kaarg_talk_kaargguard_press_ok",
+   "desc": "kaarg: conversa com 'kaargguard', Ok APERTADO",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     384,
+     342
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "press": true
+  },
+  {
+   "id": "town_kaarg_talk_kaargwoman",
+   "desc": "kaarg: clique em 'kaargwoman' -> janela de conversa (1a fala), mouse no canto",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     426,
+     480
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "orig_note": "se a conversa tiver varias falas so a 1a"
+  },
+  {
+   "id": "town_kaarg_talk_kaargwoman_hover_ok",
+   "desc": "kaarg: conversa com 'kaargwoman', mouse sobre Ok",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     426,
+     480
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_kaarg_talk_kaargwoman_press_ok",
+   "desc": "kaarg: conversa com 'kaargwoman', Ok APERTADO",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     426,
+     480
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "press": true
+  },
+  {
+   "id": "town_kaarg_press_inn",
+   "desc": "kaarg: botao esquerdo APERTADO (sem soltar) sobre 'inn'",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    738,
+    462
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_kaarg_press_gate",
+   "desc": "kaarg: botao esquerdo APERTADO (sem soltar) sobre 'gate'",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    377,
+    441
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_kaarg_talk_kaargwoman2",
+   "desc": "kaarg: clique em 'kaargwoman2' -> janela de conversa (1a fala), mouse no canto",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     471,
+     481
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "orig_note": "se a conversa tiver varias falas so a 1a"
+  },
+  {
+   "id": "town_kaarg_talk_kaargwoman2_hover_ok",
+   "desc": "kaarg: conversa com 'kaargwoman2', mouse sobre Ok",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     471,
+     481
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_kaarg_talk_kaargwoman2_press_ok",
+   "desc": "kaarg: conversa com 'kaargwoman2', Ok APERTADO",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     471,
+     481
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "press": true
+  },
+  {
+   "id": "town_kaarg_seq",
+   "desc": "kaarg: 40 quadros a cada 83 ms (animacoes da cidade; mouse no canto)",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "sequence": 40,
+   "interval_ms": 83
+  },
+  {
+   "id": "town_druids_hover_none",
+   "desc": "druids: mouse sobre 'none' (regiao 0 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town"
+   },
+   "mouse": [
+    548,
+    280
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_druids_hover_druidshopkeeper",
+   "desc": "druids: mouse sobre 'druidshopkeeper' (regiao 1 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town"
+   },
+   "mouse": [
+    555,
+    455
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_druids_hover_druidinnkeeper",
+   "desc": "druids: mouse sobre 'druidinnkeeper' (regiao 2 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town"
+   },
+   "mouse": [
+    376,
+    379
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_druids_hover_shop",
+   "desc": "druids: mouse sobre 'shop' (regiao 4 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town"
+   },
+   "mouse": [
+    660,
+    459
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_druids_hover_gate",
+   "desc": "druids: mouse sobre 'gate' (regiao 5 da mascara), parado 0,9 s",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town"
+   },
+   "mouse": [
+    273,
+    476
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_druids_talk_druidshopkeeper",
+   "desc": "druids: clique em 'druidshopkeeper' -> janela de conversa (1a fala), mouse no canto",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     555,
+     455
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "orig_note": "se a conversa tiver varias falas so a 1a"
+  },
+  {
+   "id": "town_druids_talk_druidshopkeeper_hover_ok",
+   "desc": "druids: conversa com 'druidshopkeeper', mouse sobre Ok",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     555,
+     455
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_druids_talk_druidshopkeeper_press_ok",
+   "desc": "druids: conversa com 'druidshopkeeper', Ok APERTADO",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     555,
+     455
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "press": true
+  },
+  {
+   "id": "town_druids_talk_druidinnkeeper",
+   "desc": "druids: clique em 'druidinnkeeper' -> janela de conversa (1a fala), mouse no canto",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     376,
+     379
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "orig_note": "se a conversa tiver varias falas so a 1a"
+  },
+  {
+   "id": "town_druids_talk_druidinnkeeper_hover_ok",
+   "desc": "druids: conversa com 'druidinnkeeper', mouse sobre Ok",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     376,
+     379
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_druids_talk_druidinnkeeper_press_ok",
+   "desc": "druids: conversa com 'druidinnkeeper', Ok APERTADO",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     376,
+     379
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "press": true
+  },
+  {
+   "id": "town_druids_press_inn",
+   "desc": "druids: botao esquerdo APERTADO (sem soltar) sobre 'inn'",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town"
+   },
+   "mouse": [
+    338,
+    376
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_druids_press_gate",
+   "desc": "druids: botao esquerdo APERTADO (sem soltar) sobre 'gate'",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town"
+   },
+   "mouse": [
+    273,
+    476
+   ],
+   "press": true,
+   "orig_release": "away"
+  },
+  {
+   "id": "town_druids_seq",
+   "desc": "druids: 40 quadros a cada 83 ms (animacoes da cidade; mouse no canto)",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "town"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "sequence": 40,
+   "interval_ms": 83
+  },
+  {
+   "id": "town_click_trainer",
+   "desc": "Plagat: clique na School of Magic (o que acontece), 1,5 s depois",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town"
+   },
+   "pre": [
+    [
+     "click",
+     696,
+     516
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_click_gate_guard",
+   "desc": "Plagat: clique no portao antes de aceitar a missao 10 -> fala do guarda",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     393,
+     299
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_click_gate_guard_hover_ok",
+   "desc": "Plagat: fala do guarda, mouse sobre Ok",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     393,
+     299
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_click_gate_guard_press_ok",
+   "desc": "Plagat: fala do guarda, Ok APERTADO",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     393,
+     299
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "press": true
+  },
+  {
+   "id": "town_esc_menu",
+   "desc": "Plagat: Esc -> menu do jogo da cidade (5 itens), mouse no canto",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "town_esc_hover_save",
+   "desc": "Plagat: menu Esc, mouse sobre 'save'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ],
+   "mouse": [
+    506,
+    322
+   ],
+   "wait_ms": 600
+  },
+  {
+   "id": "town_esc_hover_load",
+   "desc": "Plagat: menu Esc, mouse sobre 'load'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ],
+   "mouse": [
+    506,
+    352
+   ],
+   "wait_ms": 600
+  },
+  {
+   "id": "town_esc_hover_sound",
+   "desc": "Plagat: menu Esc, mouse sobre 'sound'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ],
+   "mouse": [
+    506,
+    382
+   ],
+   "wait_ms": 600
+  },
+  {
+   "id": "town_esc_hover_abort",
+   "desc": "Plagat: menu Esc, mouse sobre 'abort'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ],
+   "mouse": [
+    506,
+    412
+   ],
+   "wait_ms": 600
+  },
+  {
+   "id": "town_esc_hover_return",
+   "desc": "Plagat: menu Esc, mouse sobre 'return'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ],
+   "mouse": [
+    506,
+    442
+   ],
+   "wait_ms": 600
+  },
+  {
+   "id": "town_esc_press_save",
+   "desc": "Plagat: menu Esc, botao apertado sobre Save Game",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ]
+   ],
+   "mouse": [
+    506,
+    322
+   ],
+   "press": true
+  },
+  {
+   "id": "town_save_screen",
+   "desc": "Plagat: Esc > Save Game (janela Save, mouse no canto)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500,
+   "saves": 1
+  },
+  {
+   "id": "town_save_hover_row2",
+   "desc": "Plagat: janela Save, mouse em hover_row2",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    500,
+    360
+   ],
+   "wait_ms": 700,
+   "saves": 1
+  },
+  {
+   "id": "town_save_hover_ok",
+   "desc": "Plagat: janela Save, mouse em hover_ok",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    389,
+    502
+   ],
+   "wait_ms": 700,
+   "saves": 1
+  },
+  {
+   "id": "town_save_hover_delete",
+   "desc": "Plagat: janela Save, mouse em hover_delete",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    511,
+    502
+   ],
+   "wait_ms": 700,
+   "saves": 1
+  },
+  {
+   "id": "town_save_hover_cancel",
+   "desc": "Plagat: janela Save, mouse em hover_cancel",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    633,
+    502
+   ],
+   "wait_ms": 700,
+   "saves": 1
+  },
+  {
+   "id": "town_save_hover_name",
+   "desc": "Plagat: janela Save, mouse em hover_name",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    500,
+    285
+   ],
+   "wait_ms": 700,
+   "saves": 1
+  },
+  {
+   "id": "town_save_hover_scroll_up",
+   "desc": "Plagat: janela Save, mouse em hover_scroll_up",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    703,
+    342
+   ],
+   "wait_ms": 700,
+   "saves": 1
+  },
+  {
+   "id": "town_save_hover_scroll_down",
+   "desc": "Plagat: janela Save, mouse em hover_scroll_down",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    703,
+    457
+   ],
+   "wait_ms": 700,
+   "saves": 1
+  },
+  {
+   "id": "town_save_press_ok",
+   "desc": "Plagat: janela Save, botao apertado em ok",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    389,
+    502
+   ],
+   "press": true,
+   "saves": 1
+  },
+  {
+   "id": "town_save_press_cancel",
+   "desc": "Plagat: janela Save, botao apertado em cancel",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    633,
+    502
+   ],
+   "press": true,
+   "saves": 1
+  },
+  {
+   "id": "town_save_press_delete",
+   "desc": "Plagat: janela Save, botao apertado em delete",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    511,
+    502
+   ],
+   "press": true,
+   "saves": 1
+  },
+  {
+   "id": "town_save_select_row",
+   "desc": "Plagat: janela Save, clique na linha 'plagat start' (o campo de nome muda?)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ],
+    [
+     "click",
+     500,
+     360
+    ],
+    [
+     "wait",
+     0.4
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500,
+   "saves": 1
+  },
+  {
+   "id": "town_save_typed",
+   "desc": "Plagat: janela Save, digitado 'Test' (linha vazia escolhida)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ],
+    [
+     "type",
+     "Test"
+    ],
+    [
+     "wait",
+     0.4
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500,
+   "saves": 1
+  },
+  {
+   "id": "town_save_typed_row2",
+   "desc": "Plagat: janela Save, digitado 'Test' depois de clicar na linha 'plagat start'",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ],
+    [
+     "click",
+     500,
+     360
+    ],
+    [
+     "wait",
+     0.3
+    ],
+    [
+     "type",
+     "Test"
+    ],
+    [
+     "wait",
+     0.4
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500,
+   "saves": 1
+  },
+  {
+   "id": "town_load_screen",
+   "desc": "Plagat: Esc > Load Game (janela Load na cidade)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     352
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500,
+   "saves": 1
+  },
+  {
+   "id": "town_sound_options",
+   "desc": "Plagat: Esc > Sound Options (mouse no canto)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "town_sound_hover_ok",
+   "desc": "Plagat: Sound Options, mouse em hover_ok",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    412,
+    505
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_sound_hover_play",
+   "desc": "Plagat: Sound Options, mouse em hover_play",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    358,
+    471
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_sound_hover_stop",
+   "desc": "Plagat: Sound Options, mouse em hover_stop",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    468,
+    471
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_sound_hover_check",
+   "desc": "Plagat: Sound Options, mouse em hover_check",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    321,
+    407
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_sound_hover_music_left",
+   "desc": "Plagat: Sound Options, mouse em hover_music_left",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    535,
+    406
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_sound_hover_track",
+   "desc": "Plagat: Sound Options, mouse em hover_track",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    500,
+    293
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_sound_hover_slider",
+   "desc": "Plagat: Sound Options, mouse em hover_slider",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    637,
+    406
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "town_sound_press_ok",
+   "desc": "Plagat: Sound Options, Ok apertado",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    412,
+    505
+   ],
+   "press": true
+  },
+  {
+   "id": "town_sound_press_play",
+   "desc": "Plagat: Sound Options, Play apertado",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    358,
+    471
+   ],
+   "press": true
+  },
+  {
+   "id": "town_sound_check_off",
+   "desc": "Plagat: Sound Options, clique em Acknowledgments (desmarca)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     382
+    ],
+    [
+     "wait",
+     1.0
+    ],
+    [
+     "click",
+     321,
+     407
+    ],
+    [
+     "wait",
+     0.4
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "town_abort_menu",
+   "desc": "Plagat: Esc > Abort Game (janela de 3 itens)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     412
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "inn_seq",
+   "desc": "plagat: taverna parada, 48 quadros a cada 83 ms (taverneiro; mouse no canto)",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "sequence": 48,
+   "interval_ms": 83
+  },
+  {
+   "id": "inn_kaarg_seq",
+   "desc": "kaarg: taverna parada, 48 quadros a cada 83 ms (taverneiro; mouse no canto)",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "inn"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "sequence": 48,
+   "interval_ms": 83
+  },
+  {
+   "id": "inn_druids_seq",
+   "desc": "druids: taverna parada, 48 quadros a cada 83 ms (taverneiro; mouse no canto)",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "inn"
+   },
+   "mouse": [
+    1000,
+    750
+   ],
+   "sequence": 48,
+   "interval_ms": 83
+  },
+  {
+   "id": "inn_hover_talk",
+   "desc": "Plagat: taverna, mouse em talk",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "mouse": [
+    745,
+    255
+   ],
+   "wait_ms": 800
+  },
+  {
+   "id": "inn_hover_exit",
+   "desc": "Plagat: taverna, mouse em exit",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "mouse": [
+    745,
+    302
+   ],
+   "wait_ms": 800
+  },
+  {
+   "id": "inn_hover_card1",
+   "desc": "Plagat: taverna, mouse em card1",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "mouse": [
+    392,
+    592
+   ],
+   "wait_ms": 800
+  },
+  {
+   "id": "inn_hover_card3",
+   "desc": "Plagat: taverna, mouse em card3",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "mouse": [
+    488,
+    592
+   ],
+   "wait_ms": 800
+  },
+  {
+   "id": "inn_hover_card5",
+   "desc": "Plagat: taverna, mouse em card5",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "mouse": [
+    584,
+    592
+   ],
+   "wait_ms": 800
+  },
+  {
+   "id": "inn_press_talk",
+   "desc": "Plagat: taverna, botao talk APERTADO",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "mouse": [
+    745,
+    255
+   ],
+   "press": true
+  },
+  {
+   "id": "inn_press_exit",
+   "desc": "Plagat: taverna, botao exit APERTADO",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "mouse": [
+    745,
+    302
+   ],
+   "press": true
+  },
+  {
+   "id": "inn_talk_hover_ok",
+   "desc": "Plagat: taverna, mensageiro (cartao 3) > Talk > mouse sobre Ok",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     488,
+     592
+    ],
+    [
+     "wait",
+     0.5
+    ],
+    [
+     "click",
+     745,
+     255
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "inn_talk_press_ok",
+   "desc": "Plagat: taverna, mensageiro > Talk > Ok APERTADO",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     488,
+     592
+    ],
+    [
+     "wait",
+     0.5
+    ],
+    [
+     "click",
+     745,
+     255
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    507,
+    452
+   ],
+   "press": true
+  },
+  {
+   "id": "inn_card3_selected_hover_talk",
+   "desc": "Plagat: taverna, cartao 3 escolhido, mouse sobre Talk",
+   "enter": "inn",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "inn"
+   },
+   "pre": [
+    [
+     "click",
+     488,
+     592
+    ],
+    [
+     "wait",
+     0.5
+    ]
+   ],
+   "mouse": [
+    745,
+    255
+   ],
+   "wait_ms": 700
+  },
+  {
+   "id": "innprobe_druids_60_0",
+   "desc": "acampamento (estagio 60): taverna, cartao 0 (mercenaria druida) escolhido, mouse no canto",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "inn"
+   },
+   "pre": [
+    [
+     "click",
+     392,
+     592
+    ],
+    [
+     "wait",
+     0.6
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "innprobe_druids_60_1",
+   "desc": "acampamento (estagio 60): taverna, cartao 1 (npc 680) escolhido, mouse no canto",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "inn"
+   },
+   "pre": [
+    [
+     "click",
+     440,
+     592
+    ],
+    [
+     "wait",
+     0.6
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "innprobe_druids_60_2",
+   "desc": "acampamento (estagio 60): taverna, cartao 2 (npc 681) escolhido, mouse no canto",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60",
+    "start": "inn"
+   },
+   "pre": [
+    [
+     "click",
+     488,
+     592
+    ],
+    [
+     "wait",
+     0.6
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "innprobe_druids_60m_0",
+   "desc": "acampamento (estagio 60, mercenarios 3..7 la): taverna, cartao 0 (druida) escolhido, mouse no canto",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60,
+    "rawVars": {
+     "768": 60,
+     "771": 1,
+     "906": 1,
+     "916": 1,
+     "926": 1,
+     "936": 1,
+     "946": 1,
+     "534": 1,
+     "554": 3,
+     "535": 1,
+     "555": 3,
+     "536": 1,
+     "556": 3,
+     "537": 1,
+     "557": 3,
+     "538": 1,
+     "558": 3
+    }
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60m",
+    "start": "inn"
+   },
+   "pre": [
+    [
+     "click",
+     392,
+     592
+    ],
+    [
+     "wait",
+     0.6
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "innprobe_druids_60m_1",
+   "desc": "acampamento (estagio 60, mercenarios 3..7 la): taverna, cartao 1 (troll) escolhido, mouse no canto",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60,
+    "rawVars": {
+     "768": 60,
+     "771": 1,
+     "906": 1,
+     "916": 1,
+     "926": 1,
+     "936": 1,
+     "946": 1,
+     "534": 1,
+     "554": 3,
+     "535": 1,
+     "555": 3,
+     "536": 1,
+     "556": 3,
+     "537": 1,
+     "557": 3,
+     "538": 1,
+     "558": 3
+    }
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60m",
+    "start": "inn"
+   },
+   "pre": [
+    [
+     "click",
+     440,
+     592
+    ],
+    [
+     "wait",
+     0.6
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "innprobe_druids_60m_2",
+   "desc": "acampamento (estagio 60, mercenarios 3..7 la): taverna, cartao 2 (orc) escolhido, mouse no canto",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60,
+    "rawVars": {
+     "768": 60,
+     "771": 1,
+     "906": 1,
+     "916": 1,
+     "926": 1,
+     "936": 1,
+     "946": 1,
+     "534": 1,
+     "554": 3,
+     "535": 1,
+     "555": 3,
+     "536": 1,
+     "556": 3,
+     "537": 1,
+     "557": 3,
+     "538": 1,
+     "558": 3
+    }
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60m",
+    "start": "inn"
+   },
+   "pre": [
+    [
+     "click",
+     488,
+     592
+    ],
+    [
+     "wait",
+     0.6
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "innprobe_druids_60m_4",
+   "desc": "acampamento (estagio 60, mercenarios 3..7 la): taverna, cartao 4 (catapulta) escolhido, mouse no canto",
+   "enter": "inn",
+   "campaign": {
+    "done": [
+     10,
+     20,
+     30,
+     40,
+     50
+    ],
+    "town": 3,
+    "stage": 60,
+    "rawVars": {
+     "768": 60,
+     "771": 1,
+     "906": 1,
+     "916": 1,
+     "926": 1,
+     "936": 1,
+     "946": 1,
+     "534": 1,
+     "554": 3,
+     "535": 1,
+     "555": 3,
+     "536": 1,
+     "556": 3,
+     "537": 1,
+     "557": 3,
+     "538": 1,
+     "558": 3
+    }
+   },
+   "town": 3,
+   "orig": {
+    "state": "druids_60m",
+    "start": "inn"
+   },
+   "pre": [
+    [
+     "click",
+     584,
+     592
+    ],
+    [
+     "wait",
+     0.6
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "town_kaarg_talk_kaargwoman_line2",
+   "desc": "kaarg: conversa com a mulher, 2a fala (npc 99), mouse no canto",
+   "enter": "town",
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "town": 2,
+   "orig": {
+    "state": "kaarg_30",
+    "start": "town",
+    "post": [
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.8
+     ],
+     [
+      "click",
+      507,
+      452
+     ],
+     [
+      "wait",
+      0.6
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     426,
+     480
+    ],
+    [
+     "wait",
+     1.2
+    ],
+    [
+     "click",
+     507,
+     452
+    ],
+    [
+     "wait",
+     1.2
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900
+  },
+  {
+   "id": "town_save_caret_seq",
+   "desc": "Plagat: janela Save, digitado 'ab', 30 quadros a cada 100 ms (piscar do cursor de texto)",
+   "enter": "town",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "town",
+    "post": [
+     [
+      "key",
+      "esc"
+     ],
+     [
+      "wait",
+      0.8
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "key",
+     "esc"
+    ],
+    [
+     "wait",
+     0.8
+    ],
+    [
+     "click",
+     506,
+     322
+    ],
+    [
+     "wait",
+     1.0
+    ],
+    [
+     "type",
+     "ab"
+    ],
+    [
+     "wait",
+     0.3
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "sequence": 30,
+   "interval_ms": 100,
+   "saves": 1
+  },
+  {
+   "id": "chargen_a_sel_0_fighter_f",
+   "desc": "criacao A: clique em fighter_f (passo 0), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_sel_1_mage_f",
+   "desc": "criacao A: clique em mage_f (passo 1), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     620,
+     370
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_sel_2_mage_m",
+   "desc": "criacao A: clique em mage_m (passo 2), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_sel_3_fighter_m",
+   "desc": "criacao A: clique em fighter_m (passo 3), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     345,
+     330
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_sel_4_fighter_f",
+   "desc": "criacao A: clique em fighter_f (passo 4), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_sel_5_fighter_f",
+   "desc": "criacao A: clique em fighter_f (passo 5), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_sel_6_mage_m",
+   "desc": "criacao A: clique em mage_m (passo 6), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     685,
+     370
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_sel_7_mage_m",
+   "desc": "criacao A: clique em mage_m (passo 7), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_sel_8_fighter_m",
+   "desc": "criacao A: clique em fighter_m (passo 8), nome padrao da janela",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     685,
+     370
+    ],
+    [
+     "click",
+     345,
+     330
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_typed",
+   "desc": "criacao A: nome editado para 'Zed'",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     420,
+     560
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "type",
+     "Zed"
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_typed_then_mage_f",
+   "desc": "criacao A: depois de digitar 'Zed', clique na maga: o nome NAO muda",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     420,
+     560
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "type",
+     "Zed"
+    ],
+    [
+     "click",
+     620,
+     370
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_typed_then_fighter_f",
+   "desc": "criacao A: depois, clique na guerreira: continua 'Zed'",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     420,
+     560
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "type",
+     "Zed"
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     405,
+     330
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_empty",
+   "desc": "criacao A: nome apagado",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     420,
+     560
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "type",
+     "Zed"
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     420,
+     560
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
+  },
+  {
+   "id": "chargen_a_empty_then_mage_m",
+   "desc": "criacao A: nome vazio e clique no mago: continua vazio",
+   "scene": "chargen",
+   "pre": [
+    [
+     "click",
+     345,
+     330
+    ],
+    [
+     "click",
+     420,
+     560
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "type",
+     "Zed"
+    ],
+    [
+     "click",
+     620,
+     370
+    ],
+    [
+     "click",
+     405,
+     330
+    ],
+    [
+     "click",
+     420,
+     560
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "key",
+     "backspace"
+    ],
+    [
+     "click",
+     685,
+     370
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 500
   }
  ],
- "_doc3": "Cenarios de missao (FIDELIDADE-MISSAO 19/10): gerados por tools/refcap/mission_specs.py; campos `mission` (id), `keep_dialogs`, `deselect`, `live`, `hero:'mage'`, `roi:[x0,y0,x1,y1]` (SSIM so da interface), passos dblclick/drag/key pause, `orig`={state,start,post} lido por tools/refcap/original/run_mission.py (states m10_start, m20_start, m20_town+start gate, m10_mage); m10_fight_seq e m10_defeat sem `orig` (ver `orig_by`)."
+ "_doc3": "Cenarios de missao (FIDELIDADE-MISSAO 19/10): gerados por tools/refcap/mission_specs.py; campos `mission` (id), `keep_dialogs`, `deselect`, `live`, `hero:'mage'`, `roi:[x0,y0,x1,y1]` (SSIM so da interface), passos dblclick/drag/key pause, `orig`={state,start,post} lido por tools/refcap/original/run_mission.py (states m10_start, m20_start, m20_town+start gate, m10_mage); m10_fight_seq e m10_defeat sem `orig` (ver `orig_by`).",
+ "_doc4": "Cenarios hit_<tela> (OVERLAY-NOSSO 19/10): receita hitmap (tools/refcap/ours/recipes.mjs hitmapRecipe) = campos da receita generica + `hitmap` (nome da tela) e `hover` (regiao sob o mouse na captura, opcional). Grava o mapa de areas clicaveis do nosso jogo (game/src/ui/hitdebug.ts) em refs/ours/hit/<tela>.hit.json e a captura com o overlay em docs/COMPARE/overlay/<tela>_ours.png."
 }

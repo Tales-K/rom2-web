@@ -20,7 +20,7 @@ import puppeteer from "puppeteer-core";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RECIPES, genericRecipe } from "./recipes.mjs";
+import { RECIPES, genericRecipe, hitmapRecipe, OVERLAY_DIR } from "./recipes.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -229,7 +229,7 @@ class Session {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const scen = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/refcap/scenarios.json"), "utf8")).scenarios;
-  if (opts.list) { for (const s of scen) console.log(`${RECIPES[s.id] || s.scene || s.enter || s.mission ? "ok   " : "SEM  "} ${s.id}  ${s.desc}`); return; }
+  if (opts.list) { for (const s of scen) console.log(`${RECIPES[s.id] || s.hitmap || s.scene || s.enter || s.mission ? "ok   " : "SEM  "} ${s.id}  ${s.desc}`); return; }
   const todo = scen.filter(s => !opts.only || opts.only.includes(s.id));
   if (opts.only) for (const id of opts.only) if (!scen.some(s => s.id === id)) console.warn(`[aviso] cenario desconhecido: ${id}`);
   fs.mkdirSync(opts.out, { recursive: true });
@@ -251,7 +251,7 @@ async function main() {
   try {
     await sess.open();
     for (const s of todo) {
-      const recipe = RECIPES[s.id] ?? ((s.scene || s.enter || s.mission) ? genericRecipe : null);
+      const recipe = RECIPES[s.id] ?? (s.hitmap ? hitmapRecipe : (s.scene || s.enter || s.mission || s.gmap) ? genericRecipe : null);
       if (!recipe) { console.warn(`[aviso] ${s.id}: sem receita em recipes.mjs (pulado)`); summary.push({ id: s.id, ok: false, error: "sem receita" }); continue; }
       let ok = false, lastErr = "";
       for (let attempt = 1; attempt <= opts.retries && !ok; attempt++) {
@@ -266,11 +266,12 @@ async function main() {
           // remove sobras de execucoes anteriores do mesmo cenario
           for (const f of fs.readdirSync(opts.out)) if (f === `${s.id}.png` || new RegExp(`^${s.id}_\\d{3}\\.png$`).test(f)) fs.rmSync(path.join(opts.out, f));
           if (s.sequence) await sess.sequence(s.id, s.sequence, s.interval_ms ?? 100, meta);
-          else await sess.shot(path.join(opts.out, `${s.id}.png`), meta);
+          // mapa de areas clicaveis (receita hitmap): PNG com o overlay em docs/COMPARE/overlay/<tela>_ours.png, metadados em refs/ours/hit/
+          else await sess.shot(s.hitmap ? path.join(OVERLAY_DIR, `${s.hitmap}_ours.png`) : path.join(opts.out, `${s.id}.png`), meta);
           if (plan && plan.after) await plan.after();
           sess.checkReload();
           meta.page_log = sess.log.slice(0, 20);
-          fs.writeFileSync(path.join(opts.out, `${s.id}.json`), JSON.stringify(meta, null, 1));
+          fs.writeFileSync(s.hitmap ? path.join(opts.out, "hit", `${s.hitmap}.meta.json`) : path.join(opts.out, `${s.id}.json`), JSON.stringify(meta, null, 1));
           ok = true;
           console.log(`[ok] ${s.id}${s.sequence ? ` (${s.sequence} quadros, relogio ${meta.clock})` : ""}${meta.warnings.length ? `  avisos: ${meta.warnings.join(" | ")}` : ""}`);
         } catch (e) {

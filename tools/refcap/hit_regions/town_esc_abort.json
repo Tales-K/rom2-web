@@ -1,0 +1,82 @@
+{
+"screen": "town_esc_abort",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "dlg_abort",
+"regions": [
+{
+"id": "dlg_abort/menu_item#1",
+"order": 0,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cce78 @0x2e50400",
+"text": "",
+"rects": [
+[
+404,
+338,
+612,
+368
+]
+]
+},
+{
+"id": "dlg_abort/menu_item#2",
+"order": 1,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cce78 @0x2e5b860",
+"text": "",
+"rects": [
+[
+404,
+368,
+612,
+398
+]
+]
+},
+{
+"id": "dlg_abort/menu_item#3",
+"order": 2,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cce78 @0x2e5ec40",
+"text": "",
+"rects": [
+[
+404,
+398,
+612,
+428
+]
+]
+},
+{
+"id": "dlg_abort",
+"order": 3,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cc0e8 @0x2e419a0",
+"text": "",
+"rects": [
+[
+364,
+268,
+660,
+500
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+508,
+381
+],
+"computed": "dlg_abort/menu_item#2",
+"memory": {
+"town_plagat": ""
+}
+},
+"errors": []
+}

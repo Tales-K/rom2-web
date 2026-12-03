@@ -319,8 +319,12 @@ async function runResync(E: Episode, imp: Imported, opt: Opts, show: number | nu
     w.rng.state = st.rng >>> 0;
     const sel0 = [imp.w.get(imp.idmap.get(heroOrig) ?? -1)].filter((u): u is Unit => !!u);
     runActions(imp, w, actionsAt(script, T), sel0, heroOrig);
+    // --show T: lista os sítios sorteados no passo (diagnóstico dos sorteios do tique)
+    const draw0 = w.rng.draw;
     if (show === T) console.log(`  antes do passo ${T} (reancorada): ${preStep(w, imp)}`);
+    if (show === T) { const log: string[] = []; (w.rng as Any).draw = function (site: Any, a = -1, b = -1) { log.push(`${typeof site === "number" ? "0x" + site.toString(16) : site}(${a},${b})`); return draw0.call(this, site, a, b); }; (w as Any).__drawLog = log; }
     stepOnce(imp);
+    if (show === T) { (w.rng as Any).draw = draw0; console.log(`  sorteios nossos no tique ${T}: ${((w as Any).__drawLog as string[]).join(" ")}`); }
     const rev2 = new Map<number, number>([...imp.idmap].map(([o, n]) => [n, o]));
     const nv = viewOurs(w, nx, nx, imp.idmap, rev2);
     const eff = unchanged(lost, nv);

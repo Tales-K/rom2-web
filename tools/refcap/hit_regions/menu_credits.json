@@ -1,0 +1,32 @@
+{
+"screen": "menu_credits",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "credits",
+"regions": [
+{
+"id": "credits#1110",
+"order": 0,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cbb88 @0x2da3190",
+"text": "",
+"rects": [
+[
+192,
+144,
+832,
+624
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+512,
+384
+],
+"computed": "credits#1110",
+"memory": {}
+},
+"errors": []
+}

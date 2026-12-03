@@ -1,0 +1,700 @@
+{
+"screen": "shop_kaarg",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "shop_kaarg",
+"regions": [
+{
+"id": "shop_kaarg/shop_grid/grid_up",
+"order": 0,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "56",
+"rects": [
+[
+238,
+144,
+310,
+176
+]
+]
+},
+{
+"id": "shop_kaarg/shop_grid/grid_down",
+"order": 1,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "57",
+"rects": [
+[
+238,
+415,
+310,
+447
+]
+]
+},
+{
+"id": "shop_kaarg/shop_grid/grid_0_0",
+"order": 2,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+193,
+175,
+273,
+255
+]
+]
+},
+{
+"id": "shop_kaarg/shop_grid/grid_0_1",
+"order": 3,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+273,
+175,
+353,
+255
+]
+]
+},
+{
+"id": "shop_kaarg/shop_grid/grid_1_0",
+"order": 4,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+193,
+255,
+273,
+335
+]
+]
+},
+{
+"id": "shop_kaarg/shop_grid/grid_1_1",
+"order": 5,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+273,
+255,
+353,
+335
+]
+]
+},
+{
+"id": "shop_kaarg/shop_grid/grid_2_0",
+"order": 6,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+193,
+335,
+273,
+415
+]
+]
+},
+{
+"id": "shop_kaarg/shop_grid/grid_2_1",
+"order": 7,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "60",
+"rects": [
+[
+273,
+335,
+353,
+415
+]
+]
+},
+{
+"id": "shop_kaarg/shop_grid",
+"order": 8,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf828 @0x12020048",
+"text": "",
+"rects": [
+[
+192,
+144,
+356,
+447
+]
+]
+},
+{
+"id": "shop_kaarg/shop_bar/bar_left",
+"order": 9,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "54",
+"rects": [
+[
+192,
+534,
+224,
+624
+]
+]
+},
+{
+"id": "shop_kaarg/shop_bar/bar_right",
+"order": 10,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "55",
+"rects": [
+[
+624,
+534,
+672,
+624
+]
+]
+},
+{
+"id": "shop_kaarg/shop_bar/bar_0",
+"order": 11,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+224,
+539,
+304,
+619
+]
+]
+},
+{
+"id": "shop_kaarg/shop_bar/bar_1",
+"order": 12,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+304,
+539,
+384,
+619
+]
+]
+},
+{
+"id": "shop_kaarg/shop_bar/bar_2",
+"order": 13,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+384,
+539,
+464,
+619
+]
+]
+},
+{
+"id": "shop_kaarg/shop_bar/bar_3",
+"order": 14,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+464,
+539,
+544,
+619
+]
+]
+},
+{
+"id": "shop_kaarg/shop_bar/bar_4",
+"order": 15,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "58",
+"rects": [
+[
+544,
+539,
+624,
+619
+]
+]
+},
+{
+"id": "shop_kaarg/shop_bar",
+"order": 16,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf180 @0x298aa48",
+"text": "",
+"rects": [
+[
+192,
+534,
+672,
+624
+]
+]
+},
+{
+"id": "shop_kaarg/shop_table/table_left",
+"order": 17,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "",
+"rects": [
+[
+192,
+447,
+224,
+534
+]
+]
+},
+{
+"id": "shop_kaarg/shop_table/table_right",
+"order": 18,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "",
+"rects": [
+[
+624,
+447,
+672,
+534
+]
+]
+},
+{
+"id": "shop_kaarg/shop_table/table_0",
+"order": 19,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+224,
+447,
+304,
+527
+]
+]
+},
+{
+"id": "shop_kaarg/shop_table/table_1",
+"order": 20,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+304,
+447,
+384,
+527
+]
+]
+},
+{
+"id": "shop_kaarg/shop_table/table_2",
+"order": 21,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+384,
+447,
+464,
+527
+]
+]
+},
+{
+"id": "shop_kaarg/shop_table/table_3",
+"order": 22,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+464,
+447,
+544,
+527
+]
+]
+},
+{
+"id": "shop_kaarg/shop_table/table_4",
+"order": 23,
+"kind": "rect",
+"role": "cond",
+"src": "shop_hit_regions.json",
+"text": "59",
+"rects": [
+[
+544,
+447,
+624,
+527
+]
+]
+},
+{
+"id": "shop_kaarg/shop_table",
+"order": 24,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf240 @0x2988930",
+"text": "",
+"rects": [
+[
+192,
+447,
+672,
+534
+]
+]
+},
+{
+"id": "shop_kaarg/shop_scene_kaarg/shelf0",
+"order": 25,
+"kind": "rect",
+"role": "action",
+"src": "0x4bbfa6 [this+0x60]",
+"text": "",
+"rects": [
+[
+361,
+149,
+421,
+351
+]
+]
+},
+{
+"id": "shop_kaarg/shop_scene_kaarg/shelf1",
+"order": 26,
+"kind": "rect",
+"role": "action",
+"src": "0x4bbfa6 [this+0x70]",
+"text": "",
+"rects": [
+[
+421,
+207,
+469,
+357
+]
+]
+},
+{
+"id": "shop_kaarg/shop_scene_kaarg/shelf2",
+"order": 27,
+"kind": "rect",
+"role": "action",
+"src": "0x4bbfa6 [this+0x80]",
+"text": "",
+"rects": [
+[
+421,
+149,
+545,
+207
+]
+]
+},
+{
+"id": "shop_kaarg/shop_scene_kaarg/shelf3",
+"order": 28,
+"kind": "rect",
+"role": "action",
+"src": "0x4bbfa6 [this+0x90]",
+"text": "",
+"rects": [
+[
+551,
+149,
+649,
+409
+]
+]
+},
+{
+"id": "shop_kaarg/shop_scene_kaarg/keeper",
+"order": 29,
+"kind": "rect",
+"role": "hint",
+"src": "0x4c3036 [this+0xe0]",
+"text": "61",
+"rects": [
+[
+481,
+257,
+553,
+353
+]
+]
+},
+{
+"id": "shop_kaarg/shop_scene_kaarg",
+"order": 30,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf6b8 @0x298cb40",
+"text": "",
+"rects": [
+[
+356,
+144,
+672,
+447
+]
+]
+},
+{
+"id": "shop_kaarg/shop_plaques/undo",
+"order": 31,
+"kind": "union",
+"role": "action",
+"src": "shop_hit_regions.json",
+"text": "68",
+"rects": [
+[
+707,
+159,
+782,
+179
+],
+[
+686,
+179,
+806,
+211
+]
+]
+},
+{
+"id": "shop_kaarg/shop_plaques/buy",
+"order": 32,
+"kind": "rect",
+"role": "action",
+"src": "shop_hit_regions.json",
+"text": "66",
+"rects": [
+[
+675,
+211,
+815,
+257
+]
+]
+},
+{
+"id": "shop_kaarg/shop_plaques/sell",
+"order": 33,
+"kind": "rect",
+"role": "action",
+"src": "shop_hit_regions.json",
+"text": "67",
+"rects": [
+[
+675,
+258,
+815,
+304
+]
+]
+},
+{
+"id": "shop_kaarg/shop_plaques/exit",
+"order": 34,
+"kind": "union",
+"role": "action",
+"src": "shop_hit_regions.json",
+"text": "69",
+"rects": [
+[
+686,
+304,
+806,
+336
+],
+[
+707,
+336,
+782,
+356
+]
+]
+},
+{
+"id": "shop_kaarg/shop_plaques",
+"order": 35,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf458 @0x2df5590",
+"text": "",
+"rects": [
+[
+656,
+144,
+832,
+382
+]
+]
+},
+{
+"id": "shop_kaarg/hero_panel/panel_book",
+"order": 36,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "8|9",
+"rects": [
+[
+672,
+382,
+700,
+418
+]
+]
+},
+{
+"id": "shop_kaarg/hero_panel/panel_eye",
+"order": 37,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "13|12",
+"rects": [
+[
+800,
+382,
+832,
+418
+]
+]
+},
+{
+"id": "shop_kaarg/hero_panel/panel_prev_hero",
+"order": 38,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "52",
+"rects": [
+[
+673,
+587,
+705,
+619
+]
+]
+},
+{
+"id": "shop_kaarg/hero_panel/panel_next_hero",
+"order": 39,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "53",
+"rects": [
+[
+791,
+587,
+823,
+619
+]
+]
+},
+{
+"id": "shop_kaarg/hero_panel",
+"order": 40,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cef00 @0x2df1e10",
+"text": "",
+"rects": [
+[
+672,
+382,
+832,
+624
+]
+]
+},
+{
+"id": "shop_kaarg",
+"order": 41,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cf620 @0x2df2400",
+"text": "",
+"rects": [
+[
+192,
+144,
+832,
+624
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+420,
+330
+],
+"computed": "shop_kaarg/shop_scene_kaarg/shelf0",
+"memory": {}
+},
+"errors": []
+}

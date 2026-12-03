@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "pipeline"))
 import sprites  # noqa: E402
 from imgout import save_img  # noqa: E402
+from menu import q565  # noqa: E402  (o original mostra tudo em RGB565: o mosaico roxo das janelas sai 41,24,41 e nao 44,27,41)
 
 SRC = Path("C:/Users/TALES K/Games/allods2-extracted")
 OUT = ROOT / "game" / "public" / "assets" / "ui" / "gamemenu"
@@ -50,9 +51,9 @@ def main():
         fr = frames_of(ui / f"{name}.256")
         meta[prefix] = []
         for i, im in enumerate(fr):
-            p = save_img(im, OUT / f"{prefix}_{i:02d}.webp", "lossless")
+            p = save_img(q565(im), OUT / f"{prefix}_{i:02d}.webp", "lossless")
             meta[prefix].append({"file": p.name, "w": im.width, "h": im.height})
-    disk = Image.open(ui / "diskette.bmp").convert("RGB")
+    disk = q565(Image.open(ui / "diskette.bmp").convert("RGB"))
     meta["diskette"] = save_img(disk, OUT / "diskette.webp", "lossless").name
     tb = Image.open(ui / "t_border.bmp").convert("RGBA")
     px = tb.load()

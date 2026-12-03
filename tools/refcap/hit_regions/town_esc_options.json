@@ -1,0 +1,258 @@
+{
+"screen": "town_esc_options",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "dlg_options",
+"regions": [
+{
+"id": "dlg_options/label#555",
+"order": 0,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfd50 @0x2e65e20",
+"text": "",
+"rects": [
+[
+308,
+224,
+716,
+249
+]
+]
+},
+{
+"id": "dlg_options/label#557",
+"order": 1,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfd50 @0x2e65f80",
+"text": "",
+"rects": [
+[
+308,
+264,
+716,
+282
+]
+]
+},
+{
+"id": "dlg_options/button#1",
+"order": 2,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e65140",
+"text": "",
+"rects": [
+[
+308,
+494,
+520,
+518
+]
+]
+},
+{
+"id": "dlg_options/toggle#40",
+"order": 3,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cccf8 @0x2e652d0",
+"text": "",
+"rects": [
+[
+308,
+394,
+520,
+418
+]
+]
+},
+{
+"id": "dlg_options/list2#3",
+"order": 4,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cffc8 @0x2e653b0",
+"text": "",
+"rects": [
+[
+308,
+284,
+692,
+362
+]
+]
+},
+{
+"id": "dlg_options/scrollbar#10",
+"order": 5,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5d00e8 @0x2e65560",
+"text": "",
+"rects": [
+[
+692,
+284,
+716,
+362
+]
+]
+},
+{
+"id": "dlg_options/button#4",
+"order": 6,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e65660",
+"text": "",
+"rects": [
+[
+308,
+460,
+408,
+484
+]
+]
+},
+{
+"id": "dlg_options/button#5",
+"order": 7,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e657a0",
+"text": "",
+"rects": [
+[
+418,
+460,
+520,
+484
+]
+]
+},
+{
+"id": "dlg_options/label#26",
+"order": 8,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfd50 @0x2e65910",
+"text": "",
+"rects": [
+[
+526,
+379,
+716,
+394
+]
+]
+},
+{
+"id": "dlg_options/scrollbar#6",
+"order": 9,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5d00e8 @0x2e659a0",
+"text": "",
+"rects": [
+[
+526,
+394,
+716,
+418
+]
+]
+},
+{
+"id": "dlg_options/label#27",
+"order": 10,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfd50 @0x2e654e0",
+"text": "",
+"rects": [
+[
+526,
+428,
+716,
+443
+]
+]
+},
+{
+"id": "dlg_options/scrollbar#7",
+"order": 11,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5d00e8 @0x2e3c930",
+"text": "",
+"rects": [
+[
+526,
+444,
+716,
+468
+]
+]
+},
+{
+"id": "dlg_options/label#28",
+"order": 12,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfd50 @0x2e3c2e0",
+"text": "",
+"rects": [
+[
+526,
+479,
+716,
+494
+]
+]
+},
+{
+"id": "dlg_options/scrollbar#8",
+"order": 13,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5d00e8 @0x2e3fcf0",
+"text": "",
+"rects": [
+[
+526,
+494,
+716,
+518
+]
+]
+},
+{
+"id": "dlg_options",
+"order": 14,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cbcb0 @0x2e65da0",
+"text": "",
+"rects": [
+[
+268,
+204,
+756,
+564
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+620,
+406
+],
+"computed": "dlg_options/scrollbar#6",
+"memory": {
+"town_plagat": ""
+}
+},
+"errors": []
+}

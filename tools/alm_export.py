@@ -225,6 +225,8 @@ def map_json(m, name, source, I, C):
         "name": name, "source": source, "w": m.width, "h": m.height, "version": m.version,
         "tiles": [t & 0x1fff for t in m.tiles],
         "tileFlags": sum(1 for t in m.tiles if t & 0x2000),
+        # células com o bit 0x2000 do tile cru: intransponíveis no plano de passagem do exe (0x5547e6)
+        "tileBlock": [i for i, t in enumerate(m.tiles) if t & 0x2000],
         "alt": m.altitude,
         # bloco 3: id do objeto de cenario + 1 por celula (0 = vazio) -> lista [x, y, id]
         "objs": [[i % m.width, i // m.width, v - 1] for i, v in enumerate(m.flags) if v],

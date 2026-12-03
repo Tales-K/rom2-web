@@ -138,6 +138,23 @@ def build():
     out.append(sc("inn_talk_press_ok", "Plagat: taverna, mensageiro > Talk > Ok APERTADO", "plagat", start="inn",
                   pre=[["click", 488, 592], ["wait", 0.5], ["click", 745, 255], ["wait", 1.0]], mouse=[507, 452], press=True, post=[["click", 507, 452], ["wait", 0.6]]))
     out.append(sc("inn_card3_selected_hover_talk", "Plagat: taverna, cartao 3 escolhido, mouse sobre Talk", "plagat", start="inn", pre=[["click", 488, 592], ["wait", 0.5]], mouse=[745, 255], wait_ms=700))
+    # retrato OVAL de frequentador MONSTRO (frente RETRATO-MONSTRO, 19/10; GAME_DIFFS #71): o original (tools/refcap/original/probe_inn.py)
+    # clicou cada cartao e gravou refs/original/innprobe_<estado>_<k>.png; os ids dos nossos sao os mesmos (inn_ssim.py compara por ROI).
+    # druids_60: 0 = druida mercenaria (npc 3, face 4 -> druid4), 1 = npc 680 (druid4), 2 = npc 681 (face 7 -> druid7)
+    for k, what in ((0, "mercenaria druida"), (1, "npc 680"), (2, "npc 681")):
+        out.append(sc(f"innprobe_druids_60_{k}", f"acampamento (estagio 60): taverna, cartao {k} ({what}) escolhido, mouse no canto", "druids",
+                      start="inn", pre=[["click", 392 + 48 * k, 592], ["wait", 0.6]], mouse=AWAY, wait_ms=500))
+    # druids_60m (sintetico: mercenarios 3..7 todos no acampamento): 1 = troll (troll3), 2 = orc (goodorc), 4 = catapulta (catapult1)
+    m_vars = {"768": 60, "771": 1, "906": 1, "916": 1, "926": 1, "936": 1, "946": 1}
+    for n in range(3, 8):
+        m_vars[str(531 + n)] = 1
+        m_vars[str(551 + n)] = 3
+    for k, what in ((0, "druida"), (1, "troll"), (2, "orc"), (4, "catapulta")):
+        s = sc(f"innprobe_druids_60m_{k}", f"acampamento (estagio 60, mercenarios 3..7 la): taverna, cartao {k} ({what}) escolhido, mouse no canto", "druids",
+               start="inn", pre=[["click", 392 + 48 * k, 592], ["wait", 0.6]], mouse=AWAY, wait_ms=500)
+        s["campaign"] = {"done": [10, 20, 30, 40, 50], "town": 3, "stage": 60, "rawVars": m_vars}
+        s["orig"]["state"] = "druids_60m"
+        out.append(s)
     # 2a fala da mulher de Kaarg (npc 99, "sis"): o retrato dela e outro
     kp = region_points("kaarg")
     wp = [v[2] for k, v in kp.items() if v[1] == "kaargwoman"][0]

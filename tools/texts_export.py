@@ -74,6 +74,8 @@ def parse_sections(text):
 def convert(path):
     text = open(path, encoding="latin-1").read()
     base = os.path.basename(path).lower()
+    if base == "help.txt":   # F1 "Hotkeys:" (linhas com "#kick" nao sao secoes)
+        return {"kind": "lines", "lines": [l.rstrip("\r") for l in text.split("\n")]}
     if re.search(r"(?m)^#[A-Za-z]", text):
         return {"kind": "sections", "sections": parse_sections(text)}
     if base == "tunes.txt":

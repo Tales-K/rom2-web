@@ -1,0 +1,112 @@
+{
+"screen": "menu_cutscenes",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "dlg_cutscenes",
+"regions": [
+{
+"id": "dlg_cutscenes/label#1",
+"order": 0,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5cfd50 @0x2e688e0",
+"text": "",
+"rects": [
+[
+356,
+236,
+668,
+260
+]
+]
+},
+{
+"id": "dlg_cutscenes/list2#2",
+"order": 1,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cffc8 @0x2e68ae0",
+"text": "",
+"rects": [
+[
+356,
+272,
+644,
+445
+]
+]
+},
+{
+"id": "dlg_cutscenes/scrollbar#667",
+"order": 2,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5d00e8 @0x2e68ce0",
+"text": "",
+"rects": [
+[
+644,
+272,
+668,
+452
+]
+]
+},
+{
+"id": "dlg_cutscenes/button#4",
+"order": 3,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e68db0",
+"text": "",
+"rects": [
+[
+372,
+504,
+484,
+528
+]
+]
+},
+{
+"id": "dlg_cutscenes/button#5",
+"order": 4,
+"kind": "window",
+"role": "action",
+"src": "janela vt 0x5cfe58 @0x2e68e40",
+"text": "",
+"rects": [
+[
+540,
+504,
+652,
+528
+]
+]
+},
+{
+"id": "dlg_cutscenes",
+"order": 5,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cd008 @0x2e68860",
+"text": "",
+"rects": [
+[
+316,
+204,
+708,
+564
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+428,
+516
+],
+"computed": "dlg_cutscenes/button#4",
+"memory": {}
+},
+"errors": []
+}

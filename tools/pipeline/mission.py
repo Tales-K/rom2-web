@@ -325,9 +325,15 @@ def export_terrain(ext):
             tiles[f * 16 + r] = TERRAIN_CLASSES.index(c)
     reg_map = json.load(open(os.path.join(ROOT, "data", "reg", "map.json")))["Terrain"]
     cost = {c: reg_map.get("Cost" + c.capitalize(), 8) for c in TERRAIN_CLASSES}
+    out = {"classes": TERRAIN_CLASSES, "cost": cost, "blocked": ["mountain", "water"], "tile": tiles,
+           "note": "classe por id de tile (arquivo*16+linha); custo = map.reg Terrain/Cost*; ver tools/pipeline/mission.py"}
+    # velocidade real por id de tile (tabela F do exe, medida no original: tools/refcap/diff/tile_speed.py)
+    ts = os.path.join(ROOT, "refs", "trace", "diff", "tile_speed.json")
+    if os.path.exists(ts):
+        out["speed"] = json.load(open(ts, encoding="utf-8"))["speed"]
+        out["speedNote"] = "F por id de tile (exe [0x670e48]; passo = Speed×8/((F[de]+F[para])>>1) ± altura) — tools/refcap/diff/tile_speed.py"
     with open(os.path.join(HUD, "terrain.json"), "w", encoding="utf-8") as fh:
-        json.dump({"classes": TERRAIN_CLASSES, "cost": cost, "blocked": ["mountain", "water"], "tile": tiles,
-                   "note": "classe por id de tile (arquivo*16+linha); custo = map.reg Terrain/Cost*; ver tools/pipeline/mission.py"}, fh, separators=(",", ":"))
+        json.dump(out, fh, separators=(",", ":"))
     from collections import Counter
     print("terreno:", Counter(TERRAIN_CLASSES[v] for v in tiles.values()))
 

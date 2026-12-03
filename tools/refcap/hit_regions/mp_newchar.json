@@ -1,0 +1,272 @@
+{
+"screen": "mp_newchar",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "mp_newchar",
+"regions": [
+{
+"id": "mp_newchar/mp_left#1122",
+"order": 0,
+"kind": "window",
+"role": "hint",
+"src": "janela vt 0x5cb730 @0x30e3980",
+"text": "",
+"rects": [
+[
+192,
+144,
+352,
+624
+]
+]
+},
+{
+"id": "mp_newchar/mp_buttons/mp_btn0",
+"order": 1,
+"kind": "rect",
+"role": "action",
+"src": "0x42fe09 [this+0x98] (quadro)",
+"text": "",
+"rects": [
+[
+686,
+159,
+806,
+211
+]
+]
+},
+{
+"id": "mp_newchar/mp_buttons/mp_btn1",
+"order": 2,
+"kind": "rect",
+"role": "action",
+"src": "0x42fe09 [this+0xa8] (quadro)",
+"text": "",
+"rects": [
+[
+675,
+211,
+815,
+257
+]
+]
+},
+{
+"id": "mp_newchar/mp_buttons/mp_btn2",
+"order": 3,
+"kind": "rect",
+"role": "action",
+"src": "0x42fe09 [this+0xb8] (quadro)",
+"text": "",
+"rects": [
+[
+675,
+258,
+815,
+304
+]
+]
+},
+{
+"id": "mp_newchar/mp_buttons/mp_btn3",
+"order": 4,
+"kind": "rect",
+"role": "action",
+"src": "0x42fe09 [this+0xc8] (quadro)",
+"text": "",
+"rects": [
+[
+686,
+304,
+806,
+356
+]
+]
+},
+{
+"id": "mp_newchar/mp_buttons",
+"order": 5,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cb7a8 @0x30e3ae0",
+"text": "",
+"rects": [
+[
+672,
+144,
+832,
+382
+]
+]
+},
+{
+"id": "mp_newchar/mp_center/scroll_80",
+"order": 6,
+"kind": "rect",
+"role": "action",
+"src": "0x430e1d [this+0x80] (quadro)",
+"text": "",
+"rects": [
+[
+472,
+144,
+552,
+204
+]
+]
+},
+{
+"id": "mp_newchar/mp_center/scroll_90",
+"order": 7,
+"kind": "rect",
+"role": "action",
+"src": "0x430e1d [this+0x90] (quadro)",
+"text": "",
+"rects": [
+[
+472,
+536,
+552,
+588
+]
+]
+},
+{
+"id": "mp_newchar/mp_center/char_list",
+"order": 8,
+"kind": "rect",
+"role": "cond",
+"src": "0x430f2b (linhas: altura de [this+0x60], 1a = [this+0xa0]) [this+0x70] (quadro)",
+"text": "",
+"rects": [
+[
+408,
+200,
+614,
+436
+]
+]
+},
+{
+"id": "mp_newchar/mp_center",
+"order": 9,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cb820 @0x30e3c50",
+"text": "",
+"rects": [
+[
+352,
+144,
+672,
+624
+]
+]
+},
+{
+"id": "mp_newchar/hero_panel/panel_book",
+"order": 10,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "8|9",
+"rects": [
+[
+672,
+382,
+700,
+418
+]
+]
+},
+{
+"id": "mp_newchar/hero_panel/panel_eye",
+"order": 11,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "13|12",
+"rects": [
+[
+800,
+382,
+832,
+418
+]
+]
+},
+{
+"id": "mp_newchar/hero_panel/panel_prev_hero",
+"order": 12,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "52",
+"rects": [
+[
+673,
+587,
+705,
+619
+]
+]
+},
+{
+"id": "mp_newchar/hero_panel/panel_next_hero",
+"order": 13,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "53",
+"rects": [
+[
+791,
+587,
+823,
+619
+]
+]
+},
+{
+"id": "mp_newchar/hero_panel",
+"order": 14,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cef00 @0x30e1e10",
+"text": "",
+"rects": [
+[
+672,
+382,
+832,
+624
+]
+]
+},
+{
+"id": "mp_newchar",
+"order": 15,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cb898 @0x30e38e0",
+"text": "",
+"rects": [
+[
+192,
+144,
+832,
+624
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+512,
+384
+],
+"computed": "mp_newchar/mp_center/char_list",
+"memory": {}
+},
+"errors": []
+}

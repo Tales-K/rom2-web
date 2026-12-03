@@ -1,0 +1,272 @@
+{
+"screen": "inn_plagat",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "inn_plagat",
+"regions": [
+{
+"id": "inn_plagat/inn_left/portrait",
+"order": 0,
+"kind": "rect",
+"role": "hint",
+"src": "0x495bfd",
+"text": "",
+"rects": [
+[
+192,
+144,
+352,
+382
+]
+]
+},
+{
+"id": "inn_plagat/inn_left#1101",
+"order": 1,
+"kind": "window",
+"role": "inert",
+"src": "janela vt 0x5ce478 @0x2e356c0",
+"text": "",
+"rects": [
+[
+192,
+144,
+352,
+624
+]
+]
+},
+{
+"id": "inn_plagat/inn_buttons/hire",
+"order": 2,
+"kind": "rect",
+"role": "action",
+"src": "0x42ab40/0x497123 [this+0x90]",
+"text": "",
+"rects": [
+[
+676,
+188,
+816,
+234
+]
+]
+},
+{
+"id": "inn_plagat/inn_buttons/talk",
+"order": 3,
+"kind": "rect",
+"role": "action",
+"src": "0x42ab40/0x497123 [this+0xa0]",
+"text": "",
+"rects": [
+[
+676,
+235,
+816,
+281
+]
+]
+},
+{
+"id": "inn_plagat/inn_buttons/exit",
+"order": 4,
+"kind": "rect",
+"role": "action",
+"src": "0x42ab40/0x497123 [this+0xb0]",
+"text": "",
+"rects": [
+[
+676,
+282,
+816,
+328
+]
+]
+},
+{
+"id": "inn_plagat/inn_buttons",
+"order": 5,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5ce4f0 @0x2e358d0",
+"text": "",
+"rects": [
+[
+672,
+144,
+832,
+382
+]
+]
+},
+{
+"id": "inn_plagat/inn_cards/card_0",
+"order": 6,
+"kind": "rect",
+"role": "action",
+"src": "0x499367 [this+0x60+0x60*(k/6)+16*(k%6)]",
+"text": "",
+"rects": [
+[
+368,
+560,
+416,
+624
+]
+]
+},
+{
+"id": "inn_plagat/inn_cards/card_1",
+"order": 7,
+"kind": "rect",
+"role": "action",
+"src": "0x499367 [this+0x60+0x60*(k/6)+16*(k%6)]",
+"text": "",
+"rects": [
+[
+416,
+560,
+464,
+624
+]
+]
+},
+{
+"id": "inn_plagat/inn_cards/card_2",
+"order": 8,
+"kind": "rect",
+"role": "action",
+"src": "0x499367 [this+0x60+0x60*(k/6)+16*(k%6)]",
+"text": "",
+"rects": [
+[
+464,
+560,
+512,
+624
+]
+]
+},
+{
+"id": "inn_plagat/inn_cards",
+"order": 9,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5ce568 @0x1203e3d0",
+"text": "",
+"rects": [
+[
+352,
+144,
+672,
+624
+]
+]
+},
+{
+"id": "inn_plagat/hero_panel/panel_book",
+"order": 10,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "8|9",
+"rects": [
+[
+672,
+382,
+700,
+418
+]
+]
+},
+{
+"id": "inn_plagat/hero_panel/panel_eye",
+"order": 11,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "13|12",
+"rects": [
+[
+800,
+382,
+832,
+418
+]
+]
+},
+{
+"id": "inn_plagat/hero_panel/panel_prev_hero",
+"order": 12,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "52",
+"rects": [
+[
+673,
+587,
+705,
+619
+]
+]
+},
+{
+"id": "inn_plagat/hero_panel/panel_next_hero",
+"order": 13,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "53",
+"rects": [
+[
+791,
+587,
+823,
+619
+]
+]
+},
+{
+"id": "inn_plagat/hero_panel",
+"order": 14,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cef00 @0x2e31e10",
+"text": "",
+"rects": [
+[
+672,
+382,
+832,
+624
+]
+]
+},
+{
+"id": "inn_plagat",
+"order": 15,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5ce5f0 @0x2e32b60",
+"text": "",
+"rects": [
+[
+192,
+144,
+832,
+624
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+745,
+255
+],
+"computed": "inn_plagat/inn_buttons/talk",
+"memory": {}
+},
+"errors": []
+}

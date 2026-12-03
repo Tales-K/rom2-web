@@ -19,6 +19,23 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 
 
+_DB = None
+
+
+def passability(sid: int):
+    """Máscara de passagem da estrutura (data.bin, tabela Buildings, coluna Passability; linha = ID − 1): bit (y×sizeX + x) = 1 →
+    célula bloqueada (o exe grava `| 5` no plano de passagem, 0x550be8; 0 → `& 0xfa`, livre). Conferida célula a célula nas
+    missões 10 e 20 (505/505). Lê data/databin_raw.json (tools/data/databin.py)."""
+    global _DB
+    if _DB is None:
+        p = os.path.join(ROOT, "data", "databin_raw.json")
+        _DB = json.load(open(p, encoding="utf-8"))["buildings"] if os.path.exists(p) else []
+    if not (0 < sid <= len(_DB)):
+        return None
+    v = _DB[sid - 1]["values"]
+    return v[4] if len(v) > 4 and v[4] >= 0 else None
+
+
 _DBH = None
 
 
@@ -66,6 +83,9 @@ def main():
         w, h = im.size
         im.save(os.path.join(out_dir, "st_%d.png" % o["ID"]))
         table[o["ID"]] = {"name": o.get("DescText") or key, "w": w, "h": h, "tw": tw, "th": th}
+        pm = passability(o["ID"])
+        if pm is not None:
+            table[o["ID"]]["pass"] = pm
         hp = health(o["ID"])
         if hp is not None:
             table[o["ID"]]["health"] = hp

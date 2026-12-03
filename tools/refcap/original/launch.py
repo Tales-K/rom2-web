@@ -23,7 +23,7 @@ import time
 
 GOG_DIR = r"C:\GOG Games\Rage of Mages II"   # instalação original: somente leitura
 # pasta de execução (cópia + dgVoodoo2 em janela), criada por setup_runtime.py — veja notes/original-capture.md
-GAME_DIR = r"C:\Users\TALES K\Games\a2_run"
+GAME_DIR = os.environ.get("A2_RUN_DIR") or r"C:\Users\TALES K\Games\a2_run"   # A2_RUN_DIR: cópia alternativa (LAB: a2_lab)
 EXE = os.path.join(GAME_DIR, "allods2.exe")
 WINDOW_CLASS = "CMainWindow"  # nome da classe C++; a janela real é MFC "Afx:400000:b", título "Rage of Mages 2: Necromancer"
 CLIENT_W, CLIENT_H = 1024, 768

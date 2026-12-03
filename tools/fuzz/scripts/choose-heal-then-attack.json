@@ -1,0 +1,10 @@
+[
+  { "t": "key", "k": "c", "f": 6 },
+  { "t": "move", "x": 368, "y": 707, "f": 4 },
+  { "t": "key", "k": "a", "mods": ["Control"], "f": 6 },
+  { "t": "key", "k": "Escape", "f": 4 },
+  { "t": "poke", "o": { "tele": "enemy", "idx": 0 }, "f": 6 },
+  { "t": "key", "k": "Home", "f": 4 },
+  { "t": "click", "at": "enemy", "b": "left", "f": 200 },
+  { "t": "wait", "f": 120 }
+]

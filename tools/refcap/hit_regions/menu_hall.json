@@ -1,0 +1,48 @@
+{
+"screen": "menu_hall",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "hall_of_fame",
+"regions": [
+{
+"id": "hall_of_fame/ok",
+"order": 0,
+"kind": "rect",
+"role": "action",
+"src": "0x45c023 [this+0xa8]",
+"text": "",
+"rects": [
+[
+752,
+560,
+796,
+592
+]
+]
+},
+{
+"id": "hall_of_fame",
+"order": 1,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cd288 @0x2ef4200",
+"text": "",
+"rects": [
+[
+192,
+144,
+832,
+624
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+512,
+384
+],
+"computed": "hall_of_fame",
+"memory": {}
+},
+"errors": []
+}

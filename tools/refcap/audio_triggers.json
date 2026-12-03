@@ -1,0 +1,976 @@
+{
+ "version": 1,
+ "source": "allods2.exe (GOG): leitura estática + medição no original rodando com anel de som (a2_audio, refs/audio/*.json); notes/audio-triggers.md",
+ "engine": {
+  "play": "0x45aa2f(volDb100, pan, flags, prio, freq)",
+  "uiHelper": "0x438570 play-if-idle, vol=[0x622698] sfx, pan 0, prio 0x80",
+  "stop": "0x4385b0",
+  "isPlaying": "0x45a964",
+  "sfxReg": "0x4c4a47 -> vector 0x627740",
+  "voiceSets": "0x4c5038 / select 0x468094",
+  "positional": {
+   "fn": "0x41b1f8",
+   "volDb100": "100*(1-exp(d/8)) clamp -10000",
+   "pan": "dx*4000/viewWidthCells clamp ±10000",
+   "priority": "(10000-|vol|)/100",
+   "view": "célula inteira do canto da vista, 27x24 células; centro = canto + w/2, h/2; vol/pan truncados (ftol)"
+  },
+  "volumes": {
+   "sfx": "0x622698",
+   "speech": "0x6226a0 (unit voices, pain/death, shopkeeper)"
+  },
+  "voiceSetsByNpc": {
+   "1": "xbow",
+   "2": "knight",
+   "3": "druid",
+   "4": "troll",
+   "5": "orc",
+   "6": "mage",
+   "21": "aldor|sagita|hildarius|galinel (female +1, mage +2)",
+   "22": "igles",
+   "23": "dina",
+   "7-20": "generic <sex>_fighter|mage|peasant (no files)"
+  },
+  "throttles": {
+   "selectMs": 2000,
+   "voiceMs": 3000,
+   "hurtMs": 1500,
+   "sharedClock": "unit+0x1bc"
+  },
+  "voices": {
+   "slots": 16,
+   "choose": "0x45ab9c: livre; senão a de MENOR prio estritamente menor que a do pedido (1º índice); senão descarta",
+   "prio": "interface 0x80, cliques/ibook/click04/laços 0xdc, mensagem 0x64, posicional (10000-|vol|)/100 do volume posicional"
+  }
+ },
+ "triggers": [
+  {
+   "area": "mission",
+   "event": "attack strike frame",
+   "sounds": [
+    "units.reg Sound[0]"
+   ],
+   "exe": "0x467cd2 (vfunc+0x64)",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": "pos",
+   "throttleMs": "",
+   "ours": "MissionAudio.attack",
+   "status": "ok",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "hit without hp loss",
+   "sounds": [
+    "units.reg Sound[1] of target"
+   ],
+   "exe": "0x412a41 kind0 -> 0x467e42",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": "pos",
+   "throttleMs": "",
+   "ours": "MissionAudio.hit(amount=0)",
+   "status": "fixed",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "hit with hp loss (hp>-10)",
+   "sounds": [
+    "easy=Sound[2]",
+    "hard=Sound[3] (hp<max/2)",
+    "characters/<set>/easy|hard"
+   ],
+   "exe": "0x412a41 kind1/2 -> 0x467e42",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": 1500,
+   "ours": "MissionAudio.hit",
+   "status": "fixed",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "death",
+   "sounds": [
+    "Sound[4]",
+    "characters/<set>/dead"
+   ],
+   "exe": "0x4106be kind3",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": "",
+   "ours": "MissionAudio.death",
+   "status": "fixed(bus)",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "select own unit",
+   "sounds": [
+    "characters/<set>/select/1..3"
+   ],
+   "exe": "0x417f24 (vfunc+0x80)",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": 2000,
+   "ours": "MissionScene.voice select",
+   "status": "fixed(was click00)",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "order move",
+   "sounds": [
+    "characters/<set>/move/N"
+   ],
+   "exe": "0x418caa (vfunc+0x6c)",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": 3000,
+   "ours": "orderMove",
+   "status": "fixed(was click00)",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "order attack",
+   "sounds": [
+    "characters/<set>/attack/N"
+   ],
+   "exe": "0x418d6f (vfunc+0x68)",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": 3000,
+   "ours": "onPointerDown attack",
+   "status": "fixed(was click00)",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "order swarm",
+   "sounds": [
+    "characters/<set>/swarm/N"
+   ],
+   "exe": "0x418e48 (vfunc+0x70)",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": 3000,
+   "ours": "swarm mode",
+   "status": "fixed",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "order pickup",
+   "sounds": [
+    "characters/<set>/pickup/1"
+   ],
+   "exe": "0x418f02 (vfunc+0x78)",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": 3000,
+   "ours": "sack pickup",
+   "status": "fixed(was click00)",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "order retreat",
+   "sounds": [
+    "characters/<set>/retreat/1"
+   ],
+   "exe": "0x419f23 (vfunc+0x7c)",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": 3000,
+   "ours": "onCommand retreat",
+   "status": "fixed",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "order defend",
+   "sounds": [
+    "characters/<set>/defend/1"
+   ],
+   "exe": "0x419e66 (vfunc+0x84)",
+   "mode": "overlap",
+   "bus": "speech",
+   "priority": "pos",
+   "throttleMs": 3000,
+   "ours": "onCommand defend",
+   "status": "fixed",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "order guard/stand/cast",
+   "sounds": [],
+   "exe": "no sound refs in order code",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "fixed(removed click00)",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "spell cast frame",
+   "sounds": [
+    "sfx 500+effect (508+2*spell)"
+   ],
+   "exe": "0x467da8 (vfunc+0x60)",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": "pos",
+   "throttleMs": "",
+   "ours": "MissionAudio.cast",
+   "status": "ok(+pan)",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "projectile explosion",
+   "sounds": [
+    "513 explosion",
+    "508 ex-water"
+   ],
+   "exe": "500+effect object id",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": "pos",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(code)",
+   "confidence": "exe",
+   "note": "500+id do efeito (0x86/0x8b/0x8c, exceto id 0x17) posicional; efeitos.ts"
+  },
+  {
+   "area": "mission",
+   "event": "river/fire tiles on screen (loop)",
+   "sounds": [
+    "50 ambient/river",
+    "90 magic/firewall"
+   ],
+   "exe": "0x41b311",
+   "mode": "loop",
+   "bus": "sfx",
+   "priority": "sum of visible cells",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured river, code fire)",
+   "confidence": "measured",
+   "note": "mission/ambient.ts; rio −639/1223 em (8,29) medido"
+  },
+  {
+   "area": "mission",
+   "event": "open/close panel (cmd 0x40e/0x40f)",
+   "sounds": [
+    "7 ibook"
+   ],
+   "exe": "0x41adc2/0x41ae4f/0x41af4a/0x41b077",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": 220,
+   "throttleMs": "",
+   "ours": "hud.toggleSpellbook, toggleInventory",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": "mochila e livro: ibook ao abrir e fechar (0x41adc2/0x41ae4f/0x41af4a/0x41b077)"
+  },
+  {
+   "area": "mission",
+   "event": "command 0x40c",
+   "sounds": [
+    "8 click04"
+   ],
+   "exe": "0x40c295",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": 220,
+   "throttleMs": "",
+   "ours": "potion (ours)",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": "click04 (8) prio 0xdc em qualquer botão da barra de comandos (msg 0x40c do HUD)"
+  },
+  {
+   "area": "mission",
+   "event": "message window",
+   "sounds": [
+    "15 message"
+   ],
+   "exe": "0x40d9b2",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": 100,
+   "throttleMs": "",
+   "ours": "queueMessage",
+   "status": "ok",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "victory/defeat",
+   "sounds": [
+    "14 mcomplet",
+    "16 mfailed"
+   ],
+   "exe": "0x41c897/0x41cd15/0x484a09",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": 220,
+   "throttleMs": "",
+   "ours": "showResult",
+   "status": "ok",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "gold pickup",
+   "sounds": [],
+   "exe": "none",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "fixed(removed letter1)",
+   "confidence": "exe"
+  },
+  {
+   "area": "items",
+   "event": "equip",
+   "sounds": [
+    "put_on"
+   ],
+   "exe": "0x4b5ffa",
+   "mode": "restart",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "itemui.activate, ShopScene.equip",
+   "status": "fixed(was click03)",
+   "confidence": "exe"
+  },
+  {
+   "area": "items",
+   "event": "unequip",
+   "sounds": [
+    "put_off"
+   ],
+   "exe": "0x4b6399",
+   "mode": "restart",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "itemui.unequip, ShopScene.unequip",
+   "status": "fixed",
+   "confidence": "exe"
+  },
+  {
+   "area": "items",
+   "event": "item bar scroll",
+   "sounds": [
+    "scroll"
+   ],
+   "exe": "0x4b3c4e, 0x4b4fe4",
+   "mode": "restart",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "itemui.scrollBy, Shop bar arrows",
+   "status": "fixed(was click00)",
+   "confidence": "exe"
+  },
+  {
+   "area": "items",
+   "event": "item bar drag (?)",
+   "sounds": [
+    "1 click00"
+   ],
+   "exe": "0x4ae89e x4",
+   "mode": "overlap",
+   "bus": "sfx",
+   "priority": 220,
+   "throttleMs": "",
+   "ours": "itemui drag start",
+   "status": "kept",
+   "confidence": "est"
+  },
+  {
+   "area": "shop",
+   "event": "enter",
+   "sounds": [
+    "town/shop/enter",
+    "town_druid/shop/din2",
+    "town_kaarg/shop/kin2 (missing file)"
+   ],
+   "exe": "0x4b8954",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "ShopScene.build",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "shop",
+   "event": "choose shelf",
+   "sounds": [
+    "town/shop/depart",
+    "town_druid/shop/dotdel",
+    "town_kaarg/shop/kotdel"
+   ],
+   "exe": "0x4bbd46",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "shelf tap",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "shop",
+   "event": "buy ok",
+   "sounds": [
+    "town/buy"
+   ],
+   "exe": "0x4b93cf",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "ShopScene.buy",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "shop",
+   "event": "buy without money",
+   "sounds": [
+    "town/shop/nofit"
+   ],
+   "exe": "0x4b93cf",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "ShopScene.buy",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "shop",
+   "event": "sell",
+   "sounds": [
+    "town/sell"
+   ],
+   "exe": "0x4b935d",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "ShopScene.sell",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "shop",
+   "event": "undo / exit buttons",
+   "sounds": [
+    "undo",
+    "out"
+   ],
+   "exe": "0x4bd918 (button 0/3)",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "ShopScene.undo/leave",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "shop",
+   "event": "keeper comment on equip",
+   "sounds": [
+    "speech/<shop>/sNNiMMpK (K random 1..3)"
+   ],
+   "exe": "0x4b5ffa: random(100)<30, skip if speaking",
+   "mode": "single",
+   "bus": "speech",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "ShopVoices.commentOnEquip",
+   "status": "fixed(was 3 parts on grid click)",
+   "confidence": "exe"
+  },
+  {
+   "area": "shop",
+   "event": "keeper idle gestures",
+   "sounds": [
+    "town/shop/step1|step2|povorot1|povorot2|breath",
+    "druid: ddruid5/6, dbird4x, dtools1..4",
+    "kaarg: kman4, kvox5..8, ktools1..4"
+   ],
+   "exe": "0x4b978f, 0x4be1ac, 0x4c09c2",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": "Plagat: Povorot1 q1, step1 q10/14/18/22, Povorot2 q24; Kaarg/acamp.: Kman4/Ddruid5-6 no 1º quadro"
+  },
+  {
+   "area": "inn",
+   "event": "enter",
+   "sounds": [
+    "town/inn/enter",
+    "town_druid/inn/din1",
+    "town_kaarg/inn/kin1 (missing file)"
+   ],
+   "exe": "0x49a924/0x49c359/0x49e451",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "InnScene.build",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "inn",
+   "event": "talk",
+   "sounds": [
+    "talk"
+   ],
+   "exe": "0x49ba28, 0x496b1e",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "InnScene.press(1)",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "inn",
+   "event": "hire accepted / refused",
+   "sounds": [
+    "add",
+    "noadd"
+   ],
+   "exe": "0x49b812 / 0x49b989",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "InnScene.press(0)",
+   "status": "ok(measured+exe)",
+   "confidence": "measured",
+   "note": "0x49b812 toca Add também na recusa; 0x49b989 (dispensar) toca NoAdd"
+  },
+  {
+   "area": "inn",
+   "event": "exit",
+   "sounds": [
+    "out"
+   ],
+   "exe": "0x496b1e",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "InnScene.press(2)",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "inn",
+   "event": "plagat cauldron",
+   "sounds": [
+    "town/inn/steam every 10 s"
+   ],
+   "exe": "0x497adf",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": 10000,
+   "ours": "InnScene.update",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "inn",
+   "event": "plagat barkeeper breath",
+   "sounds": [
+    "town/inn/chair",
+    "town/shop/breath"
+   ],
+   "exe": "0x497d34/0x497d49",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "InnScene.update",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "inn",
+   "event": "plagat barkeeper drink",
+   "sounds": [
+    "town/inn/drink (frame 30)",
+    "town/inn/glotok (back to 0)"
+   ],
+   "exe": "0x497db7/0x497f06",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "InnScene.update",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "inn",
+   "event": "druid/kaarg ambience",
+   "sounds": [
+    "dwater1..4, ddruid3/4/41, dforest2, dbird4x",
+    "kdish1..4, kman2/3, kvox5..8"
+   ],
+   "exe": "0x49ce4f / 0x49f353",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(timers+measured counts)",
+   "confidence": "measured",
+   "note": "core/ambience.ts"
+  },
+  {
+   "area": "town",
+   "event": "sign / vane / statue stars",
+   "sounds": [
+    "town/flag",
+    "town/flugel",
+    "town/stars"
+   ],
+   "exe": "0x4cd05b / 0x4cd577 / 0x4cd2ac",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "TownScene onPlay",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "town",
+   "event": "gate open/close",
+   "sounds": [
+    "town/gateup",
+    "town/gatedn"
+   ],
+   "exe": "0x4cd0ea",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "TownScene.setHover",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "town",
+   "event": "tavern door",
+   "sounds": [
+    "town/point"
+   ],
+   "exe": "0x4ccfbf",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "TownScene.setHover",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": "toca ao PASSAR o mouse (repete a cada 1,36 s)"
+  },
+  {
+   "area": "town",
+   "event": "birds",
+   "sounds": [
+    "town/birds1",
+    "town/birds2"
+   ],
+   "exe": "0x4caaed",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "TownScene.updateBirds",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "town",
+   "event": "cart / woman",
+   "sounds": [
+    "town/horse1..3",
+    "frames 1/8/14 by variant"
+   ],
+   "exe": "0x4cb05d",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "cart onPlay (random)",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": "cart: variante 0/1/2 por quadro (0x4cb05d); woman sem som"
+  },
+  {
+   "area": "town",
+   "event": "guards turn",
+   "sounds": [
+    "town/guard1",
+    "town/guard2"
+   ],
+   "exe": "0x4cce81",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": "Plagat portão fechado: Guard1 ao entrar, Guard2 ao sair"
+  },
+  {
+   "area": "town",
+   "event": "druid/kaarg ambience",
+   "sounds": [
+    "dlizard1..4, dbug1..3, dbird1..3, dtree1..4, dforest1, ddruid1/2, denter1/2, dout, dwolf1",
+    "kvox1..4, kbird1..4, kenter1/2, kman1, ksteps*, kdoor1/2"
+   ],
+   "exe": "0x4cfd58 / 0x4d244e",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(timers+measured counts)",
+   "confidence": "measured",
+   "note": "core/ambience.ts"
+  },
+  {
+   "area": "globalmap",
+   "event": "route dot",
+   "sounds": [
+    "point1/point2 alternating, no overlap"
+   ],
+   "exe": "0x4703a7",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "GlobalMapScene.update",
+   "status": "added",
+   "confidence": "exe"
+  },
+  {
+   "area": "globalmap",
+   "event": "scroll up/down",
+   "sounds": [
+    "scrollup",
+    "scrolldn"
+   ],
+   "exe": "0x470cb1 / 0x470e31",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "",
+   "status": "unverified",
+   "confidence": "exe",
+   "note": "tratador de hover da lista +0x16c; sem som numa varredura do mapa"
+  },
+  {
+   "area": "chargen",
+   "event": "buttons/skills/levels/name letters",
+   "sounds": [
+    "+_-, click_ok, sbros, back, skill/*, level1..3, char, ok, letter1..3"
+   ],
+   "exe": "0x42e676, 0x42d027, 0x4364f7",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "ChargenScene",
+   "status": "not audited",
+   "confidence": "exe"
+  },
+  {
+   "area": "saveload",
+   "event": "buttons",
+   "sounds": [
+    "click_ok, rename, delete, undo"
+   ],
+   "exe": "0x431939",
+   "mode": "ifIdle",
+   "bus": "sfx",
+   "priority": 128,
+   "throttleMs": "",
+   "ours": "saveui",
+   "status": "not audited",
+   "confidence": "exe"
+  },
+  {
+   "area": "mission",
+   "event": "ambient 600..658",
+   "sounds": [
+    "ambient ids 600-658"
+   ],
+   "exe": "0x41b311",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": "5000+rand/7 ms; objetos 3x3 vistas; pan medido 394/190/70"
+  },
+  {
+   "area": "mission",
+   "event": "hero panel buttons",
+   "sounds": [
+    "click00 (1) prio 0xdc"
+   ],
+   "exe": "0x4aebc8 / 0x4ae89e",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "n/a (no HUD)",
+   "confidence": "measured",
+   "note": "msg 0x412 / 0x416"
+  },
+  {
+   "area": "mission",
+   "event": "voice limit/cut",
+   "sounds": [
+    "-"
+   ],
+   "exe": "0x45ab9c",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(code+browser)",
+   "confidence": "exe",
+   "note": "16 vozes, corte por prioridade"
+  },
+  {
+   "area": "town",
+   "event": "enter loop",
+   "sounds": [
+    "Crowd / Kvox1 / Dforest1 (loop)"
+   ],
+   "exe": "0x4a0ff0",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": ""
+  },
+  {
+   "area": "town",
+   "event": "hover inn/shop/statue/gate",
+   "sounds": [
+    "Point|Kenter1|Denter1 / Shop\\enter|Kenter2|Denter2 / Stars / Guard1-2|Kdoor1-2|Dout"
+   ],
+   "exe": "0x4ccfbf, 0x4cdbea, 0x4cfd58",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": ""
+  },
+  {
+   "area": "shop",
+   "event": "enter sequence",
+   "sounds": [
+    "depart|Dotdel|Kotdel, enter, loop InShop|Kvox5|Dforest2, Start (Plagat)"
+   ],
+   "exe": "0x4b8954, 0x4bbd46, 0x4b9088",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": ""
+  },
+  {
+   "area": "shop",
+   "event": "drop item on table",
+   "sounds": [
+    "Put_On + 30% speech\\shop\\s%02di%02dp%d"
+   ],
+   "exe": "0x4b5ffa",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": ""
+  },
+  {
+   "area": "inn",
+   "event": "select patron",
+   "sounds": [
+    "Town\\Inn\\Helper"
+   ],
+   "exe": "-",
+   "mode": "",
+   "bus": "",
+   "priority": "",
+   "throttleMs": "",
+   "ours": "",
+   "status": "ok(measured)",
+   "confidence": "measured",
+   "note": ""
+  }
+ ]
+}
