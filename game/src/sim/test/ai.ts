@@ -356,9 +356,13 @@ console.log("\n[magias] efeitos");
   w.damage = (src, t, dmg, el, quiet) => { dealt.set(t.id, (dealt.get(t.id) ?? 0) + dmg); realDamage(src, t, dmg, el, quiet); };
   // o dano da magia portada (Spell_Apply 0x519db8: Fireball/Wall of Fire/Blizzard...) vai direto ao registro (0x51e65b), sem World.damage:
   // conta pelo aviso ao cliente (0x504b1d, gancho clientSpellHit)
-  const hk = (w as unknown as { exeHooks: { clientSpellHit?: (a: unknown, t: { addr: number }, d: number, id: number) => void } }).exeHooks;
+  const hk = (w as unknown as { exeHooks: { clientSpellHit?: (a: unknown, t: { addr: number }, d: number, id: number) => void;
+    clientDrain?: (a: { addr: number }, t: { addr: number }, d: number) => void } }).exeHooks;
   const hit0 = hk.clientSpellHit!;
   hk.clientSpellHit = (a2, t2, d2, id2) => { const v = w.unitByAddr(t2.addr); if (v) dealt.set(v.id, (dealt.get(v.id) ?? 0) + d2); hit0(a2, t2, d2, id2); };
+  // a Drain Life portada (Spell_Apply 0x1a) avisa o cliente por Server_Event, não por 0x504b1d: o gancho `clientDrain`
+  const drain0 = hk.clientDrain!;
+  hk.clientDrain = (a2, t2, d2) => { const v = w.unitByAddr(t2.addr); if (v) dealt.set(v.id, (dealt.get(v.id) ?? 0) + d2); drain0(a2, t2, d2); };
   const took = (u: Unit) => dealt.get(u.id) ?? 0;
   w.dip[2]![1] = 0;
   setAutocastLevel(w, 0);

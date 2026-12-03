@@ -2352,6 +2352,13 @@ export class World {
     revive: r => { const u = this.unitByAddr(r.addr); if (u && !u.alive) this.revive(u, u.hp); },
     clientHeal: (t, amount) => { const u = this.unitByAddr(t.addr); if (u) this.events.push({ type: "heal", unit: u.id, amount }); },
     clientSpellHit: (a, t, dmg, id) => this.hookSpellHit(a, t, dmg, id),
+    // Drain Life portada (Spell_Apply 0x1a): o brilho no alvo, o golpe (HUD, agressor, alerta) e a cura de quem lançou
+    clientDrain: (a, t, dmg) => {
+      const u = this.unitByAddr(a.addr), v = this.unitByAddr(t.addr);
+      if (v) this.events.push({ type: "blast", spell: String(SPELL.DrainLife), x: v.x, y: v.y, radius: 0.5, unit: u?.id ?? 0 });
+      this.hookSpellHit(a, t, dmg, SPELL.DrainLife);
+      if (u) this.events.push({ type: "heal", unit: u.id, amount: dmg });
+    },
     clientMissile: (sp, r, t, ticks) => this.hookMissile(sp, r, t, ticks),
     clientArea: o => this.hookArea(o),
     // 0x51806c portado (exe/spells.ts): o passo da Blizzard/Acid Stream na apresentação e nas alavancas (`onAreaCells`, como o motor

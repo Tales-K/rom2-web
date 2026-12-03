@@ -901,3 +901,18 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
 - Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 %, loadcmp 46/46 ×2, tickcmp `--all` e `--joins`
   sem divergência na corrida livre (só a m30 em 2037).
 - O levantamento do herói (feito em 0e688b9) foi para notes/heroi-pelo-exe-levantamento.md.
+
+# Drain Life pelo exe (Spell_Apply 0x1a) (2026-12-03)
+- O `case` 0x1a de Spell_Apply (0x51a3f3, lido também no assembly): o alvo precisa ter vtable+0x2c ≠ 0. Dano = (mín. +0xe +
+  Rand_One(faixa +0xf), sítio 0x51a42a) × (100 − proteção astral +0xcc do alvo) ÷ 100, limitado à vida do alvo + 10. Com dano > 0:
+  vtable+0x6c (experiência: alvo, dano, id), 0x56e6b8 se os dois têm dono, a vida do alvo cai, +0x40 = quem lançou, +0x48 = id,
+  Unit_AddHeal 0x510484 em quem lança, e dois Server_Event ao cliente (gancho `clientDrain`: brilho, golpe e cura na apresentação).
+  O `spellApplyPorted` passou a incluir o 0x1a; a Drain Life do motor antigo (`drainLife`) não é mais chamada pela porta.
+- Pares sintéticos: `synth_spells.py --scene drain` (refs/oracle/pairs/synth_m10_drain). Quem lança é o aliado (24608), em monstros, no
+  mago e em si, com poderes 0..255, mais a varredura de poder 0..255 do mago num monstro. Resultado: Spell_Apply 25/25, Unit_AddHeal 8/8.
+  O `exe_spells.ts` passou a usar o gancho de experiência portado (`HX`) também no Spell_Apply; as outras pastas continuam 100 %.
+- **Em aberto**: com o MAGO lançando na cena (a 1.ª versão da cena), 5 de 24 pares divergem, todos depois de uma subida de nível dentro do
+  lançamento: o alcance +0x9 da instância trocada da cena sai 11 no nosso e 7 no original (o recálculo 0x51c3e4 pelo poder da esfera).
+  Não está provado se é coisa da cena (a instância do livro com a definição e o poder trocados) ou da porta (0x5128cb/0x51366b/0x51c3e4).
+  Próximo passo: comparar as escritas em +0xa8/+0x116 do mago nesse par.
+- Teste (ai.ts): o dano por magia é contado também pelo `clientDrain`, porque a Drain avisa o cliente por Server_Event, não por 0x504b1d.

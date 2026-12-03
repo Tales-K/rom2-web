@@ -76,6 +76,8 @@ export interface SpellHooks {
   clientHeal?(t: UnitRec, amount: number): void;
   /** não é do exe: 0x504b1d 's' ao cliente depois do dano da magia (HUD); `a` = quem lançou (null se ele perdeu o dono). */
   clientSpellHit?(a: UnitRec | null, t: UnitRec, dmg: number, id: number): void;
+  /** não é do exe: os dois Server_Event da Drain Life (0x502019: o alvo e quem lança, depois da vida e da cura), a apresentação */
+  clientDrain?(a: UnitRec, t: UnitRec, dmg: number): void;
   /** não é do exe: o cliente desenha o projétil/efeito que sai (o pacote do gasto 0x5041d6 já levou o tempo de voo) — `ticks` de 16/s
    *  até chegar (0 = já no tique seguinte). */
   clientMissile?(spell: number, u: UnitRec, t: UnitRec | null, ticks: number): void;
@@ -407,7 +409,7 @@ export function fn_0x518d1e(wd: WorldRec, param_1: SpellObjRec, param_2: MapObjR
  *  ≠ 0) é o do exe; aqui vale o da definição ([0x10] ou [0x11] > 0 ⇒ instância ≠ 0, salvo o byte que dá a volta: NotPorted). */
 export function spellApplyPorted(s: BookSpellRec): boolean {
   const id = s.id & 0xff;
-  if (id === 0x18 || id === 0x1b) return true;
+  if (id === 0x18 || id === 0x1b || id === 0x1a) return true;
   if (EFFECT_CASES.has(id)) return true;   // lote 5: as cargas "Effect" (no alvo e em área: SpellArea)
   if (id === 0x1a || id === 0) return false;
   // dano preso ao alvo (distribuição 1), em área de uma vez ou com duração (3: Fireball → SpellArea_ApplyAll 0x518833; 4: Wall of Fire →
@@ -491,6 +493,29 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
           t.f150 = 0;
           unitAddHeal(t, (local_1a8 << 16) >> 16, h);
           h.clientHeal?.(t, local_1a8);   // stub: cliente (Server_Event com +0x150)
+        }
+        return;
+      }
+      case 0x1a: {
+        // Drain Life (0x51a3f3): o alvo com vtable+0x2c; dano (mín. +0xe + Rand_One(faixa +0xf)) × (100 − proteção astral +0xcc) ÷ 100,
+        // até a vida + 10; com dano > 0: experiência vtable+0x6c (alvo, dano, id), 0x56e6b8 se os dois têm dono, vida −= dano, +0x40 =
+        // quem lançou, +0x48 = id, Unit_AddHeal em quem lança (os dois Server_Event ao cliente: `clientDrain`)
+        const t = param_2!;
+        if (vt2c(t) !== 0) {
+          const bVar1 = s.f0e & 0xff;
+          const iVar10 = randOne(wd, s.f0f & 0xff, 0x51a42a);
+          let local_58 = Math.trunc(Math.imul((bVar1 + iVar10) | 0, (100 - ((t.prot[5]! << 16) >> 16)) | 0) / 100);
+          const cap = (((t.f94 << 16) >> 16) + 10) | 0;
+          if (cap <= local_58) local_58 = cap;
+          if (0 < local_58) {
+            vt6c(param_1, t, local_58, s.id & 0xff, h.xpOnHit);
+            if (hasOwner(wd, t.addr) && hasOwner(wd, param_1.addr)) fn_0x56e6b8(wd, param_1, t, 0);
+            t.f94 = ((((t.f94 << 16) >> 16) - local_58) << 16) >> 16;
+            t.f40 = param_1.addr >>> 0;
+            t.f48 = s.id & 0xff;
+            unitAddHeal(param_1, (local_58 << 16) >> 16, h);
+            h.clientDrain?.(param_1, t, local_58);
+          }
         }
         return;
       }
