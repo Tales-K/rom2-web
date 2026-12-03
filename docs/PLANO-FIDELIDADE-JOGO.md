@@ -87,8 +87,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
   1. ~~Enxame: o pacote 0x1a ainda vai como andar~~ **feito (2026-12-03)**: o cursor de enxame (modo Swarm ou Ctrl no chão) manda o
      0x1a (cliente 0x418d78) → caso 8 do 0x4f515d → 0x5709b8 → AI_GroupCmd_Swarm2 0x57063e (comando 5, 0x572e1e); o cursor de ataque
      no chão é o andar (0x418bc3). Pares m60_swarm.
-  2. Ordem dos membros no andar de grupo: a da nossa seleção; o original percorre o CMap +0x9d0 [est]. A célula clicada bloqueada
-     vai à livre mais perto (`nearestFree` no `orderMove`) [est, cliente].
+  2. ~~Ordem dos membros; a célula clicada bloqueada vai à livre mais perto~~ **feito (2026-12-03)**: a seleção sai na ordem do
+     CMapWordToPtr +0x9d0 do cliente (balde `((id & 0xffff) >> 4) % 17` crescente, no balde a mais nova primeiro) e a célula do clique
+     vai como está (0x417f31 só acha a linha pelo relevo). Fica [est, rede]: a ordem em que o cliente conheceu cada unidade (aqui a da
+     criação no mundo) — o oráculo não a mostra (o cliente da imagem não processa pacotes).
   3. Regeneração (100/50) e visão fracionária do herói pelos dados (`syncCombat`, `heroCreate`): o caminho do exe que as põe (modelo
      "Start_XX" / 0x4ea6ab) não foi lido [est].
   4. O id 0x4f8d90 (alocador pelo mapa de bits [0x6c9628], não espelhado): o motor dá o id da unidade nova (`summonPlaced`).

@@ -989,8 +989,9 @@ export default class MissionScene extends Scene {
     const u = units[0];
     if (!u) return;
     const g = this.world.grid;
-    let x = Math.max(0, Math.min(g.w - 1, cx)), y = Math.max(0, Math.min(g.h - 1, cy));
-    if (!g.walkable(x, y)) { const c = g.nearestFree(x, y, false, 4, u.id); if (c) { x = c.x; y = c.y; } }
+    // a célula do clique vai como está (0x418bc3/0x418d78: x do cursor e a linha pelo relevo, 0x417f31), mesmo bloqueada: quem a
+    // resolve é o andar do servidor (0x56d032)
+    const x = Math.max(0, Math.min(g.w - 1, cx)), y = Math.max(0, Math.min(g.h - 1, cy));
     if (units.length === 1) this.giveOrder({ type: "move", x, y, attackMove }, u);
     else { this.pickupAll.cancel(); this.partyCtl.orderMany(this.world, units, { type: "move", x, y, attackMove }); }
     this.voice(u, "move");   // original: só a voz da unidade (0x418caa), sem clique

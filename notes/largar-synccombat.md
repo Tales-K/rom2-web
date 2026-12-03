@@ -1283,3 +1283,18 @@ index fe52d35..c81b3ec 100644
   dois checks falham.
 - Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, golden 80,95 % (CI ok), loadcmp 46/46 ×2, tickcmp `--all` 100 % e
   `--joins` (só a m30 em 2037).
+
+# A ordem da seleção e a célula do clique (item 2 da lista; 2026-12-03, noite)
+- Original, cliente: 0x418bc3/0x418d78 percorrem o mapa +0x9d0 da vista (0x420140 início, 0x420160 GetNextAssoc) e põem no pacote o id
+  +4 de cada objeto com +0x80 ≠ 0 (0x41eb40: selecionado). O mapa é um CMapWordToPtr (construtor 0x41ff30: 17 baldes; hash 0x422210 =
+  `(id & 0xffff) >> 4`; SetAt põe a entrada nova na cabeça do balde; 0x41fff0 a tira) com TODAS as unidades que o cliente conhece,
+  chaveadas pelo id. Ordem: balde crescente, no balde a mais nova primeiro.
+- Conferido no oráculo (rascunho fora do git: varre a memória pela vtable 0x5cb1b8 e percorre os baldes): na imagem m10_start_s1 o
+  mapa tem 46 unidades, o herói (id 1) selecionado e só ele no balde 0; no balde 6 a ordem é 24591, 24590, 24589, 24585, 24584, 24583,
+  24581, 24588, ... — a ordem em que o cliente as recebeu (pela rede/visão), não a dos ids. O mapa é o mesmo em qualquer missão e
+  tique da junção (o cliente da imagem não processa os pacotes do servidor), então essa ordem não tem prova no oráculo: [est] com a ordem
+  de criação no mundo (`World.units`), que para as unidades do jogador (sempre vistas) é a de chegada.
+- A célula: 0x417f31 só converte o y da tela na linha pelo relevo; o cliente manda a célula do cursor mesmo bloqueada. O `nearestFree`
+  do `orderMove` saiu; quem resolve é o andar do servidor (0x56d032).
+- Porta: `World.commandGroup` ordena a seleção (balde do id +4 `rec.f04`, depois a mais nova); teste ai.ts "[seleção]" (ids 2, 1 no
+  balde 0 e 16 no balde 1 → 2, 1, 16; sem o balde daria 16, 2, 1).

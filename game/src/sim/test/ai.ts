@@ -292,6 +292,20 @@ console.log("\n[enxame] o cursor de enxame (cliente 0x418d78, pacote 0x1a → 0x
   check(orc.hp < orc.maxHp, "no caminho o grupo ataca o inimigo que vê (0x572e1e), não só anda");
 }
 
+console.log("\n[seleção] a ordem dos membros no pacote do cliente (CMapWordToPtr +0x9d0: balde (id >> 4) % 17, no balde a mais nova primeiro)");
+{
+  const w = makeWorld();
+  const h = heroFighter(w, 10, 10), m = mon(w, 608, 1, 10, 12);
+  let x = m;
+  while ((x.rec.f04 & 0xffff) < 16) x = mon(w, 608, 1, 40 + (x.id % 8), 40 + ((x.id >> 3) % 8));
+  installMissionAi(w, { spells });
+  run(w, 2);
+  w.commandGroup([x, h, m], { type: "move", x: 30, y: 10 });
+  run(w, sec(1));
+  const g = h.rec.type, got = g.members.values().map(a => w.units.find(u => u.rec.addr === a)!.rec.f04);
+  check(got.join(",") === [m, h, x].map(u => u.rec.f04).join(","), `membros ${got.join(",")}: balde 0 (a mais nova primeiro: ${m.rec.f04}, ${h.rec.f04}) e depois o balde 1 (${x.rec.f04})`);
+}
+
 console.log("\n[herói] comportamento automático e modos de comando");
 {
   const w = makeWorld();

@@ -1447,9 +1447,14 @@ export class World {
   /** A ordem do cliente para uma seleção de várias unidades (cliente 0x418bc3: UM pacote 0x16 com a célula clicada e os ids da seleção
    *  +0x9d0): o servidor (0x4f515d) faz um grupo com todas e AI_GroupCmd_Move 0x5703c0 as anda juntas, em formação pelo byte do dono.
    *  Só andar (o 0x16) e o enxame até a célula (o 0x1a, 0x418d78: mesmo laço da seleção); as demais ordens e as unidades fora do porte (jogador de IA, modos do motor antigo) seguem uma a uma. A ordem
-   *  dos membros é a da seleção [est: o cliente percorre o CMap +0x9d0]. */
+   *  dos membros é a do cliente: ele percorre o seu CMapWordToPtr +0x9d0 (todas as unidades que conhece, pelo id +4; 0x420160) e põe
+   *  no pacote as selecionadas (+0x80): balde `((id & 0xffff) >> 4) % 17` crescente (0x422210, 17 baldes de 0x41ff30) e, no balde, a
+   *  mais nova primeiro (a entrada nova vai à cabeça). A ordem em que o cliente conheceu cada unidade é a da rede [est: aqui a da criação
+   *  no mundo, `units`]. */
   commandGroup(us: readonly Unit[], o: Order, now = false): void {
-    const list = us.filter(u => u.active);
+    const idx = new Map(this.units.map((u, i) => [u, i] as const));
+    const bucket = (u: Unit): number => ((u.rec.f04 & 0xffff) >> 4) % 17;
+    const list = us.filter(u => u.active).sort((a, b) => bucket(a) - bucket(b) || idx.get(b)! - idx.get(a)!);
     if (list.length < 2 || o.type !== "move" || o.near || list.some(u => this.isAiPlayerUnit(u) || World.legacyAi(u.ai))) {
       for (const u of list) this.command(u, o, true, now);
       return;
