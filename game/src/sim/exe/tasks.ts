@@ -42,7 +42,7 @@ const i16 = (v: number): number => (v << 16) >> 16;
 const i8 = (v: number): number => (v << 24) >> 24;
 
 /** 0x56fe34 (thiscall; mundo, unidade; comando 0 do grupo): → 0x5692d5. Antes, o gancho `legacyThink` (não é do exe): a unidade num
- *  modo cujo tratador tem exec 0 no corpus (defend/follow/still) pensa no motor antigo e não entra no despachante. */
+ *  modo cujo tratador tem exec 0 no corpus (follow/still) pensa no motor antigo e não entra no despachante. */
 export function fn_0x56fe34(wd: WorldRec, param_1: UnitRec, h: ThinkHooks): void {
   if (h.legacyThink?.(wd, param_1)) return;
   fn_0x5692d5(wd, param_1, h);
@@ -273,7 +273,7 @@ export function aiTaskPatrol(wd: WorldRec, param_1: UnitRec, h: ThinkHooks): voi
 
 // ------------------------------------------------------------------------------------------------ classe 8: defender uma unidade
 
-/** 0x570c84 (thiscall; grupo, alvo, alcance): defender a unidade — 0x570e83 e 0x56d5b9 em cada membro (comando 10 do script 0x577cee,
+/** 0x570c84 (thiscall; grupo, alvo, alcance): defender a unidade — 0x570e83 e 0x56d5b9 em cada membro (comando 11 do script, case 10 de 0x577cee,
  *  pacote 0x1b do cliente 0x4f515d). */
 export function fn_0x570c84(wd: WorldRec, param_1: UnitTypeRec, param_2: UnitRec, param_3: number): void {
   fn_0x570e83(wd, param_1);

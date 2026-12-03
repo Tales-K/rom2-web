@@ -30,7 +30,7 @@ das unidades e consome `world.events` a cada quadro.
 - **Diplomacia** direcional `dip[a][b]` (bit 0 guerra, bit 1 aliado, 0x10 visão compartilhada). Uma unidade ataca por iniciativa quem o dono
   dela considera inimigo. Bater em alguém em paz deixa o dono da vítima hostil ao agressor (é assim que se "irrita" o ogro ou Skrakan).
 - **IA** (`ai.ts`, a cada 4 ticks por unidade): `guard` (alvos num raio ≥ 8 em volta do POSTO, volta ao posto) [exe], `hold` (Stand
-  ground: só ao alcance), `move`, `swarm`, `defend` (aliados/mercenários), `follow`, `patrol`, `roam`; fuga (Wimpy) e recuo (Withdraw);
+  ground: só ao alcance), `move`, `swarm`, `defend` (a classe 8 do exe: 0x570c84 → 0x5696e8), `follow`, `patrol`, `roam`; fuga (Wimpy) e recuo (Withdraw);
   alerta de grupo [est]; conjuradores sorteiam magia ofensiva e curam aliados; magias de chance dos templates. Ver notes/ai-behaviors.md.
 - **Herói**: controlado pelo jogador; parado = Stand ground (ataca o que estiver ao alcance) + reage a quem o fere de longe [est] + autocast.
   Ordens de comando: `hold` (Stand ground), `guard {x,y,range?}`, `defend {unit,range}`, `retreat`, `patrol`, `move {attackMove}` (Swarm), `cast`.

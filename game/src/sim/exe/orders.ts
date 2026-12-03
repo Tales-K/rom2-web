@@ -7,8 +7,8 @@
  *    0x545710/0x52aeff; `new` de um grupo 0x52ae43 → 0x5690ee: dados do comando zerados, acordado +0x45 = 1), 0x52af8c (a unidade
  *    sai do grupo antigo 0x52afd2 e entra no novo; +0x44 do grupo = dono), 0x510745 (cancela a magia de item), 0x53d690 (o grupo
  *    entra no fim da lista do dono). Com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell. Depois o `case` pelo tipo − 0x12:
- *    4 e 10 AI_GroupCmd_Move 0x5703c0, 6 0x570b8b (Stand ground), 7 0x570946 (atacar unidade), 0xc 0x5702be (magia em unidade); os
- *    demais (0 0x570bde, 1 0x56dafe, 2 0x570c31, 5 AI_GroupCmd_Guard, 8 0x5709b8, 9 0x570c84, 0xb 0x570d26, 0xd 0x57033d, 0xf, 0x12,
+ *    4 e 10 AI_GroupCmd_Move 0x5703c0, 6 0x570b8b (Stand ground), 7 0x570946 (atacar unidade), 9 0x570c84 (defender a unidade, alcance
+ *    0 → 3; exe/tasks.ts), 0xc 0x5702be (magia em unidade); os demais (0 0x570bde, 1 0x56dafe, 2 0x570c31, 5 AI_GroupCmd_Guard, 8 0x5709b8, 0xb 0x570d26, 0xd 0x57033d, 0xf, 0x12,
  *    0x13/0x14) têm exec 0 no corpus: NotPorted quando o seu tratador por unidade não está portado. O resto do despachante (itens,
  *    loja, chat, carga, senha...) é cliente/rede: `out`.
  *  - Comandos de grupo: 0x570e83 (reinício: 0x56dbfb em cada membro, IA+0x38 = 0, comando 0), AI_GroupCmd_Move 0x5703c0 e
@@ -17,8 +17,8 @@
  *    0x5708ff (0x11 enxame), 0x5709b8 (→ Swarm2), AI_GroupCmd_Guard 0x5709d9 e AI_GuardLoad 0x570aba (0x56d4ba em cada membro,
  *    0x57026e: raio-base = max(distância ao centroide + visão) elevado ao parâmetro ou a MinimalGuardRange mundo+0xa8b8 / 20),
  *    0x570b8b (3; AI_StandGroundAt 0x56d52b), AI_NewGroupStandGround 0x570f2b (0x570e83 + 0x570b8b), 0x570946 (AI_TargetCost 0xffffff → 0x56dba1, senão 0x56d1be), 0x5702be (unidade+0x44 →
- *    0x56d3e6, senão 0x56dba1), 0x570d26 (patrulha: 0x56d6b7), 0x570bde/0x570c31/0x570c84/0x570cd5 (0x56d572/0x56da4f/0x56d5b9/
- *    0x56d638: exec 0, NotPorted).
+ *    0x56d3e6, senão 0x56dba1), 0x570d26 (patrulha: 0x56d6b7), 0x570bde/0x570c31/0x570cd5 (0x56d572/0x56da4f/0x56d638: exec 0,
+ *    NotPorted); 0x570c84 (defender: 0x56d5b9) está em exe/tasks.ts.
  *  - Por unidade: 0x56d032 (andar: destino limitado à área útil mapa+0x58eb8, +0x50 = 1, IA+0xa, andar+0x90 = 0, IA+8 = 1), 0x56d1be
  *    (atacar: +0x50 = 3, IA+0xc, IA+0x14 = alcance, IA+8 = 0; a própria unidade → 0x56dba1), 0x56d3e6 (magia: +0x50 = 0xd, IA+0x28 alvo,
  *    IA+0x30 magia, IA+0x14 = alcance da magia), 0x56d4ba (guarda: +0x50 = 0xb, posto IA+0 = célula (andar+6 a meio passo)), 0x56d6b7
@@ -30,6 +30,7 @@ import { aiStandGroundAt, fn_0x56dba1, fn_0x56dbfb } from "./action";
 import { fn_0x510745 } from "./combat";
 import { CListPtrIter } from "./mfc";
 import { mapObjCellX, mapObjCellY } from "./path";
+import { fn_0x570c84 } from "./tasks";
 import { aiGroupMaxScanRange, aiTargetCost } from "./think";
 import { aiAttackRange, aiTeleportTargetDist, unitGetBookSpell } from "./wave";
 import { mapObjCellOf, mapObjSubCellCenter } from "./walk";
@@ -399,12 +400,6 @@ export function fn_0x570c31(wd: WorldRec, param_1: UnitTypeRec): void {
   param_1.stats.f20 = 0;
 }
 
-/** 0x570c84 (thiscall; grupo, unidade, raio): defender — 0x56d5b9 em cada membro (exec 0: NotPorted). */
-export function fn_0x570c84(wd: WorldRec, param_1: UnitTypeRec, _param_2: UnitRec, _param_3: number): void {
-  fn_0x570e83(wd, param_1);
-  if (param_1.members.first() !== 0) throw new NotPorted("0x56d5b9");
-}
-
 /** 0x570cd5 (thiscall; grupo, unidade, raio): seguir — 0x56d638 em cada membro (exec 0: NotPorted). */
 export function fn_0x570cd5(wd: WorldRec, param_1: UnitTypeRec, _param_2: UnitRec, _param_3: number): void {
   fn_0x570e83(wd, param_1);
@@ -419,12 +414,12 @@ export function bookSpellAt(wd: WorldRec, addr: number): BookSpellRec {
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */
-export const ClientOrder = { Walk: 4, StandGround: 6, AttackUnit: 7, DefendLocation: 10, CastAtUnit: 0xc } as const;
+export const ClientOrder = { Walk: 4, StandGround: 6, AttackUnit: 7, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc } as const;
 
 /** O `case` 3 de Server_PacketDispatcher 0x4f515d (thiscall; a ordem do cliente para uma seleção de unidades do mesmo dono): regrupa
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
  *  id do livro (a tabela 0x5f8120 do cliente fica fora), e despacha pelo tipo − 0x12: 4/10 AI_GroupCmd_Move, 6 0x570b8b, 7 0x570946,
- *  0xc 0x5702be; os demais têm exec 0 no corpus (NotPorted em 0x4f515d). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
+ *  9 0x570c84 (alcance 0), 0xc 0x5702be; os demais têm exec 0 no corpus (NotPorted em 0x4f515d). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
  *  entram (0x4f3a52 as devolve nulas); seleção vazia → nada. */
 export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: number, y: number, target: UnitRec | null, spellId: number): UnitTypeRec | null {
   const alive = units.filter(u => (u.act >>> 0) !== 0x10);
@@ -453,6 +448,7 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
     case ClientOrder.Walk: case ClientOrder.DefendLocation: aiGroupCmdMove(wd, local_20, x & 0xff, y & 0xff); break;
     case ClientOrder.StandGround: fn_0x570b8b(wd, local_20); break;
     case ClientOrder.AttackUnit: if (target) fn_0x570946(wd, local_20, target); break;
+    case ClientOrder.Defend: if (target) fn_0x570c84(wd, local_20, target, 0); break;
     case ClientOrder.CastAtUnit: if (target) fn_0x5702be(wd, local_20, target); break;
     default: throw new NotPorted("0x4f515d");
   }

@@ -229,7 +229,7 @@ console.log("\n[fuga/recuo] Wimpy, Withdraw e Retreat Mode");
 }
 
 // ------------------------------------------------------------------------------------------------ aliados
-console.log("\n[aliados] mercenário segue o herói (formação) e o defende");
+console.log("\n[aliados] mercenário defende o herói (classe 8 do exe) e o segue");
 {
   const w = makeWorld();
   const h = heroFighter(w, 10, 10);
@@ -237,8 +237,12 @@ console.log("\n[aliados] mercenário segue o herói (formação) e o defende");
   installMissionAi(w, { spells, settings: { formationMode: "on" } });
   attachFollowers(w, h, [m1, m2]);
   w.command(h, { type: "move", x: 30, y: 10 });
-  run(w, sec(25), () => h.cx === 30 && dist(m1, h) <= 3 && dist(m2, h) <= 3);
-  check(dist(m1, h) <= 3.2 && dist(m2, h) <= 3.2, `seguem o herói (distâncias ${dist(m1, h).toFixed(1)}, ${dist(m2, h).toFixed(1)})`);
+  // `attachFollowers` = o Defend do cliente (pacote 0x1b → 0x570c84, alcance 0 → 3 em 0x56d5b9): além de 3 células (Chebyshev) o
+  // pensamento (0x5696e8) persegue (tarefa 4, 0x56c960) e para a 3 — não há formação. O 612 perde uns 5 s preso atrás do 608 (perseguição
+  // bloqueada, 0x55574d) e chega aos ~27 s; a formação do motor antigo os punha a ≤ 3,2 no ponto fino em 25 s
+  const cheb = (a: Unit, b: Unit): number => Math.max(Math.abs(a.cx - b.cx), Math.abs(a.cy - b.cy));
+  run(w, sec(40), () => h.cx === 30 && cheb(m1, h) <= 3 && cheb(m2, h) <= 3);
+  check(cheb(m1, h) <= 3 && cheb(m2, h) <= 3, `seguem o herói até o alcance 3 da classe 8 (células ${cheb(m1, h)}, ${cheb(m2, h)})`);
   const enemy = mon(w, 608, 2, 34, 14);
   h.hp = h.maxHp = 5000;
   w.damage(enemy, h, 1);

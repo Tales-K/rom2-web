@@ -80,11 +80,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
   também (2026-12-02): os companheiros criados pelo exe (0x4f312a → 0x5145d1). Fora: só a m30 (2037/2400, artefato do episódio — lixo
   de pilha de 0x54e886 no Unicorn).
 - Sem divergência nomeada do motor antigo: **não cumprido**. Ficam: no Summon e no Animate Dead (portados em 2026-12-03), o ramo
-  que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4) e o id 0x4f8d90 (mapa de bits não espelhado); a regeneração e a visão fracionária do herói pelos dados [est] (o caminho do exe que as põe não foi lido); o modo
-  "defend" do motor antigo (o `attachFollowers` dos companheiros e o comando de grupo 10 do script; a classe 8 do exe, 0x570c84 →
-  0x56d5b9 → 0x5696e8, já está portada e provada: falta ligar o modo a ela); a lista [[0x6044c4]+0x7c]+0x10 (objetos que lançam
+  que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4) e o id 0x4f8d90 (mapa de bits não espelhado); a regeneração e a visão fracionária do herói pelos dados [est] (o caminho do exe que as põe não foi lido); a lista [[0x6044c4]+0x7c]+0x10 (objetos que lançam
   magia; também o fim do prédio destruído); e a formação do grupo (#25). O conjurador das armadilhas de magia (0x4f06ac, a
-  unidade-fantasma da lista [[0x6044c4]+0x7c]+0x2c) é porta desde 2026-12-03 (exe/trap.ts; a ponte `trapCast` saiu).
+  unidade-fantasma da lista [[0x6044c4]+0x7c]+0x2c) é porta desde 2026-12-03 (exe/trap.ts; a ponte `trapCast` saiu), e o modo
+  "defend" também (a classe 8 do exe, 0x570c84 → 0x56d5b9 → 0x5696e8: o Defend do script e o do cliente, pacote 0x1b).
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
   reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.

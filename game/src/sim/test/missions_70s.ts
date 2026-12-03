@@ -244,7 +244,9 @@ async function m71(): Promise<void> {
   at(r, h, 59, 18);
   const t = run(r, TICKS_PER_SEC * 90, () => { for (const id of [10001, 10002, 10003]) { const u = unit(r, id); if (u.alive) u.hp = u.maxHp; } if (distTo(hunter, 63, 16) <= 4) return true; });
   console.log(`  info: caçador 41 chega ao ancião em ${(t / TICKS_PER_SEC).toFixed(0)} s (da ponte (66,54)): ${hunter.cx},${hunter.cy}`);
-  check(hunter.alive && distTo(hunter, 63, 16) <= 4 + 1, `os caçadores atravessam a ponte e chegam ao ancião (${hunter.cx},${hunter.cy})`);
+  // a métrica do próprio script (trigger "Exit": o valor 29 "Hunters near elder" = Distance from point to unit 41 → (63,16) ≤ 4, em
+  // células e Chebyshev): com Igles/Dina na classe 8 o Exit vem com o caçador em (59,19), a 4 células e ~5 no ponto fino
+  check(hunter.alive && Math.max(Math.abs(hunter.cx - 63), Math.abs(hunter.cy - 16)) <= 4, `os caçadores atravessam a ponte e chegam ao ancião (${hunter.cx},${hunter.cy})`);
   settle(r, 30 + CYC1);
   check(r.outcome?.ok === true && has(r, 9) && r.gold === 100000 && sub(r, 3) === 2, `ancião agradece: msg 9, sub 3, 100000 de ouro e Mission Complete (${JSON.stringify(r.outcome)}, ouro ${r.gold})`);
   campaignContract(71, r);

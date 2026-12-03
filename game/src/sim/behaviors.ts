@@ -154,16 +154,16 @@ export function autocastLevel(world: World, player = world.humanPlayer): number 
 }
 
 /**
- * Põe `units` (mercenários/aliados do jogador) para seguir e defender `leader` em formação (slot = ordem da lista).
- * O comportamento: segue (em formação se Formation Mode permitir), ataca quem ataca o líder ou chega perto dele, autocast,
- * recua pela Retreat Mode.
+ * Põe `units` (mercenários/aliados do jogador) para defender `leader` [est: o original não faz isto sozinho — 0x4f312a cria Igles/Dina
+ * no grupo deles em Stand ground; aqui é como se o jogador clicasse Defend no líder]: a ordem do cliente do pacote 0x1b (0x570c84 com
+ * alcance 0 → 3, a classe 8 do exe: persegue o líder além do alcance, ataca quem está em volta dele, cura com o livro).
  */
 export function attachFollowers(world: World, leader: Unit, units: Unit[], range = 4): void {
   units.forEach((u, i) => {
     u.ai = { type: "defend", unit: leader.id, range };
     u.formationSlot = i;
     u.suspended = false;
-    world.command(u, { type: "none" });
+    world.command(u, { type: "defend", unit: leader.id, range }, true);
   });
 }
 

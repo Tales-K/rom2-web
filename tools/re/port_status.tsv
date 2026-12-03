@@ -1622,7 +1622,7 @@ addr	name	size	file	line	status	ts	note
 0x56d4ba	FUN_0056d4ba	113	game/g_560000.c	8326	pending		
 0x56d52b	AI_StandGroundAt	71	game/g_560000.c	8349	ported	aiStandGroundAt	exe/action.ts; provada aninhada nos pares de 0x56dbc6
 0x56d572	FUN_0056d572	71	game/g_560000.c	8367	pending		
-0x56d5b9	FUN_0056d5b9	127	game/g_560000.c	8383	ported	tasks.ts:fn_0x56d5b9	pares 100% (exe_tasks.ts, cenário sintético m60_defend: join_pairs.py 60 1 400 ... --extra defend; exec 0 no corpus)
+0x56d5b9	FUN_0056d5b9	127	game/g_560000.c	8383	ported	tasks.ts:fn_0x56d5b9	pares 100% (exe_tasks.ts, cenário sintético m60_defend: join_pairs.py 60 1 400 ... --extra defend; exec 0 no corpus; alcance ≠ 0 do script: synth_defend_range, Unicorn sobre o par do m60_defend, 3/3)
 0x56d638	FUN_0056d638	127	game/g_560000.c	8407	pending		
 0x56d6b7	FUN_0056d6b7	254	game/g_560000.c	8431	pending		
 0x56d969	FUN_0056d969	230	game/g_560000.c	8515	ported	fn_0x56d969	exe/action.ts; parar; pares 100%
@@ -1675,7 +1675,7 @@ addr	name	size	file	line	status	ts	note
 0x570b8b	FUN_00570b8b	83	game/g_570000.c	427	ported	orders.ts:fn_0x570b8b	pares 100% (exe_orders.ts, 3 episódios)
 0x570bde	FUN_00570bde	83	game/g_570000.c	444	pending		
 0x570c31	FUN_00570c31	83	game/g_570000.c	461	pending		
-0x570c84	FUN_00570c84	81	game/g_570000.c	478	ported	tasks.ts:fn_0x570c84	pares 100% (exe_tasks.ts, cenário sintético m60_defend: join_pairs.py 60 1 400 ... --extra defend; exec 0 no corpus)
+0x570c84	FUN_00570c84	81	game/g_570000.c	478	ported	tasks.ts:fn_0x570c84	pares 100% (exe_tasks.ts, cenário sintético m60_defend: join_pairs.py 60 1 400 ... --extra defend; exec 0 no corpus; alcance ≠ 0 do script: synth_defend_range, Unicorn sobre o par do m60_defend, 3/3)
 0x570cd5	FUN_00570cd5	81	game/g_570000.c	494	pending		
 0x570d26	FUN_00570d26	81	game/g_570000.c	510	pending		
 0x570e83	FUN_00570e83	87	game/g_570000.c	580	ported	orders.ts:fn_0x570e83	pares 100% (exe_orders.ts, 3 episódios)

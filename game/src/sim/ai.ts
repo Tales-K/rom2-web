@@ -1,9 +1,8 @@
 /**
  * O que SOBROU do motor antigo da IA depois da porta do pensamento (etapa 9: sim/exe/think.ts, tasks.ts, orders.ts — grupos, tarefas
  * por unidade e ordens do cliente/script, 1×/s). Aqui ficam:
- *  - `legacyThink`: os modos sem tratador executado no corpus (exec 0 → NotPorted nos tratadores 0x56d5b9 defend, 0x56d638 follow,
- *    0x56dafe/0x56a909 still): "defend"/"follow" dos aliados do jogador (party.ts) e dos grupos do script, e as ordens defend/still/follow
- *    do herói. Aproximações nossas; a `World` os marca `legacyMode` (comando 0 no grupo, fora do despachante 0x569321).
+ *  - `legacyThink`: os modos sem tratador executado no corpus (exec 0 → NotPorted nos tratadores 0x56d638 follow, 0x56dafe/0x56a909
+ *    still): "follow" dos grupos do script e as ordens still/follow do herói. O "defend" já é a classe 8 do exe (0x570c84, exe/tasks.ts). Aproximações nossas; a `World` os marca `legacyMode` (comando 0 no grupo, fora do despachante 0x569321).
  *  - as magias que a etapa 8b ainda não portou, chamadas pelos ganchos do pensamento portado: `pickOffensive` (AI_CasterOffensiveSpell
  *    0x57a769), `exeFlee` (fuga por Teleport 0x56cb8c/0x56cef3); `casterSupport` (AI_IdleCasterSupport 0x56c592) e `World.exeAutocast`
  *    (AI_Autocast 0x56bc7b, CTRL+U) já são a porta (sim/exe/think.ts), pelos adaptadores da World.
@@ -137,8 +136,8 @@ export function casterSupport(w: World, u: Unit): boolean {
 /** Unidade do lado do jogador humano (jogador 1 ou aliado dele)? Usa autocast em vez da IA de conjurador. */
 function isHumanSide(w: World, u: Unit): boolean { return u.player === w.humanPlayer; }
 
-/** Pensamento do motor antigo para os modos `World.legacyMode`: "defend"/"follow" (aliados do jogador e grupos do script com esses
- *  comandos) e "still", e as ordens defend/still/follow do herói. Aproximações nossas (alerta de grupo, revide, formação). A fuga
+/** Pensamento do motor antigo para os modos `World.legacyMode`: "follow" (grupos do script com esse comando) e "still", e as ordens
+ *  still/follow do herói. Aproximações nossas (alerta de grupo, revide, formação). A fuga
  *  (Wimpy/Withdraw) é a do pensamento portado (AI_GroupFlee 0x57377d) para todas. */
 export function legacyThink(w: World, u: Unit): void {
   if (u.isHero) { heroLegacy(w, u); return; }
@@ -165,22 +164,10 @@ export function legacyThink(w: World, u: Unit): void {
       // Stand still (tecla L, tarefa 0x17): não ataca nem reage; só interrompe um golpe em curso
       if (busy) w.command(u, { type: "none" });
       return;
-    case "defend":
     case "follow": {
       const lead = w.get(ai.unit);
       if (!lead || !lead.active) { u.ai = { type: "guard", range: MINIMAL_GUARD_RANGE }; u.home = { x: u.cx, y: u.cy }; u.formationSlot = -1; return; }
       const far = dist(lead, u) > ai.range + 0.5;
-      if (ai.type === "defend") {
-        if (busy) {
-          // não se afasta demais de quem defende
-          if (dist(lead, u) > ai.range + sight) w.command(u, { type: "follow", unit: lead.id, range: Math.max(1, Math.floor(ai.range / 2)) });
-          return;
-        }
-        const t = recentAttacker(w, lead, 10) ?? recentAttacker(w, u, 6) ?? alerted(w, u) ??
-          w.nearestEnemy(u, sight, v => dist(v, lead) <= ai.range + 3);
-        if (t && dist(t, lead) <= ai.range + sight) { engage(w, u, t); return; }
-        if (lead.state !== "move" && (human ? w.exeAutocast(u) : casterSupport(w, u))) return;
-      }
       if ((far || u.formationSlot >= 0) && u.order.type !== "follow") w.command(u, { type: "follow", unit: lead.id, range: Math.max(1, Math.floor(ai.range / 2)) });
       return;
     }
@@ -189,7 +176,7 @@ export function legacyThink(w: World, u: Unit): void {
   }
 }
 
-/** O herói nas ordens defend/still/follow (sem tratador portado): a ordem do jogador manda; só decide ao defender. */
+/** O herói nas ordens still/follow/guarda (sem tratador portado): a ordem do jogador manda. */
 function heroLegacy(w: World, u: Unit): void {
   if (u.state === "attack" || u.state === "cast") return;
   const o = u.order;
@@ -201,7 +188,6 @@ function heroLegacy(w: World, u: Unit): void {
   if (busy) {
     const t = w.get(u.target)!;
     if (resume?.type === "guard" && dist(t, { x: resume.x + 0.5, y: resume.y + 0.5 }) > guardRadius(resume.range) + 0.5) w.resumeOrNone(u);
-    else if (resume?.type === "defend") { const lead = w.get(resume.unit); if (lead && dist(lead, u) > resume.range + w.sightOf(u)) w.resumeOrNone(u); }
     // ataque corpo a corpo: autocast entre golpes [exe 0x56aee2]
     else if (w.attackRange(u) < 2 && u.cooldown <= 0 && u.mana >= 5 && u.spells.length) w.exeAutocast(u);
     void t;
@@ -220,14 +206,6 @@ function heroLegacy(w: World, u: Unit): void {
       })();
       if (e) { engage(w, u, e, { ...order }); return; }
       if (u.cx === post.x && u.cy === post.y) w.exeAutocast(u);
-      return;
-    }
-    case "defend": {
-      const lead = w.get(order.unit);
-      if (!lead || !lead.active || lead === u) { w.command(u, { type: "guard", x: u.cx, y: u.cy }); return; }
-      const t = recentAttacker(w, lead, 10) ?? recentAttacker(w, u, 6) ?? w.nearestEnemy(u, w.sightOf(u), v => dist(v, lead) <= order.range + 3);
-      if (t) { engage(w, u, t, { ...order }); return; }
-      if (dist(lead, u) <= order.range + 0.5) w.exeAutocast(u);
       return;
     }
     default:

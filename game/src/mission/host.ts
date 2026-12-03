@@ -375,7 +375,8 @@ export class MissionHost implements ScriptHost {
           if (v) { u.ai = { type: "swarm", x: v.cx, y: v.cy }; this.world.command(u, { type: "attack", target: v.id }); }
           break;
         }
-        case "defend": { const v = this.u(cmd.unit); if (v) u.ai = { type: "defend", unit: v.id, range: Math.max(1, cmd.range) }; break; }
+        // Defend (11 → 0x570c84): o alcance do script vai cru (0x56d5b9 troca 0 por 3)
+        case "defend": { const v = this.u(cmd.unit); if (v) u.ai = { type: "defend", unit: v.id, range: cmd.range & 0xff }; break; }
         case "follow": { const v = this.u(cmd.unit); if (v) u.ai = { type: "follow", unit: v.id, range: Math.max(1, cmd.range) }; break; }
         case "patrol": u.home = { x: u.cx, y: u.cy }; u.ai = { type: "patrol", x: cmd.x, y: cmd.y }; break;
         case "roam": u.home = { x: u.cx, y: u.cy }; u.ai = { type: "roam", range: 5 }; break;

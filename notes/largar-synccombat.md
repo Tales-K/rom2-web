@@ -1168,3 +1168,29 @@ index fe52d35..c81b3ec 100644
   humano pelo mesmo ponto do Guard do script); (b) a ordem do cliente (PartyControl, attachFollowers, ordem "defend" do herói) →
   `clientOrder` com o sub-comando 9 (grupo novo [est: um por unidade, como as outras ordens do cliente], alcance 0); (c) sai o
   "defend" do motor antigo e a cópia NotPorted do orders.ts.
+
+# O modo "defend" pela classe 8 do exe (2026-12-03, noite)
+- Feito como no plano acima. (a) Script: o `exeGroupCmdKey` dá `d:<unidade>,<alcance>` para o `AiMode` "defend" e o
+  `exeApplyGroupCmd` chama o 0x570c84 no grupo com o alcance cru do script (o host não faz mais `max(1, …)`: 0x56d5b9 troca 0 por 3).
+  Vale no jogador de IA (grupo do script) e no lado humano, pelo mesmo ponto do Guard do script (`humanScriptCmd`, uma vez por mudança
+  da unidade). (b) Cliente: `ClientOrder.Defend` = 9 no `clientOrder` (0x570c84 com alcance 0). O `command` manda a ordem "defend" por
+  ele, e o PartyControl e o `attachFollowers` passam a mandar essa ordem como mensagem do cliente. Quando o `AiMode` é o mesmo defender,
+  o `command` marca a assinatura como aplicada, e o `exeGroupSync` não repõe por cima o Defend do script com o alcance do `AiMode`.
+  (c) O "defend" saiu do `legacyAi`/`legacyOrder`, do `legacyThink` e do `heroLegacy` (ai.ts), do `act` (andar até o líder) e do
+  `taskClass`. Saiu também a cópia NotPorted do 0x570c84 no orders.ts, que agora importa a de tasks.ts.
+- A tarefa 4 (perseguir, 0x56c960 → 0x56ea52) só nasce da classe 8 e não tem ordem do motor antigo: o `act` roda o despachante
+  quando a unidade pelo porte tem IA+8 = 4. A ordem "defend" do cliente também só roda o despachante até o pensamento, e a ordem
+  apresentada vira a da tarefa (`applyTaskOrder`).
+- Prova: os pares do m60_defend (pacote 0x1b, alcance 0) seguem 1/1, 1/1, 25/25 e 18/18. Para o alcance do script (≠ 0, que o corpus
+  e o m60_defend não têm), há o `tools/re/oracle/synth_defend_range.py`: re-executa 0x570c84 e 0x56d5b9 no Unicorn com a memória do
+  par do m60_defend. Com alcance 0 ele reproduz exatamente o par gravado, e grava os pares com alcance 5, 0xff e 1
+  (refs/oracle/pairs/synth_defend_range): exe_tasks 3/3 e 3/3, só o IA+0x70 muda.
+- Testes mudados, com a evidência anotada no próprio teste:
+  - ai.ts "[aliados]": não há formação na classe 8. O teste passou a medir Chebyshev ≤ 3 (o alcance 0 → 3) com 40 s. O 612 perde uns
+    5 s preso atrás do 608 (perseguição bloqueada, 0x55574d) e chega aos ~27 s.
+  - missions_70s m71: o trigger "Exit" usa a métrica do próprio script (valor 29 "Hunters near elder", Chebyshev ≤ 4). Ele fecha a
+    missão com o caçador em (59,19), a ~5 no ponto fino, e o teste passou a usar essa métrica.
+- Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, golden 80,95 % (CI ok), loadcmp 46/46 ×2, tickcmp `--all` 100 % e
+  `--joins` (só a m30 em 2037).
+- Fica: o `attachFollowers` continua [est] (o original não faz os companheiros defenderem o herói sozinhos). Próximo da fila: a
+  formação #25.

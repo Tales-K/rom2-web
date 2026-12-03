@@ -92,6 +92,7 @@ import {
   ClientOrder, EMPTY_GROUP, fn_0x52afd2, aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, clientOrder, fn_0x4f0568, fn_0x52ae43, fn_0x52af8c, fn_0x53d690,
   aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570d26,
 } from "./exe/orders";
+import { fn_0x570c84 } from "./exe/tasks";
 import { canRevive, healDying, onFell, raiseDead, summonCreature, CORPSE } from "./necro";
 import { selectedSpellRange } from "./spellattack";
 import {
@@ -705,13 +706,14 @@ export class World {
     }
     return r;
   }
-  /** Modos/ordens sem tratador no exe executado pelo corpus (defend 0x56d5b9, follow 0x56d638, still 0x56dafe → tarefa 0x1a 0x56a909:
-   *  exec 0, NotPorted): a unidade pensa no motor antigo (`legacyThink`), com o comando 0 no grupo e fora do despachante de tarefas. */
-  private static legacyAi(a: AiMode): boolean { return a.type === "defend" || a.type === "follow" || a.type === "still"; }
+  /** Modos/ordens sem tratador no exe executado pelo corpus (follow 0x56d638, still 0x56dafe → tarefa 0x1a 0x56a909: exec 0,
+   *  NotPorted): a unidade pensa no motor antigo (`legacyThink`), com o comando 0 no grupo e fora do despachante de tarefas. O "defend"
+   *  é a classe 8 do exe (0x570c84 → 0x56d5b9 → 0x5696e8, exe/tasks.ts). */
+  private static legacyAi(a: AiMode): boolean { return a.type === "follow" || a.type === "still"; }
   /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — pegar/andar perto (0x22), magia no
-   *  chão (0xd), guarda (5), patrulha (0xb), defender (9), seguir, recuar, vagar, parado. */
+   *  chão (0xd), guarda (5), patrulha (0xb), seguir, recuar, vagar, parado. O defender (9) é a porta (`clientOrder`, 0x570c84). */
   private static legacyOrder(o: Order): boolean {
-    return o.type === "defend" || o.type === "follow" || o.type === "still" || o.type === "pickup" || o.type === "guard" || o.type === "patrol"
+    return o.type === "follow" || o.type === "still" || o.type === "pickup" || o.type === "guard" || o.type === "patrol"
       || o.type === "retreat" || o.type === "roam" || (o.type === "move" && !!o.near) || (o.type === "cast" && !o.target);
   }
   legacyMode(u: Unit): boolean { return World.legacyAi(u.ai) || (!this.isAiPlayerUnit(u) && World.legacyOrder(u.order)); }
@@ -741,7 +743,7 @@ export class World {
     this.humanScriptCmd.delete(u.id);
   }
   /** Assinatura do comando de grupo que o `AiMode` da unidade pede ao exe (o despachante do script 0x577cee → AI_GroupCmd_*), ou null
-   *  quando nada muda por aqui (Guard de grupo do script: `initGroupGuard`; modos do motor antigo). */
+   *  quando nada muda por aqui (Guard de grupo do script: `initGroupGuard`; modos do motor antigo; defender uma unidade que não existe). */
   private exeGroupCmdKey(u: Unit): string | null {
     if (u.suspended || u.helpless) return null;
     const a = u.ai;
@@ -752,6 +754,7 @@ export class World {
       case "swarm": return `s:${a.x},${a.y}`;
       case "patrol": return `p:${a.x},${a.y}`;
       case "roam": return "r";
+      case "defend": return this.get(a.unit) ? `d:${a.unit},${a.range & 0xff}` : null;
       default: return null;
     }
   }
@@ -768,8 +771,8 @@ export class World {
   }
   /** O comando do script para o grupo (AI_GroupCommandDispatch 0x577cee): 1 Guard → AI_GroupCmd_Guard, 3 Stand ground → 0x570b8b,
    *  4 Move → AI_GroupCmd_Move, 5 Swarm2 → AI_GroupCmd_Swarm2 (o comando 2 Swarm do script, 0x5708bc, chega aqui como Swarm2 [est: o
-   *  `AiMode` não os distingue]), 10 Attack → 0x570946 (o `AiMode` enxame com a ordem de atacar que o script deu), 14 Patrol → 0x570d26,
-   *  17 Roam → 0x5708ff. */
+   *  `AiMode` não os distingue]), 10 Attack → 0x570946 (o `AiMode` enxame com a ordem de atacar que o script deu), 11 Defend → 0x570c84
+   *  (a unidade +0x5c e o alcance +0xc do comando; exe/tasks.ts), 14 Patrol → 0x570d26, 17 Roam → 0x5708ff. */
   private exeApplyGroupCmd(u: Unit, g: UnitTypeRec, key: string): void {
     const wd = this.exeWorld, a = u.ai;
     switch (a.type) {
@@ -795,6 +798,7 @@ export class World {
         break;
       }
       case "roam": fn_0x5708ff(wd, g); break;
+      case "defend": { const t = this.get(a.unit); if (t) fn_0x570c84(wd, g, t.rec, a.range & 0xff); break; }
       default: return;
     }
     void key;
@@ -818,8 +822,9 @@ export class World {
       if (legacy && u.rec.type.stats.f20 !== 0) u.rec.type.stats.f20 = 0;
       // Guard do script numa unidade do lado humano (aliado da m10_mage): o despachante do script 0x577cee dá o comando 1 ao grupo dela
       // como a qualquer outro (traço: grupo do jogador 1 com comando 1) — uma vez por mudança DA UNIDADE (as ordens do cliente reagrupam
-      // 0x5703c0 e trocam o comando depois; por grupo, o grupo novo recebia a guarda de volta: Putnik da missão 53 não andava)
-      else if (!legacy && !u.isHero && u.ai.type === "guard") {
+      // 0x5703c0 e trocam o comando depois; por grupo, o grupo novo recebia a guarda de volta: Putnik da missão 53 não andava). Idem o
+      // Defend do script (11 → 0x570c84 com o alcance do script); o defender do cliente (`command`, pacote 0x1b) já marca a assinatura
+      else if (!legacy && !u.isHero && (u.ai.type === "guard" || u.ai.type === "defend")) {
         const key = this.exeGroupCmdKey(u);
         if (key !== null && this.humanScriptCmd.get(u.id) !== key) { this.humanScriptCmd.set(u.id, key); this.exeApplyGroupCmd(u, u.rec.type, key); }
       }
@@ -1091,7 +1096,7 @@ export class World {
   }
   /** AI_IdleCasterSupport 0x56c592 portado, chamado pelo pensamento do motor antigo (modos `legacyMode`): true se ficou com a tarefa 8
    *  (a ordem de magia do motor antigo é escrita a partir dela). */
-  /** AI_Autocast 0x56bc7b portado, chamado pelo pensamento do motor antigo (modos `legacyMode`: defend/follow/still do lado humano):
+  /** AI_Autocast 0x56bc7b portado, chamado pelo pensamento do motor antigo (modos `legacyMode`: follow/still do lado humano):
    *  a tarefa 8 que ele deixa (IA+0x28 alvo, IA+0x30 magia) começa já a sub-ação 2 (o que 0x56ebc0 → 0x56e906 fariam) e a ordem do motor
    *  antigo fica — nesses modos a World reescreve IA+8 pela ordem a cada tique. true se começou a lançar. */
   exeAutocast(u: Unit): boolean {
@@ -1438,6 +1443,12 @@ export class World {
    *  `now` = tratar já (a fila sendo esvaziada no passo). */
   command(u: Unit, o: Order, client = false, now = false): void {
     if (!u.active) return;
+    // o defender do cliente (pacote 0x1b → 0x570c84 com alcance 0, abaixo) no aliado cujo `AiMode` é o mesmo defender: a assinatura fica
+    // marcada como aplicada para o `exeGroupSync` não repor por cima o Defend do script (comando 11, com o alcance do `AiMode`)
+    if (client && o.type === "defend" && !this.isAiPlayerUnit(u) && u.ai.type === "defend" && u.ai.unit === o.unit) {
+      const key = this.exeGroupCmdKey(u);
+      if (key !== null) this.humanScriptCmd.set(u.id, key);
+    }
     if (client && !now && !this.isAiPlayerUnit(u) && !World.legacyAi(u.ai) && !World.legacyOrder(o) && this.aiTickAt(this.tick + 1)) {
       this.clientQueue.push([u, o]);
       return;
@@ -1456,9 +1467,10 @@ export class World {
       }
     } else u.orderArmed = true;
     // ordem nova do lado humano = a mensagem do cliente (Server_PacketDispatcher 0x4f515d, pacote 3; sim/exe/orders.ts `clientOrder`):
-    // regrupa a unidade [est: seleção de uma] e despacha andar (4), atacar unidade (7), lançar em unidade (0xc), Stand ground (6).
+    // regrupa a unidade [est: seleção de uma] e despacha andar (4), atacar unidade (7), lançar em unidade (0xc), Stand ground (6),
+    // defender a unidade (9: 0x570c84 com alcance 0 → 3; o cliente 0x418fc1 o manda no clique de Defend).
     // As ordens sem `case` executado no corpus (andar "perto" = pegar/usar, pacote 0x22; magia no chão 0xd; guarda 5; patrulha 0xb;
-    // defender 9; parado) ficam como estavam: só zeram a perseguição e o "parado" [est]
+    // parado) ficam como estavam: só zeram a perseguição e o "parado" [est]
     if (!this.isAiPlayerUnit(u) && (resend || !sameOrder(u.order, o))) {
       const wd = this.exeWorld, r = u.rec;
       let g: UnitTypeRec | null = null;
@@ -1472,6 +1484,7 @@ export class World {
           if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
           if (t && s) g = clientOrder(wd, [r], ClientOrder.CastAtUnit, 0, 0, t.rec, Number(s.base ?? s.id) | 0);
         } else if (o.type === "hold") g = clientOrder(wd, [r], ClientOrder.StandGround, 0, 0, null, 0);
+        else if (o.type === "defend") { const t = this.get(o.unit); if (t) g = clientOrder(wd, [r], ClientOrder.Defend, 0, 0, t.rec, 0); }
       }
       if (g) this.exeGroups.set(-u.id, g);
       else { r.walk.chaseTarget = 0; r.ai.f50 = 0; }
@@ -1866,7 +1879,7 @@ export class World {
       if (u.cooldown > 0) u.cooldown--;
       if (this.stunned(u)) { if (u.state === "move" || u.state === "attack" || u.state === "cast") this.setState(u, "idle"); continue; }
       // o pensamento que DECIDE (alvo, magia, fuga) é 1×/s, no `exeThink` (pelo porte: grupos, tarefas por unidade e ordens do cliente).
-      // Só os modos sem tratador portado (`legacyMode`: defend/follow/still) pensam aqui no motor antigo, entre um pensamento e outro
+      // Só os modos sem tratador portado (`legacyMode`: follow/still) pensam aqui no motor antigo, entre um pensamento e outro
       if (!this.isAiPlayerUnit(u) && !u.exeTask && (u.isHero || (this.tick + u.id) % 4 === 0) && !u.suspended && !u.helpless) legacyThink(this, u);
       this.act(u);
     }
@@ -2114,6 +2127,9 @@ export class World {
     // tique. No fim (pronto = 1 no tique E) o despachante solta o pedido em E + 1 (ação 0) e a tarefa volta em E + 2 (sonda c1/c2:
     // Skrakan, Lightning a cada charge + relax + nível + rand(0..3) + 2 = 24–27 tiques)
     if (r.ai.sub !== 0) { this.machine(u); return; }
+    // tarefa 4 (perseguir a unidade IA+0x18 até o alcance IA+0x14: 0x56c960 → 0x56ea52 no despachante), que só a classe 8 (defender,
+    // 0x5696e8) põe pelo porte: sem ordem do motor antigo para ela, o despachante a continua até o pensamento seguinte
+    if (u.exeTask && (r.ai.task & 0xff) === 4) { this.machine(u); return; }
     const o = u.order;
     switch (o.type) {
       case "none":
@@ -2208,14 +2224,11 @@ export class World {
       case "roam":
         this.stop(u);
         return;
-      case "defend": {
-        // acompanha quem defende; a IA (ai.ts) escolhe os alvos
-        const lead = this.get(o.unit);
-        const near = Math.max(1, Math.floor(o.range / 2));
-        if (!lead || !lead.active || lead === u || Math.max(Math.abs(lead.cx - u.cx), Math.abs(lead.cy - u.cy)) <= near) { this.stop(u); return; }
-        if (!this.walkTo(u, lead.cx, lead.cy, near)) this.stop(u);
+      case "defend":
+        // a ordem do cliente (pacote 0x1b) pôs a classe 8 (0x570c84 → 0x56d5b9: IA+0x10 = o defendido, IA+8 = 0); o despachante segue a
+        // tarefa que o pensamento (0x5696e8) escolher — a ordem apresentada vira a dela (`applyTaskOrder`)
+        this.machineUB(u);
         return;
-      }
       case "attack":
       case "cast": {
         const t = o.type === "attack" ? this.get(o.target) : o.target ? this.get(o.target) : undefined;
@@ -2341,7 +2354,7 @@ export class World {
   /** Classe da tarefa da unidade (+0x50) pela ordem: decide o ramo do fim do caminho do despachante (0x56dca2). [est] */
   private taskClass(u: Unit): number {
     switch (u.order.type) {
-      case "move": case "pickup": case "retreat": case "follow": case "defend": return 1;
+      case "move": case "pickup": case "retreat": case "follow": return 1;
       case "patrol": return 0xa;
       // as classes com alvo (3: IA+0xc, 8: IA+0x10) só com o ponteiro escrito: o despachante portado (0x569321) o lê quando a unidade
       // volta ao pensamento do exe [est: a classe do motor antigo é só para o ramo do fim de caminho de 0x56dca2]

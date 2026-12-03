@@ -250,8 +250,9 @@ Formato: `- [FRENTE] o que não está decifrado / o que foi aproximado e como`
   - A vida inicial do prédio = máx. × vida do mapa ÷ 100 (medida na imagem da m10, não lida no C da carga).
   - O "Health of building" do script lê o +0x42 cru [est].
   - A Wall of Fire, a Fireball e a Blizzard do exe dissipam as nuvens do motor antigo (enigma da m95) [est, como antes].
-  - (2026-12-03) A classe 8 do exe é "defender a unidade" (0x570c84 → 0x56d5b9 → 0x5696e8, portada e provada); o modo "defend" do
-    motor antigo (`attachFollowers`, comando 10 do script) ainda não passa por ela.
+  - (2026-12-03) A classe 8 do exe é "defender a unidade" (0x570c84 → 0x56d5b9 → 0x5696e8, portada e provada) e o modo "defend" passa
+    por ela: o Defend do script (comando 11) com o alcance do script, o clique Defend e o `attachFollowers` pelo pacote 0x1b (alcance 0
+    → 3). O `attachFollowers` em si é [est]: o original não põe os companheiros a defender o herói (0x4f312a os cria em Stand ground).
   - O destino fora da área útil é limitado a 8..lado−9 [est: 0x54e886 lê lixo de pilha; medido no jogo real, m20_mage_s404].
   - Na importação dos episódios da junção: a patrulha de mais de 2 pontos entra como A↔B + o ponto corrente (a CList de IA+0xb4 não
     vem no despejo), e o companheiro nasce do modelo de herói com as magias do livro do despejo.

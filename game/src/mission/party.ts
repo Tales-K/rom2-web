@@ -59,8 +59,9 @@ export class PartyControl {
         world.command(u, { type: "none" });
         break;
       case "defend":
-        u.ai = { type: "defend", unit: o.unit, range: Math.max(1, o.range) };
-        world.command(u, { type: "none" });
+        // o clique de Defend (cliente 0x418fc1 → pacote 0x1b → 0x570c84 com alcance 0): a classe 8 do exe pela ordem do cliente
+        u.ai = { type: "defend", unit: o.unit, range: o.range & 0xff };
+        world.command(u, o, true);
         break;
       case "retreat":
         world.command(u, o, true);
