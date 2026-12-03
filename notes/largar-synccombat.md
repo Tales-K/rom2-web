@@ -1008,3 +1008,32 @@ index fe52d35..c81b3ec 100644
   coloca, lista do mundo, dono, grupo novo com AI_NewGroupStandGround, 0x55b5f1) e precisam ligar a unidade do motor ao registro criado
   (hoje é o `summonFactory` do motor antigo). Depois: trapCast + a lista +0x10 (a mesma peça), o modo "defend" pela classe 8, a
   formação #25 e a importação repor os bônus dos efeitos (m10_mage_s102 reancorado → 100 %).
+
+# Importação reancorada e os efeitos (m10_mage_s102, 96,7 %): investigado, NÃO corrigido (2026-12-03, 01:45)
+- O campo "absorb" do tickcmp é `stats.absorption + exeFxSum(absorção)`. Em T=836, o Shield do herói (id 27, tipo 0x10, +0x3d = 1, valor
+  5) vem do despejo com +0x42 = 0. O `exeFxSum` trata isso como "a duração acabando agora" e não o conta, e o `syncCombat` (com o stats
+  importado) escreve +0xc0 = 0. Com o herói da criação portada, o espelho do fim do passo leva o 0 à vista. Antes (herói pelo motor
+  antigo) o recálculo do motor refazia +0xc0 e o reancorado dava 100 %.
+- Testado e desfeito: repor os blocos de bônus (+0xe6/+0xfe/+0xd8/+0xe4) na importação, a partir dos da criação mais os efeitos da
+  lista (a conta do 0x51d436 com +1). Os bônus ficam certos (bdef.abs 5), mas o número não muda: o que falta é o +0xc0 da importação e
+  a regra do +0x42 = 0. Nenhuma aplicação de efeito ocorre no passo 836 (rastreado no 0x51d436).
+- Próximo passo: ver no despejo o +0xc0 do herói (o derivado) e importá-lo direto no registro da unidade com `exeBase`. E conferir se
+  o efeito com +0x42 = 0 do despejo ainda vale no tique importado (0x51cc9f só o tira no laço da máquina).
+
+# Levantamento: Summon (0x19) e Animate Dead (0x16) pelo exe (2026-12-03)
+- Summon (Spell_Apply 0x19, 0x51a595): reaproveita da lista [0x672f64] (unidades guardadas fora do mapa) a primeira com +0x13c > 4
+  (corpo já desfeito: 0x53afb0 a tira da lista [[0x6044c4]+0x7c]+0xc); sem ela, `new` 0x208 + 0x50dc2b (construtor de monstro) e
+  0x52b22a na [0x672f64]. Depois: vtable+0x34 da unidade (limpa); sorteio Rand_One(3) do modelo, "Squirrel"/"Turtle"/"Foot_Animated", com
+  o sufixo ".N", N = poder ÷ 25 + 1 em 1..4 (o poder é o +0x3a da magia: param_1[0xe]+2); Monster_CreateByName 0x50e173 (criação
+  portada: `monsterCreate`); +0x1a0 = 1 (invocada); 0x510089 coloca na célula de quem lança com raio 6; se coube: 0x52b246 na lista do
+  mundo [0x68d2dc], dono = o de quem lança, +0x148 = quem lançou, 0x52b22a na lista de unidades do dono, grupo novo (0x52ae43 +
+  0x53d690 + 0x52af8c), Vision_UpdateManager 0x56dba1, AI_GroupCmd_Guard(grupo, 0), 0x55b5f1 (setores) e Server_Event 0xa31fffff.
+- Animate Dead (0x16, 0x51a91f): o corpo da célula (ou o alvo) por tipo vira "F_Zombie.N"/"F_Skeleton.N"/"Ghost" (0x50e173). O
+  fantasma copia metade de Reaction/Body etc. de quem morreu. Mesma colocação 0x510089 (raio 0), +0x1a0 = 1, lista do mundo, dono,
+  grupo novo, AI_NewGroupStandGround (não Guard), 0x55b5f1 e Server_Event.
+- No nosso: o `summonFactory` (mission/setup.ts) cria a unidade do motor pelo modelo e o mundo espelha o registro (`spawn`). A porta
+  precisa (1) da criação pelo exe (`createMapUnit` já faz 0x511959 para os modelos do mapa; falta resolver o NOME do modelo, como
+  "Squirrel.3", e o caminho 0x50e173 com o +0xc/+0x3c), (2) de ligar a unidade do motor ao registro criado (`spawn` com o registro
+  pronto em vez de criar um: hoje o `spawn` faz `new UnitRec` e o `syncCombat`), (3) da lista [0x672f64] de reaproveitamento e do
+  sorteio Rand_One(3) na mesma ordem, e (4) do grupo novo com Guard/StandGround pela porta. Prova: cena sintética no synth_spells.py
+  (Summon com vários poderes; Animate Dead sobre corpos de tipos diferentes), com pares de 0x519db8, 0x50e173, 0x510089 e 0x52ae43.
