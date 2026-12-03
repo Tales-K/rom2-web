@@ -1087,3 +1087,20 @@ index fe52d35..c81b3ec 100644
   unidade-fantasma (UnitRec sem `Unit` do motor, fora do mapa) que a máquina 0x50f12c portada rode (fases 5/7 de 1 tique, gasto e
   Spell_Apply com ela como quem lança: `xpOnCast`/`clientCast` sem unidade do motor) e de onde o mundo a percorre e a apaga.
   Prova: cena sintética (unidade pisando na célula com a armadilha de magia da m76/m93, pares de 0x4f06ac, 0x4f0832, 0x50f12c).
+
+# Animate Dead (Spell_Apply 0x16) pelo exe (2026-12-03, 11:00)
+- Porta em `exe/spells.ts` (case 0x16 + 0x54fa73): o corpo de [[0x6044c4]+0x7c]+0xc (+4) na célula do ponto, estado 2, depois 3, depois
+  4, tipo fora de 0x52..0x62; o corpo vira −10001 e estado 5 (no motor a vida é o +0x94, então já é o CORPSE.CONSUMED). O objeto novo como
+  no Summon (dois sorteios do rumo), "F_Zombie.1"/"F_Skeleton.1"/"Ghost", os atributos do corpo (Body só no 2 e, ÷2+1, no 3; Reaction
+  ÷2+1; Mind, Spirit; vida máx. inteira no 2 e ÷2 no 3 e 4, vida = máx.; toHit +0xa6; defesa +0xbe, que já é a metade da queda),
+  colocação 0x510089 na célula do corpo com raio 0 (sem sorteio); colocado: +0x1a0 = 1, [0x68d2dc], dono, +0x148 = 0, grupo novo,
+  0x56dba1, AI_NewGroupStandGround, 0x55b5f1. Não colocado (a célula ocupada): o corpo já foi consumido e nada nasce.
+- [[0x6044c4]+0x7c]+0xc = o contentor das unidades [0x68d2dc] + 0x40: a lista +4 dele são os cadáveres (`lists.corpses`). O arnês
+  (exe_recon `worldRec`) monta as listas por ali quando o par não leu o [0x68d2dc].
+- Motor: `summonPlaced(…, standGround)` dá o modo `hold` e não liga o `summoner`; a vista `stats` (ataque, defesa) segue o registro.
+  A unidade da invocação tem `exeBase` também com a fábrica dos testes.
+- Prova: `synth_spells.py --scene animate --t0 1600` e `--t0 2400` (corpos nos estados 2, 3 e 4, um lançamento sem corpo e um com a
+  célula ocupada) → exe_spells 0x519db8 7/7 e 6/6, 0x510089 4/4 e 5/5; a mutação do Reaction (÷2 sem +1) é pega.
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 % (assinaturas iguais às da corrida anterior),
+  loadcmp 46/46 ×2, tickcmp `--all` 100 % e `--joins` sem divergência na corrida livre (só a m30 em 2037).
+- Fica: o reaproveitamento de [0x672f64] (os dois casos vão inteiros ao motor antigo: `summonCreature`/`raiseDead`) e o id 0x4f8d90.

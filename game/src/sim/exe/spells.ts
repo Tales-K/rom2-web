@@ -22,8 +22,8 @@
  *    regeneração +0x98 ≠ 0 → instância + Rand_One(faixa) até a vida máxima, +0x150 = 0, Unit_AddHeal 0x510484. Lotes 4–5: todos os
  *    `case` de carga "Effect" (exe/effects.ts `spellApplyEffect`: proteções, Poison, Invisibility, Light/Darkness, Stone Curse,
  *    Bless/Curse, Haste/Slow, Shield), presos ao alvo ou em SpellArea (definição[8] ≠ 1). Wall of Earth 0x11, Teleport 0x17, Drain Life
- *    0x1a e Summon 0x19 (com a colocação 0x510089; o reaproveitamento de [0x672f64] não) são portados; o Animate Dead fica no gancho
- *    `spellApply` (motor antigo) ANTES de qualquer efeito da porta (`spellApplyPorted`).
+ *    0x1a, Summon 0x19 e Animate Dead 0x16 (com a colocação 0x510089) são portados; o reaproveitamento do objeto de [0x672f64] (Summon e
+ *    Animate Dead) fica no gancho `spellApply` (motor antigo) ANTES de qualquer efeito da porta.
  *  - Spell_Instance 0x5195b1 (thiscall; poder em byte): alcance +9 = [6] + poder ÷ 30 (só se [6] ≠ 0; Teleport + poder ÷ 3); +0xe =
  *    ftol([0x10] × k), +0xf = ftol([0x11] × k − +0xe) com k = poder/30 + 1 (double); +0x10 = duração: [0xe] < 1 → [0xb] × 16 + poder ×
  *    16 ÷ 10 (ou 0), Invisibility poder × 16, Stone Curse poder × 0x1e0 ÷ 100, senão ftol(pow(1,025, poder) × [0xe] × 16) (assembly).
@@ -50,7 +50,7 @@
  *    0x5182b6 ([8] = 4), a Fireball em 0x518681 (0x51e5db).
  */
 import { aiAngleTiebreak, fn_0x53a5a0, fn_0x56dba1 } from "./action";
-import { aiGroupCmdGuard, fn_0x52ae43, fn_0x52af8c, fn_0x53d690 } from "./orders";
+import { aiGroupCmdGuard, aiNewGroupStandGround, fn_0x52ae43, fn_0x52af8c, fn_0x53d690 } from "./orders";
 import { deletePayload as deleteFx, EFFECT_CASES, fn_0x51ce12, spellApplyEffect } from "./effects";
 import { fn_0x5106d2, fn_0x53b120fx, fn_0x542560, fn_0x56e6b8, unitPhysicalDamage, type CombatHooks } from "./combat";
 import { CListPtr, CListPtrIter } from "./mfc";
@@ -88,7 +88,9 @@ export interface SpellHooks {
   summonCreate?(name: string, caster: UnitRec): UnitRec | null;
   /** não é do exe: a invocação foi colocada (0x510089 ≠ 0), com o dono, o grupo novo e o Guard: o motor põe a unidade na lista dele
    *  (posição pela célula do registro), com o id que 0x52b246 dá (0x4f8d90) e o modo do grupo; e o Server_Event 0xa31fffff ao cliente. */
-  summonPlaced?(u: UnitRec, caster: UnitRec, g: UnitTypeRec): void;
+  summonPlaced?(u: UnitRec, caster: UnitRec, g: UnitTypeRec, standGround?: boolean): void;
+  /** não é do exe: o Server_Event (1) do corpo que o Animate Dead consumiu (+0x94 = −10001, +0x13c = 5), a apresentação */
+  clientCorpseRaised?(c: UnitRec): void;
   /** não é do exe: a invocação não coube (0x510089 = 0): o objeto fica em [0x672f64] fora do mapa; o motor descarta a unidade dele. */
   summonFailed?(u: UnitRec): void;
   /** não é do exe: o cliente desenha o projétil/efeito que sai (o pacote do gasto 0x5041d6 já levou o tempo de voo) — `ticks` de 16/s
@@ -422,13 +424,18 @@ export function fn_0x518d1e(wd: WorldRec, param_1: SpellObjRec, param_2: MapObjR
  *  ≠ 0) é o do exe; aqui vale o da definição ([0x10] ou [0x11] > 0 ⇒ instância ≠ 0, salvo o byte que dá a volta: NotPorted). */
 export function spellApplyPorted(s: BookSpellRec): boolean {
   const id = s.id & 0xff;
-  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17 || id === 0x11 || id === 0x19) return true;
+  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17 || id === 0x11 || id === 0x19 || id === 0x16) return true;
   if (EFFECT_CASES.has(id)) return true;   // lote 5: as cargas "Effect" (no alvo e em área: SpellArea)
   if (id === 0x1a || id === 0) return false;
   // dano preso ao alvo (distribuição 1), em área de uma vez ou com duração (3: Fireball → SpellArea_ApplyAll 0x518833; 4: Wall of Fire →
   // SpellArea_Wall 0x5182b6) ou em área progressiva (5: Blizzard/Acid Stream → 0x51806c); o prédio da célula leva o dano (0x5201b2, #94)
   const dist = s.def[8]! | 0;
   return ((s.def[0x10]! | 0) > 0 || (s.def[0x11]! | 0) > 0) && (dist === 1 || dist === 3 || dist === 4 || dist === 5);
+}
+
+/** 0x54fa73 (thiscall): os dois objetos de mapa na mesma célula (+2 como short). */
+export function fn_0x54fa73(a: MapObjRec, b: MapObjRec): boolean {
+  return ((a.cell << 16) >> 16) === ((b.cell << 16) >> 16);
 }
 
 /** O laço do Summon (0x51a595) em [0x672f64]+4: o 1.º objeto com +0x13c > 4 (0 = nenhum). */
@@ -484,7 +491,7 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
   const bVar1 = fn_0x543130(param_1);
   const local_14 = bVar1 === 0 ? 1 : 0;
   if (!s.hasDef) return;
-  if (!spellApplyPorted(s) || ((s.id & 0xff) === 0x19 && (!h.summonCreate || summonReusable(wd) !== 0))) {
+  if (!spellApplyPorted(s) || (((s.id & 0xff) === 0x19 || (s.id & 0xff) === 0x16) && (!h.summonCreate || summonReusable(wd) !== 0))) {
     if (!h.spellApply) throw new NotPorted("0x519db8");
     h.spellApply(s.addr, param_1, param_2, param_3, param_4);
     return;
@@ -564,6 +571,60 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
         const bVar1 = mapObjCellX(local_24) & 0xff;
         unitTeleportTo(wd.map, param_1, bVar1, uVar3);
         h.clientTeleport?.(param_1, fx, fy);
+        return;
+      }
+      case 0x16: {
+        // Animate Dead (0x51a91f): o corpo de [[0x6044c4]+0x7c]+0xc (+4) na célula do ponto (0x54fa73), no estado 2, depois 3, depois 4
+        // (+0x13c), de tipo +0xe fora de 0x52..0x62; o corpo vira −10001 e estado 5 (Server_Event 1: `clientCorpseRaised`). O objeto novo
+        // como no Summon (o reaproveitamento de [0x672f64] vai inteiro ao gancho antigo, ver o topo), "F_Zombie.1"/"F_Skeleton.1"/"Ghost",
+        // os atributos do corpo, a colocação 0x510089 na célula do corpo com raio 0; colocado: +0x1a0 = 1, [0x68d2dc], dono, +0x148 = 0,
+        // grupo novo, 0x56dba1, AI_NewGroupStandGround, 0x55b5f1.
+        let local_88: UnitRec | null = null;
+        for (const want of [2, 3, 4]) {
+          for (let a = wd.lists.corpses.first(); a !== 0; a = wd.lists.corpses.nextAfter(a)) {
+            const c = wd.map.unitAt(a);
+            const tp = c.f0e & 0xffff;
+            if ((c.f13c & 0xff) === want && (tp < 0x52 || 0x62 < tp) && fn_0x54fa73(local_24, c.mapObj)) { local_88 = c; break; }
+          }
+          if (local_88 !== null) break;
+        }
+        if (local_88 === null) return;
+        const local_8c = local_88.f13c & 0xff;
+        local_88.f94 = (0xd8ef << 16) >> 16;
+        local_88.f13c = 5;
+        h.clientCorpseRaised?.(local_88);
+        const local_90 = param_1.owner;
+        randInclusive(wd, 0x80, 0x50e2b6);   // 0x50dc2b → 0x50e173(""): o rumo do objeto novo
+        const name = local_8c === 2 ? "F_Zombie.1" : local_8c === 3 ? "F_Skeleton.1" : "Ghost";
+        const local_94 = h.summonCreate!(name, param_1);   // 0x50e173(objeto, nome)
+        if (local_94 === null) return;   // não é do exe: modelo ausente nos dados
+        wd.lists.magic.addTail(local_94.addr);              // 0x52b22a(DAT_00672f64) do objeto novo
+        const s16 = (v: number) => (v << 16) >> 16, half = (v: number) => Math.trunc(s16(v) / 2);
+        if (local_8c === 2) local_94.f84 = s16(local_88.f84);
+        else if (local_8c === 3) local_94.f84 = s16(half(local_88.f84) + 1);
+        local_94.f86 = s16(half(local_88.f86) + 1);
+        local_94.f88 = s16(local_88.f88);
+        local_94.f8a = s16(local_88.f8a);
+        local_94.f96 = local_8c === 2 ? s16(local_88.f96) : s16(half(local_88.f96));
+        local_94.f94 = local_94.f96;
+        local_94.dmg.atk = s16(local_88.dmg.atk);
+        local_94.fbe = s16(local_88.fbe);
+        const local_9c = fn_0x510089(wd, local_94, mapObjCellX(local_88.mapObj) & 0xff, mapObjCellY(local_88.mapObj) & 0xff, 0);
+        if (local_9c === 0) { h.summonFailed?.(local_94); return; }
+        local_94.f1a0 = 1;
+        wd.lists.all.remove(local_94.addr);
+        wd.lists.all.addTail(local_94.addr);
+        local_94.owner = local_90;
+        local_94.f148 = 0;
+        const local_98 = fn_0x52ae43(new UnitTypeRec());
+        local_98.addr = wd.allocGroupAddr() >>> 0;
+        wd.groupsByAddr.set(local_98.addr, local_98);
+        fn_0x53d690(local_90.groups, local_98.addr);
+        fn_0x52af8c(local_98, local_94);
+        fn_0x56dba1(wd, local_94);
+        aiNewGroupStandGround(wd, local_98);
+        fn_0x55b5f1(wd);
+        h.summonPlaced?.(local_94, param_1, local_98, true);   // + Server_Event(0xa31fffff) ao cliente (stub)
         return;
       }
       case 0x19: {

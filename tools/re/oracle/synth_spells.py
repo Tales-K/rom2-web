@@ -108,6 +108,11 @@ EARTH_FNS = [SPELL_APPLY, 0x517C1A, 0x517CFE, 0x5182B6, 0x551EDB, 0x518681, 0x54
 SUMMON_OUT = "synth_m10_summon"
 SUMMON_SCENE = [(MAGE, 0), (MAGE, 40), (ALLY, 90), (MAGE, 120), (MAGE, 200), (ALLY, 255), (MAGE, 70)]
 SUMMON_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
+# `--scene animate`: Animate Dead (0x16: 0x51a91f) do mago no chão, nas células com corpos; com `--t0 1600` (corpos nos estados 2 e 3:
+# (40,38) dois no 2, (35,39) e (40,37) no 3) e `--t0 2400` (estado 4 nas mesmas células, 3 em (40,36)); (30,30) sem corpo
+ANIMATE_OUT = "synth_m10_animate"
+ANIMATE_SCENE = [(40, 38, 60), (35, 39, 120), (40, 37, 0), (40, 38, 255), (30, 30, 90), (40, 36, 200)]
+ANIMATE_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
 PRISM_FNS = [0x519C04, 0x579DDF, 0x579D62, 0x57B080, SPELL_APPLY, 0x518D1E, 0x518EFD, 0x51E65B, 0x51366B, 0x5118BE]
 
 
@@ -175,6 +180,9 @@ def main():
     fire, bliz, prism, bldg, drain, tele, earth = (sc == "fire", sc == "bliz", sc == "prism", sc == "bldg", sc in ("drain", "drainmage"),
                                                    sc == "tele", sc == "earth")
     summon = sc == "summon"
+    animate = sc == "animate"
+    global T0
+    T0 = int(opt("--t0", str(T0)))
     drain_mage = sc == "drainmage"
     global OUT, FNS
     if fire:
@@ -193,6 +201,8 @@ def main():
         OUT, FNS = EARTH_OUT, EARTH_FNS
     if summon:
         OUT, FNS = SUMMON_OUT, SUMMON_FNS
+    if animate:
+        OUT, FNS = "%s_t%d" % (ANIMATE_OUT, T0), ANIMATE_FNS
     if only:                                                         # só o replay dos pares já gravados
         verify(only)
         return
@@ -219,6 +229,10 @@ def main():
     if summon:                                                       # em si (o exe põe a criatura em volta de quem lança)
         for c, p in SUMMON_SCENE:
             cast(o, pr, 0x19, us[c], us[c], p)
+        scene = []
+    if animate:                                                      # no chão, nas células dos corpos
+        for x, y, p in ANIMATE_SCENE:
+            cast(o, pr, 0x16, us[MAGE], None, p, x, y)
         scene = []
     if earth:                                                        # no chão, em volta de quem lança; e na célula de um monstro
         for c, dx, dy, p in EARTH_SCENE:
@@ -249,7 +263,7 @@ def main():
     pr.t = T0 + ticks
     pr.refresh_objects()
     n = 0
-    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon else SWEEP):
+    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon or animate else SWEEP):
         for p in range(0, 256, SWEEP_STEP.get(sid, 17)):
             tgt = us[MONSTER] if sid in (0x12, 0x1D, 0x1C, 0x1A) and MONSTER in us else us[MAGE]
             cast(o, pr, sid, us[MAGE], tgt, p, no_xp=True)

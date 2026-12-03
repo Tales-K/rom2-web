@@ -2376,20 +2376,26 @@ export class World {
       const u = new Unit(this.nextId++, { ...init, player: c.player });
       u.angle = (randInclusive(this.exeWorld, 0x80, 0x50e2b6) + 0x40) & 0xff;
       this.syncCombat(u);
-      // a fábrica sem a criação portada (os testes com modelos do motor): o registro sai dos atributos do motor (`syncCombat`)
-      if (init.applyRec) { init.applyRec(u.rec); u.exeBase = true; }
+      // a fábrica sem a criação portada (os testes com modelos do motor): o registro sai dos atributos do motor (`syncCombat`); daqui
+      // em diante o registro é a fonte nos dois casos (o Animate Dead copia nele os atributos do corpo)
+      init.applyRec?.(u.rec);
+      u.exeBase = true;
       this.exe.units.set(u.rec.addr, u.rec);
       this.pendingSummon.set(u.rec.addr, u);
       return u.rec;
     },
-    summonPlaced: (r, cr, g) => {
+    summonPlaced: (r, cr, g, standGround) => {
       const u = this.pendingSummon.get(r.addr), c = this.unitByAddr(cr.addr);
       if (!u) return;
       this.pendingSummon.delete(r.addr);
       u.x = mapObjCellX(r.mapObj) + 0.5; u.y = mapObjCellY(r.mapObj) + 0.5; u.home = { x: u.cx, y: u.cy };
       u.dynamic = true;
-      if (c) u.summoner = c.id;
-      u.ai = { type: "guard", range: MINIMAL_GUARD_RANGE };   // AI_GroupCmd_Guard(grupo, 0): o raio mínimo mundo+0xa8b8
+      // Summon: +0x148 = quem invocou e AI_GroupCmd_Guard(grupo, 0) (o raio mínimo mundo+0xa8b8); Animate Dead: +0x148 = 0 e
+      // AI_NewGroupStandGround (o corpo consumido já está em −10001 no registro: `corpseHp`)
+      if (c && !standGround) u.summoner = c.id;
+      u.ai = standGround ? { type: "hold" } : { type: "guard", range: MINIMAL_GUARD_RANGE };
+      // a vista do motor segue o registro (no mesmo objeto `stats`: trocá-lo faria o `syncCombat` reescrever o registro)
+      Object.assign(u.stats, { attack: (r.dmg.atk << 16) >> 16, defense: (r.fbe << 16) >> 16 });
       g.owner = r.owner;
       this.exeGroups.set(-u.id, g);
       const key = this.exeGroupCmdKey(u);

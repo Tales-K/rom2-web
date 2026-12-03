@@ -822,6 +822,9 @@ export function worldRec(c: Ctx, w: number, m: MapRec): WorldRec {
     EXE_GLOBALS.f74 = c.cm.has(g + 0x74) ? c.cm.u32(g + 0x74) : 0;
     const reg = c.cm.u32(g + 0x7c);
     if (reg !== 0 && c.cm.has(reg + 4)) { c.spellListAddr = c.cm.u32(reg + 4) + 4; wr.lists.spellObjs = ptrListFrom(c.cm, c.spellListAddr); }
+    // +0xc = o contentor das unidades + 0x40 (a lista +4 dele = os cadáveres, [0x68d2dc]+0x44: o Animate Dead 0x51a91f a percorre por
+    // aqui): sem o [0x68d2dc] lido, as listas saem dele
+    if (uc === 0 && reg !== 0 && c.cm.has(reg + 0xc) && c.cm.u32(reg + 0xc) !== 0) wr.lists = listsFrom(c.cm, c.cm.u32(reg + 0xc) - 0x40);
   }
   // objetos de magia (etapa 8b, lote 3): remontados da memória sob demanda; `new` 0x401880 devolve os endereços que o par alocou
   wr.spellObjAt = (a: number) => { let o = wr.spellObjs.get(a >>> 0); if (!o) { o = spellObjFrom(c.cm, a); wr.spellObjs.set(a >>> 0, o); } return o; };

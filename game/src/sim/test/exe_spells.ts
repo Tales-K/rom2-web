@@ -223,10 +223,10 @@ const CHECKS: Record<string, Check> = {
   "0x519db8": (d, cm) => {
     const run = runSp((c, d, s) => {
       const w = world(c);
-      spellApply(w, s, bookAlias(U(c, A(d, 0)), s), T(c, A(d, 1)), A(d, 2) & 0xff, A(d, 3) & 0xff, (s.id & 0xff) === 0x19 ? summonHooks(c, w, d) : HX(w));
+      spellApply(w, s, bookAlias(U(c, A(d, 0)), s), T(c, A(d, 1)), A(d, 2) & 0xff, A(d, 3) & 0xff, ((s.id & 0xff) === 0x19 || (s.id & 0xff) === 0x16) ? summonHooks(c, w, d) : HX(w));
       return null;
     });
-    const p = (cm.u8(d.this + 8) & 0xff) === 0x19 ? namedCreateOf(d) : undefined;
+    const sid = cm.u8(d.this + 8) & 0xff, p = sid === 0x19 || sid === 0x16 ? namedCreateOf(d) : undefined;
     return p ? run(...afterCreate(d, p)) : run(d, cm);
   },
   "0x519d7f": runSp((c, d, s) => { spellRelease(world(c), s, U(c, A(d, 0)), T(c, A(d, 1)), H); return null; }),

@@ -1291,7 +1291,7 @@ addr	name	size	file	line	status	ts	note
 0x54f9b9	FUN_0054f9b9	105	game/g_540000.c	13753	ported	mapObjInit	exe_walk.ts: pares 100% (3 episódios)
 0x54fa22	FUN_0054fa22	33	game/g_540000.c	13770	ported	mapObjInitPacked16	exe_walk.ts: pares 100% (3 episódios)
 0x54fa43	FUN_0054fa43	48	game/g_540000.c	13780	ported	mapObjInitPacked	exe_walk.ts: pares 100% (3 episódios)
-0x54fa73	FUN_0054fa73	44	game/g_540000.c	13790	pending		
+0x54fa73	FUN_0054fa73	44	game/g_540000.c	13790	ported	spells.ts:fn_0x54fa73	mesma célula (+2 short); Animate Dead: pares synth_m10_animate_t1600/t2400
 0x54fb7f	FUN_0054fb7f	120	game/g_540000.c	13842	ported	fn_0x54fb7f	exe/action.ts; Chebyshev entre objetos de mapa; pares 396/396
 0x54fbf7	Unit_SetPosition	74	game/g_540000.c	13870	ported	unitSetPosition	exe_walkaction.ts: pares sintéticos (synth_m10_trap) 6/6
 0x54fc41	FUN_0054fc41	103	game/g_540000.c	13886	ported	mapObjSetFine	exe_walk.ts: pares 100% (3 episódios)
