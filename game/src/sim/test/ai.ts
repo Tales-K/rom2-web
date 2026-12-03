@@ -278,6 +278,20 @@ console.log("\n[formação] andar com vários selecionados (cliente 0x418bc3 →
   check(dest(h0) === "30,10" && dest(m0) === "30,10", `Off: os dois para a célula do clique (${dest(h0)} e ${dest(m0)})`);
 }
 
+console.log("\n[enxame] o cursor de enxame (cliente 0x418d78, pacote 0x1a → 0x5709b8 → AI_GroupCmd_Swarm2 0x57063e)");
+{
+  const w = makeWorld();
+  const h = heroFighter(w, 10, 10), m = mon(w, 608, 1, 10, 12), orc = mon(w, 608, 2, 22, 11);
+  installMissionAi(w, { spells });
+  run(w, 2);
+  w.commandGroup([h, m], { type: "move", x: 30, y: 10, attackMove: true });
+  run(w, sec(1));
+  const g = h.rec.type;
+  check(g === m.rec.type && g.members.count === 2 && (g.stats.f20 & 0xff) === 5, `um grupo com as duas e o comando 5 (${g.members.count}, ${g.stats.f20 & 0xff})`);
+  run(w, sec(25), () => orc.hp < orc.maxHp);
+  check(orc.hp < orc.maxHp, "no caminho o grupo ataca o inimigo que vê (0x572e1e), não só anda");
+}
+
 console.log("\n[herói] comportamento automático e modos de comando");
 {
   const w = makeWorld();

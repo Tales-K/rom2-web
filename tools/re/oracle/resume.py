@@ -375,7 +375,7 @@ def apply_action(o: "Oracle", a: dict, hero: int) -> bool:
     u = a.get("unit")
     us = [ref(x) for x in u] if isinstance(u, list) else [ref(u)] if u is not None else [hero]
     do = a["do"]
-    if do in ("move", "pickup"):
+    if do in ("move", "pickup", "swarm"):
         o.command(do, us, x=int(a["x"]), y=int(a["y"]))
     elif do in ("attack", "defend"):
         o.command(do, us, target=ref(a["target"]))

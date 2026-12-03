@@ -1665,11 +1665,11 @@ addr	name	size	file	line	status	ts	note
 0x5702be	FUN_005702be	127	game/g_570000.c	95	ported	orders.ts:fn_0x5702be	pares 100% (exe_orders.ts, 3 episódios)
 0x57033d	FUN_0057033d	131	game/g_570000.c	118	pending		
 0x5703c0	AI_GroupCmd_Move	638	game/g_570000.c	144	ported	orders.ts:aiGroupCmdMove	pares 100% (exe_orders.ts, 3 episódios)
-0x57063e	AI_GroupCmd_Swarm2	638	game/g_570000.c	222	pending		
+0x57063e	AI_GroupCmd_Swarm2	638	game/g_570000.c	222	ported	aiGroupCmdSwarm2	corpo de groupCmdWalk com o comando 5; pares m60_swarm 4/4 (herói + Dina, formação On/Off, um só)
 0x5708bc	FUN_005708bc	67	game/g_570000.c	300	pending		
 0x5708ff	FUN_005708ff	71	game/g_570000.c	312	pending		
 0x570946	FUN_00570946	114	game/g_570000.c	330	ported	orders.ts:fn_0x570946	pares 100% (exe_orders.ts, 3 episódios)
-0x5709b8	FUN_005709b8	33	game/g_570000.c	353	pending		
+0x5709b8	FUN_005709b8	33	game/g_570000.c	353	ported	fn_0x5709b8	pacote 0x1a do cliente (0x418d78, cursor de enxame), caso 8 do 0x4f515d; pares m60_swarm 4/4
 0x5709d9	AI_GroupCmd_Guard	225	game/g_570000.c	365	pending		
 0x570aba	AI_GuardLoad	209	game/g_570000.c	396	pending		
 0x570b8b	FUN_00570b8b	83	game/g_570000.c	427	ported	orders.ts:fn_0x570b8b	pares 100% (exe_orders.ts, 3 episódios)
@@ -1691,7 +1691,7 @@ addr	name	size	file	line	status	ts	note
 0x57275f	AI_GroupGuardState1	411	game/g_570000.c	1456	ported	think.ts:aiGroupGuardState1	tradução direta (comando 1); exec 0 no corpus (etapa 9 lote 2)
 0x5728fa	FUN_005728fa	1117	game/g_570000.c	1520	ported	think.ts:fn_0x5728fa	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2): comando 0x12 (Guard da carga)
 0x572d57	FUN_00572d57	199	game/g_570000.c	1612	ported	think.ts:fn_0x572d57	tradução direta (comando 2); exec 0 no corpus (etapa 9 lote 2)
-0x572e1e	FUN_00572e1e	166	game/g_570000.c	1648	ported	think.ts:fn_0x572e1e	tradução direta (comando 5, enxame); exec 0 no corpus (etapa 9 lote 2)
+0x572e1e	FUN_00572e1e	166	game/g_570000.c	1648	ported	fn_0x572e1e	comando 5 (enxame); pares m60_swarm 28/28
 0x572ec4	FUN_00572ec4	473	game/g_570000.c	1677	ported	think.ts:fn_0x572ec4	tradução direta (comando 0x11); exec 0 no corpus (etapa 9 lote 2)
 0x57309d	FUN_0057309d	127	game/g_570000.c	1732	ported	think.ts:fn_0x57309d	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2): comando 3
 0x57311c	FUN_0057311c	61	game/g_570000.c	1754	ported	think.ts:fn_0x57311c	tradução direta (comando 0x13); exec 0 no corpus (etapa 9 lote 2)

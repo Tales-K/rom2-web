@@ -1265,3 +1265,21 @@ index fe52d35..c81b3ec 100644
   (script), `stepTraps` (0x57a47d), `poisonTick` e `applyBuffs` (efeitos fora da lista +0x20), `legacyAi`/`legacyOrder`/`legacyThink`
   (modos e ordens sem `case` executado), `syncCombat` nas unidades sem `exeBase`, e os 32 [est] do world.ts.
 - Começo pelo enxame (pacote 0x1a → 0x5709b8).
+
+# Enxame pelo pacote 0x1a (item 1 da lista; 2026-12-03, noite)
+- Original, cliente: o clique na vista (0x4175c7) escolhe o pacote pelo cursor (0x41e6b0(0x604500)). Cursor de enxame
+  (`graphics\cursors\swarm`, [0x626cc0]: o modo Swarm, comando 6, ou Ctrl no chão sem unidade, pela escolha do cursor em g_400000) → 0x418d78: pacote
+  0x1a com a célula (+0xa/+0xc) e a seleção +0x9d0, com ou sem unidade sob o cursor. Cursor de ataque ([0x626cc4]) → na unidade o 0x19
+  (0x418cb3), no chão o 0x16 (0x418bc3, andar): o "atacar no chão" do original é andar, não enxame. No minimapa (0x4ad00e) o cursor
+  de ataque dá 0x19 na unidade e 0x1a no chão.
+- Servidor: 0x1a − 0x12 = caso 8 do 0x4f515d → 0x5709b8(grupo, x, y) → AI_GroupCmd_Swarm2 0x57063e (o corpo de `groupCmdWalk`, comando
+  5) → no pensamento do grupo 0x572e1e: inimigos vistos → alvos e ataque; nenhum → o andar do grupo (0x573198).
+- Porta: `ClientOrder.Swarm = 8` no `clientOrder`; o `command` manda o 0x1a para `move` com `attackMove` (uma unidade ou a seleção do
+  `commandGroup`, um pacote só). O ataque a cada 4 tiques do motor antigo no `act` (enxame do motor) só vale fora do porte
+  (`!u.exeTask`). MissionScene: o modo de ataque no chão passou a andar (`attackMove: false`), como o 0x418bc3.
+- Oráculo: ação "swarm" (`vclock.CMD["swarm"] = 0x1a`; `resume.apply_action`). Cenário m60_swarm (formação On com herói + Dina, Off,
+  herói só, Dina só) → 0x5709b8 4/4, 0x57063e 4/4, 0x572e1e 28/28. Mutação (comando 5 → 4 no Swarm2) cai 0/4.
+- Teste ai.ts "[enxame]": um grupo com as duas e o comando 5; no caminho o grupo ataca o orc que vê. Com andar no lugar do enxame, os
+  dois checks falham.
+- Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, golden 80,95 % (CI ok), loadcmp 46/46 ×2, tickcmp `--all` 100 % e
+  `--joins` (só a m30 em 2037).

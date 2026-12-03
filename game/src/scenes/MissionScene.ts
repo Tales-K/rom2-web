@@ -837,12 +837,14 @@ export default class MissionScene extends Scene {
         return;
       }
       case "attack":
+        // o cursor de ataque (0x4175c7): na unidade o pacote 0x19 (0x418cb3); no chão é o andar (0x418bc3, pacote 0x16), não o enxame
         if (target && target !== h) this.giveOrder({ type: "attack", target: target.id, forced: true });
-        else this.orderMove(cx, cy, true);
+        else this.orderMove(cx, cy, false);
         this.voice(h, "attack");
         this.setMode(null);
         return;
       case "swarm":
+        // o cursor de enxame (0x4175c7): o pacote 0x1a na célula (0x418d78), com ou sem unidade nela → 0x5709b8
         this.orderMove(cx, cy, true);
         this.voice(h, "swarm");
         this.setMode(null);

@@ -433,12 +433,12 @@ export function clientFormation(param_1: PlayerRec, value: number): void {
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */
-export const ClientOrder = { Walk: 4, StandGround: 6, AttackUnit: 7, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc } as const;
+export const ClientOrder = { Walk: 4, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc } as const;
 
 /** O `case` 3 de Server_PacketDispatcher 0x4f515d (thiscall; a ordem do cliente para uma seleção de unidades do mesmo dono): regrupa
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
  *  id do livro (a tabela 0x5f8120 do cliente fica fora), e despacha pelo tipo − 0x12: 4/10 AI_GroupCmd_Move, 6 0x570b8b, 7 0x570946,
- *  9 0x570c84 (alcance 0), 0xc 0x5702be; os demais têm exec 0 no corpus (NotPorted em 0x4f515d). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
+ *  8 0x5709b8 (enxame até a célula: o cliente 0x418d78, pacote 0x1a), 9 0x570c84 (alcance 0), 0xc 0x5702be; os demais têm exec 0 no corpus (NotPorted em 0x4f515d). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
  *  entram (0x4f3a52 as devolve nulas); seleção vazia → nada. */
 export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: number, y: number, target: UnitRec | null, spellId: number): UnitTypeRec | null {
   const alive = units.filter(u => (u.act >>> 0) !== 0x10);
@@ -467,6 +467,7 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
     case ClientOrder.Walk: case ClientOrder.DefendLocation: aiGroupCmdMove(wd, local_20, x & 0xff, y & 0xff); break;
     case ClientOrder.StandGround: fn_0x570b8b(wd, local_20); break;
     case ClientOrder.AttackUnit: if (target) fn_0x570946(wd, local_20, target); break;
+    case ClientOrder.Swarm: fn_0x5709b8(wd, local_20, x & 0xff, y & 0xff); break;
     case ClientOrder.Defend: if (target) fn_0x570c84(wd, local_20, target, 0); break;
     case ClientOrder.CastAtUnit: if (target) fn_0x5702be(wd, local_20, target); break;
     default: throw new NotPorted("0x4f515d");

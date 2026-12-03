@@ -6,7 +6,7 @@
  *   npx tsx src/sim/test/exe_orders.ts            (EXE_ORDERS_ONLY=0x5703c0,... para só algumas)
  */
 import {
-  aiGroupCmdMove, fn_0x5737ba, fn_0x52af8c, fn_0x52afd2, fn_0x52b06f, fn_0x539da0, fn_0x53d690, fn_0x5702be, fn_0x570946, fn_0x570b8b, fn_0x570e83, fn_0x56d032,
+  aiGroupCmdMove, aiGroupCmdSwarm2, fn_0x5709b8, fn_0x5737ba, fn_0x52af8c, fn_0x52afd2, fn_0x52b06f, fn_0x539da0, fn_0x53d690, fn_0x5702be, fn_0x570946, fn_0x570b8b, fn_0x570e83, fn_0x56d032,
   fn_0x56d1be, fn_0x56d3e6,
 } from "../exe/orders";
 import { aiGroupMaxScanRange } from "../exe/think";
@@ -45,6 +45,9 @@ const CHECKS: Record<string, Check> = {
   // comandos de grupo
   "0x570e83": run((c, d) => { const w = world(c, d.this); fn_0x570e83(w, G(c, A(d, 0))); return null; }),
   "0x5703c0": run((c, d) => { const w = world(c, d.this); aiGroupCmdMove(w, G(c, A(d, 0)), A(d, 1), A(d, 2)); return null; }),
+  // enxame até a célula (pares do cenário m60_swarm: o pacote 0x1a do cliente 0x418d78, caso 8 do 0x4f515d)
+  "0x57063e": run((c, d) => { const w = world(c, d.this); aiGroupCmdSwarm2(w, G(c, A(d, 0)), A(d, 1), A(d, 2)); return null; }),
+  "0x5709b8": run((c, d) => { const w = world(c, d.this); fn_0x5709b8(w, G(c, A(d, 0)), A(d, 1), A(d, 2)); return null; }),
   "0x570b8b": run((c, d) => { const w = world(c, d.this); fn_0x570b8b(w, G(c, A(d, 0))); return null; }),
   "0x570946": run((c, d) => { const w = world(c, d.this); fn_0x570946(w, G(c, A(d, 0)), U(c, A(d, 1))); return null; }),
   "0x5702be": run((c, d) => { const w = world(c, d.this); fn_0x5702be(w, G(c, A(d, 0)), U(c, A(d, 1))); return null; }),

@@ -1446,7 +1446,7 @@ export class World {
   }
   /** A ordem do cliente para uma seleção de várias unidades (cliente 0x418bc3: UM pacote 0x16 com a célula clicada e os ids da seleção
    *  +0x9d0): o servidor (0x4f515d) faz um grupo com todas e AI_GroupCmd_Move 0x5703c0 as anda juntas, em formação pelo byte do dono.
-   *  Só andar (o 0x16); as demais ordens e as unidades fora do porte (jogador de IA, modos do motor antigo) seguem uma a uma. A ordem
+   *  Só andar (o 0x16) e o enxame até a célula (o 0x1a, 0x418d78: mesmo laço da seleção); as demais ordens e as unidades fora do porte (jogador de IA, modos do motor antigo) seguem uma a uma. A ordem
    *  dos membros é a da seleção [est: o cliente percorre o CMap +0x9d0]. */
   commandGroup(us: readonly Unit[], o: Order, now = false): void {
     const list = us.filter(u => u.active);
@@ -1496,10 +1496,11 @@ export class World {
       let g: UnitTypeRec | null = null;
       if (!World.legacyAi(u.ai) && !World.legacyOrder(o)) {
         if (o.type === "move" && !o.near) {
-          const sel = this.selOrder;
-          if (!sel) g = clientOrder(wd, [r], ClientOrder.Walk, o.x, o.y, null, 0);
+          // andar (pacote 0x16, 0x418bc3) ou enxame até a célula (pacote 0x1a, 0x418d78: o cursor de enxame — modo Swarm ou Ctrl no chão)
+          const sel = this.selOrder, sub = o.attackMove ? ClientOrder.Swarm : ClientOrder.Walk;
+          if (!sel) g = clientOrder(wd, [r], sub, o.x, o.y, null, 0);
           else {
-            if (!sel.sent) { sel.sent = true; sel.g = clientOrder(wd, sel.units.map(v => v.rec), ClientOrder.Walk, o.x, o.y, null, 0); }
+            if (!sel.sent) { sel.sent = true; sel.g = clientOrder(wd, sel.units.map(v => v.rec), sub, o.x, o.y, null, 0); }
             g = sel.g;
           }
         }
@@ -2178,7 +2179,8 @@ export class World {
         else if (u.cx === o.x && u.cy === o.y) this.stop(u);
         return;
       case "move": {
-        if (o.attackMove && (this.tick + u.id) % 4 === 0) {
+        // o enxame do motor antigo só fora do porte (modos do motor antigo): pelo porte é o comando 5 do grupo (0x5709b8 → 0x57063e)
+        if (o.attackMove && !u.exeTask && (this.tick + u.id) % 4 === 0) {
           const e = this.nearestEnemy(u, this.sightOf(u));
           if (e) { this.command(u, { type: "attack", target: e.id }); return; }
         }

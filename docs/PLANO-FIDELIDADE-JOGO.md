@@ -84,7 +84,9 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
   Wall of Earth (as 29 do Spell_Apply), a fantasma das armadilhas (0x4f06ac, exe/trap.ts), o "defend" (classe 8, 0x570c84) e a
   formação (#25, 0x5703c0/0x5737ba). **Lista do que ainda passa pelo motor antigo ou é [est] na partida real** (2026-12-03, do
   menor/mais isolado ao maior; cada item sai num commit com pares e a bateria, e é riscado aqui):
-  1. Enxame com vários selecionados: o pacote 0x1a (0x5709b8 → Swarm2) ainda vai como andar no `command` [est].
+  1. ~~Enxame: o pacote 0x1a ainda vai como andar~~ **feito (2026-12-03)**: o cursor de enxame (modo Swarm ou Ctrl no chão) manda o
+     0x1a (cliente 0x418d78) → caso 8 do 0x4f515d → 0x5709b8 → AI_GroupCmd_Swarm2 0x57063e (comando 5, 0x572e1e); o cursor de ataque
+     no chão é o andar (0x418bc3). Pares m60_swarm.
   2. Ordem dos membros no andar de grupo: a da nossa seleção; o original percorre o CMap +0x9d0 [est]. A célula clicada bloqueada
      vai à livre mais perto (`nearestFree` no `orderMove`) [est, cliente].
   3. Regeneração (100/50) e visão fracionária do herói pelos dados (`syncCombat`, `heroCreate`): o caminho do exe que as põe (modelo

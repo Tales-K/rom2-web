@@ -10,7 +10,7 @@ import {
   aiAlliesScan, aiAutocast, aiAutocastTargetsMask, aiCastAtTarget, aiCastChosenSpell, fn_0x567c56, fn_0x56bc2e, fn_0x571e9b, fn_0x57b0e0, aiCasterShield, aiEnemiesAroundPost, aiFilterByGroupRadius, aiIdleCasterSupport, aiFleeAction, aiFleePoint, aiGroupAssignTargets, aiGroupCentroid, aiGroupFlee, aiGroupMaxScanRange,
   aiGroupThink, aiGroupVisibleEnemies, aiGuardEnterCombat, aiIdle, aiIdleAlt, aiMoveTo, aiPlayerThink, aiTargetCost, aiTaskAttack, aiWimpy,
   aiWimpyOrWithdraw, aiWithdraw, fn_0x55aca2, fn_0x55b406, fn_0x55b507, fn_0x55b5f1, fn_0x55b879, fn_0x56b025, fn_0x56fe4d, fn_0x5713f8,
-  fn_0x5725a8, fn_0x5728fa, fn_0x57309d, fn_0x573159, fn_0x573198, fn_0x57375a, gridFineCoordCentroid, type ThinkHooks,
+  fn_0x5725a8, fn_0x5728fa, fn_0x572e1e, fn_0x57309d, fn_0x573159, fn_0x573198, fn_0x57375a, gridFineCoordCentroid, type ThinkHooks,
 } from "../exe/think";
 import { fn_0x553681, visionCompute } from "../exe/vision";
 import { randRange } from "../exe/rand";
@@ -50,6 +50,8 @@ const CHECKS: Record<string, Check> = {
   "0x570087": run((c, d) => { const w = world(c, d.this); const p = playerFrom(c.cm, A(d, 0)); for (const ga of p.groups.values()) groupFrom(c.cm, ga); aiPlayerThink(w, p, H); return null; }),
   "0x5700f3": run((c, d) => { const w = world(c, d.this); aiGroupThink(w, G(c, w, A(d, 0)), H); return null; }),
   "0x5728fa": run((c, d) => { const w = world(c, d.this); fn_0x5728fa(w, G(c, w, A(d, 0)), H); return null; }),
+  // comando 5 (enxame até a célula; pares do cenário m60_swarm: o pacote 0x1a do cliente com herói + Dina)
+  "0x572e1e": run((c, d) => { const w = world(c, d.this); fn_0x572e1e(w, G(c, w, A(d, 0)), A(d, 1), H); return null; }),
   "0x57240b": run((c, d) => { const w = world(c, d.this); aiGroupAssignTargets(w, G(c, w, A(d, 0))); return null; }),
   "0x571c4d": run((c, d) => { const w = world(c, d.this); aiGroupVisibleEnemies(w, G(c, w, A(d, 0))); return null; }),
   "0x5711ea": run((c, d) => { const w = world(c, d.this); return aiTargetCost(w, U(c, A(d, 0)), U(c, A(d, 1))); }, EAX),
