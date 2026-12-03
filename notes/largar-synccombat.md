@@ -990,3 +990,14 @@ index fe52d35..c81b3ec 100644
      pares: uma armadilha de magia num mapa (bloco 9 do .alm), ou uma cena sintética que chame 0x4f0832 no oráculo.
   4. O modo "defend" do motor antigo pela classe 8 portada (0x570c84): `attachFollowers` e o comando 10 do script.
   5. A formação do grupo (#25).
+
+# Wall of Earth pelo exe: aplicada (2026-12-03, 01:20)
+- A porta do patch acima entrou. O enigma da m94 se resolve com a parede do exe. Ela tem 2 fileiras de 5 (a tabela reta do
+  SpellArea_Wall: paredes em 112–113 e 116–117, coluna em x = 64..65, (63,115) e (66,115) livres) e com o pergaminho de poder 50 dura
+  pouco: a 1.ª já acabou quando o teste conferia, depois da espera do script. O roteiro vê as três (o "enigma resolvido" passava). A
+  conferência das células foi para logo depois do 3.º pergaminho (missions_90s, `solve` da 94).
+- Apresentação: a área 0x11 do exe vira `kind: "wall"` e bloqueia a grade do motor (`BLOCK_SPELL`) nas células dela; isso é desfeito
+  quando as células mudam ou a área acaba. O `applyWall` não escreve mais os bits das grades do exe numa área do exe (`a.exe`): lá o
+  bloqueio é a própria ocupação, e o restore do save escrevia por cima do registro restaurado.
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 %, loadcmp 46/46 ×2, tickcmp `--all` e `--joins`
+  sem divergência na corrida livre (só a m30 em 2037).

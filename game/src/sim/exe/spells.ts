@@ -411,7 +411,7 @@ export function fn_0x518d1e(wd: WorldRec, param_1: SpellObjRec, param_2: MapObjR
  *  ≠ 0) é o do exe; aqui vale o da definição ([0x10] ou [0x11] > 0 ⇒ instância ≠ 0, salvo o byte que dá a volta: NotPorted). */
 export function spellApplyPorted(s: BookSpellRec): boolean {
   const id = s.id & 0xff;
-  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17) return true;
+  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17 || id === 0x11) return true;
   if (EFFECT_CASES.has(id)) return true;   // lote 5: as cargas "Effect" (no alvo e em área: SpellArea)
   if (id === 0x1a || id === 0) return false;
   // dano preso ao alvo (distribuição 1), em área de uma vez ou com duração (3: Fireball → SpellArea_ApplyAll 0x518833; 4: Wall of Fire →
@@ -498,6 +498,11 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
         }
         return;
       }
+      case 0x11:
+        // Wall of Earth: a carga "Effect" zerada (Spell_WallObject 0x51ca4d) e a distribuição em área (SpellArea_Wall 0x5182b6 marca só as
+        // células sem unidade, 0x551edb)
+        local_48 = spellWallObject(wd);
+        break;
       case 0x17: {
         // Teleport (0x51a554): Unit_TeleportTo 0x55a96c de quem lança para a célula do ponto/alvo (local_24); destino que não serve não
         // move (e não para); Server_Event 0x10 ao cliente (`clientTeleport`)

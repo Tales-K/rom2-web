@@ -2611,20 +2611,28 @@ export class World {
     if (!cells.length) {
       if (i < 0) return;
       const a = this.areas[i]!;
+      if (a.kind === "wall") this.applyWall(a, false);
       this.areas.splice(i, 1);
       this.events.push({ type: "area", id: a.id, spell: a.spell, x: a.x, y: a.y, radius: a.radius, on: false });
       return;
     }
-    if (i >= 0) { this.areas[i]!.cells = cells; return; }
+    if (i >= 0) {
+      const a = this.areas[i]!;
+      if (a.kind === "wall") { this.applyWall(a, false); a.cells = cells; this.applyWall(a, true); } else a.cells = cells;
+      return;
+    }
     // PONTE [est, como no motor antigo]: a Wall of Fire / a explosão da Fireball do exe dissipam as nuvens (camada 2) do motor antigo que
     // cobrem (o enigma da missão 95); as nuvens do mapa/script não são SpellArea do exe, e o 0x5189b5 não as vê
     if ([SPELL.WallOfFire, SPELL.Fireball].includes((o.fc & 0xffff) as never)) this.dispelClouds(cx, cy, r);
     const src = o.f3c ? this.unitByAddr(o.f3c) : undefined, never = Number.MAX_SAFE_INTEGER;
     const a: SpellArea = {
-      id: this.nextId++, spell: String(o.fc & 0xffff), kind: "field", owner: src?.id ?? 0, player: src?.player ?? 0, x: cx, y: cy, radius: r,
+      id: this.nextId++, spell: String(o.fc & 0xffff), kind: (o.fc & 0xffff) === SPELL.WallOfEarth ? "wall" : "field", owner: src?.id ?? 0,
+      player: src?.player ?? 0, x: cx, y: cy, radius: r,
       until: never, next: never, period: 0, min: 0, max: 0, element: "", effects: [], cells, exe: o.addr >>> 0,
     };
     this.areas.push(a);
+    // a Wall of Earth do exe na grade do motor (a apresentação e o que ainda anda pelo motor antigo)
+    if (a.kind === "wall") this.applyWall(a, true);
     this.events.push({ type: "area", id: a.id, spell: a.spell, x: cx, y: cy, radius: r, on: true });
   }
 
@@ -3037,7 +3045,8 @@ export class World {
     for (const i of a.cells ?? []) {
       if (on) this.grid.block[i]! |= BLOCK_SPELL;
       else this.grid.block[i]! &= ~BLOCK_SPELL;
-      this.exeWallCell(i, on);
+      // a parede do exe (Spell_Apply 0x11 → SpellArea_Wall): o bloqueio no exe é a própria ocupação; só a do motor antigo escreve os bits
+      if (!a.exe) this.exeWallCell(i, on);
     }
   }
   /** Parede de magia nas grades do exe [est: no exe ela é objeto na ocupação; aqui bloqueia como objeto, bits 1|4 nas duas grades]. */

@@ -549,10 +549,15 @@ const SHRINES: Shrine[] = [
     id: 94, mage: false, female: true, label: "Terra", necro: 37, necroGroup: 13, necroExit: [137, 9], necroGone: true, books: ["3587", "3588"], dragon: 33, pyramid: 51, prize: "59507",
     puzzle: [65, 119], trap: [66, 107], trapTo: [122, 124],
     // "um muro no sinal, outro para seguir o primo, o terceiro como pilar": Wall of Earth em I — muro em y=113, muro em y=117 e pilar em x=65
-    solve(r) { scroll(r, 17, 65, 113, [65, 118]); scroll(r, 17, 65, 117, [65, 121]); scroll(r, 17, 65, 115, [70, 115]); },
+    // a parede do exe tem 2 fileiras de 5 (SpellArea_Wall 0x5182b6, tabela reta) e dura pouco com o pergaminho de poder 50 (a 1.ª já
+    // acabou depois da espera do script): as células conferidas logo depois do 3.º pergaminho — paredes em 112–113 e 116–117, coluna em
+    // x = 64..65, (63,115) e (66,115) livres
+    solve(r) {
+      scroll(r, 17, 65, 113, [65, 118]); scroll(r, 17, 65, 117, [65, 121]); scroll(r, 17, 65, 115, [70, 115]);
+      check(r.b.host.spellOnTile(65, 115, 3) === 1 && r.b.host.spellOnTile(63, 113, 3) === 1 && r.b.host.spellOnTile(67, 117, 3) === 1 && r.b.host.spellOnTile(63, 115, 3) === 0 && r.b.host.spellOnTile(66, 115, 3) === 0, "Spell on Tile (camada 3): muros em y=113 e y=117, pilar em x=65 e (63,115)/(66,115) livres");
+    },
     // um muro largo no meio (63..67, 115) não serve: o script pede (63,115) e (66,115) sem pedra
     wrong(r) { scroll(r, 17, 65, 113, [65, 118]); scroll(r, 17, 65, 117, [65, 121]); scroll(r, 17, 65, 115, [65, 120]); },
-    after(r) { check(r.b.host.spellOnTile(65, 115, 3) === 1 && r.b.host.spellOnTile(63, 113, 3) === 1 && r.b.host.spellOnTile(67, 117, 3) === 1 && r.b.host.spellOnTile(63, 115, 3) === 0 && r.b.host.spellOnTile(66, 115, 3) === 0, "Spell on Tile (camada 3): muros em y=113 e y=117, pilar em x=65 e (63,115)/(66,115) livres"); },
   },
   {
     pad: [73, 54], padTo: [67, 18], exit: [21, 20],
