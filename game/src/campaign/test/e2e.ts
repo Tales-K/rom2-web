@@ -36,6 +36,7 @@ import { auditUnits } from "./units_audit";
 import { ARROW_SPRITES, auraVisible, spellSpriteId } from "../../mission/fxrules";
 import type { Unit } from "../../sim/world";
 
+import { TICKS_PER_SEC } from "../../sim/types";
 console.info = () => { /* mudo: o jogo registra cada autosave */ };
 const QUICK = proc.argv.includes("--rapido");
 const SHOPS = json<ShopsData>("data/campaign-shops.json")!;
@@ -425,7 +426,7 @@ async function midMissionResume(): Promise<void> {
   restoreMission(B.r.b, JSON.parse(JSON.stringify(m)) as MissionSnapshot);
   B.r.subs = new Map(A.r.subs); B.r.ticks = 0;
   const stepB = walkToSkrakan(B.r);
-  const ta = run(A.r, 20 * 60 * 6, stepA), tb = run(B.r, 20 * 60 * 6, stepB);
+  const ta = run(A.r, TICKS_PER_SEC * 60 * 6, stepA), tb = run(B.r, TICKS_PER_SEC * 60 * 6, stepB);
   check(A.r.outcome?.ok === true && B.r.outcome?.ok === true, `as duas terminam em vitória (${JSON.stringify(A.r.outcome)} / ${JSON.stringify(B.r.outcome)})`);
   check(ta === tb, `mesmo número de tiques até a vitória depois do ponto de save (${ta} / ${tb})`);
   check(Math.abs(A.r.b.hero.x - B.r.b.hero.x) < 1e-6 && Math.abs(A.r.b.hero.y - B.r.b.hero.y) < 1e-6 && Math.ceil(A.r.b.hero.hp) === Math.ceil(B.r.b.hero.hp), "herói no mesmo lugar e vida");

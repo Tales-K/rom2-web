@@ -20,8 +20,8 @@ import type { HeroState } from "../../core/state";
 import type { Unit } from "../world";
 import { defaultHero } from "../../mission/setup";
 import { loadData, proc, run, startRun, type Run } from "./loader";
-import { TICKS_PER_SEC } from "../types";
 
+import { TICKS_PER_SEC } from "../types";
 let passes = 0, failures = 0;
 function check(cond: unknown, msg: string): void {
   if (cond) { passes++; console.log(`  ok   ${msg}`); } else { failures++; console.log(`  FALHOU: ${msg}`); }
@@ -47,8 +47,7 @@ const dist = (a: Unit, b: Unit): number => Math.hypot(a.x - b.x, a.y - b.y);
 function beside(r: Run, who: Unit, id: number): void { const t = unit(r, id); r.b.world.teleport(who, t.cx + 1, t.cy); }
 function at(r: Run, who: Unit, x: number, y: number): void { r.b.world.teleport(who, x, y); }
 /** deixa o script rodar (o runtime avalia a cada 0,5 s = 10 tiques) */
-/** um ciclo do script a mais: os valores das condições são os do começo do ciclo (0x57485b → 0x574899) */
-const settle = (r: Run, ticks = 25 + TICKS_PER_SEC): number => run(r, ticks);
+const settle = (r: Run, ticks = Math.round(2.25 * TICKS_PER_SEC)): number => run(r, ticks);
 function killAll(r: Run, us: Unit[]): void { for (const u of us) if (u.alive) r.b.world.kill(u, r.b.hero); }
 const failCause = (r: Run): number | undefined => (r.outcome && !r.outcome.ok ? r.outcome.cause : undefined);
 const noUnsupported = (r: Run): boolean => !r.logs.some(l => /não implementa|não suportado/.test(l.msg));
@@ -102,7 +101,7 @@ async function m30(): Promise<void> {
   const son0 = { x: son.x, y: son.y };
   w.command(knight, { type: "move", x: 46, y: 104, attackMove: true });
   w.command(h, { type: "move", x: 47, y: 104, attackMove: true });
-  run(r, 20 * 40, () => {
+  run(r, TICKS_PER_SEC * 40, () => {
     for (const u of [h, knight, son]) if (u.alive) u.hp = u.maxHp;
     if (knight.alive && knight.order.type === "none") w.command(knight, { type: "move", x: 46, y: 104, attackMove: true });
     if (h.alive && h.order.type === "none") w.command(h, { type: "move", x: 47, y: 104, attackMove: true });
@@ -151,7 +150,7 @@ async function m31(): Promise<void> {
   const start = () => startRun(data, fighterHero());
   let r = start();
   let w = r.b.world, h = r.b.hero, host = r.b.host;
-  settle(r, 20 * 20);
+  settle(r, TICKS_PER_SEC * 20);
   check(Math.abs(h.cx - 30) <= 3 && Math.abs(h.cy - 132) <= 3, `herói nasce no Drop Location (30,132): ${h.cx},${h.cy}`);
   check(!r.outcome && has(r, 1), "parado 20 s: sem desfecho, mensagem 1");
   const black = unit(r, 101), real = unit(r, 165);
@@ -219,7 +218,7 @@ async function m32(): Promise<void> {
   let w = r.b.world, h = r.b.hero;
   const sword = unit(r, 8);
   check(sword.items.includes("20806") && sword.player === 2, "espadachim (unit 8) carrega a espada 20806");
-  settle(r, 20 * 20);
+  settle(r, TICKS_PER_SEC * 20);
   check(!r.outcome && has(r, 1) && sword.cx === 50 && sword.cy === 49, "parado 20 s: sem desfecho, espadachim parado em (50,49)");
 
   // enxame dos bandidos ao chegar em (28,33); com <= 2 vivos o espadachim foge para (71,13)
@@ -232,11 +231,12 @@ async function m32(): Promise<void> {
   check(sword.ai?.type === "swarm", `espadachim começa a correr (ai ${JSON.stringify(sword.ai)})`);
   // o herói ainda tem tempo: pula para perto e mata o espadachim de verdade (duelo)
   at(r, h, sword.cx - 3, sword.cy + 2);
-  const t = run(r, 20 * 120, () => {
-    if (!h.alive || !sword.alive) return true;
+  const t = run(r, TICKS_PER_SEC * 120, () => {
+    // "Is unit alive?" do script conta a unidade caída com vida 0 (inconsciente): o herói segue batendo até ela sangrar (vida < 0)
+    if (!h.alive || !r.b.host.unitAlive(8)) return true;
     if (h.order.type === "none" || h.order.type === "hold") w.command(h, { type: "attack", target: sword.id });
   });
-  console.log(`  info: duelo com o espadachim: ${sword.alive ? "não morreu" : "morreu"} em ${(t / 20).toFixed(0)} s (herói ${Math.ceil(h.hp)}/${h.maxHp})`);
+  console.log(`  info: duelo com o espadachim: ${sword.alive ? "não morreu" : "morreu"} em ${(t / TICKS_PER_SEC).toFixed(0)} s (herói ${Math.ceil(h.hp)}/${h.maxHp})`);
   if (sword.alive) { w.kill(sword, h); settle(r); }
   settle(r);
   check(r.outcome?.ok === true, `espadachim morto: Mission Complete (${JSON.stringify(r.outcome)})`);
@@ -248,8 +248,8 @@ async function m32(): Promise<void> {
   const sw2 = unit(r, 8);
   settle(r, 5); killAll(r, group(r, 1).slice(0, 3)); settle(r, 25);
   check(sw2.ai?.type === "swarm", "espadachim corre quando restam <= 2 bandidos");
-  const t2 = run(r, 20 * 240);
-  check(failCause(r) === 5, `espadachim chega a (71,13) em ${(t2 / 20).toFixed(0)} s: falha causa 5 (${JSON.stringify(r.outcome)}; pos ${sw2.cx},${sw2.cy})`);
+  const t2 = run(r, TICKS_PER_SEC * 240);
+  check(failCause(r) === 5, `espadachim chega a (71,13) em ${(t2 / TICKS_PER_SEC).toFixed(0)} s: falha causa 5 (${JSON.stringify(r.outcome)}; pos ${sw2.cx},${sw2.cy})`);
   // outro gatilho de início: herói perto do portador da espada
   r = start(); h = r.b.hero;
   settle(r, 5); at(r, h, 50, 45); settle(r);
@@ -267,7 +267,7 @@ async function m40(): Promise<void> {
   const bugor = unit(r, 57), dina = unit(r, 89), chief = unit(r, 50);
   check(bugor.items.includes("3662"), "Bugor (57) carrega o estandarte 3662 (item 54 do script)");
   check(chief.items.includes("3669"), "chefe dos gangsters (50) carrega o mapa estelar 3669 (item 61)");
-  settle(r, 20 * 10);
+  settle(r, TICKS_PER_SEC * 10);
   check(!r.outcome && has(r, 1) && dina.alive, "parado 10 s: sem desfecho, mensagem 1, Dina viva");
   beside(r, h, 62); settle(r);
   check(has(r, 2) && sub(r, 1) === 1, "ancião: msg 2, subobjetivo 1 (estandarte)");
@@ -329,7 +329,7 @@ async function m41(): Promise<void> {
   let w = r.b.world, h = r.b.hero;
   const mage = unit(r, 132), dragon = unit(r, 131);
   check(Math.abs(h.cx - 40) <= 3 && Math.abs(h.cy - 69) <= 3, `herói nasce no Drop Location (40,69): ${h.cx},${h.cy}`);
-  settle(r, 20 * 10);
+  settle(r, TICKS_PER_SEC * 10);
   const amb = group(r, 1);
   check(amb.length === 15 && amb.every(u => u.phased), "emboscada (grupo 1, 15 monstros) escondida");
   check(has(r, 1) && sub(r, 1) === 1 && !r.outcome, "msg 1, subobjetivo 1 (causa), sem desfecho");
@@ -353,11 +353,11 @@ async function m41(): Promise<void> {
   {
     const q = start(); const qh = q.b.hero, qd = unit(q, 131);
     at(q, qh, 28, 16);
-    const t = run(q, 20 * 90, () => {
+    const t = run(q, TICKS_PER_SEC * 90, () => {
       if (!qh.alive || !qd.alive) return true;
       if (qh.order.type === "none" || qh.order.type === "hold") q.b.world.command(qh, { type: "attack", target: qd.id });
     });
-    console.log(`  info: duelo guerreiro x dragão (${qd.maxHp} de vida, ${qd.stats.damage.min}-${qd.stats.damage.max}): ${qd.alive ? (qh.alive ? "empate" : "herói morreu") : "dragão morreu"} em ${(t / 20).toFixed(0)} s (herói ${Math.max(0, Math.ceil(qh.hp))}/${qh.maxHp})`);
+    console.log(`  info: duelo guerreiro x dragão (${qd.maxHp} de vida, ${qd.stats.damage.min}-${qd.stats.damage.max}): ${qd.alive ? (qh.alive ? "empate" : "herói morreu") : "dragão morreu"} em ${(t / TICKS_PER_SEC).toFixed(0)} s (herói ${Math.max(0, Math.ceil(qh.hp))}/${qh.maxHp})`);
   }
   r = start(true); w = r.b.world; h = r.b.hero;
   const kn = unit(r, 10002);
@@ -383,9 +383,9 @@ async function m42(): Promise<void> {
   check(Math.abs(h.cx - 12) <= 3 && Math.abs(h.cy - 31) <= 3, `herói nasce no Drop Location (12,31): ${h.cx},${h.cy}`);
   // tique 0 do original (despejo da carga): a forma polimorfada está nas células; o "Phase out unit" do script a tira de cena
   check(!tame.phased, "carga: forma polimorfada nas células (como no tique 0 do original)");
-  settle(r, 20);
+  settle(r, TICKS_PER_SEC);
   check(tame.phased && !mad.phased && mad.maxHp > tame.maxHp, `dragão louco (${mad.maxHp} de vida) em cena; forma polimorfada (${tame.maxHp}) escondida pelo script`);
-  settle(r, 20 * 14);
+  settle(r, TICKS_PER_SEC * 14);
   check(!r.outcome && has(r, 1), "parado 15 s: sem desfecho, mensagem 1");
   beside(r, h, 33); settle(r);
   check(has(r, 2), "ancião 1: msg 2");
@@ -425,11 +425,11 @@ async function m42(): Promise<void> {
     q.b.host.polymorph(30, 126);
     const qd = unit(q, 126);
     at(q, qh, qd.cx - 2, qd.cy);
-    const t = run(q, 20 * 100, () => {
+    const t = run(q, TICKS_PER_SEC * 100, () => {
       if (!qh.alive || !qd.alive) return true;
       if (qh.order.type === "none" || qh.order.type === "hold") q.b.world.command(qh, { type: "attack", target: qd.id });
     });
-    console.log(`  info: duelo guerreiro x dragão polimorfado (${qd.maxHp} de vida): ${qd.alive ? (qh.alive ? "empate" : "herói morreu") : "dragão morreu"} em ${(t / 20).toFixed(0)} s (herói ${Math.max(0, Math.ceil(qh.hp))}/${qh.maxHp})`);
+    console.log(`  info: duelo guerreiro x dragão polimorfado (${qd.maxHp} de vida): ${qd.alive ? (qh.alive ? "empate" : "herói morreu") : "dragão morreu"} em ${(t / TICKS_PER_SEC).toFixed(0)} s (herói ${Math.max(0, Math.ceil(qh.hp))}/${qh.maxHp})`);
   }
   r = start(true); w = r.b.world; h = r.b.hero;
   settle(r, 5); beside(r, unit(r, 10002), 31); at(r, h, 12, 31); settle(r);
@@ -456,7 +456,7 @@ async function m43(): Promise<void> {
   const spy = unit(r, 74), inv = unit(r, 75);
   check(Math.abs(h.cx - 64) <= 3 && Math.abs(h.cy - 15) <= 3, `herói nasce no Drop Location (64,15): ${h.cx},${h.cy}`);
   const sk = group(r, 5);
-  settle(r, 20 * 30);
+  settle(r, TICKS_PER_SEC * 30);
   check(has(r, 1) && !r.outcome, "30 s no início: msg 1, sem desfecho");
   check(spy.phased && inv.phased, "espião (74) e espião invisível (75) escondidos");
   check(sk.length === 1 && sk[0]!.ai?.type === "swarm", `esqueleto do enxame ativo (ai ${JSON.stringify(sk[0]?.ai)})`);

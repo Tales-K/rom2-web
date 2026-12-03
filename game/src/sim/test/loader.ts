@@ -6,6 +6,7 @@ import { buildMission, defaultHero, loadMissionData, spawnCompanions, summonFact
 import type { HeroState } from "../../core/state";
 import { attachFollowers, installMissionAi } from "../behaviors";
 import type { ScriptLogLevel } from "../../script";
+import { TICK_MS } from "../types";
 
 interface NodeProc { argv: string[]; exitCode?: number; getBuiltinModule(name: string): unknown; }
 export const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -72,7 +73,7 @@ export function run(r: Run, n: number, each?: (t: number) => boolean | void): nu
   for (let i = 0; i < n; i++) {
     if (each && each(i) === true) return i;
     r.b.world.step();
-    r.b.runtime?.update(0.05);
+    r.b.runtime?.update(TICK_MS / 1000);
     r.b.world.events.length = 0;
     r.ticks++;
     if (r.outcome) return i;

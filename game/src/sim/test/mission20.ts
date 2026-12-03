@@ -18,6 +18,7 @@ import type { HeroState } from "../../core/state";
 import { defaultHero } from "../../mission/setup";
 import { loadData, proc, run, startRun, type Run } from "./loader";
 
+import { TICKS_PER_SEC } from "../types";
 let passes = 0, failures = 0;
 function check(cond: unknown, msg: string): void {
   if (cond) { passes++; console.log(`  ok   ${msg}`); } else { failures++; console.log(`  FALHOU: ${msg}`); }
@@ -49,7 +50,7 @@ const KAARG = { x: 42, y: 10 };
 function walkRoute(r: Run, maxSec = 300): { ticks: number; minHp: number; visited: number } {
   const h = r.b.hero, w = r.b.world;
   let wp = 0, minHp = h.hp;
-  const ticks = run(r, maxSec * 20, () => {
+  const ticks = run(r, maxSec * TICKS_PER_SEC, () => {
     if (!h.alive) return true;
     minHp = Math.min(minHp, h.hp);
     while (wp < WAYPOINTS.length - 1 && Math.hypot(h.x - WAYPOINTS[wp]!.x, h.y - WAYPOINTS[wp]!.y) < 4) wp++;
@@ -64,7 +65,7 @@ function autopilot(label: string, hero: HeroState): void {
   const h = r.b.hero;
   check(Math.abs(h.cx - 41) <= 3 && Math.abs(h.cy - 67) <= 3, `herói nasce no Drop Location (41,67): ${h.cx},${h.cy}`);
   const { ticks, minHp, visited } = walkRoute(r);
-  check(r.outcome?.ok === true, `missão cumprida (${(ticks / 20).toFixed(0)} s simulados; desfecho ${JSON.stringify(r.outcome)})`);
+  check(r.outcome?.ok === true, `missão cumprida (${(ticks / TICKS_PER_SEC).toFixed(0)} s simulados; desfecho ${JSON.stringify(r.outcome)})`);
   check(h.alive, `herói vivo (vida mínima ${Math.ceil(minHp)}/${h.maxHp})`);
   check(visited >= WAYPOINTS.length - 1, "passou por todos os waypoints");
   check(Math.hypot(h.x - KAARG.x, h.y - KAARG.y) < 5, `terminou perto de Kaarg (${h.cx},${h.cy})`);
@@ -76,7 +77,7 @@ function autopilot(label: string, hero: HeroState): void {
 function idle(): void {
   console.log("\n[parado] 30 s no Drop Location");
   const r = startRun(data, fighterHero());
-  run(r, 20 * 30);
+  run(r, TICKS_PER_SEC * 30);
   check(!r.outcome, "sem desfecho enquanto o herói não anda");
   check(r.messages.includes(1) && r.subs.get(2) === 1, `mensagem 1 e subobjetivo 2 ativo (msgs ${r.messages.join(",")}, subs ${[...r.subs].join(";")})`);
   check(r.b.hero.alive && r.b.hero.hp === r.b.hero.maxHp, "ninguém ataca o herói no ponto de chegada");
@@ -108,14 +109,14 @@ function fightOutlaws(label: string, hero: HeroState): void {
   const w = r.b.world, h = r.b.hero;
   const bandits = r.b.host.groups.get(6) ?? [];
   w.teleport(h, 19, 22);
-  const t = run(r, 20 * 240, () => {
+  const t = run(r, TICKS_PER_SEC * 240, () => {
     if (!h.alive || bandits.every(b => !b.alive)) return true;
     if (h.order.type === "none" || h.order.type === "hold") {
       const tg = bandits.filter(b => b.alive).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
       if (tg) w.command(h, { type: "attack", target: tg.id });
     }
   });
-  console.log(`  info: ${label} x 6 bandidos: ${bandits.every(b => !b.alive) ? "venceu" : h.alive ? "empate" : "morreu"} em ${(t / 20).toFixed(0)} s (herói ${Math.max(0, Math.ceil(h.hp))}/${h.maxHp}, bandidos vivos ${bandits.filter(b => b.alive).length})`);
+  console.log(`  info: ${label} x 6 bandidos: ${bandits.every(b => !b.alive) ? "venceu" : h.alive ? "empate" : "morreu"} em ${(t / TICKS_PER_SEC).toFixed(0)} s (herói ${Math.max(0, Math.ceil(h.hp))}/${h.maxHp}, bandidos vivos ${bandits.filter(b => b.alive).length})`);
 }
 
 function failures_(): void {
@@ -136,7 +137,7 @@ function failures_(): void {
   // lobos do início (grupo 13): cercam o herói ferido; o golpe final é dado direto (o duelo é aleatório e o herói regenera)
   h.hp = 1;
   r.b.world.teleport(h, mon.cx - 2, mon.cy);
-  run(r, 20 * 5);
+  run(r, TICKS_PER_SEC * 5);
   r.b.world.damage(mon, h, 9999);
   run(r, 20);
   check(!h.alive, `herói morto pelos monstros (${mon.name})`);
@@ -159,7 +160,7 @@ function undeadAndKnights(): void {
   check(r.messages.includes(8), "mensagem 8 (mortos-vivos destruídos)");
   const leader = host.units.get(58)!;
   w.teleport(h, leader.cx + 2, leader.cy);
-  run(r, 20 * 20);
+  run(r, TICKS_PER_SEC * 20);
   check(r.messages.includes(10), "mensagem 10 (cavaleiros)");
   check(w.diplomacyValue(1, 6) === 0 && w.diplomacyValue(6, 1) === 0 && h.alive && !r.outcome, "cavaleiros em paz com o herói");
 }

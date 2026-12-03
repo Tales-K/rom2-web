@@ -22,7 +22,7 @@ import type { CampaignData, CampaignState, PoolItem, ShopsData } from "../types"
 
 interface NodeProc { exitCode?: number; getBuiltinModule(name: string): unknown; }
 const proc = (globalThis as unknown as { process: NodeProc }).process;
-const { readFileSync } = proc.getBuiltinModule("node:fs") as { readFileSync(p: string, enc: "utf8"): string };
+const { readFileSync, existsSync } = proc.getBuiltinModule("node:fs") as { readFileSync(p: string, enc: "utf8"): string; existsSync(p: string): boolean };
 const { dirname, join } = proc.getBuiltinModule("node:path") as { dirname(p: string): string; join(...p: string[]): string };
 const { fileURLToPath } = proc.getBuiltinModule("node:url") as { fileURLToPath(u: string): string };
 const PUB = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "public");
@@ -205,6 +205,58 @@ console.log("\n[5. lojas]");
   check(d.shelves[3].length > 0 && d.shelves[3].every(i => items[i.id]?.shape === "Elven"), `prateleira Elven com ${d.shelves[3].length} itens`);
 }
 
+console.log("\n[5b. estoque como o original (notes/shop-stock.md)]");
+{
+  const slot = (i: { base: number }) => (i.base >> 8) & 15;
+  const kindOf = (i: { id: string }) => items[i.id.split("#")[0]]?.kind;
+  let shieldsFirst = 0, sameHero = 0;
+  const N = 40;
+  for (let seed = 1; seed <= N; seed++) {
+    const f = newCampaign(data, { mage: false, female: false }, seed), m = newCampaign(data, { mage: true, female: false }, seed);
+    const a = shopStock(f, shops, 1, pool), b = shopStock(m, shops, 1, pool);
+    if (eq(a, b)) sameHero++;
+    if (a.shelves[0].slice(0, 6).every(i => kindOf(i) === "shield")) shieldsFirst++;
+  }
+  check(sameHero === N, `o herói não entra no sorteio: guerreiro e mago com a mesma semente têm o mesmo estoque (${sameHero}/${N})`);
+  check(shieldsFirst === N, `Plagat: a grade da 1ª prateleira começa com escudos (slot 2 antes de elmos/armaduras) (${shieldsFirst}/${N})`);
+  const st = newCampaign(data, { mage: true, female: false }, 7);
+  const p = shopStock(st, shops, 1, pool);
+  check(p.shelves[0].every(i => ["armor", "shield"].includes(kindOf(i) ?? "")) && p.shelves[0].every(i => slot(i) >= 2),
+    "Plagat prateleira 0 (0x1381cc03) = armaduras + escudos (sem armas)");
+  check(p.shelves[1].length > 10 && p.shelves[1].every(i => kindOf(i) === "weapon" && slot(i) === 1), "Plagat prateleira 1 (0x10418103) = armas de guerreiro");
+  check(p.shelves[2].length > 0 && p.shelves[2].every(i => /Staff/.test(i.name)), `Plagat prateleira 2 (0x28018100) = cajados de mago (${p.shelves[2].map(i => i.name).join(", ")})`);
+  const sum1 = p.shelves[1].reduce((s, i) => s + i.count, 0);
+  check(sum1 >= 100 && sum1 <= 300, `quantidade 1 + rand(2) por sorteio (100 sorteios -> ${sum1} unidades)`);
+  const books = p.shelves[3].filter(i => i.spell !== undefined), pots = p.shelves[3].filter(i => kindOf(i) === "potion");
+  check(books.length === 5 && books.every(i => i.count === 1), `livros: todos os 5 da faixa, 1 unidade (${books.map(i => i.spell).join(",")})`);
+  check(pots.length === 6 && pots.every(i => i.count >= 51 && i.count <= 100), "6 poções com 51..100 unidades");
+  check(p.shelves[3].some(i => kindOf(i) === "scroll"), "pergaminhos sorteados na prateleira de livros");
+  for (let i = 1; i < p.shelves[0].length; i++) {
+    const x = p.shelves[0][i - 1], y = p.shelves[0][i];
+    if (slot(x) > slot(y) || (slot(x) === slot(y) && x.price > y.price)) { check(false, `ordem da grade: ${x.name} antes de ${y.name}`); break; }
+  }
+  // Kaarg (estágio 30): 1ª prateleira = armaduras + escudos -> topo da grade só escudos
+  const k = newCampaign(data, { mage: true, female: false }, 3);
+  setVar(k, 768, 30);
+  const ks = shopStock(k, shops, 2, pool);
+  check(ks.shelves[0].slice(0, 6).every(i => kindOf(i) === "shield"), `Kaarg: topo da 1ª prateleira só escudos (${ks.shelves[0].slice(0, 6).map(i => i.name).join(", ")})`);
+  // acampamento: com a configuração do DLL (após a 50) a prateleira 0 tem itens; zerada (save derivado sem a vitória na 50) fica vazia
+  const s = simulate({ mage: true, female: false, policy: "lowest" }).st;
+  check(shopStock(s, shops, 3, pool).shelves[0].length > 0, "acampamento: prateleira 0 com itens depois da 50");
+  const z = newCampaign(data, { mage: true, female: false }, 3);
+  setVar(z, 768, 60);
+  z.shops["3"] = [0, 1, 2, 3].map(() => ({ min: 0, max: 0, count: 0, qty: 0, mask: 0 }));
+  check(shopStock(z, shops, 3, pool).shelves.every(x => x.length === 0), "acampamento com a configuração zerada (estado das capturas) = grade vazia");
+  // memória do original (tools/refcap/original/shop_stock.py): todo item do estoque lido é candidato da mesma prateleira
+  const dumpPath = join(PUB, "..", "..", "refs", "original", "shop_stock", "plagat_start.json");
+  if (existsSync(dumpPath)) {
+    const dump = JSON.parse(readFileSync(dumpPath, "utf8")) as { first: { server: { shelves: { id: number }[][] } } };
+    const cands = shops.towns["1"]["10"];
+    const miss = dump.first.server.shelves.flatMap((sh, i) => sh.filter(x => !cands[i].candidates.some(c => c.id === x.id)).map(x => `${i}:${x.id}`));
+    check(miss.length === 0, `estoque lido da memória do original (Plagat) contido nos candidatos (${miss.length} fora)`);
+  }
+}
+
 console.log("\n[6. derrota, save e migração]");
 {
   const st = newCampaign(data, { mage: false, female: false }, 5);
@@ -265,6 +317,21 @@ console.log("\n[6. derrota, save e migração]");
   check(pts === 264 && ins.list.length === 10 && ins.rank === 9, "pontuação gravada (264) entra na lista de 10 antes do Nick");
   const sv2 = sanitizeCampaign(JSON.parse(JSON.stringify({ ...newCampaign(data, { mage: false, female: false }, 9), hall: run2.hall })));
   check(eq(sv2?.hall, { seconds: 180, kills: 42 }), "hall acumulado persiste no save da campanha");
+}
+
+console.log("\n[8. regiões clicáveis das cidades = teste de clique do exe (notes/magic-original.md, frente MAGIA-RE)]");
+{
+  // exe 0x4cd8b7: valor da máscara → bit; cliques Plagat 0x4cace7 (bit 4 = escola SEM ação), Kaarg 0x4d2fa3, acampamento 0x4d06cc
+  type Region = { name: string; mask: number; speech?: string };
+  const regions = (dir: string) => Object.values(json<{ regions: Record<string, Region> }>(`assets/ui/town/${dir}town.json`).regions);
+  const by = (dir: string, mask: number) => regions(dir).find(r => r.mask === mask);
+  const pl = by("", 192);
+  check(pl?.name === "trainer" && !pl.speech, `Plagat 192 = escola ("School of Magic and Martial Arts"): só etiqueta e realce, o clique não faz nada`);
+  check(by("kaarg/", 192)?.speech === "kaargwoman" && by("kaarg/", 96)?.speech === "kaargwoman", "Kaarg 192 e 96 = moça (kaargwoman%d), não escola");
+  check(by("kaarg/", 32)?.speech === "kaargman" && by("kaarg/", 64)?.speech === "kaargguard", "Kaarg 32 = kaargman, 64 = kaargguard");
+  check(by("druids/", 96)?.speech === "druidinnkeeper" && !regions("druids/").some(r => r.name === "trainer"), "acampamento: 96 = druidinnkeeper, sem escola");
+  // nenhuma regra de campanha de treino/escola (o Scenario.dll não tem; o exe não tem tela de treino)
+  check(!/school|train/i.test(JSON.stringify(Object.keys(data))), "campaign.json sem bloco de escola/treino");
 }
 
 console.log(`\n${passes} ok, ${failures} falha(s)`);

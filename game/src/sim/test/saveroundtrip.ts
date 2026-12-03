@@ -15,6 +15,7 @@ import { migrateMissionSnapshot, restoreMission, snapshotMission, type MissionSn
 import { loadData, proc, run, startRun, type Run } from "./loader";
 import { BOTH, check, heroOf, summary } from "./pilot";
 import type { HeroState } from "../../core/state";
+import { TICK_MS } from "../types";
 
 // ------------------------------------------------------------------------------------------- dump profundo
 type J = null | boolean | number | string | J[] | { [k: string]: J };
@@ -163,7 +164,7 @@ function step(r: Run, plan: Plan): void {
   drive(r, plan);
   if (DEBUG && r.b.world.tick % 10 === 0 && r.b.world.tick >= plan.save - 80 && r.b.world.tick <= plan.save + 20) { const h = r.b.hero; console.log(`    t=${r.b.world.tick} hero ${h.state}/${h.order.type} cast=${h.castSpell?.id} hp=${Math.round(h.hp)}/${h.maxHp} mana=${Math.round(h.mana)} dyn=${r.b.world.units.filter(u => u.dynamic).length} out=${JSON.stringify(r.outcome)}`); }
   r.b.world.step();
-  r.b.runtime?.update(0.05);
+  r.b.runtime?.update(TICK_MS / 1000);
   r.b.world.events.length = 0;
 }
 

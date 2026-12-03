@@ -16,6 +16,7 @@ import { buildMission, defaultHero, wireOutcome, type BuiltMission, type Mission
 import type { Unit } from "../world";
 import { installMissionAi } from "../behaviors";
 
+import { TICKS_PER_SEC, TICK_MS } from "../types";
 interface NodeProc { argv: string[]; exitCode?: number; getBuiltinModule(name: string): unknown; }
 const proc = (globalThis as unknown as { process: NodeProc }).process;
 const { existsSync, readFileSync } = proc.getBuiltinModule("node:fs") as { existsSync(p: string): boolean; readFileSync(p: string, enc: "utf8"): string };
@@ -93,7 +94,7 @@ function run(r: Run, n: number, each?: (t: number) => boolean | void): number {
   for (let i = 0; i < n; i++) {
     if (each && each(i) === true) return i;
     r.b.world.step();
-    r.b.runtime?.update(0.05);
+    r.b.runtime?.update(TICK_MS / 1000);
     r.b.world.events.length = 0;
     if (r.outcome) return i;
   }
@@ -111,13 +112,13 @@ function autopilot(label: string, hero: HeroState): void {
   check(h.cx === 11 && h.cy === 41, `herói nasce no Drop Location (11,41): ${h.cx},${h.cy}`);
   let bridge = false, minHp = h.hp;
   // ignora inimigos: só anda (o herói revida sozinho se parado; aqui ele nunca fica parado)
-  const ticks = run(r, 20 * 60 * 6, () => {
+  const ticks = run(r, TICKS_PER_SEC * 60 * 6, () => {
     if (!h.alive) return true;
     if (onBridge(h)) bridge = true;
     minHp = Math.min(minHp, h.hp);
     if (h.order.type !== "move") w.command(h, { type: "move", x: SKRAKAN_SPOT.x, y: SKRAKAN_SPOT.y });
   });
-  check(r.outcome?.ok === true, `missão cumprida (${(ticks / 20).toFixed(0)} s simulados; desfecho ${JSON.stringify(r.outcome)})`);
+  check(r.outcome?.ok === true, `missão cumprida (${(ticks / TICKS_PER_SEC).toFixed(0)} s simulados; desfecho ${JSON.stringify(r.outcome)})`);
   check(h.alive, `herói vivo (vida mínima ${Math.ceil(minHp)}/${h.maxHp})`);
   check(bridge, "o caminho passou pela ponte");
   check(r.messages.includes(1) && r.messages.includes(8), `mensagens 1 e 8 (${r.messages.join(",")})`);
@@ -131,14 +132,15 @@ function fightSnakes(label: string, hero: HeroState): void {
   const snakes = r.b.host.groups.get(8) ?? [];
   check(snakes.length === 3, "grupo 8 tem 3 cobras");
   w.teleport(h, 33, 39);
-  run(r, 20 * 120, () => {
+  run(r, TICKS_PER_SEC * 120, () => {
     if (!h.alive || snakes.every(s => !s.alive)) return true;
     // luta "com cuidado": ataca a cobra viva mais próxima; cura com magia/descanso se a vida cair
+    // com a guarda dos grupos do exe (raio 20/24 e visão com relevo) outros monstros vizinhos entram na briga: cura a qualquer momento
+    const heal = h.spells.find(s => s.kind === "heal");
+    if (heal && h.order.type !== "cast" && h.hp < h.maxHp * 0.6 && h.mana >= heal.mana) { w.command(h, { type: "cast", spell: heal.id, target: h.id }); return; }
     if (h.order.type === "none" || h.order.type === "hold") {
-      const heal = h.spells.find(s => s.kind === "heal");
       const shield = h.spells.find(s => s.kind === "shield");
       if (shield && !h.buffs.some(b => b.spell === shield.id) && h.mana >= shield.mana) { w.command(h, { type: "cast", spell: shield.id, target: h.id }); return; }
-      if (heal && h.hp < h.maxHp * 0.6 && h.mana >= heal.mana) { w.command(h, { type: "cast", spell: heal.id, target: h.id }); return; }
       const t = snakes.filter(s => s.active).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
       if (t) w.command(h, { type: "attack", target: t.id });
     }
@@ -164,7 +166,7 @@ function heroDies(): void {
   const hy = r.b.host.units.get(23)!;
   r.b.world.setDiplomacy(5, 1, 1);
   r.b.world.teleport(r.b.hero, hy.cx + 2, hy.cy);
-  run(r, 20 * 120, () => { if (r.b.hero.state === "dead") return true; });
+  run(r, TICKS_PER_SEC * 120, () => { if (r.b.hero.state === "dead") return true; });
   check(!r.b.hero.alive, "herói morto pelo Troll.4 (Hydun)");
   check(r.outcome && !r.outcome.ok && r.outcome.cause === 2, `falha causa 2 (${JSON.stringify(r.outcome)})`);
 }
@@ -200,11 +202,11 @@ function duel(label: string, hero: HeroState, scriptId: number, enemyPlayer: num
   run(r, 3);
   w.setDiplomacy(enemyPlayer, 1, 1);
   w.teleport(h, e.cx - 1, e.cy);
-  const t = run(r, 20 * 300, () => {
+  const t = run(r, TICKS_PER_SEC * 300, () => {
     if (!h.alive || !e.alive) return true;
     if (h.order.type === "none") w.command(h, { type: "attack", target: e.id });
   });
-  console.log(`  duelo ${label} x ${e.name}: ${h.alive ? "herói venceu" : "herói morreu"} em ${(t / 20).toFixed(0)} s (herói ${Math.max(0, Math.ceil(h.hp))}/${h.maxHp}, ${e.name} ${Math.max(0, Math.ceil(e.hp))}/${e.maxHp})`);
+  console.log(`  duelo ${label} x ${e.name}: ${h.alive ? "herói venceu" : "herói morreu"} em ${(t / TICKS_PER_SEC).toFixed(0)} s (herói ${Math.max(0, Math.ceil(h.hp))}/${h.maxHp}, ${e.name} ${Math.max(0, Math.ceil(e.hp))}/${e.maxHp})`);
 }
 
 report();

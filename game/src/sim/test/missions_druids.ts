@@ -24,11 +24,11 @@ import { defaultHero } from "../../mission/setup";
 import { loadData, json, proc, run, startRun, type Run } from "./loader";
 import { availableMissions, availableTowns, enterLocation, innPatrons, isDone, newCampaign, onMissionResult, talkTo } from "../../campaign/engine";
 import type { CampaignData, CampaignState } from "../../campaign/types";
+
 import { TICKS_PER_SEC } from "../types";
 /** um ciclo do script a mais: os valores das condições são os do começo do ciclo (0x57485b → 0x574899), e cada gatilho que reage a
  *  outro (variável, fala) dispara no ciclo seguinte (m110_join, oráculo) */
 const CYC1 = TICKS_PER_SEC;
-
 let passes = 0, failures = 0;
 function check(cond: unknown, msg: string): void {
   if (cond) { passes++; console.log(`  ok   ${msg}`); } else { failures++; console.log(`  FALHOU: ${msg}`); }
@@ -54,7 +54,7 @@ const dist = (a: Unit, b: Unit): number => Math.hypot(a.x - b.x, a.y - b.y);
 function beside(r: Run, who: Unit, id: number): void { const t = unit(r, id); r.b.world.teleport(who, t.cx + 1, t.cy); }
 function at(r: Run, who: Unit, x: number, y: number): void { r.b.world.teleport(who, x, y); }
 /** deixa o script rodar (o runtime avalia a cada 0,5 s = 10 tiques) */
-const settle = (r: Run, ticks = 25 + CYC1): number => run(r, ticks, () => {
+const settle = (r: Run, ticks = Math.round(2.25 * TICKS_PER_SEC)): number => run(r, ticks, () => {
   // o grupo (herói, Igles, Dina) é mantido vivo nos trechos teletransportados; mortes provocadas por `w.kill` seguem valendo
   for (const id of [10001, 10002, 10003]) { const u = r.b.host.units.get(id); if (u && u.alive) u.hp = u.maxHp; }
 });
@@ -111,7 +111,7 @@ async function m50(): Promise<void> {
   const druid = unit(r, 40), ogre = unit(r, 44);
   check(knight.player === 1 && dina.player === 1, "Igles (10002) e Dina (10003) no grupo do herói");
   check(Math.abs(h.cx - 128) <= 3 && Math.abs(h.cy - 25) <= 3, `herói nasce no Drop Location (128,25): ${h.cx},${h.cy}`);
-  settle(r, 20 * 5);
+  settle(r, TICKS_PER_SEC * 5);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   const swarm = group(r, 7), crater = group(r, 5);
   check(swarm.length === 14 && swarm.every(u => u.player === 5), "enxame (grupo 7) = 14 mortos-vivos do jogador 5");
@@ -129,7 +129,9 @@ async function m50(): Promise<void> {
   check(swarm.every(u => u.ai?.type === "swarm"), "enxame marcha rumo ao druida (33,102)");
   // marcha real: 40 s, o enxame se aproxima
   const c0 = swarm.reduce((s, u) => s + Math.hypot(u.x - 33, u.y - 102), 0) / swarm.length;
-  run(r, 20 * 40, () => { druid.hp = druid.maxHp; h.hp = h.maxHp; });
+  // Dina (26 de vida) também é mantida viva: dois esquilos a mordem durante a marcha, e com a espera do exe depois de cada magia
+  // (relax + rand + nível, sim/world.ts castTiming) o Heal dela às vezes não acompanha — o objeto aqui é a marcha
+  run(r, TICKS_PER_SEC * 40, () => { druid.hp = druid.maxHp; h.hp = h.maxHp; if (dina.alive) dina.hp = dina.maxHp; });
   const c1 = swarm.filter(u => u.alive).reduce((s, u) => s + Math.hypot(u.x - 33, u.y - 102), 0) / Math.max(1, swarm.filter(u => u.alive).length);
   console.log(`  info: distância média do enxame a (33,102): ${c0.toFixed(0)} -> ${c1.toFixed(0)} em 40 s`);
   check(c1 < c0 - 3, "enxame anda para o alvo");
@@ -196,7 +198,7 @@ async function m51(): Promise<void> {
   check(Math.abs(h.cx - 82) <= 3 && Math.abs(h.cy - 88) <= 3, `herói nasce no Drop Location (82,88): ${h.cx},${h.cy}`);
   check([2, 3, 4].every(g => group(r, g).length >= 7 && group(r, g).every(u => u.player === 2)), "grupos 2, 3 e 4 = necromantes (jogador 2)");
   check(group(r, 1).length === 14 && group(r, 1).every(u => u.player === 3) && cap.player === 3, "cavaleiros (grupo 1, jogador 3) cativos; unit 14 = capitão");
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   check([5, 6, 7].every(g => group(r, g).every(u => u.ai?.type === "swarm")), "bandos 5, 6 e 7 (monstros) em marcha (swarm)");
   // falar com os cavaleiros antes de limpar os necromantes não adianta
@@ -237,7 +239,7 @@ async function m52(): Promise<void> {
   const bats = group(r, 6);
   check(os().length === 13 && bats.length === 9, `${os().length} unidades do jogador 5 (Os) e ${bats.length} morcegos (grupo 6)`);
   check(w.diplomacyValue(2, 1) === 0 && w.diplomacyValue(3, 1) === 0 && w.diplomacyValue(4, 1) === 0, "druidas e aldeões em paz com o herói");
-  settle(r, 20 * 5);
+  settle(r, TICKS_PER_SEC * 5);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   beside(r, h, 42); settle(r);
   check(has(r, 2), "ancião: msg 2");
@@ -320,7 +322,7 @@ async function m53(): Promise<void> {
   check(Math.abs(h.cx - 120) <= 3 && Math.abs(h.cy - 13) <= 3, `herói nasce no Drop Location (120,13): ${h.cx},${h.cy}`);
   check(putnik.player === 1 && putnik !== h && putnik.alive, `viajante Putnik (178) é unidade do jogador (${putnik.name})`);
   check(necros().length === 30, `${necros().length} unidades do jogador 3 (necromantes)`);
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   // o druida grita: o ogro que o prende vive
   at(r, h, 122, 40); settle(r);
@@ -333,8 +335,9 @@ async function m53(): Promise<void> {
   // escolta real: 30 s a pé; o druida acompanha
   const s0 = { x: saved.x, y: saved.y };
   w.command(h, { type: "move", x: 120, y: 60, attackMove: true });
-  run(r, 20 * 30, () => {
-    for (const u of [h, saved]) if (u.alive) u.hp = u.maxHp;
+  run(r, TICKS_PER_SEC * 30, () => {
+    // Igles e Dina também: a guarda dos grupos de necromantes (raio do grupo em volta do centroide, exe 0x57275f) alcança a marcha
+    for (const u of [h, saved, unit(r, 10002), unit(r, 10003)]) if (u.alive) u.hp = u.maxHp;
     if (h.alive && h.order.type === "none") w.command(h, { type: "move", x: 120, y: 60, attackMove: true });
   });
   const walked = Math.hypot(saved.x - s0.x, saved.y - s0.y);
@@ -367,16 +370,16 @@ async function m53(): Promise<void> {
   const trap0 = w.exeTrapCount();
   check(!w.exeTrapAt(15, 121), "armadilha ainda não armada");
   // o druida chefe anda até a armadilha (15,121)/(17,121): ao chegar, arma o teleporte
-  const t = run(r, 20 * 40, () => { if (w.exeTrapCount() > trap0) return true; });
-  check(w.exeTrapCount() === trap0 + 1 && w.exeTrapAt(15, 121)?.[0] === 23, `druida chefe arma a armadilha de teleporte em ${(t / 20).toFixed(0)} s (druida em ${main.cx},${main.cy})`);
+  const t = run(r, TICKS_PER_SEC * 40, () => { if (w.exeTrapCount() > trap0) return true; });
+  check(w.exeTrapCount() === trap0 + 1 && w.exeTrapAt(15, 121)?.[0] === 23, `druida chefe arma a armadilha de teleporte em ${(t / TICKS_PER_SEC).toFixed(0)} s (druida em ${main.cx},${main.cy})`);
   check(noUnsupported(r), "script sem ações sem suporte (Set trap incluso)");
   // quem pisa em (15,121) vai parar em (13,22)
   at(r, putnik, 15, 121); settle(r, 10 + CYC1);
   check(Math.abs(putnik.cx - 13) <= 3 && Math.abs(putnik.cy - 22) <= 3, `Putnik pisa na armadilha e aparece em (13,22): ${putnik.cx},${putnik.cy}`);
   check(!r.outcome, "ainda não chegou à saída (9,15)");
   w.command(putnik, { type: "move", x: 9, y: 15 });
-  const t2 = run(r, 20 * 60, () => { putnik.hp = putnik.maxHp; h.hp = h.maxHp; if (putnik.order.type === "none" && !r.outcome) w.command(putnik, { type: "move", x: 9, y: 15 }); });
-  check(r.outcome?.ok === true, `Putnik chega à saída (9,15) em ${(t2 / 20).toFixed(0)} s: Mission Complete (${JSON.stringify(r.outcome)})`);
+  const t2 = run(r, TICKS_PER_SEC * 60, () => { putnik.hp = putnik.maxHp; h.hp = h.maxHp; if (putnik.order.type === "none" && !r.outcome) w.command(putnik, { type: "move", x: 9, y: 15 }); });
+  check(r.outcome?.ok === true, `Putnik chega à saída (9,15) em ${(t2 / TICKS_PER_SEC).toFixed(0)} s: Mission Complete (${JSON.stringify(r.outcome)})`);
   check(r.gold === 40000, `recompensa de 40000 de ouro (${r.gold})`);
 
   console.log("[53] variantes e falhas");
@@ -418,7 +421,7 @@ async function m60(): Promise<void> {
   let w = r.b.world, h = r.b.hero;
   const dina = unit(r, 10003), green = unit(r, 60);
   check(Math.abs(h.cx - 15) <= 3 && Math.abs(h.cy - 128) <= 3, `herói nasce no Drop Location (15,128): ${h.cx},${h.cy}`);
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   const bats = group(r, 9), orcs = group(r, 5), ogre = group(r, 2), scout = group(r, 10);
   check(has(r, 1) && sub(r, 1) === 1 && !r.outcome, "msg 1 e sub 1 (achar a cratera) ativo");
   check(bats.length === 3 && bats.every(u => u.phased), "morcegos (grupo 9) escondidos até a emboscada");
@@ -458,8 +461,9 @@ async function m60(): Promise<void> {
   check(!has(r, 4) && !r.outcome, "orcs vivos: Greenpeace ainda não conta a história");
   at(r, h, 122, 24); at(r, dina, 122, 21); settle(r);
   check(!r.outcome, "Dina perto de Greenpeace, mas os orcs vivem: sem desfecho");
-  killAll(r, orcs); settle(r, 30 + CYC1);
+  killAll(r, orcs); settle(r, 50 + CYC1);   // a queda (estado "dying") dura ~2 s; o grupo só zera no fim dela
   check(has(r, 4), "orcs mortos: msg 4 (história de Greenpeace)");
+  at(r, dina, 122, 21); settle(r);   // Dina segue o herói em formação e pode sair dos 4 de Greenpeace durante a queda dos orcs
 
   check(r.outcome?.ok === true && has(r, 5), `Dina com Greenpeace: msg 5 + Mission Complete (${JSON.stringify(r.outcome)})`);
   check(sub(r, 1) === 2 && sub(r, 2) === 2, "subobjetivos 1 e 2 cumpridos");
@@ -469,8 +473,8 @@ async function m60(): Promise<void> {
   {
     const q = start(); const qg = unit(q, 60), qo = group(q, 5);
     settle(q, 5); at(q, q.b.hero, 122, 30); settle(q);
-    const t = run(q, 20 * 60, () => { q.b.hero.hp = q.b.hero.maxHp; return !qg.alive || qo.every(u => !u.alive); });
-    console.log(`  info: orcs x Greenpeace: ${qg.alive ? "Greenpeace vivo" : "Greenpeace morto"}, ${qo.filter(u => u.alive).length}/${qo.length} orcs vivos após ${(t / 20).toFixed(0)} s`);
+    const t = run(q, TICKS_PER_SEC * 60, () => { q.b.hero.hp = q.b.hero.maxHp; return !qg.alive || qo.every(u => !u.alive); });
+    console.log(`  info: orcs x Greenpeace: ${qg.alive ? "Greenpeace vivo" : "Greenpeace morto"}, ${qo.filter(u => u.alive).length}/${qo.length} orcs vivos após ${(t / TICKS_PER_SEC).toFixed(0)} s`);
   }
   // os orcs morrendo antes da conversa: a fala 5 só vem depois da 4 (v70 > 0)
   r = start(); settle(r, 5); at(r, r.b.hero, 122, 24); at(r, unit(r, 10003), 122, 21); settle(r);
@@ -498,8 +502,8 @@ async function m61(): Promise<void> {
   check(has(r, 2) && sub(r, 1) === 1 && !r.outcome, "msg 2 e sub 1 (goblins) ativo");
   check(peasants.every(u => u.ai?.type === "patrol") && knights.every(u => u.ai?.type === "move" || u.ai?.type === "guard"), "aldeão em patrulha; cavaleiros marcham para o ancião (18,59)");
   // marcha real dos cavaleiros até o ancião: msg 1 e eles saem para os goblins
-  const t = run(r, 20 * 60, () => { if (has(r, 1)) return true; });
-  console.log(`  info: capitão chega ao ancião em ${(t / 20).toFixed(0)} s`);
+  const t = run(r, TICKS_PER_SEC * 60, () => { if (has(r, 1)) return true; });
+  console.log(`  info: capitão chega ao ancião em ${(t / TICKS_PER_SEC).toFixed(0)} s`);
   check(has(r, 1), "capitão perto do ancião: msg 1");
   settle(r, 15 + CYC1);
   check(knights.filter(u => u.alive).every(u => u.ai?.type === "swarm"), "cavaleiros partem contra os goblins (56,53)");
@@ -523,8 +527,8 @@ async function m61(): Promise<void> {
     const q = start(); const qe = unit(q, 23);
     settle(q, 5); at(q, q.b.hero, 17, 61); settle(q);
     const qo = group(q, 5);
-    const t2 = run(q, 20 * 90, () => { q.b.hero.hp = q.b.hero.maxHp; return !qe.alive || qo.every(u => !u.alive) || !!q.outcome; });
-    console.log(`  info: orcs x aldeia por ${(t2 / 20).toFixed(0)} s: ancião ${qe.alive ? "vivo" : "morto"}, ${qo.filter(u => u.alive).length}/${qo.length} orcs vivos, desfecho ${JSON.stringify(q.outcome)}`);
+    const t2 = run(q, TICKS_PER_SEC * 90, () => { q.b.hero.hp = q.b.hero.maxHp; return !qe.alive || qo.every(u => !u.alive) || !!q.outcome; });
+    console.log(`  info: orcs x aldeia por ${(t2 / TICKS_PER_SEC).toFixed(0)} s: ancião ${qe.alive ? "vivo" : "morto"}, ${qo.filter(u => u.alive).length}/${qo.length} orcs vivos, desfecho ${JSON.stringify(q.outcome)}`);
   }
   r = start(); settle(r, 5); r.b.world.kill(unit(r, 23)); settle(r, 30 + CYC1);
   check(failCause(r) === 5, `ancião morto: falha causa 5 (${JSON.stringify(r.outcome)})`);
@@ -548,7 +552,7 @@ async function m62(): Promise<void> {
   const escapers = () => w.units.filter(u => u.player === 2 && u.alive);
   check(Math.abs(h.cx - 60) <= 3 && Math.abs(h.cy - 15) <= 3, `herói nasce no Drop Location (60,15): ${h.cx},${h.cy}`);
   check(escapers().length === 19 && alone.player === 3 && leader.player === 3 && succ.player === 4, `${escapers().length} fugitivos (jogador 2); druidas jogador 3; súcubo ${succ.name} (jogador 4)`);
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   // druida solitário: conversa (msg 2) -> sub 1; o pagamento só vem com o súcubo morto
   beside(r, h, 24); settle(r);
@@ -607,7 +611,7 @@ async function m63(): Promise<void> {
   check(xara.player === 2 && monsters.length === 6 && tower.length === 7 && monsters.concat(tower).every(u => u.player === 3), "Xara (40, humanos) e os bandos 12 (6) e 16 (7) de monstros");
   const amulet = w.loot.find(l => l.items.includes("3668"));
   check(!!amulet && amulet.x === 104 && amulet.y === 124, `amuleto (item 60 = 3668) no monte de tesouro em (104,124): ${amulet?.x},${amulet?.y}`);
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   check(monsters.every(u => u.ai?.type !== "swarm"), "bando 12 parado enquanto o grupo está no começo");
   // sair do ponto de partida (> 30 células de (39,135)) solta o bando rumo à aldeia
@@ -619,7 +623,7 @@ async function m63(): Promise<void> {
   check(has(r, 2) && !has(r, 5), "Xara pede ajuda com o bando vivo: msg 2");
   // marcha real do bando (40 s)
   const m0 = monsters.reduce((a, u) => a + Math.hypot(u.x - 43, u.y - 88), 0) / monsters.length;
-  run(r, 20 * 40, () => { for (const u of [h, knight, dina, xara]) if (u.alive) u.hp = u.maxHp; });
+  run(r, TICKS_PER_SEC * 40, () => { for (const u of [h, knight, dina, xara]) if (u.alive) u.hp = u.maxHp; });
   const m1 = monsters.filter(u => u.alive).reduce((a, u) => a + Math.hypot(u.x - 43, u.y - 88), 0) / Math.max(1, monsters.filter(u => u.alive).length);
   console.log(`  info: distância média do bando à aldeia: ${m0.toFixed(0)} -> ${m1.toFixed(0)} em 40 s`);
   check(m1 < m0 - 5, "o bando anda para a aldeia");
@@ -632,7 +636,7 @@ async function m63(): Promise<void> {
   // o jogador a manda andar com o herói
   const go = (): void => { for (const u of [h, xara]) if (u.order.type === "none") w.command(u, { type: "move", x: 45, y: 70 }); };
   w.command(h, { type: "move", x: 45, y: 70 }); w.command(xara, { type: "move", x: 45, y: 70 });
-  run(r, 20 * 15, () => { for (const u of [h, knight, dina, xara]) if (u.alive) u.hp = u.maxHp; go(); });
+  run(r, TICKS_PER_SEC * 15, () => { for (const u of [h, knight, dina, xara]) if (u.alive) u.hp = u.maxHp; go(); });
   console.log(`  info: Xara a ${dist(xara, h).toFixed(0)} células do herói em (${h.cx},${h.cy})`);
   check(dist(xara, h) < 12, "Xara anda com o herói (ordem do jogador)");
   // cidade em ruínas (81,42): Xara reconhece

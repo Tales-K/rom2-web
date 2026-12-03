@@ -69,7 +69,7 @@ function beside(r: Run, who: Unit, id: number): void { const t = unit(r, id); r.
 function at(r: Run, who: Unit, x: number, y: number): void { r.b.world.teleport(who, x, y); }
 /** deixa o script rodar (o runtime avalia a cada 0,5 s = 10 tiques); o grupo (herói, Igles, Dina e quem virar do jogador) é mantido vivo */
 const keep = (r: Run): void => keepImmortal(r);   // pilot.ts: também repõe a vida máx. dos `makeImmortal`
-const settle = (r: Run, ticks = 25 + CYC1): number => run(r, ticks, () => keep(r));
+const settle = (r: Run, ticks = Math.round(2.25 * TICKS_PER_SEC)): number => run(r, ticks, () => keep(r));
 /** o jogador manda a unidade ficar onde está (stand ground, sem seguir o herói) */
 function hold(r: Run, u: Unit): void { u.ai = { type: "hold" }; r.b.world.command(u, { type: "none" }); }
 function killAll(r: Run, us: Unit[]): void { for (const u of us) if (u.alive) r.b.world.kill(u, r.b.hero); }
@@ -176,7 +176,7 @@ async function m80(): Promise<void> {
   check(Math.abs(h.cx - 13) <= 3 && Math.abs(h.cy - 65) <= 3, `herói nasce no Drop Location (13,65): ${h.cx},${h.cy}`);
   check(shaman.player === 3 && shaman.items.includes(CROWN13) && lich.items.includes(CROWN_FULL), "xamã E'lo (38, orcs) carrega a coroa 13 (item 57 = 3665); o portador 160 (lich) a coroa inteira (18118)");
   check(group(r, 9).length === 21 && group(r, 9).includes(shaman), `${group(r, 9).length} orcs do xamã (grupo 9)`);
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && sub(r, 1) === 1 && !r.outcome, "msg 1 e sub 1 (achar o xamã) ativo");
   check(lich.phased, "portador da coroa inteira (grupo 28) fora de fase");
   check(w.diplomacyValue(4, 3) === 0 && w.diplomacyValue(3, 4) === 0, "trolls e orcs em paz até o xamã morrer");
@@ -268,7 +268,7 @@ async function campMission(c: Camp): Promise<void> {
   const total = sizeOf(r, [...c.hit, ...c.last]);
   check(total > 20 && ofPlayer(r, 2).length >= total, `${total} inimigos nos 5 bandos (jogador 2; ${ofPlayer(r, 2).length} no mapa)`);
   check(w.diplomacyValue(2, 1) === 1, "jogador 2 hostil ao herói");
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   // ordem: os 3 primeiros bandos mortos soltam v70; os 2 últimos mortos com v70 = vitória; tudo no mesmo ciclo também vale
   killAll(r, c.last.flatMap(g => group(r, g))); settle(r, 25 + CYC1);
@@ -303,7 +303,7 @@ async function campMission(c: Camp): Promise<void> {
   // grupo "imortal" só neste trecho: `makeImmortal` (pilot.ts) — o recálculo 0x51366b do herói refaz a vida máx. pelo corpo, e o `keep`
   // daqui só repunha a vida até ela (o herói caía num golpe com a ordem de entrada nova da lista das unidades, herói depois do mapa)
   for (const id of [10001, 10002, 10003]) makeImmortal(unit(r, id));
-  run(r, 20 * 20, () => keepImmortal(r));
+  run(r, TICKS_PER_SEC * 20, () => keepImmortal(r));
   console.log(`  info: inimigo mais próximo (${near.name}): vida ${Math.ceil(hp0)} -> ${Math.ceil(near.hp)}, estado ${near.state}, a ${dist(near, h).toFixed(0)} células do herói após 20 s`);
   check(!r.outcome && w.units.every(u => Number.isFinite(u.x) && Number.isFinite(u.y)), `20 s de combate real ao lado de um bando: sem desfecho e sem NaN (${JSON.stringify(r.outcome)})`);
   companionsFail(start);
@@ -319,7 +319,7 @@ async function m83(): Promise<void> {
   check(Math.abs(h.cx - 130) <= 3 && Math.abs(h.cy - 16) <= 3, `herói nasce no Drop Location (130,16): ${h.cx},${h.cy}`);
   const necros = group(r, 15);
   check(necros.length === 16 && necros.filter(u => u.name === "Necromancer").length === 3 && necros.every(u => u.player === 2), "grupo 15: 3 necromantes + 13 zumbis (jogador 2)");
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho (o gatilho da vitória não dispara com o grupo vivo)");
   killAll(r, necros.filter(u => u.name === "Necromancer")); settle(r, 25 + CYC1);
   check(!r.outcome, "só os necromantes mortos (zumbis vivos): sem desfecho");
@@ -334,7 +334,7 @@ async function m83(): Promise<void> {
   // o grupo 15 está longe (59,72): nada o traz sozinho
   r = start(); w = r.b.world; h = r.b.hero;
   const z = group(r, 15)[0]!, d0 = dist(z, h);
-  run(r, 20 * 20, () => keep(r));
+  run(r, TICKS_PER_SEC * 20, () => keep(r));
   check(!r.outcome && w.units.every(u => Number.isFinite(u.x)), `20 s parado em (130,16): o grupo 15 a ${d0.toFixed(0)} células não chega sozinho (${dist(z, h).toFixed(0)})`);
   for (const v of VARIANTS) {
     const hero = heroOf(v.mage, v.female);
@@ -365,7 +365,7 @@ async function m84(): Promise<void> {
   check(tekel.player === 3 && Math.abs(tekel.cx - 16) <= 1 && Math.abs(tekel.cy - 13) <= 1, `ídolo Tekel (70, jogador 3) em (${tekel.cx},${tekel.cy})`);
   const defenders = ofPlayer(r, 2);
   check(defenders.length === 28, `${defenders.length} defensores de Orakul (jogador 2)`);
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   check(tekel.phased, "Tekel fora de fase (Phase out unit)");
   // com defensores vivos o herói junto de Tekel não basta
@@ -399,7 +399,7 @@ async function m84(): Promise<void> {
   // marcha real: o dragão (grupo 8) guarda Tekel; ao chegar perto os defensores atacam o grupo
   r = start(); w = r.b.world; h = r.b.hero;
   at(r, h, 24, 14);
-  run(r, 20 * 20, () => keep(r));
+  run(r, TICKS_PER_SEC * 20, () => keep(r));
   const dr = group(r, 8).filter(u => u.alive);
   console.log(`  info: dragões de Orakul (grupo 8): ${dr.length}, estados ${dr.map(u => u.state).join(",")}, a ${dr[0] ? dist(dr[0], h).toFixed(0) : "-"} células do herói`);
   // com a guarda de grupo do exe (raio 20/24, visão com relevo) os dragões alcançam também Igles/Dina, que podem cair (falha 3/4 do script)
@@ -425,11 +425,11 @@ async function m85(): Promise<void> {
   check(leader.player === 2 && group(r, 1).includes(leader) && group(r, 1).length === 8, "líder dos aldeões (8) no grupo 1 (jogador 2), 8 aldeões");
   check(ofPlayer(r, 4).length === 18 && wolves(r).length === 8, `${ofPlayer(r, 4).length} ovelhas (jogador 4) e ${wolves(r).length} lobos atacantes (jogador 5, grupos 3 e 4)`);
   check(w.diplomacyValue(2, 1) === 0 && w.diplomacyValue(5, 4) === 1 && w.diplomacyValue(5, 1) === 1, "aldeões em paz com o herói; lobos atacantes hostis a ovelhas e ao herói");
-  settle(r, 20 * 20);
+  settle(r, TICKS_PER_SEC * 20);
   check(has(r, 1) && !r.outcome && !has(r, 2) && !swarming(r), "20 s no ponto de partida: msg 1, os lobos não se mexem (contador parado)");
   // contador do círculo de iniciativa (39,10): o grupo inteiro a >= 15 células -> v72 = 1, +1 por ciclo do script (1×/s, 0x57485b); os
   // lobos marcham com v72 > 15 (~15 s)
-  away(r); settle(r, 20 * 3);
+  away(r); settle(r, TICKS_PER_SEC * 3);
   check(!swarming(r) && !has(r, 2), "grupo fora do círculo há 3 s: contador correndo, lobos ainda parados");
   settle(r, TICKS_PER_SEC * 14);
   check(swarming(r), "~15 s depois: lobos atacantes marcham (grupos 3 e 4, swarm)");
@@ -437,7 +437,7 @@ async function m85(): Promise<void> {
   // só o herói sair do círculo não basta (Igles e Dina ficam perto de (39,10))
   r = start(); w = r.b.world; h = r.b.hero; settle(r, 5);
   for (const id of BOTH) hold(r, unit(r, id));
-  at(r, h, 39, 40); settle(r, 20 * 15);
+  at(r, h, 39, 40); settle(r, TICKS_PER_SEC * 15);
   check(!swarming(r), "só o herói fora do círculo (Igles e Dina dentro): lobos parados");
   // conversa com o líder: msg 2 e o contador corre sozinho
   r = start(); w = r.b.world; h = r.b.hero; settle(r, 5);
@@ -445,7 +445,7 @@ async function m85(): Promise<void> {
   check(!has(r, 2), "herói a 6 do líder (> 4): nada");
   beside(r, h, 8); settle(r);
   check(has(r, 2) && !has(r, 3) && !swarming(r), "herói com o líder: msg 2 (v70 = 1) e o contador começa");
-  beside(r, unit(r, 10002), 8); settle(r, 20 * 3);
+  beside(r, unit(r, 10002), 8); settle(r, TICKS_PER_SEC * 3);
   check(!has(r, 3) && !swarming(r), "Igles depois: o líder não repete a fala (v70)");
   settle(r, TICKS_PER_SEC * 13);
   check(swarming(r), "~15 s depois da conversa: lobos marcham");
@@ -465,8 +465,8 @@ async function m85(): Promise<void> {
   r = start(); w = r.b.world; h = r.b.hero; settle(r, 5);
   beside(r, h, 8);
   const sheep0 = ofPlayer(r, 4).length;
-  const t = run(r, 20 * 240, () => { keep(r); leader.hp = leader.maxHp; });
-  console.log(`  info: ovelhas ${sheep0} -> ${ofPlayer(r, 4).length} em ${(t / 20).toFixed(0)} s; lobos vivos ${wolves(r).length}; desfecho ${JSON.stringify(r.outcome)}`);
+  const t = run(r, TICKS_PER_SEC * 240, () => { keep(r); leader.hp = leader.maxHp; });
+  console.log(`  info: ovelhas ${sheep0} -> ${ofPlayer(r, 4).length} em ${(t / TICKS_PER_SEC).toFixed(0)} s; lobos vivos ${wolves(r).length}; desfecho ${JSON.stringify(r.outcome)}`);
   check(ofPlayer(r, 4).length < sheep0, "os lobos atacantes chegam às ovelhas e matam algumas sem ninguém defender");
   if (!r.outcome) { killAll(r, ofPlayer(r, 4).slice(0, ofPlayer(r, 4).length - 15)); settle(r, 25 + CYC1); }
   failedWith(r, 7, "ovelhas <= 15");
@@ -512,7 +512,7 @@ async function m86(): Promise<void> {
   check(mage.player === 3 && fake.player === 2 && group(r, 1).includes(fake) && ofPlayer(r, 2).length === 11 && beasts(r).length === 9 && beasts(r).every(u => u.player === 5),
     "maga do pântano (38, druida, jogador 3), falsa maga (12) entre os 11 bandidos (jogador 2), 9 feras (grupo 2, jogador 5)");
   check(w.diplomacyValue(2, 1) === 0 && w.diplomacyValue(5, 1) === 0 && w.diplomacyValue(3, 1) === 0, "bandidos, feras e druida em paz com a maga");
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
   // maga verdadeira: paz com as feras -> feras do jogador, bandidos hostis
   beside(r, h, 38); settle(r);
@@ -581,7 +581,7 @@ async function m87(): Promise<void> {
   check(Math.abs(h.cx - 66) <= 3 && Math.abs(h.cy - 55) <= 3, `herói nasce no Drop Location (66,55): ${h.cx},${h.cy}`);
   check(lib.player === 2 && town.player === 2 && defenders(r).length === 10 && defenders(r).every(u => u.player === 3), "bibliotecário (20) e cidadão (36) necromantes em paz (jogador 2); 10 defensores mortos-vivos (grupo 6, jogador 3)");
   check(w.diplomacyValue(2, 1) === 0 && w.diplomacyValue(3, 1) === 1, "necromantes em paz, mortos-vivos hostis");
-  settle(r, 20 * 3);
+  settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome && !sub(r, 1), "msg 1, sem desfecho");
   // casa do bibliotecário (54,13): a <= 15 células a fala vem uma vez
   at(r, h, 54, 30); settle(r);
@@ -643,7 +643,7 @@ async function m87(): Promise<void> {
   r = start(); w = r.b.world; h = r.b.hero; settle(r, 5);
   for (const id of [10001, 10002, 10003]) makeImmortal(unit(r, id));   // (ver o combate real acima)
   beside(r, h, 36); settle(r); at(r, h, 54, 15);
-  run(r, 20 * 25, () => keepImmortal(r));
+  run(r, TICKS_PER_SEC * 25, () => keepImmortal(r));
   const left = defenders(r).filter(u => u.alive).length;
   console.log(`  info: defensores da casa vivos após 25 s de combate real: ${left}/10`);
   check(!has(r, 8) && !r.outcome && w.units.every(u => Number.isFinite(u.x)) && (left < 10 || defenders(r).some(u => u.state === "attack" || u.hp < u.maxHp)), "25 s junto à casa com os defensores vivos: combate real e nenhuma descoberta dos livros");

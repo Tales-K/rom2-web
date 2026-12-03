@@ -14,6 +14,7 @@ import { restoreMission, snapshotMission, snapshotWorld, type MissionSnapshot } 
 import type { Unit } from "../world";
 import { installMissionAi } from "../behaviors";
 
+import { TICKS_PER_SEC, TICK_MS } from "../types";
 interface NodeProc { exitCode?: number; getBuiltinModule(name: string): unknown; }
 const proc = (globalThis as unknown as { process: NodeProc }).process;
 const { existsSync, readFileSync } = proc.getBuiltinModule("node:fs") as { existsSync(p: string): boolean; readFileSync(p: string, enc: "utf8"): string };
@@ -93,7 +94,7 @@ function stepOnce(r: Run, policy: Policy): boolean {
   if (r.outcome) return true;
   if (policy(r) === true) return true;
   r.b.world.step();
-  r.b.runtime?.update(0.05);
+  r.b.runtime?.update(TICK_MS / 1000);
   r.b.world.events.length = 0;
   if (r.outcome) { r.endTick = r.b.world.tick; return true; }
   return false;
@@ -137,7 +138,7 @@ function scenario(label: string, hero: () => HeroState, setup: (r: Run) => void,
   let same = true, firstDiff = -1;
   while (b.b.world.tick < maxTicks) {
     const db = stepOnce(b, policy), dc = stepOnce(c, policy);
-    if (same && b.b.world.tick % 20 === 0 && digest(b) !== digest(c)) { same = false; firstDiff = b.b.world.tick; }
+    if (same && b.b.world.tick % TICKS_PER_SEC === 0 && digest(b) !== digest(c)) { same = false; firstDiff = b.b.world.tick; }
     if (db || dc) break;
   }
   check(same && digest(b) === digest(c), `B e C idênticos até o fim${firstDiff >= 0 ? ` (divergiram no tique ${firstDiff})` : ""}`);
@@ -167,16 +168,17 @@ const fightSnakes: Policy = r => {
 };
 
 // 1. guerreiro anda até Skrakan (gatilhos, mensagens, desfecho "complete"): save no meio do caminho
-scenario("guerreiro → Skrakan", fighterHero, () => { /* Drop Location */ }, walkToSkrakan, 300, 20 * 60 * 6);
-scenario("guerreiro → Skrakan (tarde)", fighterHero, () => { /* Drop Location */ }, walkToSkrakan, 850, 20 * 60 * 6);
-scenario("maga → Skrakan", mageHero, () => { /* Drop Location */ }, walkToSkrakan, 500, 20 * 60 * 6);
+scenario("guerreiro → Skrakan", fighterHero, () => { /* Drop Location */ }, walkToSkrakan, 300, TICKS_PER_SEC * 60 * 6);
+// save pouco antes de chegar ao Skrakan (com o andar do exe, a 16/s, o herói chega no tique ~672)
+scenario("guerreiro → Skrakan (tarde)", fighterHero, () => { /* Drop Location */ }, walkToSkrakan, 640, TICKS_PER_SEC * 60 * 6);
+scenario("maga → Skrakan", mageHero, () => { /* Drop Location */ }, walkToSkrakan, 500, TICKS_PER_SEC * 60 * 6);
 // 2. maga contra as cobras (projéteis mágicos em voo, escudo, experiência, loot): save no meio da luta
-scenario("maga x cobras", mageHero, r => r.b.world.teleport(r.b.hero, 33, 39), fightSnakes, 120, 20 * 120);
+scenario("maga x cobras", mageHero, r => r.b.world.teleport(r.b.hero, 33, 39), fightSnakes, 120, TICKS_PER_SEC * 120);
 // 3. guerreiro contra as cobras: save logo no início do combate
-scenario("guerreiro x cobras", fighterHero, r => r.b.world.teleport(r.b.hero, 33, 39), fightSnakes, 60, 20 * 120);
+scenario("guerreiro x cobras", fighterHero, r => r.b.world.teleport(r.b.hero, 33, 39), fightSnakes, 60, TICKS_PER_SEC * 120);
 // 4. herói morre para Hydun (falha causa 2): save durante a luta
 scenario("herói morre", fighterHero, r => { r.b.world.setDiplomacy(5, 1, 1); const hy = r.b.host.units.get(23)!; r.b.world.teleport(r.b.hero, hy.cx + 2, hy.cy); },
-  r => { if (r.b.hero.state === "dead") return true; }, 20, 20 * 120);
+  r => { if (r.b.hero.state === "dead") return true; }, 20, TICKS_PER_SEC * 120);
 
 console.log(`\n${passes} ok, ${failures} falha(s)`);
 if (failures) proc.exitCode = 1;
