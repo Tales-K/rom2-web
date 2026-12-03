@@ -19,6 +19,7 @@ import { vt4c } from "./vtables";
 import { unitEffectsOnDie } from "./effects";
 import type { CombatHooks } from "./combat";
 import { EXE_GLOBALS, type UnitRec, type WorldRec } from "./types";
+import { fn_0x4f8d3d } from "./ids";
 
 /** Ganchos da morte para o que vive no motor antigo (mochila, saque, loja, efeitos) e para a apresentação. Sem gancho → NotPorted. */
 export interface DieHooks {
@@ -40,8 +41,8 @@ export interface DieHooks {
   died?(u: UnitRec): void;
 }
 
-/** 0x5110b8 Corpse_Decay (fastcall). */
-export function corpseDecay(u: UnitRec, _h: DieHooks = {}): void {
+/** 0x5110b8 Corpse_Decay (fastcall). `wd`: o mapa de bits dos ids ([0x6c9628], global do exe; os pares só a passam quando têm o mundo). */
+export function corpseDecay(u: UnitRec, _h: DieHooks = {}, wd?: WorldRec): void {
   if (-0x2711 < ((u.f94 << 16) >> 16)) {
     const iVar1 = u.f13c & 0xff;   // param_1[0x4f]: só o byte baixo é comparado
     const sec = EXE_GLOBALS.w6044c4 | 0;
@@ -58,7 +59,7 @@ export function corpseDecay(u: UnitRec, _h: DieHooks = {}): void {
       u.f94 = (0xd8ef << 16) >> 16;
       if (iVar1 !== (u.f13c & 0xff)) { /* stub: cliente (Server_Event 1: estado do corpo) */ }
       if ((u.f04 >>> 0) !== 0 && (u.kind & 0xff) < 2) {
-        // stub: 0x4f8d3d libera o id (u16 +4) no mapa de bits DAT_006c9628 (os ids do motor são do JS); exec 0 no corpus
+        if (wd) fn_0x4f8d3d(wd, u.f04 & 0xffff);   // libera o id (u16 +4) no mapa de bits [0x6c9628]
         u.f04 = 0;
       }
     } else if (iVar1 !== (u.f13c & 0xff)) { /* stub: cliente (Server_Event 1) */ }
@@ -116,6 +117,6 @@ export function unitDie(wd: WorldRec, u: UnitRec, h: DieHooks = {}): void {
     u.owner.f40 = ((u.f14c & 0xffff) - 0x13) & 0xff;
     // stub: cliente (0x505347, mensagem 0xb4)
   }
-  corpseDecay(u, h);
+  corpseDecay(u, h, wd);
   h.died?.(u);
 }

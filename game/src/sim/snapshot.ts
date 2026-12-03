@@ -279,6 +279,8 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
   }
   // a tabela de diplomacia do exe por último: 0x57977a escreve nela fora de `dip` (diagonal, jogadores fora da matriz)
   if (s.exeWorld?.dip) world.exeWorld.dipTable.set(unhex(s.exeWorld.dip));
+  // o mapa de bits dos ids (+4) refeito pelos registros restaurados, como a carga do save do exe (0x52cf8d)
+  world.rebuildIds();
   world.events.length = 0;
 }
 

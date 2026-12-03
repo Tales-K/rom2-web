@@ -634,6 +634,9 @@ export class UnitListsRec {
 
 /** Mundo/servidor (o `this` de 0x56dca2, 0x56e4ac, 0x56fc69 e dos sorteios 0x57afc0/0x57afd0). */
 export class WorldRec {
+  /** [0x6c9628] o mapa de bits dos ids dinâmicos das unidades (global do exe: 0xc00 bytes, 0x6000 ids; exe/ids.ts). Nasce com o id 0
+   *  ocupado (0x4f8cc9). */
+  idBits = (() => { const b = new Uint32Array(0x300); b[0] = 1; return b; })();
   /** as listas de unidades do servidor ([0x68d2dc]: não é parte do objeto mundo; fica aqui por ser o estado que 0x52bbb7/0x571c4d percorrem) */
   lists = new UnitListsRec();
   divisor = 0x8000;                  // +0x0000 u32 divisor do objeto de sorteio uniforme (0x57afd0: rand() × n / divisor)

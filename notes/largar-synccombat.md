@@ -1313,3 +1313,34 @@ index fe52d35..c81b3ec 100644
   verificação (25/25).
 - Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, golden 80,95 % (CI ok), loadcmp 46/46 ×2, tickcmp `--all` 100 % e
   `--joins` (só a m30 em 2037).
+
+# Os ids do servidor na partida real (item 4 da lista, ampliado; 2026-12-03, noite)
+- Achado: o id +4 de toda unidade da partida real era o `nextId` do motor (contador comum a sacos e projéteis). Só os estados
+  importados traziam o do original (`regenSlot`), e por isso o tickcmp `--joins` (que importa o T=0) não o via. O id entra na trava
+  `segundo % 4 == id % 4` da regeneração (0x50fc5a), na ordem do servidor dos cadáveres e na seleção do cliente (o balde do item 2).
+- Original:
+  - 0x52b281 (a unidade do mapa entra na lista): +4 = +8 (id do .alm) + 0x6000. O 0x52c1be faz o mesmo para outro tipo de objeto.
+  - 0x52b246 (a dinâmica: invocada, criada) e os outros chamadores de 0x4f8d90 (0x4f254b herói, 0x4f312a companheiros, 0x4f36c0, o
+    pacote do cliente, a trapaça 0x4f89d1): o menor id livre do mapa de bits [0x6c9628] (0xc00 bytes, 0x6000 ids). 0x4f8cc9 o zera na
+    troca de mapa, com o 0 ocupado.
+  - O id volta (0x4f8d3d): no Corpse_Decay quando o corpo some (tipo +0x4a < 2), no 0x52b459 quando quem some ao morrer (tipo > 1) sai
+    da lista, no 0x4f312a (os companheiros anteriores) e nos destrutores 0x5200bd/0x52a7fc. A carga do save (0x52cf8d) marca o id de
+    cada objeto.
+  - O saco também tira id (Sack_Add 0x52ab07 → 0x52a683/0x52a71d → 0x52a780; o destrutor 0x52a7fc o devolve).
+- Porta: exe/ids.ts com as quatro funções. O mapa de bits fica em `WorldRec.idBits`. O `World.spawn` dá +4 = `init.serverId` (o
+  carregador passa 0x6000 + scriptId) ou 0x4f8d90. O `regenSlot` e a reescrita de +4 no `syncCombat` saíram. O `corpseDecay` libera
+  o id, e a morte consumada de quem tem tipo > 1 também. `World.rebuildIds` (0x4f8cc9 + 0x4f8cec de cada unidade) roda no fim do
+  `restoreWorld` e do `applyState` importado.
+- Prova:
+  - `tools/re/oracle/synth_ids.py` roda os quatro no Unicorn sobre 39 mapas de bits (vazios, palavras cheias, bits soltos, o bit 31,
+    ids em 0x5fff/0x6000/0xffff): 851 casos em refs/oracle/synth_ids. O exe_ids.ts (novo, no test:sim) dá 0x4f8d90 37/37, 0x4f8cec
+    407/407 e 0x4f8d3d 407/407. A mutação do bit (`& 0xf`) cai: 301/407.
+  - Na partida: os ids das unidades de `buildMission` nas missões 30, 31, 50, 60, 70 e 110 são exatamente os dos despejos das
+    junções. Só falta o 2, o companheiro, que o rascunho não criava; no teste, com a Dina, herói 1 e Dina 2.
+- A invocada (Summon/Animate Dead) não passa pelo `spawn`: o `summonPlaced` lhe dá o 0x4f8d90 no lugar do 0x52b246. necro.ts
+  confere herói 1, 1.ª invocada 2, as vivas sem repetir e o mapa de bits igual aos ids em uso. No teste, a 1.ª se desgasta e some
+  durante os lançamentos, e a 9.ª nasce com o 2 de volta. As que sumiram ficam com +4 = 0 e o bit livre.
+- Fica, com o item 9: os sacos não tiram id (o nosso saco é do motor antigo). Também não se sabe se os sacos no chão do mapa
+  (21, 41...) vêm antes do herói na carga; nenhuma junção tem um.
+- Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, inventory_test 25/25, golden 80,95 % (CI ok), loadcmp 46/46 ×2,
+  tickcmp `--all` 100 % e `--joins` (só a m30 em 2037).

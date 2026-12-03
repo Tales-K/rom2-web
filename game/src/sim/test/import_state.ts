@@ -432,7 +432,7 @@ export function applyState(w: World, st: OrigState, idmap: Map<number, number>, 
       u.wimpyHp = o.wimpy; u.withdrawHp = o.withdraw;
     }
     u.maxHp = o.hpmax; u.hp = o.hp; u.maxMana = o.manamax; u.mana = o.mana;
-    u.regenSlot = o.id;
+    u.rec.f04 = o.id & 0xffff;   // o id do servidor (+4) do original
     if (opts.spells) for (const [bit, sid] of EFFECT_SPELL) {
       if (!(o.effects & bit) || origFx(o).ids.has(sid)) continue;   // lote 4: os da lista +0x20 do exe não viram `buffs`
       const def = u.spells.find(sp => Number(sp.id) === sid) ?? (opts.spells[String(sid)] ? spellDef(sid, opts.spells[String(sid)] as never, 50) : undefined);
@@ -600,6 +600,7 @@ export function applyState(w: World, st: OrigState, idmap: Map<number, number>, 
   }
   // os atributos de combate do registro a partir dos `stats` importados (o passo não os reescreve mais: F2 etapa 2)
   for (const u of w.units) w.syncCombat(u);
+  w.rebuildIds();   // o mapa de bits dos ids pelos +4 importados (como a carga, 0x52cf8d)
   return { missing, dead };
 }
 

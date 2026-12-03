@@ -60,6 +60,7 @@
  * porte deixou (1 andar, 5 atacar, 0xb/0 parada) e a escreve na ordem da unidade (`exeTask` = a ordem vem do porte: `act` não a reinterpreta
  * na chegada). Visão: a porta de Vision_Compute (sim/exe/vision.ts) sobre as tabelas do objeto de visão no MapRec (mapbuild as copia).
  */
+import { fn_0x4f8cc9, fn_0x4f8cec, fn_0x4f8d3d, fn_0x4f8d90 } from "./exe/ids";
 import { BLOCK_BORDER, BLOCK_SPELL, BLOCK_STRUCTURE, Grid, MAP_BORDER } from "./grid";
 import { skillExp, skillFromExp } from "./stats";
 import { lineOfSight } from "./los";
@@ -145,6 +146,8 @@ export interface UnitInit {
   timing: AnimTiming;
   name?: string;
   scriptId?: number;
+  /** id do servidor (+4): o da unidade do mapa (0x52b281: 0x6000 + id do .alm); sem ele, o menor livre do mapa de bits (0x4f8d90) */
+  serverId?: number;
   npc?: number;
   isHero?: boolean;
   /** a célula dada, sem procurar vizinha livre: o carregador do mapa (0x561bf9) chama a colocação 0x510089 com raio 0 — só a célula do
@@ -336,8 +339,6 @@ export class Unit {
   orderTick = 0;
   /** último alvo de ataque (espelho de +0x1c4+0xc do exe): sobrevive ao Stop; o Stand ground volta a ele se ainda estiver ao alcance */
   lastTarget = 0;
-  /** id do original nos estados importados (ordem do servidor em `serverOrder`); a trava `segundo % 4 == id % 4` da regeneração lê +4 do registro */
-  regenSlot?: number;
   /** tiques seguidos no fim do caminho estático sem chegar (andar+0x90): a ordem desiste (adaptador `walkTo`/`chaseUnit`) */
   waitTicks = 0;
   order: Order = { type: "none" };
@@ -658,6 +659,8 @@ export class World {
 
   spawn(init: UnitInit): Unit {
     const u = new Unit(this.nextId++, init);
+    // o id do servidor (+4; exe/ids.ts): a trava `segundo % 4 == id % 4` da regeneração, a ordem do servidor e a seleção do cliente o leem
+    u.rec.f04 = (init.serverId ?? fn_0x4f8d90(this.exeWorld)) & 0xffff;
     // rumo inicial do construtor de toda unidade (0x50e173, antes da colocação): andar+0 = andar+1 = Rand_Inclusive(0x80) + 0x40
     // (sul ± 90°); o servidor não lê a direção do .alm (0x561bf9) — etapa 9b, notes/carregador.md
     u.angle = (randInclusive(this.exeWorld, 0x80, 0x50e2b6) + 0x40) & 0xff;
@@ -1625,7 +1628,13 @@ export class World {
   t16base: number | null = null;
   /** este tique é o do pensamento 1×/s (despachante de tarefas do exe) */
   thinkNow = false;
-  /** unidades na ordem do servidor do exe: jogador e, dentro dele, id (o do original nos estados importados) */
+  /** O mapa de bits dos ids refeito pelos ids das unidades (+4), como a carga de um save (0x52cf8d marca o id de cada objeto): restauração
+   *  e estado importado. */
+  rebuildIds(): void {
+    fn_0x4f8cc9(this.exeWorld);
+    for (const u of this.units) if ((u.rec.f04 & 0xffff) !== 0) fn_0x4f8cec(this.exeWorld, u.rec.f04);
+  }
+  /** unidades na ordem do servidor do exe: jogador e, dentro dele, o id +4 */
   serverOrder(): Unit[] {
     // Server_ClockTick 0x4f8521 → 0x52b459 percorre [0x68d2dc]+4 (`lists.all`: ordem de criação, que NÃO é a dos ids — m20_start:
     // 24660 vem antes de 24621); quem não está na lista (cadáveres em `corpses`) vai depois, por (jogador, id)
@@ -1633,7 +1642,7 @@ export class World {
     for (const u of this.units) byAddr.set(u.rec.addr >>> 0, u);
     const out: Unit[] = [];
     for (const a of this.exeWorld.lists.all.values()) { const u = byAddr.get(a >>> 0); if (u) { out.push(u); byAddr.delete(a >>> 0); } }
-    const rest = [...byAddr.values()].sort((a, b) => a.player - b.player || (a.regenSlot ?? a.id) - (b.regenSlot ?? b.id));
+    const rest = [...byAddr.values()].sort((a, b) => a.player - b.player || (a.rec.f04 >>> 0) - (b.rec.f04 >>> 0));
     return out.concat(rest);
   }
 
@@ -1691,7 +1700,6 @@ export class World {
     // bit 2 = humano com mana (a criação 0x5145d1 o liga com modelo[0x30] > 0: exe/create.ts; o herói mago do oráculo tem +0x4c = 6):
     // Spell_Apply só chama a vtable+0x70 (experiência pela magia, 0x5131ef) com ele (0x543130)
     if (!u.exeBase && (u.isHero || (u.typeId > 0 && u.typeId < 0x40))) r.f4c = (u.maxMana > 0 ? r.f4c | 2 : r.f4c & ~2) & 0xff;
-    r.f04 = (u.regenSlot ?? u.id) >>> 0;
     // o herói: modelo 0x21..0x24 (0x5128cb só dá experiência a 0x21..0x3f; heroínas 0x22/0x24 em 0x53a5c0; a Dina, maga, é 0x24 —
     // exe/create.ts) [est: 0x21 + 2 × mago + mulher]
     r.f0e = (u.heroInfo ? 0x21 + (u.heroInfo.mage ? 2 : 0) + (u.heroInfo.female ? 1 : 0) : u.typeId) & 0xffff;   // +4 = id do original nos estados importados (trava % 4 da regeneração)
@@ -1889,7 +1897,7 @@ export class World {
       EXE_GLOBALS.clock16 = this.absClock16();
     }
     // ordem do servidor: jogadores em ordem e, em cada um, as unidades por id (sonda rngprobe: a posição dos sorteios do olhar em volta
-    // bate 9/9 com (jogador, id)); `regenSlot` = id do original nos estados importados
+    // bate 9/9 com (jogador, id +4)
     // Server_ClockTick 0x4f8521: as mensagens do cliente (Server_ClientMessages 0x4f84c6) guardadas para depois do pensamento
     if (this.clientQueue.length) { const q = this.clientQueue; this.clientQueue = []; for (const [u, o] of q) { if (Array.isArray(u)) this.commandGroup(u, o, true); else this.command(u, o, true, true); } }
     // Server_ClockTick 0x4f8521 → Server_WorldTick 0x4f04cf: as unidades-fantasma das armadilhas ([[0x6044c4]+0x7c]+0x2c, a máquina
@@ -2446,6 +2454,7 @@ export class World {
       const u = this.pendingSummon.get(r.addr), c = this.unitByAddr(cr.addr);
       if (!u) return;
       this.pendingSummon.delete(r.addr);
+      r.f04 = fn_0x4f8d90(this.exeWorld);   // 0x52b246: +4 = o menor id livre do mapa de bits (exe/ids.ts)
       u.x = mapObjCellX(r.mapObj) + 0.5; u.y = mapObjCellY(r.mapObj) + 0.5; u.home = { x: u.cx, y: u.cy };
       u.dynamic = true;
       // Summon: +0x148 = quem invocou e AI_GroupCmd_Guard(grupo, 0) (o raio mínimo mundo+0xa8b8); Animate Dead: +0x148 = 0 e
@@ -3401,6 +3410,8 @@ export class World {
       fn_0x52afd2(g0, t.rec);
       if (g0.members.count === 0 && g0.owner && (g0.owner.f2c >>> 0) === 0) g0.owner.groups.remove(g0.addr);
     }
+    // 0x52b459 (ação 0x10): quem some ao morrer (tipo +0x4a > 1) devolve o id ao mapa de bits (0x4f8d3d) e +4 = 0
+    if ((t.rec.f04 >>> 0) !== 0 && (t.rec.kind & 0xff) > 1) { fn_0x4f8d3d(this.exeWorld, t.rec.f04); t.rec.f04 = 0; }
     const killer = t.felledBy ? this.get(t.felledBy) : undefined;
     if (t.silentFall) { t.silentFall = false; this.onDeath?.(t, killer); }   // caiu por "vida 0" do script (knockOut): as regras de falha só agora
     this.events.push({ type: "death", unit: t.id, killer: t.felledBy });

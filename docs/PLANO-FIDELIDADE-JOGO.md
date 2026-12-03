@@ -93,7 +93,11 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      criação no mundo) — o oráculo não a mostra (o cliente da imagem não processa pacotes).
   3. ~~Regeneração e visão fracionária do herói pelos dados~~ **feito (2026-12-03)**: as do registro — regeneração 100/50 = padrões do
      0x50ec60 (o 0x514cf2 não lê as colunas), visão = +0xa4 ÷ 256 do 0x51366b (1648, como no despejo).
-  4. O id 0x4f8d90 (alocador pelo mapa de bits [0x6c9628], não espelhado): o motor dá o id da unidade nova (`summonPlaced`).
+  4. ~~O id 0x4f8d90~~ **feito (2026-12-03)**, e maior do que parecia: na partida real o id +4 de TODA unidade era o `nextId` do
+     motor. Agora as do mapa têm 0x6000 + id do .alm (0x52b281) e as dinâmicas o menor livre do mapa de bits [0x6c9628] (exe/ids.ts:
+     0x4f8d90/0x4f8cec/0x4f8d3d/0x4f8cc9), devolvido no Corpse_Decay e na saída de quem some (0x52b459); a restauração e o estado
+     importado refazem o mapa pelos ids (0x52cf8d). Ids iguais aos das junções 30/31/50/60/70/110. Fica com o item 9: o saco também
+     tira id do mapa de bits (Sack_Add → 0x52a780; destrutor 0x52a7fc) e o nosso saco é do motor antigo.
   5. Summon/Animate Dead: o ramo que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4; `summonReusable`) vai à ponte
      `hookRelease`/`castFromPoint` (releaseSpell, projéteis e áreas do motor antigo); a fantasma, no mesmo caso, também.
   6. Os chamadores do script: "Make spell effect"/"Cast spell to unit" (0x578440, 0x5783be; `host.spellEffect`/`castSpellOnUnit` →
@@ -103,8 +107,8 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
   8. Efeitos que não são a lista +0x20 do exe: o veneno (`poisonTick`, 1 dano/s na fase `(tique + id) % 16`), os `buffs` do motor
      (`applyBuffs`, invisibilidade, Stone Curse do script) e as durações [est] dos efeitos/áreas (+0x42, +0x50; a dissipação das nuvens
      de Blizzard, Wall of Fire e Fireball).
-  9. Morte (Unit_Die): mochila, loja (0x5254e7/0x525f67, máscara [est]), saco (0x52acf6; o herói morto não deixa saco) e
-     equipamento (0x512697) [est].
+  9. Morte (Unit_Die): mochila, loja (0x5254e7/0x525f67, máscara [est]), saco (0x52acf6; o herói morto não deixa saco; o saco tira
+     id do mapa de bits pelo 0x52a780, e os ids das invocadas que vêm depois dele dependem disso) e equipamento (0x512697) [est].
   10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
       modelo, 0x511959: NotPorted) que as criaria pelo exe.
   11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),

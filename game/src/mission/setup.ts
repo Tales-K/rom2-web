@@ -337,7 +337,8 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
     if (wpn) { stats.weaponWait = weaponWaitTicks(wpn.weight ?? 0, reaction); stats.weaponWeight = wpn.weight ?? 0; }
     // o tipo +0xe do registro criado: o modelo de herói no mapa (Dina/10230 na 40) vira o tipo de herói 0x21..0x24 (0x5145d1)
     const u = world.spawn({ kind, typeId: tpl?.kind === "hero" && created ? created.rec.f0e : typeId, player: mu.player, x: mu.x, y: mu.y, stats, exactCell: true,
-      timing: timingFor(am, stats, (tpl?.dyingTime as number | undefined)), scriptId, npc, name: NPC_NAMES[npc] ?? stats.name });
+      timing: timingFor(am, stats, (tpl?.dyingTime as number | undefined)), scriptId, npc, name: NPC_NAMES[npc] ?? stats.name,
+      serverId: (0x6000 + scriptId) & 0xffff });   // 0x52b281: +4 = 0x6000 + id do .alm (+8)
     if (created) { applyCreatedRec(u.rec, created.rec); u.exeBase = true; if (hp0 !== undefined && mu.hp !== 0) u.hp = hp0; }
     // a arma do modelo que lança magia ("Wood Shaman Staff {castSpell=Ice_Missile:5}": a criação 0x511959/0x5145d1 a equipa em +0x74
     // com a magia +0x84 e o poder no efeito 0x29): a máquina 0x50f12c troca o golpe por ela (ação 0xd) quando a unidade tem o bit 4 de

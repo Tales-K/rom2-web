@@ -222,10 +222,10 @@ addr	name	size	file	line	status	ts	note
 0x4f8922	FUN_004f8922	69	game/g_4f0000.c	4315	pending		
 0x4f8967	FUN_004f8967	106	game/g_4f0000.c	4333	pending		
 0x4f89d1	Cheat_SummonUnits	760	game/g_4f0000.c	4358	pending		
-0x4f8cc9	FUN_004f8cc9	35	game/g_4f0000.c	4478	pending		
-0x4f8cec	FUN_004f8cec	81	game/g_4f0000.c	4491	pending		
-0x4f8d3d	FUN_004f8d3d	83	game/g_4f0000.c	4504	out		mapa de bits dos ids de unidade (DAT_006c9628): exec 0; NotPorted em death.ts:corpseDecay
-0x4f8d90	FUN_004f8d90	121	game/g_4f0000.c	4517	pending		
+0x4f8cc9	FUN_004f8cc9	35	game/g_4f0000.c	4478	ported	fn_0x4f8cc9	exe/ids.ts; casos do Unicorn (synth_ids.py) iguais em 100 %
+0x4f8cec	FUN_004f8cec	81	game/g_4f0000.c	4491	ported	fn_0x4f8cec	exe/ids.ts; casos do Unicorn (synth_ids.py) iguais em 100 %
+0x4f8d3d	FUN_004f8d3d	83	game/g_4f0000.c	4504	ported	fn_0x4f8d3d	exe/ids.ts; casos do Unicorn (synth_ids.py) iguais em 100 %
+0x4f8d90	FUN_004f8d90	121	game/g_4f0000.c	4517	ported	fn_0x4f8d90	exe/ids.ts; casos do Unicorn (synth_ids.py) iguais em 100 %
 0x4fa437	FUN_004fa437	332	game/g_4f0000.c	5298	pending		
 0x4fa583	FUN_004fa583	323	game/g_4f0000.c	5360	pending		
 0x4fa6c6	FUN_004fa6c6	283	game/g_4f0000.c	5422	pending		

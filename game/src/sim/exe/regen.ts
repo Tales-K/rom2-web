@@ -86,7 +86,7 @@ export function worldSecondTick(wd: WorldRec, h: DieHooks = {}): void {
   }
   local_20 = local_1c.first(lists.corpses);
   while (local_20 !== 0) {
-    corpseDecay(wd.map.unitAt(local_20), h);
+    corpseDecay(wd.map.unitAt(local_20), h, wd);
     local_20 = local_1c.next();
   }
   local_20 = local_1c.first(lists.magic);

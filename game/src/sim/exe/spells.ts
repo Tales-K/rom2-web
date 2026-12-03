@@ -647,7 +647,7 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
         local_70.f1a0 = 1;
         const local_78 = fn_0x510089(wd, local_70, mapObjCellX(param_1.mapObj) & 0xff, mapObjCellY(param_1.mapObj) & 0xff, 6);
         if (local_78 === 0) { h.summonFailed?.(local_70); return; }
-        // 0x52b246: tira e põe no fim de [0x68d2dc]+4; +4 = 0x4f8d90() (o id novo: o motor, em `summonPlaced`)
+        // 0x52b246: tira e põe no fim de [0x68d2dc]+4; +4 = 0x4f8d90() (o id novo: o mundo, em `summonPlaced`, pelo exe/ids.ts)
         wd.lists.all.remove(local_70.addr);
         wd.lists.all.addTail(local_70.addr);
         local_70.owner = local_68;

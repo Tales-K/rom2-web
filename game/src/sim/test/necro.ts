@@ -173,15 +173,24 @@ console.log("\n[Summon] Squirrel/Turtle/Foot_Animated, nível Astral÷25+1, sem 
   check(sum.mana === 100 && sum.target === "self", "Summon: 100 de mana, em si");
   const kinds = new Set<number>();
   const made: Unit[] = [];
+  // 0x52b246: +4 = o menor id livre do mapa de bits (0x4f8d90); quem já sumiu (desgaste) devolveu o seu
+  const sid = (u: Unit): number => u.rec.f04 & 0xffff;
+  const born: number[] = [];
+  const usedBit = (id: number): boolean => (w2.exeWorld.idBits[id >> 5]! & (1 << (id & 31))) !== 0;
+  // o mapa de bits = os ids em uso (+4 ≠ 0 abaixo de 0x6000) e o 0
+  const bitsMatch = (): boolean => { const used = new Set(w2.units.map(sid).filter(i => i && i < 0x6000)); for (let i = 1; i < 64; i++) if (usedBit(i) !== used.has(i)) return false; return usedBit(0); };
   for (let i = 0; i < 9; i++) {
     const ids = new Set(w2.units.map(u => u.id));
     castBy(w2, h, SPELL.Summon, { target: h });
     const n = w2.units.find(u => !ids.has(u.id));
-    if (n) { kinds.add(n.typeId); made.push(n); }
+    if (n) { kinds.add(n.typeId); made.push(n); born.push(sid(n)); }
   }
   check(made.length === 9 && [...kinds].every(k => k === 74 || k === 75 || k === 76) && kinds.size >= 2, `9 invocações, tipos ${[...kinds].sort().join("/")} (74 esquilo, 75 pé, 76 tartaruga)`);
   check(made.every(m => m.player === 1 && m.summoner === h.id && m.ai.type === "guard" && m.dynamic && !m.buffs.length), "do jogador, vínculo com quem invocou, Guard, sem duração");
   check(made.every(m => Math.max(Math.abs(m.cx - h.cx), Math.abs(m.cy - h.cy)) <= 6), "nascem a ≤ 6 células de quem invocou");
+  const live = made.filter(m => sid(m) !== 0).map(sid);
+  check(sid(h) === 1 && born[0] === 2 && new Set(live).size === live.length && live.every(i => i >= 2) && bitsMatch(),
+    `ids +4: herói 1, a 1.ª invocada 2, as vivas sem repetir (ao nascer ${born.join(",")}; agora ${made.map(sid).join(",")}) e o mapa de bits = os ids em uso`);
   // desgaste: com 9 vivas, ~8%/s → algumas morrem sem corpo; com 1 só, nunca
   let deaths = 0;
   run(w2, sec(60), ev => { for (const e of ev) if (e.type === "death") deaths++; });
@@ -189,6 +198,9 @@ console.log("\n[Summon] Squirrel/Turtle/Foot_Animated, nível Astral÷25+1, sem 
   check(deaths >= 2 && alive >= 1, `desgaste em 60 s: ${deaths} morreram, ${alive} vivas`);
   run(w2, sec(30));
   check(made.filter(m => !m.alive).every(m => corpseStage(m) === 5 || m.state === "dying"), "invocação morta não deixa corpo");
+  // o id volta ao mapa de bits quando ela some (0x52b459 com tipo > 1, ou o Corpse_Decay): +4 = 0 e o bit livre
+  const gone = made.filter(m => !m.alive && m.state !== "dying");
+  check(gone.length > 0 && gone.every(m => sid(m) === 0) && bitsMatch(), `as que sumiram devolvem o id (${gone.length}: +4 = 0, o bit livre)`);
   const w3 = makeWorld(7);
   const h3 = heroMage(w3, 20, 20, 10);
   installMissionAi(w3, { spells, heroSpellIds: [SPELL.Summon] });

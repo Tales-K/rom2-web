@@ -127,7 +127,7 @@ function summonHooks(c: Ctx, w: WorldRec, d: Pair): CombatHooks {
     w.allocGroupAddr = () => ga;
     return u;
   };
-  // 0x52b246: +4 = 0x4f8d90() (o alocador de ids pelo mapa de bits [0x6c9628], não espelhado: o motor dá o id) — o do par
+  // 0x52b246: +4 = 0x4f8d90() (o mapa de bits [0x6c9628] do mundo não está no par: o mundo o dá no `summonPlaced`, exe/ids.ts) — o do par
   h.summonPlaced = (u) => { u.f04 = [0, 1, 2, 3].reduce((v, i) => v | ((c.cm.fin.get(u.addr + 4 + i) ?? 0) << (8 * i)), 0) >>> 0; };
   return h;
 }
