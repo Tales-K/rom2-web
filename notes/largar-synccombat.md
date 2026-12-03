@@ -1001,3 +1001,10 @@ index fe52d35..c81b3ec 100644
   bloqueio é a própria ocupação, e o restore do save escrevia por cima do registro restaurado.
 - Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 %, loadcmp 46/46 ×2, tickcmp `--all` e `--joins`
   sem divergência na corrida livre (só a m30 em 2037).
+
+# Onde parei (2026-12-03, 01:22)
+- Feito depois das 00:57: as divergências da Drain Life com o mago eram do arnês (9672402) e a Wall of Earth entrou (9b749c5).
+- Próximos: Summon (0x19) e Animate Dead (0x16), que criam unidade pelo exe (Monster_CreateByName 0x50e173 → criação portada; 0x510089
+  coloca, lista do mundo, dono, grupo novo com AI_NewGroupStandGround, 0x55b5f1) e precisam ligar a unidade do motor ao registro criado
+  (hoje é o `summonFactory` do motor antigo). Depois: trapCast + a lista +0x10 (a mesma peça), o modo "defend" pela classe 8, a
+  formação #25 e a importação repor os bônus dos efeitos (m10_mage_s102 reancorado → 100 %).
