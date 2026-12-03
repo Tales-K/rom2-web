@@ -696,12 +696,15 @@ export class WorldRec {
   /** não é do exe: o endereço do objeto que `new` 0x401880 aloca (Spell_Apply 0x519db8: carga, preso ao alvo, projétil); a World dá
    *  endereços sintéticos, o arnês de remontagem os do par */
   allocObj: (size: number) => number = () => { throw new Error("WorldRec.allocObj não definido (0x401880)"); };
-  /** Ponte da armadilha de magia (0x5503af → 0x4f0832 → o conjurador 0x4f06ac, não portado): lança a magia `spell` com o poder do
-   *  ponto (x, y) na unidade. Sem ela, NotPorted. */
-  trapCast?: (x: number, y: number, u: UnitRec, spell: number, power: number) => void;
+  /** [[0x6044c4]+0x7c]+0x2c CList<void*> das unidades-fantasma que lançam pelas armadilhas (0x4f06ac; exe/trap.ts): Server_WorldTick
+   *  0x4f04cf anda cada uma com a máquina 0x50f12c e a tira com +0x136 ≠ 0. Os registros ficam em `map.units` pelo endereço. */
+  phantoms = new CListPtr();
   /** não é do exe: a coluna `col` da definição da magia `id` (0x53e260 na tabela [0x68f5cc]+4, passo 0x20; 0x41e7e0 na coluna); a World
    *  lê a tabela Spells (spellDefColumns), o arnês de remontagem a memória do par */
   spellDefCol: (id: number, col: number) => number = (id) => { throw new Error(`WorldRec.spellDefCol não definido (magia ${id})`); };
+  /** não é do exe: definição+0x1c CString da magia `id` (o texto do efeito, 0x51caa0 → 0x51e8fa); a World lê a tabela Spells, o arnês a
+   *  memória do par */
+  spellDefText: (id: number) => string = () => "";
   /** não é do exe: a magia do livro pelo endereço que o exe guarda como ponteiro (IA+0x30, unidade+0x44); a World procura nos livros
    *  espelhados, o arnês de remontagem lê o registro da memória do par */
   spellAt: (addr: number) => BookSpellRec = (addr) => { throw new Error(`WorldRec.spellAt não definido (magia 0x${(addr >>> 0).toString(16)})`); };

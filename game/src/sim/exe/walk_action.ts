@@ -25,6 +25,7 @@ import {
   pathRefreshDynamic, unitFootprintCheck,
 } from "./wave";
 import { fn_0x56dba1 } from "./action";
+import { fn_0x4f0832 } from "./trap";
 import { CListPtrIter, type CListPtr } from "./mfc";
 import {
   MAP_DIR_CELL_OFF, MAP_DIR_DX_OFF, MAP_DIR_DY_OFF, MAP_DYN_LEN_OFF, MAP_DYN_TICKS_OFF, MAP_ALT_OFF, MAP_MASK_OFF,
@@ -717,10 +718,10 @@ export function fn_0x5503af(m: MapRec, u: UnitRec, x: number, y: number): number
     if (kind !== 0) {
       if (kind === 0x17) {
         u.ai.fb0 = (m.mem[MAP_OCC_TY_OFF] * 0x100 + m.mem[MAP_OCC_TX_OFF]) & 0xffff;
-      } else if (m.world?.trapCast) {
-        // 0x519408 → 1: FUN_004f0832([[0x6044c4]+0x7c], x +0x36, y +0x37, unidade, magia +0x34, poder +0x35): o conjurador da armadilha
-        // (0x4f06ac) ainda não portado; a ponte lança pelo motor antigo do ponto (+0x36, +0x37) na unidade
-        m.world.trapCast(m.mem[MAP_OCC_KIND_OFF + 2]!, m.mem[MAP_OCC_KIND_OFF + 3]!, u, m.mem[MAP_OCC_KIND_OFF]!, m.mem[MAP_OCC_KIND_OFF + 1]!);
+      } else if (m.world) {
+        // 0x519408 → 1: FUN_004f0832([[0x6044c4]+0x7c], x +0x36, y +0x37, unidade, magia +0x34, poder +0x35): a unidade-fantasma que
+        // lança do ponto (+0x36, +0x37) na unidade (exe/trap.ts)
+        fn_0x4f0832(m.world, m.mem[MAP_OCC_KIND_OFF + 2]!, m.mem[MAP_OCC_KIND_OFF + 3]!, u, m.mem[MAP_OCC_KIND_OFF]!, m.mem[MAP_OCC_KIND_OFF + 1]!);
       } else {
         throw new NotPorted("0x4f0832");
       }

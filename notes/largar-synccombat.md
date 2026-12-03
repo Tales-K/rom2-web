@@ -1124,3 +1124,26 @@ index fe52d35..c81b3ec 100644
   (0x53a600: CArray vazio), a magia (0x51906d: +8 id, +9 = 1, +0xa = 0, +4 = a definição por 0x51922e), Mind +0x88 = 30, habilidade
   +0xa8 + 2 × esfera (0x519466 = coluna 2 da definição) = o poder, Unit_AddSpellToBook no índice do id, +0x64 = a magia, +0x134 =
   +0x135 = 1. O chamador põe +0x54 = 0xd e +0x5c = a unidade (0x4f0832) ou +0x54 = 0xe e +0x60/+0x61 = x, y (0x4f086f).
+
+# trapCast pelo exe: a unidade-fantasma das armadilhas (2026-12-03, tarde)
+- Porta em `exe/trap.ts`: 0x4f06ac (a fantasma), 0x4f0832 (ação 0xd), 0x4f086f (ação 0xe), 0x50dc2b, 0x50e173 só sem nome, Unit_Construct
+  0x551346, 0x51906d/0x51922e (a magia própria, a definição pela tabela: `WorldRec.spellDefCol` e o texto `spellDefText`), 0x519466,
+  Unit_AddSpellToBook 0x51c29e, 0x53ca10 e Server_WorldTick 0x4f04cf (o laço da lista +0x2c com a máquina 0x50f12c, depois 0x52c279 e
+  0x52b321, este só stub do servidor de rede). A fantasma é um `UnitRec` sem `Unit` do motor: fica em `WorldRec.phantoms` (+0x2c) e em
+  `map.units` pelo endereço (o registro destruído continua lá: memória liberada do exe [est]). Dono +0x14 = 0, então o 0x52c279 zera o
+  +0x3c do objeto de magia dela no 1.º passo (`hasOwner` agora lê o dono, como o exe).
+- Mundo: 0x5503af chama `fn_0x4f0832` direto (a ponte `WorldRec.trapCast` saiu); o laço entra no lugar do 0x52c279 (world.ts,
+  `serverWorldTick`). Apresentação: o projétil da fantasma sai do ponto dela (unidade virtual, como a ponte antiga); um `case` de
+  Spell_Apply fora da porta lançado por ela vai à ponte `castFromPoint`. Save: `SpellObjsJson.ph` (registro, andar, IA, objeto de mapa,
+  habilidades e a instância da magia; a definição volta da tabela). Conferido: save na m76 com a fantasma viva, ida e volta, os dois
+  mundos levam o mesmo dano e os snapshots finais são iguais (rascunho fora do git).
+- Prova: `synth_spells.py --scene trap` (pasta synth_m10_trap: 8 fantasmas por 0x4f0832/0x4f086f entre os tiques 200 e 221, Fire Arrow,
+  Fireball, Ice Missile, Poison Cloud, Heal e 0x13; os pares de 0x50f12c só das fantasmas) → exe_spells 0x4f06ac 8/8, 0x4f0832 5/5,
+  0x4f086f 3/3, 0x4f04cf 50/50 (o laço inteiro: as máquinas, o fim de cada fantasma e os objetos de magia), 0x519db8 10/10, 0x519d7f 7/7;
+  exe_combat 0x50f12c 106/106 e 0x519998 11/11. Mutações pegas: Mind 31, relax +0x135 = 2, a fantasma que não sai da lista.
+- Fumaça na m76: o herói pisa na armadilha de Fire Arrow (91,33), a fantasma nasce e ele cai de 142 para 123.
+- Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, golden 80,95 % (CI ok), loadcmp 46/46 ×2, tickcmp `--all` 100 % e
+  `--joins` (só a m30 em 2037).
+- Fica: os chamadores do script (0x578440 "Cast spell", 0x5783be) e o 0x57a47d (a lista +0x10) ainda não chamam a fantasma; o
+  0x50e173 com nome (Human_Create pelo modelo) segue na fábrica do motor. Próximo da fila: o modo "defend" ligado à classe 8, depois a
+  formação #25.

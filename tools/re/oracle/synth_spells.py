@@ -113,6 +113,15 @@ SUMMON_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
 ANIMATE_OUT = "synth_m10_animate"
 ANIMATE_SCENE = [(40, 38, 60), (35, 39, 120), (40, 37, 0), (40, 38, 255), (30, 30, 90), (40, 36, 200)]
 ANIMATE_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
+# `--scene trap`: a armadilha de magia (0x5503af → 0x4f0832/0x4f086f → 0x4f06ac, a unidade-fantasma de 0x208 bytes na lista
+# [[0x6044c4]+0x7c]+0x2c, que Server_WorldTick 0x4f04cf anda com a máquina 0x50f12c e apaga com +0x136 ≠ 0): (tique, ponto, magia,
+# poder, alvo) chamados entre os tiques; ponto = deslocamento (dx, dy) da célula do alvo; alvo unidade → 0x4f0832 (ação 0xd), alvo
+# ("cell", unidade) → 0x4f086f (ação 0xe, na célula da unidade). Os pares de 0x50f12c ficam só os das fantasmas.
+TRAP_OUT = "synth_m10_trap"
+TRAP_SCENE = [(0, (5, 0), 1, 70, MAGE), (0, (3, 1), 2, 80, ("cell", MONSTER)), (3, (4, 2), 5, 100, MONSTER),
+              (5, (2, -2), 6, 100, ("cell", MONSTER2)), (8, (1, 1), 0xD, 50, ALLY), (20, (-3, 0), 1, 0, MAGE),
+              (20, (0, 3), 2, 255, ("cell", ALLY)), (21, (2, 2), 0x13, 60, MONSTER)]
+TRAP_FNS = [0x4F0832, 0x4F086F, 0x4F06AC, 0x4F04CF, 0x50F12C, SPELL_APPLY, 0x519D7F, 0x519998]
 PRISM_FNS = [0x519C04, 0x579DDF, 0x579D62, 0x57B080, SPELL_APPLY, 0x518D1E, 0x518EFD, 0x51E65B, 0x51366B, 0x5118BE]
 
 
@@ -181,6 +190,7 @@ def main():
                                                    sc == "tele", sc == "earth")
     summon = sc == "summon"
     animate = sc == "animate"
+    trap = sc == "trap"
     global T0
     T0 = int(opt("--t0", str(T0)))
     drain_mage = sc == "drainmage"
@@ -203,6 +213,8 @@ def main():
         OUT, FNS = SUMMON_OUT, SUMMON_FNS
     if animate:
         OUT, FNS = "%s_t%d" % (ANIMATE_OUT, T0), ANIMATE_FNS
+    if trap:
+        OUT, FNS = TRAP_OUT, TRAP_FNS
     if only:                                                         # só o replay dos pares já gravados
         verify(only)
         return
@@ -241,6 +253,8 @@ def main():
         mo = o.u32(us[MONSTER] + 0x10)
         cast(o, pr, 0x11, us[MAGE], None, 120, o.read(mo, 1)[0], o.read(mo + 1, 1)[0])
         scene = []
+    if trap:                                                         # as fantasmas nascem entre os tiques (trap_step)
+        scene = []
     for sid, c, t, p, *g in scene:
         if prism:
             if o.u32(us[c] + 0x140):
@@ -250,6 +264,24 @@ def main():
             cast(o, pr, sid, us[c], None, p, o.read(mo, 1)[0], o.read(mo + 1, 1)[0])
         else:
             cast(o, pr, sid, us[c], us.get(t), p)
+    reg = o.u32(o.u32(0x6044C4) + 0x7C)
+    phantoms: set[int] = set()
+
+    def trap_step(k):
+        for t, (dx, dy), sid, p, tgt in TRAP_SCENE if trap else []:
+            if t != k:
+                continue
+            cell = isinstance(tgt, tuple)
+            mo = o.u32(us[tgt[1] if cell else tgt] + 0x10)
+            tx, ty = o.read(mo, 1)[0], o.read(mo + 1, 1)[0]
+            if cell:
+                call(o, pr, 0x4F086F, reg, [(tx + dx) & 0xFF, (ty + dy) & 0xFF, tx, ty, sid, p])
+            else:
+                call(o, pr, 0x4F0832, reg, [(tx + dx) & 0xFF, (ty + dy) & 0xFF, us[tgt], sid, p])
+            x = o.u32(reg + 0x2C + 4)
+            while x:
+                phantoms.add(o.u32(x + 8))
+                x = o.u32(x)
     print("cena: %d lançamentos; %d tiques" % (len(scene), ticks), flush=True)
     import original_episode as oe
     hero = o.meta["hero"]
@@ -258,17 +290,21 @@ def main():
         while pend and pend[0]["t"] <= step:
             R.apply_action(o, pend.pop(0), hero)
         pr.before_tick(step)
+        trap_step(step - T0)
         o.tick()
     us = units(o, corpses=True)                                     # a maga pode ter caído na cena (o registro continua)
     pr.t = T0 + ticks
     pr.refresh_objects()
     n = 0
-    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon or animate else SWEEP):
+    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon or animate or trap else SWEEP):
         for p in range(0, 256, SWEEP_STEP.get(sid, 17)):
             tgt = us[MONSTER] if sid in (0x12, 0x1D, 0x1C, 0x1A) and MONSTER in us else us[MAGE]
             cast(o, pr, sid, us[MAGE], tgt, p, no_xp=True)
             n += 1
     print("varredura: %d lançamentos" % n, flush=True)
+    if trap:                                                         # a máquina só nas fantasmas
+        pr.out[0x50F12C] = [r for r in pr.out[0x50F12C] if r["this"] in phantoms]
+        print("fantasmas: %s" % [hex(a) for a in sorted(phantoms)], flush=True)
     out_dir = os.path.join(F.PAIRS, OUT)
     os.makedirs(out_dir, exist_ok=True)
     per = {}

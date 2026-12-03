@@ -72,10 +72,10 @@ import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
 import { worldSecondTick } from "./exe/regen";
 import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
-import { BookSpellRec, PlayerRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
+import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
 import { DmgRec, ItemMagicRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
 import type { SpellObjsJson } from "./exe/recio";
-import { fn_0x52c279 } from "./exe/spells";
+import { fn_0x51906d, serverWorldTick, unitAddSpellToBook } from "./exe/trap";
 import { spellCasterPower, unitVt58 } from "./exe/effects";
 import { fn_0x512fcb, fn_0x5131ef, fn_0x542770, unitXpOnHit } from "./exe/xp";
 import { randInclusive } from "./exe/rand";
@@ -629,12 +629,8 @@ export class World {
     this.exeWorld.allocObj = () => { const a = this.nextObjAddr; this.nextObjAddr = (a + 0x100) >>> 0; return a; };
     // a definição da magia pelo id (0x53e260; lote 5: SpellArea 0x518024): a tabela Spells de data.bin
     this.exeWorld.spellDefCol = (id, col) => { const row = this.spellTable?.[String(id)]; return row ? spellDefColumns(row)[col] ?? 0 : 0; };
-    // a armadilha de magia (0x5503af → 0x4f0832): o conjurador do exe (0x4f06ac, mind 0x1e, poder em +0xa8) ainda não é porta — PONTE:
-    // a magia do ponto (x, y) na unidade pelo motor antigo, com o poder da armadilha
-    this.exeWorld.trapCast = (x, y, r, spell, power) => {
-      const t = this.unitByAddr(r.addr);
-      if (t?.active) this.castFromPoint(buildSpell(spell, this.spellTable?.[String(spell)], power), x, y, t);
-    };
+    // definição+0x1c: o texto do efeito da tabela Spells (a magia da unidade-fantasma das armadilhas, 0x51906d; exe/trap.ts)
+    this.exeWorld.spellDefText = id => { const row = this.spellTable?.[String(id)]; return row ? String(row.effectsRaw ?? row.effects ?? "") : ""; };
     // a tabela de classes do mundo (+0xa54; igual nas 3 imagens do oráculo) desde a montagem: uma ordem dada antes do 1.º tique
     // (AI_TargetCost 0x5711ea em 0x570946) via tudo "não atacável" com a tabela zerada
     this.exeWorld.classTable.set([2, 1, 2, 4, 4, 2, 1, 0, 2, 1, 4, 0, 2, 1, 2, 4]);
@@ -644,6 +640,8 @@ export class World {
       // 0x519998 e a aplicação 0x519db8 tratam como o exe (nada sai)
       if ((a >>> 0) === 0) { const r = new BookSpellRec(); r.hasDef = false; return r; }
       for (const u of this.units) for (const s of u.rec.book.spells) if (s && (s.addr >>> 0) === (a >>> 0)) return s;
+      // a magia própria da unidade-fantasma das armadilhas (0x4f06ac: +0x64 = a do livro dela)
+      for (const p of this.exeWorld.phantoms.values()) for (const s of this.exe.unitAt(p).book.spells) if (s && (s.addr >>> 0) === (a >>> 0)) return s;
       // magia de arma (o cajado: `weaponSpell`) ou de chance fora do livro: o registro da definição pelo endereço sintético
       const d = SPELL_BY_ADDR.get(a >>> 0);
       if (d) return this.bookSpellRec(d, a >>> 0);
@@ -906,13 +904,31 @@ export class World {
       l: w.lists.spellObjs.values(), next: this.nextObjAddr,
       o: [...w.spellObjs.values()].map(o => ({ f: scalarFields(o), m: scalarFields(o.mapObj) })),
       p: [...w.payloads.values()].map(o => ({ f: scalarFields(o), m: scalarFields(o.mapObj), d: scalarFields(o.dmg), sk: [...o.dmg.sk] })),
+      ph: w.phantoms.values().map(a => {
+        const r = this.exe.unitAt(a), s = r.book.spells.find(x => x !== null && (x.addr >>> 0) === (r.f64 >>> 0)) ?? r.book.spells.find(x => x !== null)!;
+        return { u: scalarFields(r), w: scalarFields(r.walk), a: scalarFields(r.ai), m: scalarFields(r.mapObj), sk: [...r.dmg.sk], s: [s.id, s.addr, s.range, s.f0e, s.f0f, s.f10] };
+      }),
     };
   }
   /** Os objetos de magia de volta (sem `j`: nenhum — save antigo, estado do tique 0). */
   exeSpellObjsFromJson(j?: SpellObjsJson): void {
     const w = this.exeWorld;
     w.lists.spellObjs.removeAll(); w.spellObjs.clear(); w.payloads.clear();
+    for (const a of w.phantoms.values()) this.exe.units.delete(a >>> 0);
+    w.phantoms.removeAll();
     if (!j) return;
+    for (const x of j.ph ?? []) {
+      // a fantasma refeita como o 0x4f06ac a deixa (o livro com a magia própria, a definição pela tabela) com os campos salvos por cima
+      const r = new UnitRec();
+      Object.assign(r, x.u); Object.assign(r.walk, x.w); Object.assign(r.ai, x.a); Object.assign(r.mapObj, x.m); r.dmg.sk.set(x.sk);
+      const [id, addr, range, f0e, f0f, f10] = x.s as [number, number, number, number, number, number];
+      const sp = fn_0x51906d(w, addr, id);
+      sp.range = range; sp.f0e = f0e; sp.f0f = f0f; sp.f10 = f10;
+      r.book = new SpellBookRec(); r.hasBook = true;
+      unitAddSpellToBook(r.book, id, sp);
+      this.exe.units.set(r.addr >>> 0, r);
+      w.phantoms.addTail(r.addr);
+    }
     for (const x of j.o) { const o = new SpellObjRec(); Object.assign(o, x.f); Object.assign(o.mapObj, x.m); w.spellObjs.set(o.addr >>> 0, o); }
     for (const x of j.p) {
       const o = new SpellPayloadRec(); Object.assign(o, x.f); Object.assign(o.mapObj, x.m);
@@ -1830,9 +1846,10 @@ export class World {
     // bate 9/9 com (jogador, id)); `regenSlot` = id do original nos estados importados
     // Server_ClockTick 0x4f8521: as mensagens do cliente (Server_ClientMessages 0x4f84c6) guardadas para depois do pensamento
     if (this.clientQueue.length) { const q = this.clientQueue; this.clientQueue = []; for (const [u, o] of q) this.command(u, o, true, true); }
-    // Server_ClockTick 0x4f8521 → Server_WorldTick 0x4f04cf: os objetos de magia ([[0x6044c4]+0x7c]+4, 0x52c279) antes das unidades
+    // Server_ClockTick 0x4f8521 → Server_WorldTick 0x4f04cf: as unidades-fantasma das armadilhas ([[0x6044c4]+0x7c]+0x2c, a máquina
+    // 0x50f12c; exe/trap.ts) e os objetos de magia ([[0x6044c4]+0x7c]+4, 0x52c279), antes das unidades
     this.rng.shift = 0;
-    if (this.exeWorld.lists.spellObjs.count) { EXE_GLOBALS.w6044c4 = this.secClock() & 0xffff; fn_0x52c279(this.exeWorld, this.exeHooks); }
+    if (this.exeWorld.lists.spellObjs.count || this.exeWorld.phantoms.count) { EXE_GLOBALS.w6044c4 = this.secClock() & 0xffff; serverWorldTick(this.exeWorld, this.exeHooks); }
     const order = this.serverOrder();
     for (const u of order) {
       u.stateTime++;
@@ -2619,7 +2636,13 @@ export class World {
   /** 0x519db8 Spell_Apply (motor antigo; Spell_Release 0x519d7f e o golpe da arma 0x516ceb portados a chamam): a magia sai. */
   private hookRelease(sp: number, r: UnitRec, tr: UnitRec | null, x: number, y: number): void {
     const u = this.unitByAddr(r.addr);
-    if (!u) return;
+    if (!u) {
+      // a unidade-fantasma das armadilhas (exe/trap.ts) com um `case` de Spell_Apply ainda fora da porta: PONTE do motor antigo, a magia do
+      // ponto da fantasma na unidade, com o poder dela (a habilidade da esfera; Mind 30)
+      const p = this.phantomSpell(r, sp), t = tr ? this.unitByAddr(tr.addr) : undefined;
+      if (p && t?.active) this.castFromPoint(p, mapObjCellX(r.mapObj), mapObjCellY(r.mapObj), t);
+      return;
+    }
     const spell = this.spellFor(u, sp) ?? u.castSpell, t = tr ? this.unitByAddr(tr.addr) : undefined;
     if (!spell) return;
     this.releaseSpell(u, spell, t, t ? t.cx : x, t ? t.cy : y);
@@ -2688,8 +2711,26 @@ export class World {
     this.events.push({ type: "area", id: a.id, spell: a.spell, x: cx, y: cy, radius: r, on: true });
   }
 
+  /** A magia da unidade-fantasma das armadilhas (0x4f06ac, exe/trap.ts; dono 0, fora das unidades do motor) como SpellDef do motor
+   *  antigo, com o poder dela (Spell_CasterPower: habilidade da esfera − 30 + Mind) — só para a apresentação e a ponte. */
+  private phantomSpell(r: UnitRec, sp: number): SpellDef | null {
+    if ((r.owner.addr >>> 0) !== 0 || this.unitByAddr(r.addr)) return null;
+    const s = r.book.spells.find(x => x !== null && (x.addr >>> 0) === (sp >>> 0));
+    if (!s) return null;
+    const power = ((r.dmg.sk[s.def[2]! & 0xff] ?? 0) - 30 + ((r.f88 << 16) >> 16)) | 0;
+    return buildSpell(s.id & 0xff, this.spellTable?.[String(s.id & 0xff)], Math.max(0, power));
+  }
   private hookMissile(sp: number, r: UnitRec, tr: UnitRec | null, ticks: number): void {
     const u = this.unitByAddr(r.addr), t = tr ? this.unitByAddr(tr.addr) : undefined;
+    if (!u && t) {
+      // o projétil da unidade-fantasma das armadilhas: sai do ponto dela (uma unidade virtual, como a ponte `castFromPoint`)
+      const p = this.phantomSpell(r, sp);
+      if (!p) return;
+      const x = mapObjCellX(r.mapObj) + 0.5, y = mapObjCellY(r.mapObj) + 0.5;
+      const virt = new Unit(0, { kind: "virtual", typeId: 0, player: 0, x, y, stats: { ...t.stats, name: "VirtualCaster" }, timing: t.timing });
+      this.launch(virt, t, { ...p, flightTime: Math.max(1, ticks) / SERVER_TICKS_PER_SEC }, p.element, true);
+      return;
+    }
     if (!u || !t) return;
     const s = this.spellFor(u, sp);
     if (!s || t === u) return;

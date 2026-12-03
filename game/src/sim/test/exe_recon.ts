@@ -834,6 +834,13 @@ export function worldRec(c: Ctx, w: number, m: MapRec): WorldRec {
     const d = c.cm.u32(c.cm.u32(0x68f5cc + 4) + id * 0x20 + 0xc);
     return c.cm.u32(d + col * 4) | 0;
   };
+  // definição+0x1c CString: o texto do efeito, os caracteres que o par leu
+  wr.spellDefText = (id: number) => {
+    const t = c.cm.u32(c.cm.u32(0x68f5cc + 4) + id * 0x20 + 0x1c);
+    let txt = "";
+    for (let i = 0; i < 256 && c.cm.has(t + i) && c.cm.u8(t + i) !== 0; i++) txt += String.fromCharCode(c.cm.u8(t + i));
+    return txt;
+  };
   const allocs = allocsOf(c.d);
   wr.allocObj = () => { const a = allocs.shift(); if (a === undefined) throw new Error("new 0x401880: o par não alocou mais objetos"); return a; };
   c.world = wr;

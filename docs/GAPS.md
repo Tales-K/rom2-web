@@ -242,6 +242,10 @@ Formato: `- [FRENTE] o que não está decifrado / o que foi aproximado e como`
 - [F2] Fechamento (2026-11-10, `notes/largar-synccombat.md`): pontes e estimativas que ficam no sim.
   - (2026-12-03) Summon e Animate Dead pelo exe (Spell_Apply 0x19 e 0x16): o ramo que reaproveita o objeto guardado em [0x672f64] (corpo desfeito, +0x13c > 4)
     ainda vai inteiro ao motor antigo (`summonCreature`); o id novo (0x52b246 → 0x4f8d90, mapa de bits [0x6c9628]) é o do motor.
+  - (2026-12-03) Armadilhas de magia pelo exe (0x5503af → 0x4f0832 → a unidade-fantasma 0x4f06ac, exe/trap.ts): os `case` de
+    Spell_Apply ainda fora da porta, lançados pela fantasma, vão à ponte do motor antigo (`castFromPoint` do ponto dela na unidade); o
+    registro da fantasma destruída fica no espelho das unidades (memória liberada do exe) [est]; o 0x50e173 com nome (Human_Create
+    0x511959) continua na fábrica do motor. Os chamadores do script (0x578440/0x5783be) e o 0x57a47d ainda não chamam a fantasma.
   - O dano de área num prédio que o destrói não tira os objetos da célula da lista [[0x6044c4]+0x7c]+0x10 (não espelhada).
   - A vida inicial do prédio = máx. × vida do mapa ÷ 100 (medida na imagem da m10, não lida no C da carga).
   - O "Health of building" do script lê o +0x42 cru [est].

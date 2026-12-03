@@ -192,12 +192,12 @@ addr	name	size	file	line	status	ts	note
 0x4ef06b	FUN_004ef06b	394	game/g_4e0000.c	9416	pending		
 0x4ef1f5	FUN_004ef1f5	344	game/g_4e0000.c	9490	pending		
 0x4eff90	FUN_004eff90	574	game/g_4e0000.c	10022	pending		
-0x4f04cf	Server_WorldTick	121	game/g_4f0000.c	118	pending		
+0x4f04cf	Server_WorldTick	121	game/g_4f0000.c	118	ported	serverWorldTick	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x4f0548	FUN_004f0548	32	game/g_4f0000.c	143	pending		
 0x4f0568	FUN_004f0568	324	game/g_4f0000.c	154	ported	orders.ts:fn_0x4f0568	pelo script (0x578291/0x5782ba, World.changeOwner); sem a lista de unidades do dono, a máscara +0x18 e o aviso ao cliente; m110_join livre T=533 -> 560
-0x4f06ac	FUN_004f06ac	390	game/g_4f0000.c	199	pending		
-0x4f0832	FUN_004f0832	61	game/g_4f0000.c	263	pending		stub NotPorted em walk_action.ts:fn_0x5503af (exec 0; objeto de célula de tipo ≠ 0x17)
-0x4f086f	FUN_004f086f	70	game/g_4f0000.c	278	pending		
+0x4f06ac	FUN_004f06ac	390	game/g_4f0000.c	199	ported	fn_0x4f06ac	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
+0x4f0832	FUN_004f0832	61	game/g_4f0000.c	263	ported	fn_0x4f0832	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
+0x4f086f	FUN_004f086f	70	game/g_4f0000.c	278	ported	fn_0x4f086f	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x4f08c0	Server_Tick	689	game/g_4f0000.c	304	pending		ordem modelada em World.step: pensamento 0x56fe4d (t16≡6) → World_SecondTick (≡0xc) → Server_ClockTick; as mensagens do cliente vêm DEPOIS do pensamento (notes/residuo.md)
 0x4f0b71	FUN_004f0b71	246	game/g_4f0000.c	391	pending		
 0x4f0cbe	FUN_004f0cbe	4127	game/g_4f0000.c	450	pending		
@@ -363,9 +363,9 @@ addr	name	size	file	line	status	ts	note
 0x50d91f	FUN_0050d91f	40	game/g_500000.c	9808	pending		
 0x50d947	FUN_0050d947	34	game/g_500000.c	9817	pending		
 0x50da3c	FUN_0050da3c	28	game/g_500000.c	9921	pending		
-0x50dc2b	FUN_0050dc2b	278	game/g_500000.c	10067	pending		
+0x50dc2b	FUN_0050dc2b	278	game/g_500000.c	10067	ported	fn_0x50dc2b	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x50dd41	Monster_CreateByName	249	game/g_500000.c	10110	pending		
-0x50e173	FUN_0050e173	795	game/g_500000.c	10274	pending		
+0x50e173	FUN_0050e173	795	game/g_500000.c	10274	review	fn_0x50e173	exe/trap.ts: só sem nome (a fantasma 0x50dc2b, pares synth_m10_trap); com nome (Human_Create 0x511959) segue na fábrica do motor (invocação)
 0x50ec60	FUN_0050ec60	283	game/g_500000.c	10576	ported	fn_0x50ec60	exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2)
 0x50f048	FUN_0050f048	29	game/g_500000.c	10695	ported	vtables.ts:vt74	slot +0x74 (monstro): modelo[0x21] (exec 7)
 0x50f065	FUN_0050f065	199	game/g_500000.c	10707	ported	fn_0x50f065	exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2)
@@ -467,19 +467,19 @@ addr	name	size	file	line	status	ts	note
 0x518d1e	FUN_00518d1e	137	game/g_510000.c	5671	ported	fn_0x518d1e	exe_spells.ts: pares 100% (m10_mage) 4/4
 0x518e30	FUN_00518e30	205	game/g_510000.c	5731	ported	deleteSpellObj	destrutor do projetil (0x52c279 958/958)
 0x518efd	FUN_00518efd	133	game/g_510000.c	5765	ported	fn_0x518efd	exe_spells.ts: pares 100% (m10_mage) 18/18
-0x51906d	FUN_0051906d	119	game/g_510000.c	5873	pending		
-0x51922e	FUN_0051922e	333	game/g_510000.c	5963	pending		
+0x51906d	FUN_0051906d	119	game/g_510000.c	5873	ported	fn_0x51906d	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
+0x51922e	FUN_0051922e	333	game/g_510000.c	5963	ported	fn_0x51922e	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x519408	FUN_00519408	18	game/g_510000.c	6045	pending		
 0x51941a	FUN_0051941a	39	game/g_510000.c	6054	pending		
 0x519441	FUN_00519441	37	game/g_510000.c	6066	ported	spells.ts:fn_0x519441	pares m10_mage 9/9
-0x519466	FUN_00519466	29	game/g_510000.c	6078	pending		
+0x519466	FUN_00519466	29	game/g_510000.c	6078	ported	fn_0x519466	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x519483	Spell_CasterPower	154	game/g_510000.c	6090	ported	spellCasterPower	folha de 0x51366b (0x51c3e4), provada pelos pares dele; exe/effects.ts
 0x5195b1	Spell_Instance	562	game/g_510000.c	6164	ported	spellInstance	exe_spells.ts: pares 100% (m10_mage) 17/17; x87 do assembly (k = p/30+1; pow(1,025,p) x [0xe] x 16)
 0x519998	Spell_SpendMana	620	game/g_510000.c	6356	ported	spells.ts:spellSpendMana	pares m10_mage 9/9 (exe_combat.ts; etapa 8b lote 2); ponto alvo/tempo de voo só no pacote (cliente); Prismatic 0xb gancho
 0x519c04	Spell_PrismaticSpray	379	game/g_510000.c	6461	ported	spells.ts:spellPrismaticSpray	pares m110_prism (join_pairs.py, lançamentos reais da IA na m110_join T=40..700) 20/20 e synth_m10_prism 6/6; m110 livre T=49 -> 85
 0x519d7f	Spell_Release	57	game/g_510000.c	6537	ported	spellRelease	exe_spells.ts: pares 100% (m10_mage) 7/7 (Spell_Apply portado nos case do corpus)
 0x519db8	Spell_Apply	8448	game/g_510000.c	6551	ported	spellApply	exe_spells.ts: 9/9 corpus + 1435/1435 sintéticos (lote 5: todos os case de carga Effect, varredura do poder 0..255, SpellArea); Drain Life (0x1a) portada: 25/25 sintéticos (synth_m10_drain, quem lança = o aliado); Teleport (0x17) portado: 7/7 (synth_m10_tele); Wall of Earth (0x11) portada: 8/8 e a área 100 % (synth_m10_earth); Animate/Summon = gancho spellApply (motor antigo)
-0x51c29e	Unit_AddSpellToBook	150	game/g_510000.c	7617	pending		
+0x51c29e	Unit_AddSpellToBook	150	game/g_510000.c	7617	ported	unitAddSpellToBook	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x51c391	Unit_GetBookSpell	83	game/g_510000.c	7665	ported	wave.ts:unitGetBookSpell	exe_wave.ts: pares 100% (3 episódios) (EDX lixo no replay, não é retorno)
 0x51c3e4	FUN_0051c3e4	97	game/g_510000.c	7696	ported	fn_0x51c3e4	folha de 0x51366b, provada pelos pares dele (4/4); exe/effects.ts
 0x51c4a4	FUN_0051c4a4	97	game/g_510000.c	7747	pending		
@@ -623,7 +623,7 @@ addr	name	size	file	line	status	ts	note
 0x52b22a	FUN_0052b22a	28	game/g_520000.c	8156	ported	walk_action.ts:fn_0x52b22a	pares 3 episódios 100% (exe_walkaction.ts)
 0x52b246	FUN_0052b246	59	game/g_520000.c	8166	pending		
 0x52b2bd	FUN_0052b2bd	100	game/g_520000.c	8193	pending		
-0x52b321	FUN_0052b321	312	game/g_520000.c	8221	pending		
+0x52b321	FUN_0052b321	312	game/g_520000.c	8221	out		exe/trap.ts fn_0x52b321: só pacotes de visão ao cliente do servidor de rede (+0x74 ≠ 0; +0x1a6 fora do espelho); NotPorted se +0x74 ≠ 0
 0x52b459	FUN_0052b459	1886	game/g_520000.c	8260	pending		não portada: o laço chama vtable+0x18 de cada unidade INTEIRA (pensar, golpe, passo) na ordem de [0x68d2dc]+4, que começa no herói nos despejos m10/m20 (World.serverOrder/exeSyncWorld; golden pos|t75)
 0x52bbb7	World_SecondTick	586	game/g_520000.c	8458	ported	worldSecondTick	pares 0x52bbb7.jsonl 100% - 180 chamadas, listas do contentor [0x68d2dc]; exe/regen.ts
 0x52be01	FUN_0052be01	109	game/g_520000.c	8563	pending		
@@ -690,7 +690,7 @@ addr	name	size	file	line	status	ts	note
 0x53a570	FUN_0053a570	39	game/g_530000.c	5630	pending		
 0x53a5a0	FUN_0053a5a0	24	game/g_530000.c	5643	ported	fn_0x53a5a0	exe/action.ts; unidade+0x4c & 4; pares 100%
 0x53a5c0	FUN_0053a5c0	60	game/g_530000.c	5652	ported	fn_0x53a5c0	folha de 0x51366b, provada pelos pares dele (4/4); exe/effects.ts
-0x53a600	FUN_0053a600	87	game/g_530000.c	5669	pending		
+0x53a600	FUN_0053a600	87	game/g_530000.c	5669	ported	unitAddSpellToBook	exe/trap.ts: o livro vazio (new SpellBookRec) da fantasma
 0x53a660	FID_conflict:CArray<int,int_const&>	71	game/g_530000.c	5692	pending		
 0x53a720	FUN_0053a720	538	game/g_530000.c	5740	pending		
 0x53a9f0	FUN_0053a9f0	36	game/g_530000.c	5853	pending		
@@ -778,7 +778,7 @@ addr	name	size	file	line	status	ts	note
 0x53c980	FUN_0053c980	19	game/g_530000.c	7609	pending		
 0x53c9a0	FUN_0053c9a0	55	game/g_530000.c	7619	pending		
 0x53c9e0	FUN_0053c9e0	37	game/g_530000.c	7635	pending		
-0x53ca10	FUN_0053ca10	77	game/g_530000.c	7657	pending		
+0x53ca10	FUN_0053ca10	77	game/g_530000.c	7657	ported	fn_0x53ca10	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x53caa0	FUN_0053caa0	37	game/g_530000.c	7686	pending		
 0x53cb10	FUN_0053cb10	77	game/g_530000.c	7724	pending		
 0x53cba0	FUN_0053cba0	77	game/g_530000.c	7753	pending		
@@ -1318,7 +1318,7 @@ addr	name	size	file	line	status	ts	note
 0x550e12	FUN_00550e12	53	game/g_550000.c	504	ported	wave.ts:fn_0x550e12	exec 0 no corpus: coberta pelo fuzz_wave (unidade de tipo 3 na célula, bit 0x80)
 0x550eae	FUN_00550eae	39	game/g_550000.c	555	ported	cellFlagTest40	exe_walk.ts: pares 100% (3 episódios)
 0x550ed5	FUN_00550ed5	42	game/g_550000.c	571	ported	wave.ts:fn_0x550ed5	exec 0 no corpus: leitura descartada, via 0x550e12 no fuzz_wave
-0x551346	Unit_Construct	61	game/g_550000.c	769	pending		
+0x551346	Unit_Construct	61	game/g_550000.c	769	ported	unitConstruct	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x551383	Unit_SubCellCenter	51	game/g_550000.c	785	ported	mapObjSubCellCenter	exe_walk.ts: pares 100% (3 episódios)
 0x5513b6	FUN_005513b6	108	game/g_550000.c	804	ported	occRecIsEmpty	exe_walk.ts: pares 100% (3 episódios)
 0x551463	Grid_ChebyshevDist	107	game/g_550000.c	838	ported	gridChebyshevDist	exe_walk.ts: pares 100% (3 episódios)

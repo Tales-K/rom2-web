@@ -15,12 +15,13 @@ import {
   spellAttachToTarget, spellDamageObject, spellFireDamageObj, spellInstance, spellProjectileDist, spellRelease, unitAddHeal, fn_0x510089,
 } from "../exe/spells";
 import { randInclusive } from "../exe/rand";
+import { fn_0x4f0832, fn_0x4f06ac, fn_0x4f086f, serverWorldTick } from "../exe/trap";
 import type { CombatHooks } from "../exe/combat";
 import { fn_0x5131ef, unitXpOnHit } from "../exe/xp";
 import { VT_DIRECT_DAMAGE, VT_POINT_EFFECT, VT_SPELL_AREA, VT_TRANSPORT, type BookSpellRec, type SpellObjRec, type UnitRec, type WorldRec } from "../exe/types";
 import {
   A, AL, EAX, M, U, PAIRS, existsSync, join, readFileSync, readdirSync, unitFrom, checkFields, checkSpellWorld, ctx, done, eq, finView, itemFrom, mapObjFrom, packMapObj, payloadFrom, ptrListFrom, runPairs, runS, spellFrom, spellObjFrom,
-  worldRec, CallMem, type Check, type Ctx, type Field, type Pair, type Rec,
+  worldRec, CallMem, type Check, type Ctx, type Field, type Pair, type Rec, AI_FIELDS, UNIT_FIELDS, WALK_FIELDS, checkMapObj, checkPtrList,
 } from "./exe_recon";
 
 /** Mapa/caminho do exe: [0x670e48]; mundo: [0x66832c]. */
@@ -131,7 +132,57 @@ function summonHooks(c: Ctx, w: WorldRec, d: Pair): CombatHooks {
   return h;
 }
 
+/** A unidade-fantasma das armadilhas (0x4f06ac; synth_spells.py --scene trap, pasta synth_m10_trap): a porta cria o registro inteiro
+ *  (o `new` 0x208, o livro 0x1c e a magia 0x14 com os endereços do par) e ele é conferido contra a memória final do original nos campos
+ *  espelhados (unidade, andar, IA, objeto de mapa, golpe), a magia (+8/+9/+0xa/+0xc e a definição), o livro (o CArray até o id) e a
+ *  lista [[0x6044c4]+0x7c]+0x2c. O que o construtor escreve fora do espelho (+0x80 CString do nome, +0x154 memset, +0x194.., as listas
+ *  +0x1c8/+0x1e4 vazias, +0x1a8, +0x204) não é conferido. */
+function trapCheck(run: (w: WorldRec, d: Pair) => UnitRec): Check {
+  return (d: Pair, cm: CallMem) => {
+    const c = ctx(d, cm), f = finView(cm);
+    const w = worldRec(c, 0, M(c, cm.u32(MAP_PTR)));
+    const reg = d.this >>> 0, tail = f.u32(reg + 0x2c + 8), ph = f.u32(tail + 8);
+    const allocs = [ph, f.u32(ph + 0x140), f.u32(ph + 0x64)];
+    w.allocObj = () => { const a = allocs.shift(); if (a === undefined) throw new Error("new: o par não alocou mais objetos"); return a; };
+    w.phantoms = ptrListFrom(cm, reg + 0x2c);
+    const u = run(w, d);
+    if ((u.addr >>> 0) !== ph) return eq("fantasma", u.addr >>> 0, ph);
+    const book = f.u32(ph + 0x140), sp = f.u32(ph + 0x64), id = f.u8(sp + 8), s = u.book.spells[id];
+    return eq("rand(): sorteios", c.rng!.n, d.nrand) ?? eq("rand(): semente final", c.rng!.state, d.rng1 >>> 0)
+      ?? checkFields(cm, ph, u as unknown as Rec, UNIT_FIELDS, "fantasma")
+      ?? checkFields(cm, f.u32(ph + 0x1c0), u.walk as unknown as Rec, WALK_FIELDS, "andar")
+      ?? checkFields(cm, f.u32(ph + 0x1c4), u.ai as unknown as Rec, AI_FIELDS, "ia")
+      ?? checkMapObj(cm, f.u32(ph + 0x10), u.mapObj)
+      ?? cm.checkRecord(ph + 0xa6, new Uint8Array(0x16), packDmgAll(u))
+      ?? eq("dono (+0x14)", u.owner.addr >>> 0, f.u32(ph + 0x14))
+      ?? eq("livro: tamanho", u.book.spells.length, f.u32(book + 0xc) | 0)
+      ?? (u.book.spells.some((x, i) => (x === null) !== (f.u32(f.u32(book + 8) + 4 * i) === 0)) ? "livro: slots diferentes" : null)
+      ?? (s ? checkFields(cm, sp, s as unknown as Rec, SPELL_FIELDS, "magia") ?? (spellFrom(finCm(cm), sp).def.join() === s.def.join() ? null : `magia.def: porta ${s.def.join()} ≠ original ${spellFrom(finCm(cm), sp).def.join()}`) : "magia fora do livro")
+      ?? checkPtrList(cm, reg + 0x2c, w.phantoms, "lista +0x2c");
+  };
+}
+/** os 0x16 bytes do golpe +0xa6 (o toHit, as habilidades +0xa8.. e o resto) */
+function packDmgAll(u: UnitRec): Uint8Array {
+  const b = new Uint8Array(0x16), d = u.dmg;
+  b[0] = d.atk & 0xff; b[1] = (d.atk >> 8) & 0xff;
+  for (let i = 0; i < 6; i++) { b[2 + 2 * i] = d.sk[i]! & 0xff; b[3 + 2 * i] = (d.sk[i]! >> 8) & 0xff; }
+  b[0xe] = d.dmin; b[0xf] = d.dadd; b[0x10] = d.wtype; b[0x11] = d.elA0; b[0x12] = d.elA1; b[0x13] = d.elB0; b[0x14] = d.elB1; b[0x15] = d.elK;
+  return b;
+}
+/** a memória final do par como a inicial (para remontar o que a chamada criou) */
+function finCm(cm: CallMem): CallMem {
+  const d = { reads: [...cm.fin].map(([a, v]) => [a, 1, v] as [number, number, number]), writes: [] } as unknown as Pair;
+  return new CallMem(d);
+}
+
 const CHECKS: Record<string, Check> = {
+  "0x4f06ac": trapCheck((w, d) => fn_0x4f06ac(w, A(d, 0) & 0xff, A(d, 1) & 0xff, A(d, 2) & 0xff, A(d, 3) & 0xffff)),
+  "0x4f0832": trapCheck((w, d) => {
+    const t = unitFrom(new CallMem(d), A(d, 2), new Map());
+    w.map.units.set(t.addr, t);
+    return fn_0x4f0832(w, A(d, 0) & 0xff, A(d, 1) & 0xff, t, A(d, 3) & 0xff, A(d, 4) & 0xffff);
+  }),
+  "0x4f086f": trapCheck((w, d) => fn_0x4f086f(w, A(d, 0) & 0xff, A(d, 1) & 0xff, A(d, 2) & 0xff, A(d, 3) & 0xff, A(d, 4) & 0xff, A(d, 5) & 0xffff)),
   "0x510089": runS((c, d) => fn_0x510089(world(c), U(c, d.this), A(d, 0) & 0xff, A(d, 1) & 0xff, A(d, 2) & 0xff), EAX),
   "0x543130": runS((c, d) => fn_0x543130(U(c, d.this)), AL),
   "0x5195b1": runSp((_c, d, s) => { spellInstance(s, d.args[0]! & 0xff); return null; }),
@@ -165,6 +216,19 @@ const CHECKS: Record<string, Check> = {
     else fn_0x51e65b(w, p, U(c, A(d, 0)), HX(w));
     return null;
   }),
+  // Server_WorldTick (fastcall; ECX = o registro [[0x6044c4]+0x7c]): as fantasmas da lista +0x2c com a máquina 0x50f12c (as que acabam
+  // saem e são destruídas: a memória liberada não é conferida) e os objetos de magia de +4 (0x52c279)
+  "0x4f04cf": (d, cm) => {
+    const c = ctx(d, cm), w = world(c), reg = d.this >>> 0;
+    c.spellListAddr = c.cm.u32(reg + 4) + 4;
+    w.lists.spellObjs = ptrListFrom(c.cm, c.spellListAddr);
+    w.phantoms = ptrListFrom(c.cm, reg + 0x2c);
+    const before = w.phantoms.values();
+    serverWorldTick(w, HX(w));
+    const left = new Set(w.phantoms.values());
+    for (const a of before) if (!left.has(a)) c.memo.delete(a >>> 0);
+    return done(c, null) ?? checkSpellWorld(c) ?? checkPtrList(c.cm, reg + 0x2c, w.phantoms, "lista +0x2c");
+  },
   "0x52c279": runS((c, d) => {
     // `this` = o contentor [[0x6044c4]+0x7c]+4 (lista em +4), passado pelo chamador
     const w = world(c);

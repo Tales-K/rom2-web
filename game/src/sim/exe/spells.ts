@@ -480,10 +480,12 @@ export function fn_0x510089(wd: WorldRec, u: UnitRec, param_1: number, param_2: 
   return bVar1 ? unitPlaceOnCells(wd.map, u) : 0;
 }
 
-/** `[unidade]+0x14` (dono) ≠ 0: todo registro espelhado tem dono; o endereço que saiu do espelho (objeto do exe destruído) conta como
- *  sem dono [est]. */
+/** `[unidade]+0x14` (dono) ≠ 0: a unidade-fantasma das armadilhas (0x4f06ac, exe/trap.ts) nasce com dono 0; o endereço que saiu do
+ *  espelho (objeto do exe destruído) conta como sem dono [est]. */
 function hasOwner(wd: WorldRec, addr: number): boolean {
-  try { wd.map.unitAt(addr); return true; } catch { return false; }
+  let u: UnitRec;
+  try { u = wd.map.unitAt(addr); } catch { return false; }
+  return (u.owner.addr >>> 0) !== 0;
 }
 
 /** 0x519db8 Spell_Apply (thiscall; magia, unidade, alvo ou null, x, y): ver o cabeçalho. */

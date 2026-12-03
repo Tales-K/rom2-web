@@ -384,7 +384,7 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   world.onAreaCells = cells => { host.areaHitStructures(cells); };
   // armadilhas do bloco 9 do .alm (0x564072 → 0x55ba36): o registro de ocupação da célula com [magia, poder, ponto 1, ponto 2]; quem
   // entra na célula (0x5503af) é teleportado ao ponto 2 (magia 0x17: IA+0xb0 → Unit_TeleportTo 0x55a96c) ou leva a magia do ponto 1
-  // (0x4f0832; ponte `trapCast` do mundo)
+  // (0x4f0832: a unidade-fantasma 0x4f06ac que lança do ponto 1; exe/trap.ts)
   world.exeAddMapTraps(map.effects ?? []);
   // "Polymorph unit": a forma polimorfada (parâmetro 2) fica nas células na carga (tique 0 do original: m31 24741, m42 24702); quem a
   // tira de cena é o próprio script, com "Phase out unit" (m31: unidade 165; m42: 126)
