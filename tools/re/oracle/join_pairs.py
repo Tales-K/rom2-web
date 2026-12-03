@@ -6,6 +6,7 @@ liga no tique A (os tiques antes rodam sem ela). O par é coerente por construç
 o replay (`--verify`) não existe aqui, pela falta da imagem.
 
     PYTHONUTF8=1 .venv/Scripts/python.exe -X utf8 tools/re/oracle/join_pairs.py 110 40 400 0x519c04,0x579ddf,0x579d62 [--out m110_prism]
+        [--extra '[{"t": 2, "do": "defend", "unit": 2, "target": "hero"}]']
 Saída: refs/oracle/pairs/<out>/<addr>.jsonl (o test:sim lê toda pasta de pairs/).
 """
 from __future__ import annotations
@@ -29,13 +30,18 @@ def main():
         i = argv.index("--out")
         out = argv[i + 1]
         del argv[i:i + 2]
+    extra = []
+    if "--extra" in argv:   # ações a mais no roteiro (JSON, o formato do ep.json): cenário sintético, ex. a ordem "defend"
+        i = argv.index("--extra")
+        extra = json.loads(argv[i + 1])
+        del argv[i:i + 2]
     m, a, b, fns_s = int(argv[0]), int(argv[1]), int(argv[2]), argv[3]
     out = out or "m%d_join_pairs" % m
     t0 = time.perf_counter()
     o, _ = J.start(m)
     with open(os.path.join(R.ROOT, "refs", "golden", "episodes", "m%d_join" % m, "ep.json"), encoding="utf-8") as fh:
         ep = json.load(fh)
-    script, hero = sorted(ep.get("script", []), key=lambda x: x["t"]), ep["hero"]
+    script, hero = sorted(ep.get("script", []) + extra, key=lambda x: x["t"]), ep["hero"]
     pend = list(script)
     pr = None
     for t in range(b):

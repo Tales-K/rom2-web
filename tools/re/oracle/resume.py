@@ -368,8 +368,8 @@ def apply_action(o: "Oracle", a: dict, hero: int) -> bool:
     do = a["do"]
     if do in ("move", "pickup"):
         o.command(do, us, x=int(a["x"]), y=int(a["y"]))
-    elif do == "attack":
-        o.command("attack", us, target=ref(a["target"]))
+    elif do in ("attack", "defend"):
+        o.command(do, us, target=ref(a["target"]))
     elif do in ("stop", "guard"):
         o.command(do, us)
     elif do == "use":

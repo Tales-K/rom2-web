@@ -882,3 +882,22 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
   efeito importado não repõe os bônus do registro (m10_mage_s102 reancorado 100 % → 96,7 %, a corrida livre passa) — docs/GAPS.md.
 - Bateria: test:sim, test:script 49/49, test:campaign 41/41, inventory_test 23/23, typecheck, golden **80,95 %** (era 80,75 %, +3
   janelas limpas), loadcmp 46/46 ×2, tickcmp `--all` e `--joins` sem divergência na corrida livre (só a m30 em 2037).
+
+# A classe 8 do exe (defender a unidade): ponte `castClass` fora (2026-12-03)
+- A classe +0x50 = 8 não é "magia na unidade". É "defender a unidade IA+0x10": o comando de grupo 0x570c84 (comando 10 do script em
+  0x577cee, pacote 0x1b do cliente) → 0x56d5b9 (classe 8, IA+0x10 = alvo, IA+0x70 = alcance, 3 por padrão) → no despachante 0x569321,
+  o 0x5696e8. Além do alcance, persegue (0x56c960: IA+8 = 4). Perto, quem tem livro tenta o Heal no alvo ferido (0x569968), e quem não
+  tem ataca o inimigo mais perto do alvo (0x56a73b, por 0x567945 → 0x567911/0x567f49). A menos de 2 células, anda para o ponto fino de
+  Grid_FineCoordCentroid. A magia numa unidade do cliente é a classe 0xd (0x5702be → 0x56d3e6), e o `taskClass` passou a dar 0xd.
+- O corpus não executa nenhuma dessas funções (exec 0). Os pares vêm de um cenário sintético no oráculo: `join_pairs.py 60 1 400
+  0x5696e8,... --out m60_defend --extra '[{"t": 1, "do": "defend", "unit": 2, "target": "hero"}]'`, com a Dina defendendo o herói na
+  m60. Foi preciso o "defend" no `vclock.CMD` (tipo 0x1b) e no `resume.apply_action`. Resultado (exe_tasks.ts): 0x570c84 1/1, 0x56d5b9
+  1/1, 0x5696e8 25/25, 0x56c960 18/18, 0x569968 7/7, 0x56a73b 7/7, 0x567945 7/7, 0x567911 7/7, 0x567f49 7/7.
+- O gancho `castClass` saiu (ThinkHooks e World). O caso 8 do despachante chama a porta. O IA+0x70 entrou no `AiRec` e nas tabelas
+  de campos (recio e recon); o loadcmp passou a comparar também esse campo e continua 46/46.
+- Falta (próxima ponte do mesmo bloco): o modo "defend" do motor antigo (`attachFollowers` dos companheiros nos pilotos, o comando de
+  grupo 10 do script) ainda pensa no motor antigo (`legacyAi`). Ligá-lo ao 0x570c84 muda como os companheiros acompanham o herói nos
+  cenários, então é um passo à parte.
+- Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 %, loadcmp 46/46 ×2, tickcmp `--all` e `--joins`
+  sem divergência na corrida livre (só a m30 em 2037).
+- O levantamento do herói (feito em 0e688b9) foi para notes/heroi-pelo-exe-levantamento.md.

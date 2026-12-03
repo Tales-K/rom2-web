@@ -22,17 +22,20 @@
  *    0x55f0d0 no fim); AI_MoveTo(ponto).
  * AI_CastChosenSpell 0x56b059 e AI_Autocast 0x56bc7b estão em think.ts (8b); fica em gancho AI_CasterOffensiveSpell 0x57a769 (exec 0).
  */
-import { aiAngleTiebreak, aiEnemyFilter, fn_0x53a5a0, fn_0x567ddf, fn_0x56dbc6 } from "./action";
+import { aiAngleTiebreak, aiEnemyFilter, fn_0x53a5a0, fn_0x567ddf, fn_0x56dba1, fn_0x56dbc6, fn_0x56dbfb } from "./action";
 import { CListPtrIter, CListWord, type ListPos } from "./mfc";
-import { bookSpellAt } from "./orders";
+import { bookSpellAt, fn_0x570e83 } from "./orders";
 import {
-  aiCastAtTarget, aiCastChosenSpell, aiEnemiesAroundPost, aiFleeAction, aiIdle, aiIdleAlt, aiMoveTo, aiTargetCost, aiTaskAttack, aiTeleportCast, type ThinkHooks,
+  aiCastAtTarget, aiCastChosenSpell, aiEnemiesAroundPost, aiFleeAction, aiIdle, aiIdleAlt, aiMoveTo, aiTargetCost, aiTaskAttack, aiTeleportCast, gridFineCoordCentroid,
+  type ThinkHooks,
 } from "./think";
-import { MAP_VISION_OFF, VIS_SEEN_OFF, type UnitRec, type WorldRec } from "./types";
+import { MAP_VISION_OFF, VIS_SEEN_OFF, type UnitRec, type UnitTypeRec, type WorldRec } from "./types";
 import { fn_0x553681, visionUnitMap } from "./vision";
+import { gridUnitsInRings } from "./walk_action";
+import type { CListPtr } from "./mfc";
 import { fn_0x55f330, gridChebyshevDist, mapObjCellOf, mapObjSubCellCenter } from "./walk";
 import { aiUnitDistance, fn_0x52b22a, fn_0x5568e4, NotPorted } from "./walk_action";
-import { aiAttackRange, fn_0x55be86 } from "./wave";
+import { aiAttackRange, fn_0x55be86, unitGetBookSpell } from "./wave";
 import { mapObjCellX, mapObjCellY } from "./path";
 
 const i16 = (v: number): number => (v << 16) >> 16;
@@ -71,7 +74,7 @@ export function aiTaskDispatcher(wd: WorldRec, param_1: UnitRec, h: ThinkHooks):
     case 2: throw new NotPorted("0x56c8da");
     case 3: aiTaskAttack(wd, param_1, wd.map.unitAt(ai.f0c), h); break;
     case 4: throw new NotPorted("0x569638");
-    case 8: if (!h.castClass?.(wd, param_1)) throw new NotPorted("0x5696e8"); break;   // PONTE: gancho `castClass`
+    case 8: fn_0x5696e8(wd, param_1, wd.map.unitAt(ai.f10), h); break;
     case 0xa: aiTaskPatrol(wd, param_1, h); break;
     case 0xb: fn_0x569cc9(wd, param_1, h); break;
     case 0xc: aiTaskStandGround(wd, param_1, h); break;
@@ -265,5 +268,159 @@ export function aiTaskPatrol(wd: WorldRec, param_1: UnitRec, h: ThinkHooks): voi
     }
     ai.f02 = local_8 & 0xffff;
     aiMoveTo(param_1, local_8 & 0xffff);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ classe 8: defender uma unidade
+
+/** 0x570c84 (thiscall; grupo, alvo, alcance): defender a unidade — 0x570e83 e 0x56d5b9 em cada membro (comando 10 do script 0x577cee,
+ *  pacote 0x1b do cliente 0x4f515d). */
+export function fn_0x570c84(wd: WorldRec, param_1: UnitTypeRec, param_2: UnitRec, param_3: number): void {
+  fn_0x570e83(wd, param_1);
+  for (let local_8 = param_1.members.first(); local_8 !== 0; local_8 = param_1.members.nextAfter(local_8)) fn_0x56d5b9(wd, wd.map.unitAt(local_8), param_2, param_3);
+}
+
+/** 0x56d5b9 (thiscall; unidade, alvo, alcance): 0x56dbfb; a própria unidade como alvo → parar e Stand ground (0x56dba1); senão classe
+ *  +0x50 = 8, IA+0x10 = alvo, IA+8 = 0 e o alcance IA+0x70 = o parâmetro (0 → 3). */
+export function fn_0x56d5b9(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, param_3: number): void {
+  fn_0x56dbfb(wd, param_1);
+  if (param_1 === param_2) {
+    fn_0x56dba1(wd, param_1);
+  } else {
+    param_1.task = 8;
+    param_1.ai.f10 = param_2.addr >>> 0;
+    param_1.ai.task = 0;
+    if ((param_3 & 0xff) === 0) param_1.ai.f70 = 3;
+    else param_1.ai.f70 = param_3 & 0xff;
+  }
+}
+
+/** 0x5696e8 (thiscall; mundo, unidade, alvo IA+0x10): a classe 8 no despachante de tarefas (0x569321). Alvo além do alcance IA+0x70
+ *  (Chebyshev entre as células) → perseguir (0x56c960); senão sem livro 0x56a73b, com livro 0x569968, e — salvo a tarefa IA+8 em 5, 6,
+ *  8 ou 9 — a menos de 2 células do alvo anda para o ponto fino de Grid_FineCoordCentroid 0x558b92 (AI_MoveTo). */
+export function fn_0x5696e8(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, h: ThinkHooks): void {
+  const bVar1 = param_1.ai.f70 & 0xff;
+  const uVar5 = mapObjCellY(param_2.mapObj) & 0xff;
+  const uVar6 = mapObjCellX(param_2.mapObj) & 0xff;
+  const uVar7 = mapObjCellY(param_1.mapObj) & 0xff;
+  const uVar2 = mapObjCellX(param_1.mapObj) & 0xff;
+  let bVar3 = gridChebyshevDist(uVar2, uVar7, uVar6, uVar5) & 0xff;
+  if (bVar1 < bVar3) {
+    fn_0x56c960(param_1, param_2, bVar1);
+  } else {
+    if (!param_1.hasBook) fn_0x56a73b(wd, param_1, param_2, h);
+    else fn_0x569968(wd, param_1, param_2, h);
+    switch (param_1.ai.task & 0xff) {
+      case 5: case 6: case 8: case 9:
+        break;
+      default:
+        if (bVar3 < 2) {
+          bVar3 = mapObjCellY(param_2.mapObj) & 0xff;
+          const bVar4 = mapObjCellX(param_2.mapObj) & 0xff;
+          const iVar8 = gridFineCoordCentroid(wd.map, param_1, (Math.imul(bVar3 * 0x10000 + bVar4, 0x100)) >>> 0, bVar1);
+          aiMoveTo(param_1, iVar8 & 0xffff);
+        }
+    }
+  }
+}
+
+/** 0x56c960 (cdecl; unidade, alvo, alcance): perseguir — IA+8 = 4, IA+0x18 = alvo, IA+0x14 = o alcance (0 → a visão +0xa5). */
+export function fn_0x56c960(param_1: UnitRec, param_2: UnitRec, param_3: number): void {
+  param_1.ai.task = 4;
+  param_1.ai.target = param_2.addr >>> 0;
+  if ((param_3 & 0xff) === 0) param_1.ai.range = param_1.fa5 & 0xff;
+  else param_1.ai.range = param_3 & 0xff;
+}
+
+/** 0x569968 (thiscall; mundo, unidade com livro, alvo): Heal (0x18) no alvo ferido — com +0xa0 = 0, se a vida dele < máx.; senão se
+ *  +0xa0 < mana máx. +0x9c + 3 e a vida < máx. ÷ 2 — se o livro a tem e a mana +0x9a paga o custo: IA+0x60 = 1 e AI_CastAtTarget;
+ *  senão 0x56a73b. */
+export function fn_0x569968(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, h: ThinkHooks): void {
+  let local_8 = 0;
+  let bVar1 = false;
+  if (i16(param_1.fa0) === 0) {
+    if (i16(param_2.f94) < i16(param_2.f96)) local_8 = 0x18;
+  } else if (i16(param_1.fa0) < i16(param_1.f9c) + 3 && i16(param_2.f94) < (i16(param_2.f96) >> 1)) {
+    local_8 = 0x18;
+  }
+  if (local_8 !== 0 && unitGetBookSpell(param_1.book, local_8) !== null
+    && i16(unitGetBookSpell(param_1.book, local_8)!.cost) <= i16(param_1.mana)) {
+    param_1.ai.f60 = 1;
+    const iVar2 = unitGetBookSpell(param_1.book, local_8)!;
+    aiCastAtTarget(wd, param_1, param_2, iVar2, h);
+    bVar1 = true;
+  }
+  if (!bVar1) fn_0x56a73b(wd, param_1, param_2, h);
+}
+
+/** 0x56a73b (thiscall; mundo, unidade, alvo defendido): os inimigos em volta do alvo (0x567945); nenhum → AI_Idle(0); senão ataca
+ *  (AI_Task_Attack) o mais perto da unidade entre os de 0x55f330 = 3, ou, sem eles, o mais perto de todos (desempate: o primeiro). */
+export function fn_0x56a73b(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, h: ThinkHooks): void {
+  const local_14 = new CListPtrIter();
+  let local_1c: UnitRec | null = null;
+  let local_20: UnitRec | null = null;
+  let local_c = 0;
+  const local_8 = fn_0x567945(wd, param_2);
+  if (local_8.getCount() === 0) {
+    aiIdle(wd, param_1, 0, h);
+    return;
+  }
+  for (let a = local_14.first(local_8); a !== 0; a = local_14.next()) {
+    const x = wd.map.unitAt(a);
+    if (fn_0x55f330(x) === 3) {
+      if (local_1c === null) {
+        local_1c = x;
+        local_c = aiUnitDistance(wd.map, param_1, x) & 0xff;
+      } else {
+        const uVar3 = aiUnitDistance(wd.map, param_1, x) >>> 0;
+        if ((uVar3 & 0xff) < (local_c & 0xff)) {
+          local_1c = x;
+          local_c = aiUnitDistance(wd.map, param_1, x) & 0xff;
+        }
+      }
+    }
+  }
+  if (local_1c === null) {
+    local_c = 0xff;
+    for (let a = local_14.first(local_8); a !== 0; a = local_14.next()) {
+      const x = wd.map.unitAt(a);
+      const uVar3 = aiUnitDistance(wd.map, param_1, x) >>> 0;
+      if ((uVar3 & 0xff) < (local_c & 0xff)) {
+        local_20 = x;
+        local_c = aiUnitDistance(wd.map, param_1, x) & 0xff;
+      }
+    }
+    if (local_20 !== null) aiTaskAttack(wd, param_1, local_20, h);
+  } else {
+    aiTaskAttack(wd, param_1, local_1c, h);
+  }
+}
+
+/** 0x567945 (fastcall; mundo, unidade): as inimigas dela nos anéis em volta (0x567911, AI_EnemyFilter com 0), sem as de 0x55f330 = 3
+ *  quando ela é de corpo a corpo (0x567f49). Devolve a lista. */
+export function fn_0x567945(wd: WorldRec, param_3: UnitRec): CListPtr {
+  const iVar1 = fn_0x567911(wd, param_3);
+  aiEnemyFilter(wd, param_3, iVar1, 0);
+  fn_0x567f49(wd, param_3, iVar1);
+  return iVar1;
+}
+
+/** 0x567911 (fastcall; mundo, unidade): Grid_UnitsInRings em volta da célula dela até o raio andar+8. */
+export function fn_0x567911(wd: WorldRec, param_3: UnitRec): CListPtr {
+  const uVar2 = param_3.walk.f08 & 0xff;
+  const uVar1 = mapObjCellOf(param_3.mapObj) & 0xffff;
+  return gridUnitsInRings(wd.map, uVar1, uVar2);
+}
+
+/** 0x567f49 (cdecl; unidade, lista): com AI_AttackRange < 2, tira da lista as de 0x55f330 = 3. (`wd`: o mapa das unidades da lista.) */
+export function fn_0x567f49(wd: WorldRec, param_1: UnitRec, param_2: CListPtr): void {
+  const local_c = new CListPtrIter();
+  let local_10 = local_c.first(param_2);
+  while (local_10 !== 0) {
+    let local_14 = 0;
+    const bVar1 = aiAttackRange(param_1) & 0xff;
+    if (bVar1 < 2 && fn_0x55f330(wd.map.unitAt(local_10)) === 3) local_14 = local_10;
+    local_10 = local_c.next();
+    if (local_14 !== 0) param_2.remove(local_14);
   }
 }

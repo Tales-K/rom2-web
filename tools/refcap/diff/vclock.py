@@ -29,6 +29,7 @@ CMD = {"move": 0x16,        # tarefa 1 andar até (x=+0xa, y=+0xc)            0x
        "attack": 0x19,      # tarefa 3 atacar a unidade +0xe                   0x570946 → 0x56d1be
        "guard": 0x17,       # tarefa 0xb guarda                                0x5709d9 → 0x56d4ba
        "stop": 0x18,        # tarefa 0xc parar/segurar posição                 0x570b8b → 0x56d52b
+       "defend": 0x1B,      # classe 8 defender a unidade +0xe (servidor caso 9 = tipo − 0x12)  0x570c84 → 0x56d5b9
        "cast_unit": 0x1E,   # tarefa 0xd magia (+0x10 = índice do livro) na unidade +0xe   0x5702be → 0x56d3e6
        "cast_point": 0x1F,  # magia no ponto (x, y)
        "pickup": 0x1D,      # tarefa 0xa na célula (x, y)                      0x570d26 → 0x56d6b7 = PATRULHA (célula atual ↔ (x, y)),

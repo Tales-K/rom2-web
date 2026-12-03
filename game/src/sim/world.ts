@@ -1151,8 +1151,6 @@ export class World {
       return true;
     },
     traps: () => { for (let i = 0; i < this.traps.length; i++) this.rng.draw(0x57a409); },
-    // PONTE: a classe 8 do lado humano (0x5696e8) fica com a ordem `cast` do motor antigo (o passo põe a tarefa 8 do exe)
-    castClass: () => true,
     // o script roda dentro do pensamento (0x57485b), antes do AI_PlayerThink: a diplomacia e os comandos de grupo que ele dá já valem
     // neste pensamento (o exe os escreve direto no mundo e nos grupos; aqui passam pelo motor antigo e são espelhados de novo)
     script: () => {
@@ -2322,7 +2320,9 @@ export class World {
       // volta ao pensamento do exe [est: a classe do motor antigo é só para o ramo do fim de caminho de 0x56dca2]
       case "attack": { const t = this.get(u.order.target); if (!t) break; u.rec.ai.f0c = t.rec.addr; return 3; }
       // a magia da tarefa 8/9 do exe (AI_CastAtTarget 0x56c72b, o autocast): o exe não muda a classe +0x50
-      case "cast": { if (u.order.exe) return u.rec.task; const t = u.order.target ? this.get(u.order.target) : undefined; if (!t) break; u.rec.ai.f10 = t.rec.addr; return 8; }
+      // a magia na unidade do cliente é a classe 0xd (0x5702be → 0x56d3e6: IA+0x28 = alvo); a classe 8 é defender a unidade IA+0x10
+      // (0x570c84 → 0x56d5b9 → 0x5696e8, exe/tasks.ts)
+      case "cast": { if (u.order.exe) return u.rec.task; const t = u.order.target ? this.get(u.order.target) : undefined; if (!t) break; u.rec.ai.f28 = t.rec.addr; return 0xd; }
     }
     return u.isHero ? 0xc : 0xb;
   }
