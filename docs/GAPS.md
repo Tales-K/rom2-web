@@ -242,8 +242,9 @@ Formato: `- [FRENTE] o que não está decifrado / o que foi aproximado e como`
   (Resolvido em 2026-12-03: o reancorado da m10_mage_s102 voltou a 100 %; a importação reescreve os atributos do registro das unidades
   com `exeBase` depois de carregar a lista de efeitos.)
 - [F2] Fechamento (2026-11-10, `notes/largar-synccombat.md`): pontes e estimativas que ficam no sim.
-  - (2026-12-03) Summon e Animate Dead pelo exe (Spell_Apply 0x19 e 0x16): o ramo que reaproveita o objeto guardado em [0x672f64] (corpo desfeito, +0x13c > 4)
-    ainda vai inteiro ao motor antigo (`summonCreature`); o id novo (0x52b246 → 0x4f8d90, mapa de bits [0x6c9628]) é o do motor.
+  - (2026-12-03) Summon e Animate Dead pelo exe (Spell_Apply 0x19 e 0x16), com o reaproveitamento do objeto de [0x672f64] (corpo
+    desfeito, +0x13c > 4: refeito no mesmo endereço; pares synth_m10_reuse) e o id do 0x4f8d90. A unidade-fantasma das armadilhas não
+    invoca (nenhum mapa tem armadilha de 0x19/0x16).
   - (2026-12-03) Armadilhas de magia pelo exe (0x5503af → 0x4f0832 → a unidade-fantasma 0x4f06ac, exe/trap.ts): os `case` de
     Spell_Apply ainda fora da porta, lançados pela fantasma, vão à ponte do motor antigo (`castFromPoint` do ponto dela na unidade); o
     registro da fantasma destruída fica no espelho das unidades (memória liberada do exe) [est]; o 0x50e173 com nome (Human_Create

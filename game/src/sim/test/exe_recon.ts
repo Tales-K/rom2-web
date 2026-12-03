@@ -1028,6 +1028,8 @@ export const A = (d: Pair, i: number) => d.args[i];
 /** Roda as provas `CHECKS` (endereço → conferência) sobre os pares de todos os episódios em `PAIRS`. `HOOKED` = endereços cujo NotPorted
  *  é esperado (ganchos, ramos com exec 0): a chamada conta "em gancho". A variável de ambiente `only` (ex.: EXE_THINK_ONLY) limita os
  *  endereços. Sai com código 1 se alguma prova falhou. */
+/** o episódio (pasta de pares) que `runPairs` confere agora: para os testes que juntam pares de outra função do mesmo episódio */
+export const RUN = { ep: "" };
 export function runPairs(name: string, CHECKS: Record<string, Check>, HOOKED: Set<string>, onlyVar: string): void {
   const only = (proc as unknown as { env: Record<string, string | undefined> }).env[onlyVar]?.split(",");
   let failures = 0;
@@ -1037,6 +1039,7 @@ export function runPairs(name: string, CHECKS: Record<string, Check>, HOOKED: Se
   } else {
     const total = new Map<string, number>();
     for (const ep of readdirSync(PAIRS).sort()) {
+      RUN.ep = ep;
       for (const [fn, check] of Object.entries(CHECKS)) {
         if (only && !only.includes(fn)) continue;
         const file = join(PAIRS, ep, `${fn}.jsonl`);

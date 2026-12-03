@@ -1344,3 +1344,32 @@ index fe52d35..c81b3ec 100644
   (21, 41...) vêm antes do herói na carga; nenhuma junção tem um.
 - Bateria: tsc, test:sim, test:script 49/49, test:campaign 41/41, inventory_test 25/25, golden 80,95 % (CI ok), loadcmp 46/46 ×2,
   tickcmp `--all` 100 % e `--joins` (só a m30 em 2037).
+
+# O reaproveitamento de [0x672f64] no Summon e no Animate Dead (item 5 da lista; 2026-12-03, noite)
+- Original (Spell_Apply 0x519db8, casos 0x19 0x51a595 e 0x16 0x51a91f): antes do `new`, o laço em [0x672f64]+4 (= contentor+0x24)
+  pega o 1.º objeto com +0x13c > 4 (corpo desfeito), o tira da lista dos cadáveres [[0x6044c4]+0x7c]+0xc (+4 = contentor+0x44; 0x53afb0)
+  e o usa no lugar do novo: sem o `new` 0x208 + 0x50dc2b (e sem o 1.º sorteio do rumo, o do 0x50e173 sem nome), sem o 0x52b22a (ele
+  já está na [0x672f64], no mesmo lugar). Depois, igual nos dois: vtable+0x38 (0x50ee14 no monstro: solta +0x68/+0x64, +0x1c0, +0x1c4,
+  +0x7c, +0x78, +0x74, +0x140), o 0x50e173 com o nome, a colocação e o 0x52b246 (o id novo). O objeto de mapa +0x10 fica (nem o
+  0x50ee14 nem o 0x50e173 o tocam).
+- No Animate Dead o reaproveitado pode ser o próprio corpo: o corpo vai ao estado 5 antes do laço, e se ele é o 1.º desfeito de
+  [0x672f64] (um levantado que morreu e virou corpo), os atributos que o caso copia do corpo saem do objeto já refeito pelo 0x50e173.
+  Só acontece com Ghost (0x45): zumbis e esqueletos (0x52..0x62) não se levantam de novo. A invocação do Summon nunca vira corpo
+  levantável (+0x148 ≠ 0 → vida −10000 no Unit_Die → estado 5 no Corpse_Decay seguinte).
+- Porta: `summonReusable` faz o laço e a retirada; os casos 0x19/0x16 pulam o sorteio e o AddTail quando há reaproveitado e passam o
+  endereço ao gancho `summonCreate(nome, quem lança, reaproveitado)`. A ponte (`hookRelease` quando havia reaproveitável) saiu. No
+  mundo, `summonCreate` tira a unidade desfeita (`dropUnit`: lista, `byId`, espelho) e a nova fica com o endereço dela; o save guarda o
+  endereço das dinâmicas fora do sintético (`dyn.addr`); a vista some com a unidade que saiu do mundo.
+- Junto, no `syncCombatRest`: +0x148 da invocação do motor antigo passa a ser o id +4 de quem invocou (o exe guarda param_1+4; é a chave
+  do CMap do desgaste 0x50fc5a, cuja ordem decide os sorteios), não o endereço sintético; a invocação portada (`exeBase`) fica com o do exe.
+- Prova: cena nova `synth_spells.py --scene reuse --t0 1600` (pasta synth_m10_reuse): duas invocações; no tique 1 Unit_Die nelas
+  (estado 5 no 2.º segundo); no tique 60 Summon e Animate Dead em (40,38) reaproveitam as duas e um 3.º Summon cria objeto novo; depois
+  um Animate Dead em (35,39) (o corpo posto no estado 4: Ghost), o Ghost com vida −11 e Unit_Die (corpo, estado 2) e o Animate Dead
+  de novo nele: reaproveita a si mesmo. 0x519db8 8/8 (o replay do fnprobe é idêntico nos reaproveitamentos; nos `new` ele não
+  refaz, como no synth_m10_summon). O exe_spells passou a conferir as três listas do contentor no Summon/Animate (a lista que o original
+  não escreveu fica igual à do "antes"). O par do 0x50e173 nomeado é o seq + 1 no reaproveitado (o seq + 2 no novo). As chaves do mapa
+  dos pares nomeados ganharam o episódio (`RUN.ep`): os seq da cena nova coincidiam com os do synth_m10_animate_t1600. Mutações: o sorteio
+  descartado no reaproveitado cai (5/6), a retirada dos cadáveres cai (cadáveres +0x44.count 6 ≠ 5), o AddTail repetido cai. O
+  `src` (os atributos do próprio corpo) não tem como cair no arnês: lá o "antes" do objeto já é o refeito; vale pela leitura do C.
+- necro.ts: a 9.ª invocação (o id 2 de volta) fica no endereço da 1.ª, que saiu do motor, no 1.º lugar da [0x672f64] e fora dos
+  cadáveres; o save/load do teste já passa pela invocação reaproveitada.

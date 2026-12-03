@@ -117,6 +117,14 @@ ANIMATE_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
 # [[0x6044c4]+0x7c]+0x2c, que Server_WorldTick 0x4f04cf anda com a máquina 0x50f12c e apaga com +0x136 ≠ 0): (tique, ponto, magia,
 # poder, alvo) chamados entre os tiques; ponto = deslocamento (dx, dy) da célula do alvo; alvo unidade → 0x4f0832 (ação 0xd), alvo
 # ("cell", unidade) → 0x4f086f (ação 0xe, na célula da unidade). Os pares de 0x50f12c ficam só os das fantasmas.
+# `--scene reuse` (com `--t0 1600`): o reaproveitamento de [0x672f64] (+0x13c > 4) no Summon e no Animate Dead. Duas invocações no
+# começo; no tique 1 delas Unit_Die (0x510a70: +0x148 ≠ 0 → vida −10000, o Corpse_Decay as leva ao estado 5); no tique REUSE_K, o
+# Summon e o Animate Dead em (40,38) reaproveitam esses objetos (sem o `new` 0x50dc2b), e um 3.º Summon já não acha nenhum (objeto novo).
+# Depois o próprio corpo: Animate Dead em (35,39) (o corpo posto no estado 4: um Ghost novo, Z, na célula), Z com vida −11 e Unit_Die (sem
+# +0x148, o corpo fica: estado 2), e o Animate Dead em (35,39) de novo levanta Z, que é também o 1.º desfeito de [0x672f64] (reaproveita a si)
+REUSE_OUT = "synth_m10_reuse"
+REUSE_K = 60
+REUSE_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
 TRAP_OUT = "synth_m10_trap"
 TRAP_SCENE = [(0, (5, 0), 1, 70, MAGE), (0, (3, 1), 2, 80, ("cell", MONSTER)), (3, (4, 2), 5, 100, MONSTER),
               (5, (2, -2), 6, 100, ("cell", MONSTER2)), (8, (1, 1), 0xD, 50, ALLY), (20, (-3, 0), 1, 0, MAGE),
@@ -191,6 +199,7 @@ def main():
     summon = sc == "summon"
     animate = sc == "animate"
     trap = sc == "trap"
+    reuse = sc == "reuse"
     global T0
     T0 = int(opt("--t0", str(T0)))
     drain_mage = sc == "drainmage"
@@ -215,6 +224,8 @@ def main():
         OUT, FNS = "%s_t%d" % (ANIMATE_OUT, T0), ANIMATE_FNS
     if trap:
         OUT, FNS = TRAP_OUT, TRAP_FNS
+    if reuse:
+        OUT, FNS = REUSE_OUT, REUSE_FNS
     if only:                                                         # só o replay dos pares já gravados
         verify(only)
         return
@@ -255,6 +266,55 @@ def main():
         scene = []
     if trap:                                                         # as fantasmas nascem entre os tiques (trap_step)
         scene = []
+    magic_l = o.u32(0x672F64) + 4                                    # a CList [0x672f64]+4 (nó: +0 próximo, +8 dado)
+
+    def magic_objs():
+        r, x = [], o.u32(magic_l + 4)
+        while x:
+            r.append(o.u32(x + 8))
+            x = o.u32(x)
+        return r
+    summoned: list[int] = []
+    zs: list[int] = []
+    if reuse:                                                        # duas invocações (objetos novos) para morrer no tique 1
+        before = set(magic_objs())
+        cast(o, pr, 0x19, us[MAGE], us[MAGE], 0)
+        cast(o, pr, 0x19, us[MAGE], us[MAGE], 120)
+        summoned = [a for a in magic_objs() if a not in before]
+        print("invocadas: %s" % [hex(a) for a in summoned], flush=True)
+        scene = []
+
+    def reuse_step(k):
+        if not reuse:
+            return
+        if k == 1:
+            for a in summoned:
+                call(o, pr, 0x510A70, a, [])                         # Unit_Die (fastcall)
+        if k == REUSE_K:
+            print("estados +0x13c: %s" % [(hex(a), o.read(a + 0x13C, 1)[0]) for a in magic_objs()], flush=True)
+            cast(o, pr, 0x19, us[MAGE], us[MAGE], 200)
+            cast(o, pr, 0x16, us[MAGE], None, 60, 40, 38)
+            cast(o, pr, 0x19, us[MAGE], us[MAGE], 40)
+            print("depois: %s" % [(hex(a), o.read(a + 0x13C, 1)[0]) for a in magic_objs()], flush=True)
+        if k == REUSE_K + 5:
+            for a in R.unit_list(o, corpses=True):                   # os corpos de (35,39) no estado 4 (vida −41): o Animate Dead dá Ghost (0x45, não morto-vivo)
+                mo = o.u32(a + 0x10)
+                if o.read(a + 0x13C, 1)[0] in (2, 3) and o.read(mo, 2) == bytes([35, 39]):
+                    o.write(a + 0x94, struct.pack("<h", -41))
+                    o.write(a + 0x13C, bytes([4]))
+            before = set(magic_objs())
+            cast(o, pr, 0x16, us[MAGE], None, 90, 35, 39)
+            zs[:] = [a for a in magic_objs() if a not in before]
+            print("Z: %s" % [hex(a) for a in zs], flush=True)
+        if k == REUSE_K + 6:
+            for a in zs:
+                o.write(a + 0x94, struct.pack("<h", -11))
+                call(o, pr, 0x510A70, a, [])
+        if k == REUSE_K + 40:
+            print("estados +0x13c: %s; Z nos cadáveres: %s" % ([(hex(a), o.read(a + 0x13C, 1)[0]) for a in magic_objs()],
+                  [hex(a) for a in R.unit_list(o, corpses=True) if a in zs]), flush=True)
+            cast(o, pr, 0x16, us[MAGE], None, 30, 35, 39)
+            print("depois: %s" % [(hex(a), o.read(a + 0x13C, 1)[0]) for a in magic_objs()], flush=True)
     for sid, c, t, p, *g in scene:
         if prism:
             if o.u32(us[c] + 0x140):
@@ -291,12 +351,13 @@ def main():
             R.apply_action(o, pend.pop(0), hero)
         pr.before_tick(step)
         trap_step(step - T0)
+        reuse_step(step - T0)
         o.tick()
     us = units(o, corpses=True)                                     # a maga pode ter caído na cena (o registro continua)
     pr.t = T0 + ticks
     pr.refresh_objects()
     n = 0
-    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon or animate or trap else SWEEP):
+    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon or animate or trap or reuse else SWEEP):
         for p in range(0, 256, SWEEP_STEP.get(sid, 17)):
             tgt = us[MONSTER] if sid in (0x12, 0x1D, 0x1C, 0x1A) and MONSTER in us else us[MAGE]
             cast(o, pr, sid, us[MAGE], tgt, p, no_xp=True)

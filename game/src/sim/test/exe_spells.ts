@@ -19,8 +19,9 @@ import { fn_0x4f0832, fn_0x4f06ac, fn_0x4f086f, serverWorldTick } from "../exe/t
 import type { CombatHooks } from "../exe/combat";
 import { fn_0x5131ef, unitXpOnHit } from "../exe/xp";
 import { VT_DIRECT_DAMAGE, VT_POINT_EFFECT, VT_SPELL_AREA, VT_TRANSPORT, type BookSpellRec, type SpellObjRec, type UnitRec, type WorldRec } from "../exe/types";
+import type { CListPtr } from "../exe/mfc";
 import {
-  A, AL, EAX, M, U, PAIRS, existsSync, join, readFileSync, readdirSync, unitFrom, checkFields, checkSpellWorld, ctx, done, eq, finView, itemFrom, mapObjFrom, packMapObj, payloadFrom, ptrListFrom, runPairs, runS, spellFrom, spellObjFrom,
+  A, AL, EAX, M, U, PAIRS, existsSync, join, readFileSync, readdirSync, unitFrom, checkFields, checkSpellWorld, ctx, done, eq, finView, itemFrom, mapObjFrom, packMapObj, payloadFrom, ptrListFrom, runPairs, RUN, runS, spellFrom, spellObjFrom,
   worldRec, CallMem, type Check, type Ctx, type Field, type Pair, type Rec, AI_FIELDS, UNIT_FIELDS, WALK_FIELDS, checkMapObj, checkPtrList,
 } from "./exe_recon";
 
@@ -78,11 +79,17 @@ const NAMED_CREATE = new Map<string, Pair>();
 for (const ep of existsSync(PAIRS) ? readdirSync(PAIRS) : []) {
   const f = join(PAIRS, ep, "0x50e173.jsonl");
   if (!existsSync(f)) continue;
-  for (const line of readFileSync(f, "utf8").split(String.fromCharCode(10))) if (line) { const d = JSON.parse(line) as Pair; NAMED_CREATE.set(`${d.t}:${d.seq}:${d.this}`, d); }
+  for (const line of readFileSync(f, "utf8").split(String.fromCharCode(10))) if (line) { const d = JSON.parse(line) as Pair; NAMED_CREATE.set(`${ep}:${d.t}:${d.seq}:${d.this}`, d); }
+}
+/** O 0x50e173 nomeado do Summon/Animate Dead: no objeto novo é o 2.º depois do Spell_Apply (seq + 1 é o sem nome do 0x50dc2b, no mesmo
+ *  objeto); no reaproveitado de [0x672f64] (synth_m10_reuse) não há o `new` e ele é o seq + 1. */
+function createAt(d: Pair, k: number): Pair | undefined {
+  for (const [key, v] of NAMED_CREATE) if (key.startsWith(`${RUN.ep}:${d.t}:${d.seq + k}:`)) return v;
+  return undefined;
 }
 function namedCreateOf(d: Pair): Pair | undefined {
-  for (const [k, v] of NAMED_CREATE) if (k.startsWith(`${d.t}:${d.seq + 2}:`)) return v;
-  return undefined;
+  const a = createAt(d, 1), b = createAt(d, 2);
+  return a && b && a.this === b.this ? b : a;
 }
 /** O par do Summon com o "antes" do objeto novo = o estado final do 0x50e173 nomeado (o que a porta recebe do gancho): o `checkUnit` acha
  *  os sub-registros (andar, IA) pelos ponteiros do "antes", que num objeto criado na chamada não existem. Escritas byte a byte. */
@@ -103,9 +110,17 @@ function afterCreate(d: Pair, p: Pair): [Pair, CallMem] {
   // as escritas em sequência viram uma por byte (o 1.º "antes", o último "depois")
   const first = new Map<number, number>();
   for (const [a, n, b] of d.writes) for (let i = 0; i < n; i++) if (!first.has(a + i)) first.set(a + i, Math.floor(b / 2 ** (8 * i)) & 0xff);
+  // o objeto reaproveitado de [0x672f64] (sem o 0x50e173 sem nome antes) existia: o que a porta lê dele antes do 0x50e173 fica no
+  // "antes" verdadeiro — o +0x13c do laço do reaproveitamento e, no Animate Dead do próprio corpo, o tipo +0xe e a célula do objeto de
+  // mapa (+0x10: x, y, célula) da busca do corpo
+  const readFirst = new Set<number>();
+  if (createAt(d, 2)?.this !== p.this) {
+    const want = [p.this + 0xe, p.this + 0xf, p.this + 0x13c, ...[0, 1, 2, 3].map(i => u32(p.this + 0x10) + i)];
+    for (const [a, n] of d.reads) for (let i = 0; i < n; i++) if (want.includes(a + i)) readFirst.add(a + i);
+  }
   for (const [a, b] of first) {
     const ab = after.get(a)!, i = 0;
-    const bb = fin.get(a + i) ?? (isNew(a + i) ? ab : b);
+    const bb = readFirst.has(a) ? b : fin.get(a + i) ?? (isNew(a + i) ? ab : b);
     // no objeto novo, o byte que já estava no valor final antes da parte da porta não é escrita dela: vira leitura
     if (bb === ab && (fin.has(a + i) || isNew(a + i))) reads.push([a + i, 1, ab]);
     else writes.push([a + i, 1, bb, ab] as Pair["writes"][number]);
@@ -115,12 +130,15 @@ function afterCreate(d: Pair, p: Pair): [Pair, CallMem] {
 }
 function summonHooks(c: Ctx, w: WorldRec, d: Pair): CombatHooks {
   const h = HX(w);
-  h.summonCreate = () => {
-    let p: Pair | undefined;
-    for (const [k, v] of NAMED_CREATE) if (k.startsWith(`${d.t}:${d.seq + 2}:`)) p = v;
-    if (!p) throw new Error("Summon: sem o par do 0x50e173 nomeado (seq + 2)");
+  h.summonCreate = (_name, _caster, reuse) => {
+    const p = namedCreateOf(d);
+    if (!p) throw new Error("Summon: sem o par do 0x50e173 nomeado");
+    // o objeto reaproveitado é o do 0x50e173 (sem ele, o novo: o 0x50e173 sem nome no mesmo objeto antes)
+    const fresh = createAt(d, 2)?.this === p.this;
+    if (fresh ? reuse !== 0 : reuse !== p.this) throw new Error(`Summon: reaproveitado ${reuse.toString(16)} × ${fresh ? "objeto novo" : p.this.toString(16)}`);
     const fin = new CallMem({ ...p, reads: [...p.reads, ...p.writes.map(([a, n, , af]) => [a, n, af] as [number, number, number])], writes: [] });
     randInclusive(w, 0x80, 0x50e2b6);
+    c.memo.delete(p.this >>> 0);   // o reaproveitado: o registro refeito toma o lugar do remontado do "antes" (como no mundo)
     const u = unitFrom(fin, p.this, c.memo);
     w.map.units.set(u.addr, u);
     const ga = [0, 1, 2, 3].reduce((v, i) => v | ((c.cm.fin.get(p!.this + 0x70 + i) ?? 0) << (8 * i)), 0) >>> 0;
@@ -285,13 +303,27 @@ const CHECKS: Record<string, Check> = {
     return fn_0x5201b2(w, s, A(d, 0) === 0 ? null : payloadFrom(c.cm, A(d, 0) - 0x48, VT_DIRECT_DAMAGE).dmg);
   }, EAX),
   "0x519db8": (d, cm) => {
+    let last: [Ctx, WorldRec] | null = null;
     const run = runSp((c, d, s) => {
       const w = world(c);
+      last = [c, w];
       spellApply(w, s, bookAlias(U(c, A(d, 0)), s), T(c, A(d, 1)), A(d, 2) & 0xff, A(d, 3) & 0xff, ((s.id & 0xff) === 0x19 || (s.id & 0xff) === 0x16) ? summonHooks(c, w, d) : HX(w));
       return null;
     });
     const sid = cm.u8(d.this + 8) & 0xff, p = sid === 0x19 || sid === 0x16 ? namedCreateOf(d) : undefined;
-    return p ? run(...afterCreate(d, p)) : run(d, cm);
+    const e = p ? run(...afterCreate(d, p)) : run(d, cm);
+    if (e || !p || !last) return e;
+    // Summon/Animate Dead: as três listas do contentor [0x68d2dc] (+4 todas, +0x24 = [0x672f64]+4 criadas por magia, +0x44 cadáveres)
+    // (a lista em que o original não escreveu — cabeçalho de 0x10 bytes intocado — fica igual à do "antes": o reaproveitado não volta à
+    // [0x672f64])
+    const [c, w] = last as [Ctx, WorldRec], uc = c.cm.u32(0x68d2dc);
+    const list = (hdr: number, l: CListPtr, what: string): string | null => {
+      if (Array.from({ length: 0x10 }, (_, i) => hdr + i).some(a => c.cm.written.has(a))) return checkPtrList(c.cm, hdr, l, what);
+      const was = ptrListFrom(c.cm, hdr).values().join(), got = l.values().join();
+      return was === got ? null : `${what}: porta [${got}] ≠ original intocada [${was}]`;
+    };
+    return uc === 0 ? null : list(uc + 4, w.lists.all, "contentor+4") ?? list(uc + 0x24, w.lists.magic, "[0x672f64]+4")
+      ?? list(uc + 0x44, w.lists.corpses, "cadáveres +0x44");
   },
   "0x519d7f": runSp((c, d, s) => { spellRelease(world(c), s, U(c, A(d, 0)), T(c, A(d, 1)), H); return null; }),
 };

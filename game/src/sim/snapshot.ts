@@ -17,7 +17,7 @@
  */
 import type { ScriptRuntimeState } from "../script";
 import type { HostState } from "../mission/host";
-import { Unit, type Loot, type PlayerAi, type Projectile, type SpellArea, type SpellDef, type Trap, type UnitInit, type World } from "./world";
+import { Unit, unitAddr, type Loot, type PlayerAi, type Projectile, type SpellArea, type SpellDef, type Trap, type UnitInit, type World } from "./world";
 import { mapRecFromJson, mapRecToJson, scalarFields, structsFromJson, unitCombatFromJson, unitRecFromJson, unitRecToJson, type ExeGroupsJson, type MapRecJson, type SpellObjsJson, type UnitRecJson } from "./exe/recio";
 
 export const SNAPSHOT_VERSION = 2;
@@ -71,7 +71,7 @@ export interface UnitSnapshot {
   id: number;
   kind: string;
   /** unidade criada durante a missão (invocação): dados para recriá-la */
-  dyn?: { typeId: number; init: Record<string, Json> };
+  dyn?: { typeId: number; init: Record<string, Json>; addr?: number };
   /** id da magia em lançamento (u.castSpell) */
   cast: string | null;
   /** magia em lançamento que não está mais em nenhuma lista da unidade (pergaminho já descartado): definição completa (v2) */
@@ -154,7 +154,9 @@ export function snapshotWorld(world: World): WorldSnapshot {
       for (const [k, v] of Object.entries(u)) if (!UNIT_STATIC.has(k) && typeof v !== "function") f[k] = v === undefined ? { $u: 1 } : enc(v);
       const tmp = u.spells.filter(sp => sp.id.startsWith("scroll:")).map(sp => JSON.parse(JSON.stringify(sp)) as SpellDef);
       const castDef = u.castSpell && !findSpell(u, u.castSpell.id) ? JSON.parse(JSON.stringify(u.castSpell)) as SpellDef : undefined;
-      const dyn = u.dynamic ? { typeId: u.typeId, init: enc({ stats: u.stats, timing: u.timing, name: u.name }) as Record<string, Json> } : undefined;
+      // o endereço do registro quando não é o sintético do id: a invocação no objeto reaproveitado de [0x672f64] (Spell_Apply 0x19/0x16)
+      const dyn = u.dynamic ? { typeId: u.typeId, init: enc({ stats: u.stats, timing: u.timing, name: u.name }) as Record<string, Json>,
+        ...(u.rec.addr !== unitAddr(u.id) ? { addr: u.rec.addr } : {}) } : undefined;
       for (const k of ["x", "y", "dir", "angle"] as const) f[k] = enc(u[k]);
       return { id: u.id, kind: u.kind, cast: u.castSpell?.id ?? null, f, rec: unitRecToJson(u.rec), ...(dyn ? { dyn } : {}), ...(tmp.length ? { tmp } : {}), ...(castDef ? { castDef } : {}) };
     }),
@@ -189,6 +191,7 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
     if (!su.dyn || world.get(su.id)) continue;
     const init = dec(su.dyn.init) as Pick<UnitInit, "stats" | "timing" | "name">;
     const u = new Unit(su.id, { kind: su.kind, typeId: su.dyn.typeId, player: 0, x: 0, y: 0, stats: init.stats, timing: init.timing, name: init.name });
+    if (su.dyn.addr !== undefined) u.rec.addr = su.dyn.addr >>> 0;
     world.units.push(u);
     world.byId.set(u.id, u);
   }

@@ -1210,6 +1210,15 @@ export class World {
   }
 
   get(id: number): Unit | undefined { return this.byId.get(id); }
+  /** Tira do motor a unidade do registro em `addr` (o objeto desfeito que o Summon/Animate Dead reaproveita: 0x51a595/0x51a91f). */
+  private dropUnit(addr: number): void {
+    const i = this.units.findIndex(u => u.rec.addr === (addr >>> 0));
+    if (i < 0) return;
+    const o = this.units[i]!;
+    this.units.splice(i, 1);
+    this.byId.delete(o.id);
+    this.exe.units.delete(addr >>> 0);
+  }
   /** Unidade do registro no endereço `addr` (ponteiros u32 do exe: alvo da perseguição andar+0x7c, IA+0x18). */
   unitByAddr(addr: number): Unit | undefined {
     if (!addr) return undefined;
@@ -1708,7 +1717,10 @@ export class World {
     r.attackRange = this.attackRange(u) & 0xff;   // +0x12c (0x516ceb: distância ≤ alcance; AI_AttackRange 0x56ac5b sem magia escolhida)
     // +0x1a0: invocada/levantada, ou a bandeira 8 (sem experiência) da unidade do .alm (0x561bf9: unidade+0x1a0 = flags & 8; o Hydun e os
     // morcegos da m10 com 1 no oráculo): sem saque (0x510a70) e sem experiência (0x5128cb)
-    r.f1a0 = u.dynamic || u.stats.noXp ? 1 : 0; r.f148 = u.summoner && !u.bodyDead ? unitAddr(u.summoner) : 0;   // Unit_Die 0x510a70 zera +0x148
+    r.f1a0 = u.dynamic || u.stats.noXp ? 1 : 0;
+    // +0x148 = o +4 (id) de quem invocou (Spell_Apply 0x19: param_1+4; a chave do CMap do desgaste 0x50fc5a); Unit_Die 0x510a70 o zera.
+    // A invocação portada (`exeBase`) já o traz do exe
+    if (!u.exeBase) r.f148 = u.summoner && !u.bodyDead ? (this.get(u.summoner)?.rec.f04 ?? 0) >>> 0 : 0;
     // a experiência (exe/xp.ts) nas unidades do motor antigo: o valor +0x1c (modelo[0x25], `stats.exp`) e o Mind +0x88 (que o
     // exeSyncGroups também escreve no começo do passo); as da criação portada já os trazem
     if (!u.exeBase) { r.f1c = (s.exp ?? 0) | 0; r.f88 = ((s.mind ?? 0) << 16) >> 16; }
@@ -2435,11 +2447,15 @@ export class World {
     },
     // Summon portado (Spell_Apply 0x19): a unidade do motor nasce pela criação portada do modelo (0x50e173, com o sorteio do rumo 0x50e2b6)
     // e só entra no mundo depois da colocação 0x510089 (`summonPlaced`), com o grupo novo em Guard que a porta já criou
-    summonCreate: (name, r) => {
+    // `reuse` ≠ 0: o objeto de [0x672f64] com o corpo desfeito que o exe refaz no lugar (vtable+0x38 + 0x50e173): a unidade desfeita sai
+    // do motor e a nova fica com o endereço dela (o lugar na [0x672f64] e o que guarda o endereço continuam valendo)
+    summonCreate: (name, r, reuse) => {
       const c = this.unitByAddr(r.addr);
       const init = c ? this.summonFactory?.(c, c.cx, c.cy, 0, name, this.exeWorld) : undefined;
       if (!c || !init) { this.events.push({ type: "message", text: "Summon is not available" }); return null; }
+      if (reuse !== 0) this.dropUnit(reuse);
       const u = new Unit(this.nextId++, { ...init, player: c.player });
+      if (reuse !== 0) u.rec.addr = reuse >>> 0;
       u.angle = (randInclusive(this.exeWorld, 0x80, 0x50e2b6) + 0x40) & 0xff;
       this.syncCombat(u);
       // a fábrica sem a criação portada (os testes com modelos do motor): o registro sai dos atributos do motor (`syncCombat`); daqui

@@ -22,8 +22,9 @@
  *    regeneração +0x98 ≠ 0 → instância + Rand_One(faixa) até a vida máxima, +0x150 = 0, Unit_AddHeal 0x510484. Lotes 4–5: todos os
  *    `case` de carga "Effect" (exe/effects.ts `spellApplyEffect`: proteções, Poison, Invisibility, Light/Darkness, Stone Curse,
  *    Bless/Curse, Haste/Slow, Shield), presos ao alvo ou em SpellArea (definição[8] ≠ 1). Wall of Earth 0x11, Teleport 0x17, Drain Life
- *    0x1a, Summon 0x19 e Animate Dead 0x16 (com a colocação 0x510089) são portados; o reaproveitamento do objeto de [0x672f64] (Summon e
- *    Animate Dead) fica no gancho `spellApply` (motor antigo) ANTES de qualquer efeito da porta.
+ *    0x1a, Summon 0x19 e Animate Dead 0x16 (com a colocação 0x510089) são portados, com o reaproveitamento do objeto de [0x672f64]
+ *    (+0x13c > 4: tirado de [[0x6044c4]+0x7c]+0xc, sem o `new` 0x50dc2b nem o sorteio dele, no mesmo lugar da [0x672f64]; pares
+ *    synth_m10_reuse).
  *  - Spell_Instance 0x5195b1 (thiscall; poder em byte): alcance +9 = [6] + poder ÷ 30 (só se [6] ≠ 0; Teleport + poder ÷ 3); +0xe =
  *    ftol([0x10] × k), +0xf = ftol([0x11] × k − +0xe) com k = poder/30 + 1 (double); +0x10 = duração: [0xe] < 1 → [0xb] × 16 + poder ×
  *    16 ÷ 10 (ou 0), Invisibility poder × 16, Stone Curse poder × 0x1e0 ÷ 100, senão ftol(pow(1,025, poder) × [0xe] × 16) (assembly).
@@ -84,8 +85,9 @@ export interface SpellHooks {
   clientTeleport?(u: UnitRec, fromX: number, fromY: number): void;
   /** não é do exe: o 0x50e173 com o nome do modelo ("Squirrel.3"; Monster_CreateByName sem o `new`) no objeto da invocação — o motor
    *  cria a unidade dele pela criação portada (`createMapUnit`) com o registro já em `wd.map.unitAt`, fora do mapa e das listas. O sorteio
-   *  do rumo (Rand_Inclusive(0x80), 0x50e2b6) sai dentro dele. null = modelo ausente nos dados (sem ele, o Summon fica no gancho antigo). */
-  summonCreate?(name: string, caster: UnitRec): UnitRec | null;
+   *  do rumo (Rand_Inclusive(0x80), 0x50e2b6) sai dentro dele. null = modelo ausente nos dados (sem ele, o Summon fica no gancho antigo).
+   *  `reuse` ≠ 0: o objeto reaproveitado de [0x672f64] (o registro novo fica nesse endereço; o da unidade desfeita sai do motor). */
+  summonCreate?(name: string, caster: UnitRec, reuse: number): UnitRec | null;
   /** não é do exe: a invocação foi colocada (0x510089 ≠ 0), com o dono, o grupo novo e o Guard: o motor põe a unidade na lista dele
    *  (posição pela célula do registro), com o id que 0x52b246 dá (0x4f8d90) e o modo do grupo; e o Server_Event 0xa31fffff ao cliente. */
   summonPlaced?(u: UnitRec, caster: UnitRec, g: UnitTypeRec, standGround?: boolean): void;
@@ -438,12 +440,14 @@ export function fn_0x54fa73(a: MapObjRec, b: MapObjRec): boolean {
   return ((a.cell << 16) >> 16) === ((b.cell << 16) >> 16);
 }
 
-/** O laço do Summon (0x51a595) em [0x672f64]+4: o 1.º objeto com +0x13c > 4 (0 = nenhum). */
+/** O laço do Summon (0x51a595) e do Animate Dead (0x51a91f) em [0x672f64]+4: o 1.º objeto com +0x13c > 4 sai da lista dos cadáveres
+ *  [[0x6044c4]+0x7c]+0xc (+4; 0x53afb0) e é devolvido (0 = nenhum: o chamador faz o `new` 0x208 + 0x50dc2b e o 0x52b22a). */
 export function summonReusable(wd: WorldRec): number {
   for (let a = wd.lists.magic.first(); a !== 0; a = wd.lists.magic.nextAfter(a)) {
-    let u: UnitRec;
-    try { u = wd.map.unitAt(a); } catch { continue; }
-    if (4 < (u.f13c & 0xff)) return a;
+    if (4 < (wd.map.unitAt(a).f13c & 0xff)) {
+      wd.lists.corpses.remove(a);
+      return a;
+    }
   }
   return 0;
 }
@@ -493,7 +497,7 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
   const bVar1 = fn_0x543130(param_1);
   const local_14 = bVar1 === 0 ? 1 : 0;
   if (!s.hasDef) return;
-  if (!spellApplyPorted(s) || (((s.id & 0xff) === 0x19 || (s.id & 0xff) === 0x16) && (!h.summonCreate || summonReusable(wd) !== 0))) {
+  if (!spellApplyPorted(s) || (((s.id & 0xff) === 0x19 || (s.id & 0xff) === 0x16) && !h.summonCreate)) {
     if (!h.spellApply) throw new NotPorted("0x519db8");
     h.spellApply(s.addr, param_1, param_2, param_3, param_4);
     return;
@@ -578,8 +582,8 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
       case 0x16: {
         // Animate Dead (0x51a91f): o corpo de [[0x6044c4]+0x7c]+0xc (+4) na célula do ponto (0x54fa73), no estado 2, depois 3, depois 4
         // (+0x13c), de tipo +0xe fora de 0x52..0x62; o corpo vira −10001 e estado 5 (Server_Event 1: `clientCorpseRaised`). O objeto novo
-        // como no Summon (o reaproveitamento de [0x672f64] vai inteiro ao gancho antigo, ver o topo), "F_Zombie.1"/"F_Skeleton.1"/"Ghost",
-        // os atributos do corpo, a colocação 0x510089 na célula do corpo com raio 0; colocado: +0x1a0 = 1, [0x68d2dc], dono, +0x148 = 0,
+        // como no Summon (o reaproveitado de [0x672f64] pode ser o próprio corpo: então os atributos vêm do objeto já refeito pelo
+        // 0x50e173), "F_Zombie.1"/"F_Skeleton.1"/"Ghost", os atributos do corpo, a colocação 0x510089 na célula do corpo com raio 0; colocado: +0x1a0 = 1, [0x68d2dc], dono, +0x148 = 0,
         // grupo novo, 0x56dba1, AI_NewGroupStandGround, 0x55b5f1.
         let local_88: UnitRec | null = null;
         for (const want of [2, 3, 4]) {
@@ -596,21 +600,25 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
         local_88.f13c = 5;
         h.clientCorpseRaised?.(local_88);
         const local_90 = param_1.owner;
-        randInclusive(wd, 0x80, 0x50e2b6);   // 0x50dc2b → 0x50e173(""): o rumo do objeto novo
+        const reuse = summonReusable(wd);
+        if (reuse === 0) randInclusive(wd, 0x80, 0x50e2b6);   // 0x50dc2b → 0x50e173(""): o rumo do objeto novo
         const name = local_8c === 2 ? "F_Zombie.1" : local_8c === 3 ? "F_Skeleton.1" : "Ghost";
-        const local_94 = h.summonCreate!(name, param_1);   // 0x50e173(objeto, nome)
+        const local_94 = h.summonCreate!(name, param_1, reuse);   // vtable+0x38 (0x50ee14) e 0x50e173(objeto, nome)
         if (local_94 === null) return;   // não é do exe: modelo ausente nos dados
-        wd.lists.magic.addTail(local_94.addr);              // 0x52b22a(DAT_00672f64) do objeto novo
+        if (reuse === 0) wd.lists.magic.addTail(local_94.addr);   // 0x52b22a(DAT_00672f64) do objeto novo
+        // o corpo reaproveitado (o mesmo objeto no exe): os atributos lidos do registro já refeito pelo 0x50e173; o objeto de mapa +0x10
+        // (a célula da colocação) o 0x50e173 e o 0x50ee14 não tocam
+        const src = local_94.addr === local_88.addr ? local_94 : local_88;
         const s16 = (v: number) => (v << 16) >> 16, half = (v: number) => Math.trunc(s16(v) / 2);
-        if (local_8c === 2) local_94.f84 = s16(local_88.f84);
-        else if (local_8c === 3) local_94.f84 = s16(half(local_88.f84) + 1);
-        local_94.f86 = s16(half(local_88.f86) + 1);
-        local_94.f88 = s16(local_88.f88);
-        local_94.f8a = s16(local_88.f8a);
-        local_94.f96 = local_8c === 2 ? s16(local_88.f96) : s16(half(local_88.f96));
+        if (local_8c === 2) local_94.f84 = s16(src.f84);
+        else if (local_8c === 3) local_94.f84 = s16(half(src.f84) + 1);
+        local_94.f86 = s16(half(src.f86) + 1);
+        local_94.f88 = s16(src.f88);
+        local_94.f8a = s16(src.f8a);
+        local_94.f96 = local_8c === 2 ? s16(src.f96) : s16(half(src.f96));
         local_94.f94 = local_94.f96;
-        local_94.dmg.atk = s16(local_88.dmg.atk);
-        local_94.fbe = s16(local_88.fbe);
+        local_94.dmg.atk = s16(src.dmg.atk);
+        local_94.fbe = s16(src.fbe);
         const local_9c = fn_0x510089(wd, local_94, mapObjCellX(local_88.mapObj) & 0xff, mapObjCellY(local_88.mapObj) & 0xff, 0);
         if (local_9c === 0) { h.summonFailed?.(local_94); return; }
         local_94.f1a0 = 1;
@@ -630,20 +638,21 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
         return;
       }
       case 0x19: {
-        // Summon (0x51a595): o objeto de [0x672f64] com o corpo desfeito (+0x13c > 4) é reaproveitado (esse ramo vai inteiro ao gancho
-        // antigo, ver o topo: `summonReusable`); sem ele, `new` 0x208 + 0x50dc2b (o construtor chama 0x50e173 sem nome: o 1.º sorteio do
-        // rumo, descartado) e 0x52b22a na [0x672f64]. vtable+0x38 (0x50ee14: solta os sub-objetos; no objeto novo só +0x44 = 0).
+        // Summon (0x51a595): o objeto de [0x672f64] com o corpo desfeito (+0x13c > 4) é reaproveitado (`summonReusable`); sem ele, `new`
+        // 0x208 + 0x50dc2b (o construtor chama 0x50e173 sem nome: o 1.º sorteio do rumo, descartado) e 0x52b22a na [0x672f64].
+        // vtable+0x38 (0x50ee14: solta os sub-objetos; no objeto novo só +0x44 = 0).
         const local_68 = param_1.owner;
-        randInclusive(wd, 0x80, 0x50e2b6);   // 0x50dc2b → 0x50e173(""): o rumo do objeto novo, refeito pelo 0x50e173 com o nome
+        const reuse = summonReusable(wd);
+        if (reuse === 0) randInclusive(wd, 0x80, 0x50e2b6);   // 0x50dc2b → 0x50e173(""): o rumo do objeto novo, refeito pelo 0x50e173 com o nome
         const local_6c = randOne(wd, 3, 0x51a698);
         let local_64 = Math.trunc(((param_1.dmg.sk[5]! << 16) >> 16) / 0x19) + 1;   // +0xb2: habilidade Astral
         if (local_64 < 1) local_64 = 1;
         if (4 < local_64) local_64 = 4;
         let local_7c = local_6c === 1 ? "Squirrel" : local_6c === 2 ? "Turtle" : local_6c === 3 ? "Foot_Animated" : "";
         if (1 < local_64) local_7c += "." + String.fromCharCode(local_64 + 0x30);
-        const local_70 = h.summonCreate!(local_7c, param_1);   // 0x50e173(objeto, nome)
+        const local_70 = h.summonCreate!(local_7c, param_1, reuse);   // 0x50e173(objeto, nome)
         if (local_70 === null) return;   // não é do exe: modelo ausente nos dados (o motor avisa "Summon is not available")
-        wd.lists.magic.addTail(local_70.addr);                  // 0x52b22a(DAT_00672f64) do objeto novo
+        if (reuse === 0) wd.lists.magic.addTail(local_70.addr);   // 0x52b22a(DAT_00672f64) do objeto novo
         local_70.f1a0 = 1;
         const local_78 = fn_0x510089(wd, local_70, mapObjCellX(param_1.mapObj) & 0xff, mapObjCellY(param_1.mapObj) & 0xff, 6);
         if (local_78 === 0) { h.summonFailed?.(local_70); return; }

@@ -370,6 +370,14 @@ export class MapView {
     this.worldAnim?.update(view, now);
     const t2 = performance.now();
     const margin = 160;
+    // a unidade que saiu do mundo (o objeto desfeito que o Summon/Animate Dead reaproveita) leva a vista junto
+    if (this.views.size > this.world.units.length) {
+      for (const [id, v] of this.views) {
+        if (this.world.get(id)) continue;
+        v.root.destroy({ children: true }); v.shadow.destroy(); v.bar.destroy({ children: true });
+        this.views.delete(id);
+      }
+    }
     for (const u of this.world.units) {
       const v = this.viewFor(u);
       const px = u.x * TILE, py = u.y * TILE;

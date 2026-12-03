@@ -98,8 +98,13 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      0x4f8d90/0x4f8cec/0x4f8d3d/0x4f8cc9), devolvido no Corpse_Decay e na saída de quem some (0x52b459); a restauração e o estado
      importado refazem o mapa pelos ids (0x52cf8d). Ids iguais aos das junções 30/31/50/60/70/110. Fica com o item 9: o saco também
      tira id do mapa de bits (Sack_Add → 0x52a780; destrutor 0x52a7fc) e o nosso saco é do motor antigo.
-  5. Summon/Animate Dead: o ramo que reaproveita o objeto de [0x672f64] (corpo desfeito, +0x13c > 4; `summonReusable`) vai à ponte
-     `hookRelease`/`castFromPoint` (releaseSpell, projéteis e áreas do motor antigo); a fantasma, no mesmo caso, também.
+  5. ~~Summon/Animate Dead: o reaproveitamento de [0x672f64] vai à ponte~~ **feito (2026-12-03)**: o 1.º objeto de [0x672f64]+4 com
+     +0x13c > 4 sai dos cadáveres (0x53afb0) e é refeito no lugar (sem o `new` 0x50dc2b nem o sorteio dele, sem o 0x52b22a); no
+     Animate Dead pode ser o próprio corpo (um Ghost levantado de novo: os atributos vêm do objeto já refeito). O mundo tira a unidade
+     desfeita e põe a nova no endereço dela (o save guarda o endereço). Pares synth_m10_reuse (8/8, com o próprio corpo). Fica
+     justificado: a fantasma das armadilhas nunca lança 0x19/0x16 (as armadilhas dos mapas são 1, 2, 5, 6, 8, 0x11 e 0x17) e, se
+     lançasse, o gancho não acha unidade que invoca (não é do exe). Junto: +0x148 da invocação do motor antigo = id de quem invocou (a
+     chave do CMap do desgaste 0x50fc5a), não o endereço.
   6. Os chamadores do script: "Make spell effect"/"Cast spell to unit" (0x578440, 0x5783be; `host.spellEffect`/`castSpellOnUnit` →
      `castAtPoint`/`castFromPoint`/`releaseSpell`) não chamam a fantasma 0x4f0832/0x4f086f.
   7. A lista [[0x6044c4]+0x7c]+0x10 (0x57a47d: objetos que lançam magia; "Set trap" do script em `stepTraps`, e o fim do prédio

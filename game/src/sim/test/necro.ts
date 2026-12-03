@@ -191,6 +191,14 @@ console.log("\n[Summon] Squirrel/Turtle/Foot_Animated, nível Astral÷25+1, sem 
   const live = made.filter(m => sid(m) !== 0).map(sid);
   check(sid(h) === 1 && born[0] === 2 && new Set(live).size === live.length && live.every(i => i >= 2) && bitsMatch(),
     `ids +4: herói 1, a 1.ª invocada 2, as vivas sem repetir (ao nascer ${born.join(",")}; agora ${made.map(sid).join(",")}) e o mapa de bits = os ids em uso`);
+  // 0x51a595: o objeto de [0x672f64] com o corpo desfeito (+0x13c > 4) é refeito no lugar (sem o `new`; pares synth_m10_reuse): a 9.ª
+  // ficou no endereço da 1.ª (que sumiu e devolveu o id 2), no mesmo lugar da [0x672f64], fora dos cadáveres; a 1.ª saiu do motor
+  {
+    const a0 = made[0]!.rec.addr, a8 = made[8]?.rec.addr, magic = w2.exeWorld.lists.magic.values();
+    check(born[8] === 2 && a8 === a0 && !w2.units.includes(made[0]!) && !w2.get(made[0]!.id) && w2.unitByAddr(a0) === made[8]
+      && magic[0] === a0 && new Set(magic).size === magic.length && !w2.exeWorld.lists.corpses.values().includes(a0),
+      `a 9.ª invocação reaproveita o objeto da 1.ª (0x${a0.toString(16)} → 0x${(a8 ?? 0).toString(16)}; [0x672f64] ${magic.map(x => x.toString(16)).join(",")})`);
+  }
   // desgaste: com 9 vivas, ~8%/s → algumas morrem sem corpo; com 1 só, nunca
   let deaths = 0;
   run(w2, sec(60), ev => { for (const e of ev) if (e.type === "death") deaths++; });
