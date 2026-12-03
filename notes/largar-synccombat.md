@@ -1194,3 +1194,39 @@ index fe52d35..c81b3ec 100644
   `--joins` (só a m30 em 2037).
 - Fica: o `attachFollowers` continua [est] (o original não faz os companheiros defenderem o herói sozinhos). Próximo da fila: a
   formação #25.
+
+# Levantamento: a formação do grupo, #25 (2026-12-03, noite; antes de mexer no código)
+- **O original tem formação, e só no comando de andar do grupo.** AI_GroupCmd_Move 0x5703c0 e AI_GroupCmd_Swarm2 0x57063e (o mesmo
+  corpo, `groupCmdWalk` no orders.ts) leem a formação do dono, [jogador+0x34]+0x1f:
+  - 0: todos andam para a célula do clique (0x56d032).
+  - 2: o grupo anda em formação só se nenhum membro está a mais de mundo+0xa724 células do centroide (AI_GroupMaxScanRange
+    0x56f850).
+  - Outro valor ≠ 0: sempre em formação.
+  - Em formação, cada membro guarda o deslocamento até o centroide em IA+0x24/+0x26 e anda para destino + deslocamento. O grupo anda
+    na menor velocidade dos membros (+0x44 do grupo, lido por 0x55915a e pelo 0x573198).
+  - O IA+0x24/+0x26 só é escrito ali: nada no exe o relê para refazer a formação durante a marcha. Não há posto atrás do líder, e
+    nenhuma formação existe fora do comando 4/5.
+- **Quem põe o byte:**
+  - Ctrl+F (cliente 0x41f040: +0xab0 = (+0xab0 + 1) % 3, mensagem 0x61 + valor) manda o pacote 0x46 sub 2 com o valor (0x41a617).
+    O servidor (0x4f515d, `case 0x46`, sub 2) traduz cliente → byte: Off 0 → 0, Auto 1 → **2**, On 2 → **1**, e chama 0x5737ba
+    (`[jogador+0x34]+0x1f = valor`).
+  - O script "Set formation" (0x577c8d → 0x5737ba) põe o byte cru.
+- **O movimento de grupo do clique:** o cliente 0x418bc3 manda UM pacote 0x16 com a célula clicada e os ids de toda a seleção
+  (+0x9d0), sem espalhar destinos. O servidor (0x4f515d sub 4) faz um grupo novo com todos e chama 0x5703c0 uma vez.
+- **No nosso hoje:**
+  - (1) O `PlayerRec.formation` nasce 2 e nunca muda: a opção Formation Mode não chega ao exe. O `applyAiSettings` grava
+    `playerAi.formation` com outro código (off 0, auto 1, on 2), e só o `formationCell` do motor antigo o lê.
+  - (2) O `orderMove` da MissionScene espalha os destinos (`spreadTargets`, nosso) e dá uma ordem por unidade, cada uma no seu grupo
+    [est]. Assim o 0x5703c0 nunca vê mais de um membro.
+  - (3) A formação do motor antigo (`formationCell`, `formationSlot` do `attachFollowers`, a ordem "follow") é invenção nossa [est
+    notes/ai-behaviors.md]: uma fila atrás do líder pelo rumo dele.
+  - O script "Set formation" não faz nada (host.ts).
+  - Os pares do 0x5703c0 no corpus são todos do herói sozinho (deslocamento 0). O ramo com vários membros e os valores 0 e 1 não têm
+    par.
+- **Plano:**
+  - (a) A opção Formation Mode e o script "Set formation" passam pelo 0x5737ba no `PlayerRec` (o Ctrl+F com a tradução do 0x46 sub 2).
+  - (b) O clique de andar/enxamear com vários selecionados vira UMA ordem do cliente com todos (`clientOrder` com a seleção inteira e
+    a célula clicada); sai o `spreadTargets`.
+  - (c) Sai a formação do motor antigo (`formationCell`, `formationSlot`, `playerAi.formation`).
+  - (d) Pares: um cenário sintético na m60 (herói + Dina) com o pacote 0x46 (Off/Auto/On) e andar com os dois, sondando 0x5703c0 e
+    0x5737ba.
