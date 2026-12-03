@@ -29,6 +29,7 @@ export function bevelButton(label: string, w: number, h: number, onTap: () => vo
   t.eventMode = "none";
   draw(false, false);
   c.addChild(bg, t);
+  c.label = label;   // nome da área clicável (ui/hitdebug.ts)
   c.eventMode = "static"; c.cursor = "pointer";
   let over = false;
   c.on("pointerover", () => { over = true; draw(true, false); })

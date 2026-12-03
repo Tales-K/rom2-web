@@ -11,6 +11,7 @@
 import type { HeroState, Progress, Settings } from "./state";
 import type { MissionSnapshot } from "../sim/snapshot";
 import { sanitizeCampaign } from "../campaign/engine";
+import { SPEED_NORMAL, migrateSpeedFactor, speedFactor } from "../mission/gamespeed";
 
 export const SAVE_VERSION = 2;
 
@@ -38,9 +39,9 @@ export interface SaveData {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   musicVolume: 0.6, sfxVolume: 0.8, speechVolume: 0.9,
-  gameSpeed: 1.5, smoothing: true, dayNight: true, showHealth: true, formationMode: "auto", retreatMode: "never",
-  acknowledgments: true, shadows: true, dynamicLighting: true, objectAnimations: true, damagePoints: true, altColors: true,
-  autoCastOwn: true, autoCastAllies: true, autoCastNeutral: true, autoCastMode: "avg",
+  gameSpeed: speedFactor(SPEED_NORMAL), smoothing: true, dayNight: true, showHealth: true, formationMode: "auto", retreatMode: "never",
+  acknowledgments: true, shadows: true, dynamicLighting: true, objectAnimations: true, damagePoints: true, altColors: false,
+  autoCastOwn: true, autoCastAllies: false, autoCastNeutral: false, autoCastMode: "avg",
 } satisfies Settings);
 
 export function defaultSettings(): Settings { return { ...DEFAULT_SETTINGS }; }
@@ -66,7 +67,7 @@ export function sanitizeSettings(v: unknown): Settings {
     musicVolume: clamp01(num(s.musicVolume, d.musicVolume)),
     sfxVolume: clamp01(num(s.sfxVolume, d.sfxVolume)),
     speechVolume: clamp01(num(s.speechVolume, d.speechVolume)),
-    gameSpeed: Math.max(0.25, Math.min(4, num(s.gameSpeed, d.gameSpeed))),
+    gameSpeed: Math.max(0.25, Math.min(4, migrateSpeedFactor(num(s.gameSpeed, d.gameSpeed)))),
     smoothing: bool(s.smoothing, d.smoothing),
     dayNight: bool(s.dayNight, d.dayNight),
     showHealth: bool(s.showHealth, d.showHealth),
@@ -74,9 +75,10 @@ export function sanitizeSettings(v: unknown): Settings {
     retreatMode: oneOf(s.retreatMode, ["never", "low", "medium"] as const, d.retreatMode),
     acknowledgments: bool(s.acknowledgments, true),
     shadows: bool(s.shadows, true), dynamicLighting: bool(s.dynamicLighting, true), objectAnimations: bool(s.objectAnimations, true),
-    damagePoints: bool(s.damagePoints, true), altColors: bool(s.altColors, true),
-    autoCastOwn: bool(s.autoCastOwn, true), autoCastAllies: bool(s.autoCastAllies, true), autoCastNeutral: bool(s.autoCastNeutral, true),
+    damagePoints: bool(s.damagePoints, true), altColors: bool(s.altColors, false),
+    autoCastOwn: bool(s.autoCastOwn, true), autoCastAllies: bool(s.autoCastAllies, false), autoCastNeutral: bool(s.autoCastNeutral, false),
     autoCastMode: oneOf(s.autoCastMode, ["min", "avg", "max"] as const, "avg"),
+    cheats: bool(s.cheats, false),   // trapaças do console (mission/console.ts): desligadas por padrão
   };
 }
 

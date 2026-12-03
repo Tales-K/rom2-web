@@ -12,6 +12,17 @@ export class HitMap {
     if (ix < 0 || iy < 0 || ix >= this.w || iy >= this.h) return 0;
     return this.data[iy * this.w + ix];
   }
+
+  /** Cópia em que a região `id` só vale dentro dos retângulos [esq, topo, dir, base] (coordenadas do mapa): para quando o original
+   *  testa um retângulo (janela-filha) e não a máscara inteira. Ex.: o campo do nome na criação (tools/refcap/overlay, notes/hitareas.md). */
+  clipRegion(id: number, rects: [number, number, number, number][]): HitMap {
+    const d = this.data.slice();
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      const i = y * this.w + x;
+      if (d[i] === id && !rects.some(([l, t, r, b]) => x >= l && x < r && y >= t && y < b)) d[i] = 0;
+    }
+    return new HitMap(this.w, this.h, d);
+  }
 }
 
 export async function loadHitMap(url: string): Promise<HitMap> {
@@ -63,4 +74,34 @@ export function bindHitRegions(frame: PointerFrame, hit: HitMap, scale: number, 
   frame.on("pointerup", e => { const p = pressed; pressed = 0; h.up?.(p, ok() ? at(e) : 0); });
   frame.on("pointerupoutside", () => { pressed = 0; h.cancel?.(); });
   return { at, hover: () => hover };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Áreas feitas de RETÂNGULOS (as tabelas de RECT do allods2.exe: PtInRect = esquerda/topo incluídos, direita/base excluídos) com prioridade.
+// Medidas da loja em tools/refcap/shop_hit_extract.py (notes/hitareas.md); servem para qualquer tela 640×480 cujo original use retângulos.
+// ---------------------------------------------------------------------------------------------------------------------------------
+export type RectLTRB = [number, number, number, number];
+
+/** Área clicável = união de retângulos [esq, topo, dir, base]; implementa `contains`, então serve de `hitArea` do Pixi (coordenadas locais + origem). */
+export class RectUnion {
+  constructor(readonly rects: RectLTRB[], private readonly ox = 0, private readonly oy = 0) {}
+  contains(x: number, y: number): boolean {
+    for (const [l, t, r, b] of this.rects) if (x + this.ox >= l && x + this.ox < r && y + this.oy >= t && y + this.oy < b) return true;
+    return false;
+  }
+}
+
+export interface RegionDef { id: string; rects: RectLTRB[]; priority: number }
+
+/** Regiões nomeadas por prioridade (menor vence, como a ordem de teste do exe): `at(x, y)` devolve a região sob o ponto. */
+export class RegionSet<R extends RegionDef> {
+  private readonly sorted: R[];
+  constructor(readonly regions: R[]) { this.sorted = [...regions].sort((a, b) => a.priority - b.priority); }
+  at(x: number, y: number): R | undefined {
+    for (const r of this.sorted) for (const [l, t, rr, b] of r.rects) if (x >= l && x < rr && y >= t && y < b) return r;
+    return undefined;
+  }
+  get(id: string): R | undefined { return this.regions.find(r => r.id === id); }
+  /** `hitArea` do Pixi para a região `id` (origem do contêiner = 0,0 do quadro). */
+  area(id: string): RectUnion { return new RectUnion(this.get(id)?.rects ?? []); }
 }

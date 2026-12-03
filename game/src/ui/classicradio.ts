@@ -17,6 +17,7 @@ export function classicRadio(kit: MenuKit, text: string, on: boolean, onPick: ()
   if (s) c.addChild(s);
   c.addChild(t);
   c.set = v => { if (s) s.texture = kit.radio[v ? 1 : 0]!; };
+  c.label = `radio_${text}`;   // ui/hitdebug.ts
   c.eventMode = "static"; c.cursor = "pointer";
   c.on("pointertap", () => onPick());
   c.on("pointerover", () => { t.tint = CLASSIC.focus; });

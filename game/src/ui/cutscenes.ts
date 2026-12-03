@@ -28,12 +28,14 @@ export function openCutscenes(game: Game, parent: Container, opts: { onPlay: (id
     const title = makeText("View Cutscenes", { font: "font1", color: CLASSIC.text });
     title.anchor.set(0.5, 0); title.position.set(196, 31);
     b.addChild(title);
-    list = new ClassicList(kit, { rows: 9, width: 285, onActivate: () => play() });
+    // barra de rolagem do original: janela de 24×180 (7 px abaixo da lista; seta de baixo em y 156), lida da memória (tools/refcap/overlay)
+    list = new ClassicList(kit, { rows: 9, width: 285, onActivate: () => play(), sbH: 180 });
     list.position.set(40, 68);
     list.setItems(items.map(i => i.label));
     b.addChild(list);
     const mk = (label: string, x: number, fn: () => void) => {
-      const it = cols.add(classicMenuItem(label, fn, { width: 111, height: 24, edge: 2, textY: 2, pressRelief: true }));
+      // janela do botão no exe: 112×24 (memória, tools/refcap/overlay); a caixa desenhada tem 111
+      const it = cols.add(classicMenuItem(label, fn, { width: 111, height: 24, edge: 2, textY: 2, pressRelief: true, hit: [0, 0, 112, 24] }));
       it.position.set(x, 300);
     };
     mk("Ok", 56, play);

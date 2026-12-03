@@ -37,6 +37,8 @@ export interface HeroState {
   level?: number;
   /** Experiência por habilidade (blade/axe/…/fire/…/astral), gravada pela cena de missão. */
   skillExp?: Record<string, number>;
+  /** Atalhos F4..F12 de magia/item (Ctrl+F4..F12 define a magia, Shift+F4..F12 o item; mission/quickkeys.ts) */
+  quickKeys?: Array<{ kind: "spell" | "item"; id: string } | null>;
 }
 
 export interface Progress {
@@ -62,7 +64,7 @@ export interface Settings {
   speechVolume: number;
   /** "Acknowledgments" da janela Sound Options (original); padrão ligado */
   acknowledgments?: boolean;
-  /** multiplicador da velocidade da simulação na missão (padrão 1,5; teclas [ ] na missão) */
+  /** multiplicador da velocidade da simulação na missão: 9 níveis (mission/gamespeed.ts; padrão 1,0081 = nível 4 "Normal" = 16,13 tiques/s; Keypad+/Keypad- na missão) */
   gameSpeed: number;
   /** "Smoothing": rolagem/filtragem suave */
   smoothing: boolean;
@@ -74,7 +76,7 @@ export interface Settings {
   formationMode: "off" | "auto" | "on";
   /** "Retreat Mode": Never / Low Health / Medium Health */
   retreatMode: "never" | "low" | "medium";
-  /** Opções da janela Game Options do original (refs/original/mission_game_options.png, 19/10); ainda sem efeito no jogo: só são gravadas */
+  /** Opções da janela Game Options do original (refs/original/mission_game_options.png, 19/10); AutoCast (Own/Allies/Neutral/mode) vale na missão (sim/behaviors.ts autocastBits); as demais ainda só são gravadas */
   shadows?: boolean;
   dynamicLighting?: boolean;
   objectAnimations?: boolean;
@@ -85,6 +87,9 @@ export interface Settings {
   autoCastNeutral?: boolean;
   /** "AutoCast mode": Minimum / Average / Maximum */
   autoCastMode?: "min" | "avg" | "max";
+  /** Trapaças do console (`#create`, `#modify self +god`, `#show map`, `#victory`...; mission/console.ts, notes/cheats.md). Desligada por
+   *  padrão; liga como no original, digitando `##Coward` no console da missão (Enter), ou pela URL `#debug=cheats`; `#cheats off` desliga. */
+  cheats?: boolean;
 }
 
 export type { SaveData, SaveLocation, MissionSave } from "./savedata";

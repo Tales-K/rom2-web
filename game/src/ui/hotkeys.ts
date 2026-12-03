@@ -1,5 +1,6 @@
 /**
- * Atalhos globais do jogo (um jogador, como no original): F2 = Save Game, F3 = Load Game, F10 = menu do jogo.
+ * Atalhos globais do jogo (um jogador, como no original): F1 = ajuda (janela "Hotkeys:"), F2 = Save Game, F3 = Load Game, F10 = menu do jogo.
+ * As teclas vêm do REGISTRO ÚNICO de atalhos (ui/hotkeymap.ts; os da missão são tratados por MissionScene.runHotkey).
  * `installGameHotkeys(game)` é idempotente; hoje é chamado pela TownScene e pelo MenuScene (pedido em docs/REQUESTS.md para o
  * orquestrador chamá-lo uma vez no construtor do Game ou em main.ts).
  *
@@ -12,6 +13,8 @@ import type { Game } from "../core/game";
 import { modalOpen } from "./modal";
 import { openGameMenu, sceneRoot, type MissionMenuContext } from "./gamemenu";
 import { openLoadGame, openSaveGame } from "./saveui";
+import { openHotkeyHelp } from "./helpwin";
+import { matchHotkey } from "./hotkeymap";
 
 const TOWN_SCENES = new Set(["town", "shop", "inn", "briefing", "globalmap"]);
 
@@ -27,19 +30,22 @@ export function installGameHotkeys(game: Game): void {
   installedFor = game;
   window.addEventListener("keydown", e => {
     if (e.defaultPrevented || modalOpen() || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
-    if (e.key !== "F2" && e.key !== "F3" && e.key !== "F10") return;
+    const hit = matchHotkey(e, "global");
+    const id = hit?.id;
+    if (id !== "save" && id !== "load" && id !== "gameMenu" && id !== "help") return;
     const scene = game.scenes.name;
     const inMission = scene === "mission" && !!missionCtx;
     const inTown = TOWN_SCENES.has(scene) && !!game.state.hero;
     const inMenu = scene === "menu";
-    if (!inMission && !inTown && !(inMenu && e.key === "F3")) return;
+    if (!inMission && !inTown && !(inMenu && id === "load")) return;
     e.preventDefault();
     const parent = sceneRoot(game);
     const m = inMission ? missionCtx : undefined;
     m?.setPaused?.(true);
     const resume = () => m?.setPaused?.(false);
-    if (e.key === "F2") openSaveGame(game, parent, { mission: m ? () => m.snapshot() : undefined, missionTitle: m?.title, onClose: resume });
-    else if (e.key === "F3") openLoadGame(game, parent, { onClose: resume });
+    if (id === "save") openSaveGame(game, parent, { mission: m ? () => m.snapshot() : undefined, missionTitle: m?.title, onClose: resume });
+    else if (id === "load") openLoadGame(game, parent, { onClose: resume });
+    else if (id === "help") openHotkeyHelp(game, parent, { onClose: resume });
     else openGameMenu(game, { parent, mission: m });
   });
 }

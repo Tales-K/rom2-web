@@ -38,3 +38,6 @@ export function pushKeyLayer(h: Handler): () => void {
 
 /** Há alguma janela modal aberta? */
 export function modalOpen(): boolean { return stack.length > 0; }
+
+/** Profundidade da pilha de janelas modais (somente leitura; usada por ui/qa.ts para o fuzzer). */
+export function modalDepth(): number { return stack.length; }

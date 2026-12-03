@@ -49,6 +49,8 @@ export interface ClassicListOpts {
   /** linhas da dica ao passar o mouse sobre o item `index` (undefined = sem dica) */
   tip?: (index: number) => string[] | undefined;
   hint?: ListHint;
+  /** altura total da barra de rolagem quando difere de linhas·19+2 (View Cutscenes: 180 para 9 linhas; janela 0x5d00e8 lida da memória) */
+  sbH?: number;
 }
 
 export class ClassicList extends Container {
@@ -72,13 +74,16 @@ export class ClassicList extends Container {
     super();
     this.nRows = o.rows ?? LIST.rows;
     this.w = o.width ?? LIST.width;
-    this.downY = this.nRows * LIST.pitch - 22;
+    this.downY = o.sbH !== undefined ? o.sbH - 24 : this.nRows * LIST.pitch - 22;
     this.range = this.downY - 40;
     for (let i = 0; i < this.nRows; i++) {
       const g = new Graphics();
       g.position.set(0, i * LIST.pitch);
+      g.label = `list_row_${i}`;   // ui/hitdebug.ts
       g.eventMode = "static"; g.cursor = "pointer";
-      g.hitArea = new Rectangle(0, 0, this.w, LIST.rowH);
+      // no exe a lista é UMA janela de (largura+3)×(linhas·19+2) e a linha sai do y do clique: sem vãos entre linhas, o vão de 3 px
+      // até a barra e os 2 px de baixo também contam (memória, tools/refcap/overlay)
+      g.hitArea = new Rectangle(0, 0, this.w + 3, LIST.pitch + (i === this.nRows - 1 ? 2 : 0));
       g.on("pointertap", (e: FederatedPointerEvent) => {
         const idx = this.top + i;
         if (idx >= this.items.length) return;
@@ -124,6 +129,7 @@ export class ClassicList extends Container {
     this.upBtn = mk(18, 0, 0x5a2f6a); this.downBtn = mk(20, this.downY, 0x5a2f6a);
     this.thumb = mk(22, LIST.thumbY, 0xd8a24a);
     for (const [b, d, hov, norm] of [[this.upBtn, -1, 21, 18], [this.downBtn, 1, 23, 20]] as const) {
+      b.label = d < 0 ? "list_up" : "list_down";   // ui/hitdebug.ts
       b.eventMode = "static"; b.cursor = "pointer";
       b.on("pointertap", () => this.select(this.sel + d));
       if (k.ok) {
@@ -132,7 +138,17 @@ export class ClassicList extends Container {
       }
     }
     this.thumb.eventMode = "none";
-    this.addChild(this.upBtn, this.downBtn, this.thumb);
+    // trilho: a janela da barra no exe (0x5d00e8) recebe o clique em toda a altura (0x4dade4). Efeito no trilho inferido: anda uma
+    // página para o lado do clique (não medido no original; docs/GAPS.md)
+    const track = new Graphics().rect(0, 0, 24, this.downY - 24).fill({ color: 0xffffff, alpha: 0.001 });
+    track.position.set(this.w + 3, 24);
+    track.label = "list_track";   // ui/hitdebug.ts
+    track.eventMode = "static"; track.cursor = "pointer";
+    track.on("pointertap", (e: FederatedPointerEvent) => {
+      const y = this.toLocal(e.global).y;
+      this.select(this.sel + (y < this.thumb.y ? -this.nRows : this.nRows));
+    });
+    this.addChild(track, this.upBtn, this.downBtn, this.thumb);
   }
 
   /** Troca o conteúdo; mantém a escolha dentro do intervalo. `tints`: cor própria por item (ex.: salvo danificado). */

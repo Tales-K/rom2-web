@@ -10,6 +10,7 @@ export function textButton(label: string, w: number, h: number, onClick: () => v
   const t = makeText(label, { size: 18, color: 0xf5e9c8 });
   t.anchor.set(0.5); t.position.set(w / 2, h / 2);
   c.addChild(bg, t);
+  c.label = label;   // nome da área clicável (ui/hitdebug.ts)
   c.eventMode = "static"; c.cursor = "pointer";
   c.on("pointerover", () => draw(true)).on("pointerout", () => draw(false)).on("pointertap", onClick);
   return c;

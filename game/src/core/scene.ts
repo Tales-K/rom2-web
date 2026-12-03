@@ -30,6 +30,8 @@ export class SceneManager {
   constructor(private readonly game: Game, private readonly registry: Record<string, SceneFactory>) {}
 
   get name(): string { return this.currentName; }
+  /** cena atual (depuração: ui/hitdebug.ts) */
+  get active(): Scene | undefined { return this.current; }
 
   private pending?: { name: string; params?: unknown };
 

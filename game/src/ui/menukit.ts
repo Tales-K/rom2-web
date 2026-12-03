@@ -209,6 +209,8 @@ export interface ClassicItemOpts {
   pressRelief?: boolean;
   /** y do rótulo (padrão 5) */
   textY?: number;
+  /** área clicável [x, y, w, h] local, quando a janela do original é maior que a caixa desenhada (tools/refcap/overlay) */
+  hit?: [number, number, number, number];
 }
 
 export function classicMenuItem(label: string, onClick: () => void, opts: ClassicItemOpts = {}): Item {
@@ -216,10 +218,19 @@ export function classicMenuItem(label: string, onClick: () => void, opts: Classi
   const c = new Container() as Item;
   const box = new Graphics();
   const drawBox = (down = false) => {
-    const lt = down ? CLASSIC.dark : CLASSIC.light, dk = down ? CLASSIC.light : CLASSIC.dark;
+    // botão Ok desabilitado do original (refs/original/town_save_screen): miolo escurecido (preto a 20%), filetes mais apagados
+    const off = e === 2 && !c.enabled;
+    const lt = off ? 0x213429 : down ? CLASSIC.dark : CLASSIC.light, dk = off ? 0x000800 : down ? CLASSIC.light : CLASSIC.dark;
     box.clear();
+    if (off) box.rect(1, 1, w - 2, h - 2).fill({ color: 0x000000, alpha: 0.2 });
     if (e === 1) box.rect(0, 0, w, 1).fill(lt).rect(0, 0, 1, h).fill(lt).rect(0, h - 1, w, 1).fill(dk).rect(w - 1, 0, 1, h).fill(dk);
-    else box.rect(0, 0, w - e, 1).fill(lt).rect(0, 0, 1, h - e).fill(lt).rect(1, h - e, w - 1, e).fill(dk).rect(w - e, 1, e, h - 1).fill(dk);
+    else if (e === 2) {
+      // botão de 2 px de relevo com cantos "comidos" (medido em refs/original/srv_idle: 167×24 em (303,440)): claro = linha de cima de x=2 a w-3,
+      // pixel (1,1) e linha da esquerda de y=2 a h-3; escuro = (w-2,1), 2 colunas à direita de y=2 a h-4, 3 px em y=h-3 e as duas linhas de baixo
+      box.rect(2, 0, w - 4, 1).fill(lt).rect(1, 1, 1, 1).fill(lt).rect(0, 2, 1, h - 4).fill(lt)
+        .rect(w - 2, 1, 1, 1).fill(dk).rect(w - 2, 2, 2, h - 5).fill(dk).rect(w - 3, h - 3, 3, 1).fill(dk)
+        .rect(1, h - 2, w - 2, 1).fill(dk).rect(2, h - 1, w - 4, 1).fill(dk);
+    } else box.rect(0, 0, w - e, 1).fill(lt).rect(0, 0, 1, h - e).fill(lt).rect(1, h - e, w - 1, e).fill(dk).rect(w - e, 1, e, h - 1).fill(dk);
   };
   drawBox();
   const hit = new Graphics().rect(0, 0, w, h).fill({ color: 0xffffff, alpha: 0.001 });
@@ -243,16 +254,18 @@ export function classicMenuItem(label: string, onClick: () => void, opts: Classi
   c.label = p.text; c.key = p.key; c.enabled = true;
   let focus = false, down = false;
   const paint = () => {
-    const col = !c.enabled ? CLASSIC.dim : focus || down ? CLASSIC.focus : CLASSIC.text;
+    const col = !c.enabled ? (e === 2 ? 0xadaaad : CLASSIC.dim) : focus || down ? CLASSIC.focus : CLASSIC.text;
     txt.tint = col;
     if (under) under.tint = col;
-    if (opts.pressRelief) drawBox(down && c.enabled);
+    if (opts.pressRelief || e === 2) drawBox(down && c.enabled && !!opts.pressRelief);
   };
   c.setFocus = on => { focus = on; paint(); };
   c.setEnabled = on => { c.enabled = on; c.cursor = on ? "pointer" : "default"; paint(); };
   c.activate = () => { if (c.enabled) onClick(); };
   c.eventMode = "static"; c.cursor = "pointer";
-  c.hitArea = new Rectangle(0, 0, w, h);
+  // item do menu do jogo (caixa 208×28): a janela do item no exe tem 208×30 (o passo), sem vão entre itens (memória, tools/refcap/overlay)
+  const area = opts.hit ?? (opts.height === undefined && e === 1 ? [0, 0, w, CLASSIC.pitch] : [0, 0, w, h]);
+  c.hitArea = new Rectangle(...area);
   c.on("pointerover", () => c.emit("focusme" as never, c as never));
   c.on("pointerout", () => c.emit("blurme" as never, c as never));
   if (opts.pressRelief) {
@@ -327,6 +340,7 @@ export function checkbox(kit: MenuKit, label: string, value: boolean, onChange: 
     else box.clear().rect(0, 0, bs, bs).fill(0x1c0f22).stroke({ color: 0xc8a040, width: 2 }).rect(7, 7, bs - 14, bs - 14).fill(v ? 0xd080ff : 0x1c0f22);
   };
   c.set = nv => { v = nv; paint(); };
+  c.label = `check_${label}`;   // ui/hitdebug.ts
   c.eventMode = "static"; c.cursor = "pointer";
   c.on("pointertap", () => { v = !v; paint(); onChange(v); });
   c.on("pointerover", () => { t.tint = classic ? CLASSIC.focus : COL.hover; });
@@ -356,6 +370,7 @@ export function radioGroup<T extends string>(kit: MenuKit, options: { value: T; 
     t.position.set(bs + 8, (bs - size * 1.05) / 2);
     row.addChild(s, t);
     row.position.set(x, 0);
+    row.label = `radio_${o.value}`;   // ui/hitdebug.ts
     row.eventMode = "static"; row.cursor = "pointer";
     row.on("pointertap", () => { if (cur !== o.value) { cur = o.value; paint(); onChange(cur); } });
     c.addChild(row);
@@ -385,6 +400,7 @@ export function slider(kit: MenuKit, width: number, min: number, max: number, va
     if (nv !== v) { v = nv; place(); onChange(v); }
   };
   c.set = nv => { v = Math.max(min, Math.min(max, nv)); place(); };
+  c.label = "slider";   // ui/hitdebug.ts
   c.eventMode = "static"; c.cursor = "pointer";
   c.hitArea = new Rectangle(-6, -6, width + 12, h + 12);
   let drag = false;

@@ -114,10 +114,12 @@ export function showTipWindow(parent: Container, opts: { text: string; x: number
   };
   drawGem();
   gem.position.set(w - 262 + (opts.gem?.[0] ?? -3), h - 31 + (opts.gem?.[1] ?? 2));
+  gem.label = "show_tips";   // ui/hitdebug.ts
   gem.eventMode = "static"; gem.cursor = "pointer";
   gem.on("pointertap", () => { on = !on; setTipsEnabled(on); drawGem(); });
   const lbl = makeText("SHOW TIPS NEXT TIME", { font: "font2", color: GOLD, shadow: true });
   lbl.position.set(w - 246 + (opts.gem?.[0] ?? -3), h - 31 + (opts.gem?.[1] ?? 2));
+  lbl.label = "show_tips";
   lbl.eventMode = "static"; lbl.cursor = "pointer";
   lbl.on("pointertap", () => { on = !on; setTipsEnabled(on); drawGem(); });
   win.addChild(gem, lbl);

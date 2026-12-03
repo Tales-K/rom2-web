@@ -15,7 +15,7 @@ import { AUTOSAVE_SLOT, type SlotMeta } from "../core/save";
 import type { MissionSave } from "../core/savedata";
 import type { ResumeTarget } from "../core/state";
 import { ConfirmDialog } from "./dialog";
-import { CLASSIC, COL, ItemColumn, classicMenuItem, frame, label, loadMenuKit, menuItem, menuKitNow, openWindow, type MenuKit, type MenuWindow } from "./menukit";
+import { CLASSIC, COL, ItemColumn, classicMenuItem, frame, label, loadMenuKit, menuItem, menuKitNow, openWindow, type Item, type MenuKit, type MenuWindow } from "./menukit";
 import { ClassicList, LIST, screenHint } from "./classiclist";
 import { applyThemeCursor } from "./cursor";
 import { makeText, type GameText } from "./text";
@@ -235,10 +235,9 @@ export function openSaveGame(game: Game, parent: Container, opts: SaveGameOpts =
   let field!: GameText;
   let caretG!: Graphics;
   let name = "", caret = 0, caretT = 0;
+  let okBtn: Item | undefined;
   const cols = new ItemColumn(new Container(), true);
   const hero = game.state.hero;
-  const place = opts.missionTitle ?? (game.state.progress.town.charAt(0).toUpperCase() + game.state.progress.town.slice(1));
-  const defaultName = () => `${hero?.name ?? "Hero"} - ${place}`;
   const listHint = screenHint(parent);
   const win = openWindow(parent, kit0, {
     w: W, h: H, dim: opts.dim ?? 0.28, artScale: 1, offset: -4,
@@ -272,6 +271,7 @@ export function openSaveGame(game: Game, parent: Container, opts: SaveGameOpts =
     field.text = name;
     caretT = 0;
     placeCaret();
+    okBtn?.setEnabled(name.trim() !== "");   // original (town_save_screen): Ok apagado com o campo do nome vazio
   };
   const tick = () => { caretT += game.app.ticker.deltaMS; };
   game.app.ticker.add(tick);
@@ -294,7 +294,8 @@ export function openSaveGame(game: Game, parent: Container, opts: SaveGameOpts =
     const m = metas[i];
     let slot = slots[i]!;
     if (!m) { slot = game.state.saves.firstFreeSlot(); if (slot <= 0) slot = game.state.lastSlot >= 1 ? game.state.lastSlot : 1; }
-    const nm = name.trim() || defaultName();
+    if (!name.trim()) return;                       // Ok apagado: nada (original)
+    const nm = name.trim();
     if (m && !(await ConfirmDialog.ask(parent, `Overwrite the saved game "${m.name}"?`, { title: T.saveTitle }))) return;
     if (win.closed) return;
     let snap: MissionSave | undefined;
@@ -347,7 +348,7 @@ export function openSaveGame(game: Game, parent: Container, opts: SaveGameOpts =
       it.on("pointerdown", () => listHint.hide());
       return it;
     };
-    mk(T.ok, 73, () => void confirm(), [T.confirm]);
+    okBtn = mk(T.ok, 73, () => void confirm(), [T.confirm]);
     mk(T.del, 195, () => void remove(), T.delTip);
     mk(T.cancel, 317, () => win.close(), [T.cancel]);
     b.addChild(cols.view);

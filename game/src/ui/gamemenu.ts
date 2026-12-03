@@ -11,7 +11,7 @@
  * Opções gravadas em game.state.settings (+ saveSettings): velocidade, suavização, dia/noite, mostrar vida, formação, recuo;
  * volumes via game.audio (que espelha em settings). Atalhos globais F2/F3: ui/hotkeys.ts.
  */
-import { Container } from "pixi.js";
+import { Container, Rectangle } from "pixi.js";
 import type { Game } from "../core/game";
 import type { MissionSave } from "../core/savedata";
 import type { Settings } from "../core/state";
@@ -215,6 +215,7 @@ export function openSoundOptions(game: Game, parent: Container, opts: { onClose?
     tipOn(tracks, "Select track");
     const box = checkbox(kit, "Acknowledgments", game.state.settings.acknowledgments !== false, v => { game.state.settings.acknowledgments = v; game.state.saveSettings(); }, 14, true);
     box.position.set(43, 192);
+    box.hitArea = new Rectangle(-3, -2, 212, 24);   // janela da caixa no exe: (116,250)-(328,274) na tela (memória, tools/refcap/overlay)
     b.addChild(box);
     tipOn(box, "Acknowledgments");
     const rows: [string, () => number, (v: number) => void, number][] = [
@@ -232,7 +233,8 @@ export function openSoundOptions(game: Game, parent: Container, opts: { onClose?
         set(v);
         if (text === "SFX volume" && performance.now() - last > 150) { last = performance.now(); a.playSfx("click_ok"); }
       });
-      sl.position.set(258, y + 15);
+      sl.debugName(text.toLowerCase().replace(/\s+/g, "_"));   // ui/hitdebug.ts: music_volume / sfx_volume / speech_volume
+      sl.position.set(258, y + 15 + (labels.length > 1 ? 1 : 0));   // janelas no exe: y 250 / 300 / 350 na tela (passo 50; memória)
       const idx = labels.length - 1;
       sl.on("pointerover", () => paintLabels(idx));
       sl.on("pointerout", () => paintLabels());
@@ -240,8 +242,10 @@ export function openSoundOptions(game: Game, parent: Container, opts: { onClose?
       void lab;
       b.addChild(sl);
     }
+    // janelas dos botões no exe (memória, tools/refcap/overlay): 1 px a mais de cada lado que a caixa desenhada
+    // (Play (116,316)-(216,340), Stop (226,316)-(328,340), Ok (116,350)-(328,374) na tela)
     const mk = (label: string, x: number, y: number, w: number, fn: () => void) => {
-      const it = cols.add(classicMenuItem(label, fn, { width: w, height: 24, edge: 2, textY: 2, pressRelief: true }));
+      const it = cols.add(classicMenuItem(label, fn, { width: w, height: 24, edge: 2, textY: 2, pressRelief: true, hit: [-1, 0, w + 2, 24] }));
       it.position.set(x, y);
       return it;
     };

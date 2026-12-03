@@ -6,16 +6,15 @@ import { ClassicSlider } from "./classicslider";
 import { classicRadio } from "./classicradio";
 import { setTipsEnabled, tipsEnabled } from "./tipwin";
 import { makeText } from "./text";
+import { SPEED_LEVELS, speedFactor, speedLevel } from "../mission/gamespeed";
 
-/** curso do controle de velocidade: 1,5 (padrão) no meio, como na captura do original */
-const SPEEDS = { min: 0.25, max: 2.75 };
 
 /**
  * "Game Options" como no original (refs/original/mission_game_options.png, 19/10): janela 576×416, "Game Speed" (controle de volume horizontal),
  * coluna esquerda Day/Night changes / Smoothing / Shadows / Dynamic lighting / Object animations, coluna direita Show Health / Display damage
  * points / Tips / Alt. message colors e "AutoCast for units:" (Own / Allies / Neutral), três grupos de opção (Formation Mode, Retreat Mode,
- * AutoCast mode) e Ok / Cancel (Cancel e Esc desfazem as mudanças). Só velocidade, suavização, dia/noite, vida, formação e recuo têm efeito;
- * os demais campos são gravados em game.state.settings (ui/../core/state.ts).
+ * AutoCast mode) e Ok / Cancel (Cancel e Esc desfazem as mudanças). Têm efeito velocidade, suavização, dia/noite, vida, formação, recuo e AutoCast (Own/Allies/Neutral e
+ * modo → byte AutoCasting, sim/behaviors.ts autocastBits; padrão do original: Own + Average); os demais campos são gravados em game.state.settings (ui/../core/state.ts).
  */
 export function openGameOptions(game: Game, parent: Container, opts: { onChange?: (s: Settings) => void; onClose?: () => void } = {}): MenuWindow {
   const W = 576, H = 416;
@@ -43,7 +42,9 @@ export function openGameOptions(game: Game, parent: Container, opts: { onChange?
     };
     T("Game Options", 292, 19, true);
     T("Game Speed", 136, 55, true);
-    const sl = new ClassicSlider(kit, 192, (st.settings.gameSpeed - SPEEDS.min) / (SPEEDS.max - SPEEDS.min), v => { st.settings.gameSpeed = Math.round((SPEEDS.min + v * (SPEEDS.max - SPEEDS.min)) * 20) / 20; changed(); });
+    // 9 níveis (0..8, normal = 4 no meio do curso, como na captura do original); as teclas Keypad+/Keypad- da missão movem o mesmo controle
+    const sl = new ClassicSlider(kit, 192, speedLevel(st.settings.gameSpeed) / (SPEED_LEVELS - 1), v => { st.settings.gameSpeed = speedFactor(Math.round(v * (SPEED_LEVELS - 1))); changed(); }, SPEED_LEVELS - 1);
+    sl.debugName("game_speed");   // ui/hitdebug.ts
     sl.overlapLeft(3);   // curso medido no original: nível 0 em x 281, 3 px sobre a estrela (bug 3 de 31/10)
     sl.position.set(40, 84);
     b.addChild(sl);

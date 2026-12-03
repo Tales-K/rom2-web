@@ -6,6 +6,8 @@ import { frame640, type Frame640 } from "./frame640";
 import { drawHeroSheet, sheetHintIndex, type HeroSheet } from "./herosheet";
 import { Hint } from "./hint";
 import { pushKeyLayer } from "./modal";
+import { setHitProbe } from "./hitdebug";
+import { HERO_PANEL_AREAS, addHeroPanelAreas } from "./heroareas";
 import { loadFonts, makeText, type GameText } from "./text";
 import { loadTexOr } from "../town/common";
 
@@ -29,6 +31,12 @@ const DIR = "assets/ui/chargen/";
 const GOLD = 0xbd9e4a, HOVER = 0xffff73;
 /** retângulos das placas no painel de botões (x 8..138; 48 px de passo) e centro do rótulo (medido nas capturas) */
 const PLATE_X = 8, PLATE_W = 130, PLATE_H = 38, PLATE_Y = [22, 70, 118, 166];
+/** áreas de clique das placas no exe ([janela+0x98+16i], i<4, clique 0x42f9d1 -> 0x42fe09; lidas da memória por tools/refcap/overlay),
+ *  em coordenadas do quadro: maiores que o desenho (a 1ª e a última com 120 px de largura, as do meio 140) */
+const PLATE_HIT: [number, number, number, number][] = [[494, 15, 614, 67], [483, 67, 623, 113], [483, 114, 623, 160], [494, 160, 614, 212]];
+/** ornamentos do topo e da base da coluna central ([janela+0x80] / [janela+0x90], 0x430e1d): recebem o clique no original
+ *  (provavelmente rolam a lista; efeito não medido, docs/GAPS.md) */
+const ORN_HIT: [number, number, number, number][] = [[280, 0, 360, 60], [280, 392, 360, 444]];
 const LABEL_LINE = [238, 240, 241, 78];        // Accept, Delete, Rename, Cancel (main.txt, base 0)
 /** barra/linhas da lista: barra 206×20 em (216, 68 + 16 i) */
 const ROW_X = 216, ROW_W = 206, ROW_Y = 68, ROW_PITCH = 16, ROW_H = 20, MAX_ROWS = 4;
@@ -186,15 +194,17 @@ export function openMultiCharacter(game: Game, parent: Container, opts: MultiCha
     });
     const tip = new Hint(f);
 
-    let hover = -1, down = -1;
+    let hover = -1, down = -1, lastRow = -1, lastTap = 0;
     const refresh = () => {
       labels.forEach((t, i) => { (t.style as { fill: number }).fill = hover === i || down === i ? HOVER : GOLD; });
       lifts.forEach((s, i) => { s.visible = down === i && hover === i; });
     };
     const plateAt = (x: number, y: number): number => {
-      for (let i = 0; i < 4; i++) if (x >= 480 + PLATE_X && x < 480 + PLATE_X + PLATE_W && y >= PLATE_Y[i] && y < PLATE_Y[i] + PLATE_H + 1) return i;
+      for (let i = 0; i < 4; i++) { const [l, t, r, b] = PLATE_HIT[i]!; if (x >= l && x < r && y >= t && y < b) return i; }
       return -1;
     };
+    const ornAt = (x: number, y: number): number => ORN_HIT.findIndex(([l, t, r, b]) => x >= l && x < r && y >= t && y < b);
+    addHeroPanelAreas(f, 480, 238);   // livro/olho/gemas (0x5cef00 também nesta tela do original; ação não implementada)
     const rowAt = (x: number, y: number): number => {
       if (x < ROW_X || x >= ROW_X + ROW_W) return -1;
       for (let i = 0; i <= chars.length; i++) if (y >= ROW_Y + 2 + ROW_PITCH * i && y < ROW_Y + 2 + ROW_PITCH * (i + 1)) return i;
@@ -208,8 +218,9 @@ export function openMultiCharacter(game: Game, parent: Container, opts: MultiCha
       if (i === 3) { ctl.close(); opts.onClose(); return; }
       if (i === 0) {
         if (!c) { ctl.close(); opts.onNew(); return; }
-        // entrar em partida em rede: o original pede o DirectPlay do Windows; sem rede aqui
-        void ConfirmDialog.ask(root, "Network games are not available in this version.", { yes: line(75, "Yes"), no: line(76, "No") });
+        // entrar em partida em rede: o original pede o DirectPlay do Windows (recurso do sistema que não ativamos); sem rede aqui
+        // mostramos um aviso com o texto de main.txt (linha 201) [est: o que o original faz depois não foi visto]
+        void ConfirmDialog.notice(root, line(201, "Server does not respond."), { yes: line(77, "Ok") });
         return;
       }
       if (!c || edit) return;                      // Delete / Rename sem personagem escolhido: nada (original)
@@ -231,7 +242,9 @@ export function openMultiCharacter(game: Game, parent: Container, opts: MultiCha
       edit = undefined; drawDynamic();
     };
     keyHandler = e => {
-      if (!edit || ConfirmDialog.active) return;
+      if (ConfirmDialog.active) return;
+      // Enter = Accept (original, refs/original/mp2_enter); fora da edição do clã
+      if (!edit) { if (e.key === "Enter" && down < 0) void act(0); return; }
       const k = e.key;
       if (k === "Enter") commit(true);
       else if (k === "Escape") commit(false);
@@ -247,6 +260,19 @@ export function openMultiCharacter(game: Game, parent: Container, opts: MultiCha
     };
 
     // ------------------------------------------------------------------ ponteiro
+    // áreas clicáveis (ui/hitdebug.ts): placas (soltar age), linhas da lista (apertar escolhe) e as dicas da ficha
+    setHitProbe(f, (x, y) => {
+      if (busy() || x < 0 || y < 0 || x >= 640 || y >= 480) return "";
+      const pl = plateAt(x, y);
+      if (pl >= 0) return ["accept", "delete", "rename", "cancel"][pl]!;
+      const r = rowAt(x, y);
+      if (r >= 0 && !edit) return r === chars.length ? "new_character" : `char_${r}`;
+      const o = ornAt(x, y);
+      if (o >= 0) return o ? "scroll_down" : "scroll_up";
+      for (const [id, [l, t, rr, b]] of Object.entries(HERO_PANEL_AREAS)) if (x >= 480 + l && x < 480 + rr && y >= 238 + t && y < 238 + b) return id;
+      // a ficha da esquerda só tem dica (sem clique), como a janela 0x5cb730 do original
+      return "";
+    });
     f.on("pointermove", (e: FederatedPointerEvent) => {
       if (busy()) return;
       const p = f.local(e);
@@ -269,7 +295,13 @@ export function openMultiCharacter(game: Game, parent: Container, opts: MultiCha
       const p = f.local(e);
       down = plateAt(p.x, p.y); refresh();
       const r = rowAt(p.x, p.y);
-      if (r >= 0 && !edit) { sel = r; focus = r; drawDynamic(); }
+      if (r >= 0 && !edit) {
+        // duplo clique na linha = Accept (extra nosso [est]: no original o clique na linha só escolhe, mp2_dblclick_row)
+        const now = performance.now(), dbl = r === lastRow && now - lastTap < 400;
+        lastRow = r; lastTap = now;
+        sel = r; focus = r; drawDynamic();
+        if (dbl) { lastRow = -1; void act(0); }
+      }
     });
     const release = (e: FederatedPointerEvent, inside: boolean) => {
       if (busy()) return;
