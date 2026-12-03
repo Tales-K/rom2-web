@@ -593,7 +593,6 @@ export class World {
    *  Map_StructureAtCell]: o host liga as alavancas atingidas (mission/host.ts `areaHitStructures`; medido na 103) */
   onAreaCells?: (cells: [number, number][], spell: string) => void;
   /** áreas progressivas do exe (Blizzard) que já dissiparam as nuvens do motor antigo */
-  private readonly dispelledBy = new Set<number>();
   /** a vida nova de um prédio do exe (dano 0x5201b2): `sid` = id da estrutura no script */
   onStructHp?: (sid: number, hp: number) => void;
 
@@ -2502,8 +2501,6 @@ export class World {
     clientAreaPulse: (o, cells) => {
       const id = o.fc & 0xffff, src = o.f3c ? this.unitByAddr(o.f3c) : undefined;
       if (id === 7 && this.onAreaCells) this.onAreaCells(cells, String(id));
-      // PONTE [est, como no motor antigo]: a Blizzard dissipa as nuvens do motor antigo no 1.º passo (o raio da área)
-      if (id === 7 && !this.dispelledBy.has(o.addr >>> 0)) { this.dispelledBy.add(o.addr >>> 0); this.dispelClouds(o.mapObj.x & 0xff, o.mapObj.y & 0xff, o.f4d & 0xff); }
       this.events.push({ type: "blast", spell: String(id), x: cells[0]![0] + 0.5, y: cells[0]![1] + 0.5, radius: 0.5, unit: src?.id ?? 0 });
     },
     // o dano no prédio (0x51e65b → 0x5201b2, exe/spells.ts): a vida do script ("Health of building") segue a do prédio do exe
@@ -2758,9 +2755,6 @@ export class World {
       if (a.kind === "wall") { this.applyWall(a, false); a.cells = cells; this.applyWall(a, true); } else a.cells = cells;
       return;
     }
-    // PONTE [est, como no motor antigo]: a Wall of Fire / a explosão da Fireball do exe dissipam as nuvens (camada 2) do motor antigo que
-    // cobrem (o enigma da missão 95); as nuvens do mapa/script não são SpellArea do exe, e o 0x5189b5 não as vê
-    if ([SPELL.WallOfFire, SPELL.Fireball].includes((o.fc & 0xffff) as never)) this.dispelClouds(cx, cy, r);
     const src = o.f3c ? this.unitByAddr(o.f3c) : undefined, never = Number.MAX_SAFE_INTEGER;
     const a: SpellArea = {
       id: this.nextId++, spell: String(o.fc & 0xffff), kind: (o.fc & 0xffff) === SPELL.WallOfEarth ? "wall" : "field", owner: src?.id ?? 0,
@@ -3513,30 +3507,6 @@ export class World {
     if (a.cells) return a.cells.includes(idx);
     if (a.prog) return Math.abs(x - a.x) <= 3 && Math.abs(y - a.y) <= 3;
     return Math.hypot(a.x - x, a.y - y) <= a.radius + 0.5;
-  }
-
-  /** "Unit Spell Duration" do script: o efeito da magia `spell` em `u` passa a durar `duration` tiques a partir de agora; devolve se achou. */
-  setBuffDuration(u: Unit, spell: number, duration: number): boolean {
-    let found = false;
-    for (const b of u.buffs) if (Number(b.spell) === spell) { b.until = this.tick + Math.max(0, Math.round(duration)); found = true; }
-    // os efeitos da lista +0x20 do exe (lote 5): a duração +0x42 (u16; ≥ 0x2581 não desconta em 0x51cc9f) [est]
-    for (const a of u.rec.fx.values()) {
-      const e = this.exeWorld.payloads.get(a >>> 0);
-      if (e && ((e.fc << 16) >> 16) === spell && !(e.f3d & 0x80)) { e.f42 = Math.max(1, Math.min(0xffff, Math.round(duration))); found = true; }
-    }
-    return found;
-  }
-
-  /** "Tile Spell Duration" do script (missão 71: a parede some com duração 1 e é mantida com 30000): a área de `spell` na célula passa a durar
-   *  `duration` tiques a partir de agora [est: a unidade do original não está decifrada; 1 = some já, valor alto = fica]. Devolve se achou a área. */
-  setAreaDuration(x: number, y: number, spell: number, duration: number): boolean {
-    const a = this.areaAt(x, y, spell);
-    if (!a) return false;
-    // a SpellArea do exe (lote 5): os tiques que faltam +0x50 (i16) [est]
-    const o = a.exe !== undefined ? this.exeWorld.spellObjs.get(a.exe) : undefined;
-    if (o) { o.f50 = (Math.max(0, Math.min(0x7fff, Math.round(duration))) << 16) >> 16; return true; }
-    a.until = this.tick + Math.max(0, Math.round(duration));
-    return true;
   }
 
   /** "Make spell effect" sem unidade no destino: campos/paredes (Poison Cloud...) viram área no ponto; o resto é ignorado. */

@@ -2,6 +2,7 @@
  * Implementação do `ScriptHost` (contrato da frente SCRIPT, src/script/host.ts) sobre a simulação (src/sim).
  * Traduz ids do script (`unit#N`, `group#N`, 10001 = herói) para unidades do `World`.
  */
+import { scriptSpellOnTile, scriptSpellOnUnit, scriptTileSpellDuration, scriptUnitSpellDuration } from "../sim/exe/script";
 import { FAR_AWAY, HERO_UNIT_ID, type Cell, type GroupCommand, type ScriptHost, type ScriptLogLevel } from "../script";
 import type { Unit, World } from "../sim/world";
 import { buildSpell, type SpellTable } from "../sim/spells";
@@ -317,21 +318,16 @@ export class MissionHost implements ScriptHost {
   setTrap(spell: number, power: number, tx: number, ty: number, sx: number, sy: number, gx: number, gy: number): void {
     this.world.exeSetTrap(spell, power, tx, ty, sx, sy, gx, gy);
   }
-  /** "Tile Spell Duration" (missão 71: ponte bloqueada pela Wall of Earth até o segundo papo com o rei). */
-  setTileSpellDuration(x: number, y: number, spell: number, duration: number): void {
-    if (!this.world.setAreaDuration(x, y, spell, duration)) this.log("info", `Tile Spell Duration: sem a magia ${spell} em (${x},${y})`);
-  }
-  /** "Spell on Tile": 1 se há área de magia da camada `layer` (spells.ts `spellLayer`: 0 fogo/gelo, 2 névoa, 3 parede de pedra) na célula, senão 0 [est]. */
-  spellOnTile(x: number, y: number, layer = 0): number { return this.world.areaOnLayer(x, y, layer) ? 1 : 0; }
+  /** "Tile Spell Duration" (0x578696; missão 71: a Wall of Earth da ponte): a área da magia nas vagas da célula fica com +0x50 = duração. */
+  setTileSpellDuration(x: number, y: number, spell: number, duration: number): void { scriptTileSpellDuration(this.world.exeWorld, x, y, spell, duration); }
+  /** "Spell on Tile" (0x5777d3): a vaga `layer` das áreas da célula (0 fogo/gelo, 2 névoa, 3 parede de pedra...) tem objeto. */
+  spellOnTile(x: number, y: number, layer = 0): number { return scriptSpellOnTile(this.world.exeWorld, x, y, layer); }
   /** V22 "Teleportation" (portal): teleporta a unidade da célula de origem ao destino com a rotina do Teleport; 1 = havia unidade na origem, 0 = vazia (notes/script-teleportation.md). */
   teleportation(fromX: number, fromY: number, toX: number, toY: number): number { return this.world.portalTeleport(fromX, fromY, toX, toY); }
-  /** "Unit Spell Duration" (missão 96: Stone Curse "permanente" nas estátuas): o efeito da magia na unidade passa a durar `duration` tiques. */
-  setUnitSpellDuration(ref: number, spell: number, duration: number): void {
-    const u = this.u(ref);
-    if (!u || !this.world.setBuffDuration(u, spell, duration)) this.log("info", `Unit Spell Duration: unidade ${ref} sem a magia ${spell}`);
-  }
-  /** "Spell on Unit": a unidade tem um efeito (buff/debuff) da magia. */
-  unitHasSpell(ref: number, spell: number): boolean { const u = this.u(ref); return !!u && (u.buffs.some(b => Number(b.spell) === spell) || this.world.exeFxHas(u, spell)); }
+  /** "Unit Spell Duration" (0x57871f; missão 96: a Stone Curse das estátuas): os efeitos da magia na lista +0x20 ficam com +0x42 = duração. */
+  setUnitSpellDuration(ref: number, spell: number, duration: number): void { const u = this.u(ref); if (u) scriptUnitSpellDuration(this.world.exeWorld, u.rec, spell, duration); }
+  /** "Spell on Unit" (0x577857): o bit 1 << magia do +0x144 da unidade. */
+  unitHasSpell(ref: number, spell: number): boolean { const u = this.u(ref); return !!u && scriptSpellOnUnit(u.rec, spell) !== 0; }
   /** "Set formation" (0x577c8d → 0x5737ba): o byte cru na formação do jogador (o andar de grupo 0x5703c0 a lê). */
   setFormation(player: number, formation: number): void { this.world.setFormation(player, formation, false); }
   setScenarioVariable(i: number, v: number): void { this.scenarioVars.set(i, v); }

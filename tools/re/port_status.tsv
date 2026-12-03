@@ -461,7 +461,7 @@ addr	name	size	file	line	status	ts	note
 0x518594	SpellArea_Unmark	203	game/g_510000.c	5305	ported	spellAreaUnmark	exe_spells.ts: pares sintéticos (oracle/synth_spells.py, synth_m10_mage) 6/6
 0x518681	SpellArea_HitCell	434	game/g_510000.c	5348	ported	spellAreaHitCell	exe_spells.ts: pares sintéticos (synth_m10_mage 525/525, synth_m10_fire 248/248 com a Fireball 0x51e5db)
 0x518833	SpellArea_ApplyAll	386	game/g_510000.c	5416	ported	spellAreaApplyAll	exe_spells.ts: pares sintéticos (synth_spells.py --scene fire) 3/3; estrutura (#94) e objeto do mapa na célula NotPorted (1 par em gancho)
-0x5189b5	SpellArea_FireExtra	460	game/g_510000.c	5479	ported	spellAreaFireExtra	folha de 0x5183a2 (6/6: Light×Darkness); ramos do fogo (2/3) e do veneno sem par
+0x5189b5	SpellArea_FireExtra	460	game/g_510000.c	5479	ported	spellAreaFireExtra	folha de 0x5183a2 (6/6: Light×Darkness); ramos do fogo (2/3) e do veneno: synth_m10_cloud (0x5183a2 3/3, 0x518024 4/4, 0x518833 1/1, Spell_Apply 5/5)
 0x518ba3	FUN_00518ba3	109	game/g_510000.c	5545	ported	fn_0x518ba3	folha de 0x55a8f8/0x5183a2; id fora da tabela: log (stub) e byte baixo 0
 0x518ca1	FUN_00518ca1	16	game/g_510000.c	5616	out		GetRuntimeClass SpellTransport (so o pacote ao cliente de 0x52c279)
 0x518d1e	FUN_00518d1e	137	game/g_510000.c	5671	ported	fn_0x518d1e	exe_spells.ts: pares 100% (m10_mage) 4/4
@@ -1751,8 +1751,8 @@ addr	name	size	file	line	status	ts	note
 0x5776fd	Script_ValueTeleportation	126	game/g_570000.c	4619	pending		
 0x57777b	FUN_0057777b	41	game/g_570000.c	4644	pending		
 0x5777a4	FUN_005777a4	47	game/g_570000.c	4657	pending		
-0x5777d3	FUN_005777d3	132	game/g_570000.c	4670	pending		
-0x577857	FUN_00577857	86	game/g_570000.c	4691	pending		
+0x5777d3	FUN_005777d3	132	game/g_570000.c	4670	ported	scriptSpellOnTile	valor 0x19 Spell on Tile (exe/script.ts); pares m93/m94/m95_script 312/312 (tools/re/oracle/script_pairs.py)
+0x577857	FUN_00577857	86	game/g_570000.c	4691	ported	scriptSpellOnUnit	valor 0x1a Spell on Unit (exe/script.ts); pares m96_script 39/39
 0x5778ad	FUN_005778ad	125	game/g_570000.c	4706	pending		
 0x57792a	FUN_0057792a	55	game/g_570000.c	4726	pending		
 0x577961	FUN_00577961	33	game/g_570000.c	4737	pending		
@@ -1786,8 +1786,8 @@ addr	name	size	file	line	status	ts	note
 0x57855f	FUN_0057855f	30	game/g_570000.c	5292	pending		
 0x57857d	FUN_0057857d	78	game/g_570000.c	5302	pending		
 0x5785cb	FUN_005785cb	203	game/g_570000.c	5317	pending		
-0x578696	FUN_00578696	137	game/g_570000.c	5354	pending		
-0x57871f	FUN_0057871f	94	game/g_570000.c	5377	pending		
+0x578696	FUN_00578696	137	game/g_570000.c	5354	ported	scriptTileSpellDuration	ação 0x1d Tile Spell Duration (exe/script.ts); pares m71/m95_script 3/3
+0x57871f	FUN_0057871f	94	game/g_570000.c	5377	ported	scriptUnitSpellDuration	ação 0x1e Unit Spell Duration (exe/script.ts); o gatilho do m96 nunca dispara: pares sintéticos m96_script 5/5
 0x57877d	FUN_0057877d	117	game/g_570000.c	5397	pending		
 0x5787f2	FUN_005787f2	68	game/g_570000.c	5419	pending		
 0x578836	FUN_00578836	68	game/g_570000.c	5437	pending		

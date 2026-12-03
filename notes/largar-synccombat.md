@@ -1412,3 +1412,25 @@ index fe52d35..c81b3ec 100644
   motor antigo) e o laço do 0x5201b2. O corpo dos dois laços é NotPorted (0x57a307 `out`). Saíram `World.traps`/`stepTraps`/
   `addTrap`/`inTrapZone` (mortos desde o f85ed80, quando o "Set trap" passou ao MapRec). O save antigo com `traps` migra no restore
   para `exeSetTrap` (snapshot.ts, teste em test/snapshot.ts).
+
+# Os valores/ações do script sobre os efeitos e a dissipação das nuvens (item 8 da lista; 2026-12-03)
+
+- Os 4 do script que tocam os efeitos de magia (`exe/script.ts`): 0x5777d3 "Spell on Tile" (valor 0x19: a vaga `camada` do registro
+  da célula pelo 0x55a82c ≠ 0), 0x577857 "Spell on Unit" (0x1a: o bit `1 << magia` do +0x144), 0x578696 "Tile Spell Duration" (ação
+  0x1d: nas 6 vagas, a área cujo +0xc é a magia recebe +0x50 = duração) e 0x57871f "Unit Spell Duration" (0x1e: na lista +0x20, o
+  efeito cujo +0xc é a magia recebe +0x42 = duração, sem limite nem filtro). Os valores escrevem em mundo + 4·índice + 0xc784.
+- Pares: `tools/re/oracle/script_pairs.py` (a missão desde a carga, a sonda nas 4 funções; o `ctl_flush_tb` depois de ligar a sonda é
+  obrigatório, senão os blocos já traduzidos do CMap::Lookup não registram leituras). m93/m94/m95: Spell on Tile 312; m96: Spell on
+  Unit 39; m71/m95: Tile Spell Duration 3. O 0x57871f só aparece no m96, num gatilho que nunca dispara (v73 == 2; o incremento está
+  num gatilho desligado com v73 < 0): 5 chamadas sintéticas nas estátuas.
+- A dissipação: SpellArea_FireExtra 0x5189b5 (já portado pelo Light×Darkness) com os ramos do fogo (2/3 tiram as vagas 2 e 1) e do
+  veneno (6 sai onde há fogo na vaga 0) provados pela cena `cloud` do synth_spells.py (synth_m10_cloud: MarkCells, Wall, ApplyAll da
+  Fireball e Spell_Apply). Só as células cobertas perdem a nuvem: a "dissipação" do motor antigo tirava a nuvem inteira se o círculo
+  encostasse [est], e o piloto da 95 passou a lançar uma Wall of Fire por linha de verificação.
+- Arnês: a vtable da nuvem não é lida no 0x518833 (só +0xc, +0x42 e o raio +0x4d); o `spellObjFrom` reconhece a SpellArea pelo byte
+  +0x4d..+0x4f lido sem o +0x4c (as outras classes têm u32 em +0x4c).
+- Saíram `World.setBuffDuration`/`setAreaDuration`/`dispelledBy` e as pontes `dispelClouds` do pulso da Blizzard e do gancho da
+  área. `poisonTick`/`applyBuffs`/`stepAreas` ficam, mas só agem sobre `buffs`/`areas` do motor antigo, que na partida real não
+  nascem: os 29 `case` do Spell_Apply estão portados (a ponte `hookRelease` não é alcançada) e as áreas espelhadas do exe são inertes
+  no `stepAreas` (sem dano, sem efeitos, `until` infinito). Sobram os saves antigos, os testes do motor antigo e a absorção da poção
+  (item 12, uso de item 0x24).

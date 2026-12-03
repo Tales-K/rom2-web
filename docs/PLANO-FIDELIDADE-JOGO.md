@@ -115,9 +115,18 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      (`tools/re/scan_field_refs.py --ptr 0x7c --field 0x10`, mais os métodos do registro). A lista é vazia em todo estado alcançável,
      e o 0x57a47d e o 0x5201b2 andam a lista espelhada `castObjs`, vazia. O "Set trap" já ia ao MapRec (f85ed80). Saíram o `traps`/
      `stepTraps`/`addTrap` do motor antigo e os sorteios do gancho; o save antigo com `traps` migra para o 0x55ba36.
-  8. Efeitos que não são a lista +0x20 do exe: o veneno (`poisonTick`, 1 dano/s na fase `(tique + id) % 16`), os `buffs` do motor
-     (`applyBuffs`, invisibilidade, Stone Curse do script) e as durações [est] dos efeitos/áreas (+0x42, +0x50; a dissipação das nuvens
-     de Blizzard, Wall of Fire e Fireball).
+  8. ~~Efeitos que não são a lista +0x20 do exe: o veneno (`poisonTick`), os `buffs` do motor (`applyBuffs`, invisibilidade, Stone
+     Curse do script) e as durações [est] dos efeitos/áreas (+0x42, +0x50; a dissipação das nuvens)~~ **feito (2026-12-03)**: os 4
+     valores/ações do script que tocam os efeitos vão ao exe (`exe/script.ts`): "Spell on Tile" 0x5777d3 (a vaga `camada` da célula),
+     "Spell on Unit" 0x577857 (o bit do +0x144), "Tile Spell Duration" 0x578696 (+0x50 da área da magia nas 6 vagas) e "Unit Spell
+     Duration" 0x57871f (+0x42 dos efeitos da lista +0x20). Pares `tools/re/oracle/script_pairs.py` (m71/m93..m96_script: 312 + 39 + 3
+     + 5; o gatilho do m96 que chamaria o 0x57871f nunca dispara, pares sintéticos). A dissipação é a do exe (SpellArea_FireExtra
+     0x5189b5: fogo tira a nuvem só nas células que cobre; ramos do fogo e do veneno com os pares synth_m10_cloud: 0x5183a2 3/3,
+     0x518024 4/4, 0x518833 1/1, Spell_Apply 5/5); saem `setBuffDuration`/`setAreaDuration`/`dispelledBy` e as pontes da dissipação
+     do motor antigo. O teste da 95 resolvia com uma Wall of Fire só, pela dissipação [est]; no exe são três (uma por linha). Fica:
+     `poisonTick`/`applyBuffs`/`stepAreas` só agem em `buffs`/`areas` do motor antigo, que na partida real não nascem (os 29 `case`
+     do Spell_Apply são portados e a ponte `hookRelease` não é alcançada; as áreas espelhadas do exe são inertes no `stepAreas`):
+     sobram os saves antigos, os testes do motor antigo e o buff de absorção da poção (item 12).
   9. Morte (Unit_Die): mochila, loja (0x5254e7/0x525f67, máscara [est]), saco (0x52acf6; o herói morto não deixa saco; o saco tira
      id do mapa de bits pelo 0x52a780, e os ids das invocadas que vêm depois dele dependem disso) e equipamento (0x512697) [est].
   10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo

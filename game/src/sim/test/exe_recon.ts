@@ -888,6 +888,9 @@ export function allocsOf(d: Pair): number[] {
 export function spellObjFrom(cm: CallMem, a: number, vt?: number): SpellObjRec {
   const o = new SpellObjRec();
   o.addr = a >>> 0;
+  // vtable não lida: o byte +0x4d..+0x4f lido sozinho (sem o +0x4c) só existe na SpellArea (as outras classes têm um u32 em +0x4c);
+  // é o caso da nuvem que o 0x5189b5 acha nas vagas da célula (só o 0x517cfe as preenche) e só lê o raio +0x4d (synth_m10_cloud)
+  if (vt === undefined && !cm.has(a) && !cm.has(a + 0x4c) && (cm.has(a + 0x4d) || cm.has(a + 0x4e) || cm.has(a + 0x4f))) vt = VT_SPELL_AREA;
   o.vtbl = cm.has(a) || vt === undefined ? cm.u32(a) : vt;
   const v = o.vtbl;
   fill(o as unknown as Rec, cm, a, objFields(o));

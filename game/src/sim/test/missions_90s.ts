@@ -563,10 +563,12 @@ const SHRINES: Shrine[] = [
     pad: [73, 54], padTo: [67, 18], exit: [21, 20],
     id: 95, mage: true, female: true, label: "Água", necro: 52, necroGroup: 13, necroExit: [136, 8], necroGone: true, books: ["3587", "3588"], dragon: 35, pyramid: 50, prize: "63109",
     puzzle: [67, 18], trap: [68, 37], trapTo: [20, 19],
-    // "o veneno pica, o mortal morre, quem passa leva o prêmio": as duas nuvens venenosas (66,25) e (69,27) cobrem as 9 células; um Wall of Fire (raio 2) em
-    // (67,26) as queima [est: o original não foi decifrado]. Sem elas as 3 linhas ficam limpas e o teleporte abre.
+    // "o veneno pica, o mortal morre, quem passa leva o prêmio": as duas nuvens venenosas (66,25) e (69,27) do script ("Make spell effect" pela
+    // fantasma) cobrem as 9 células de verificação ("Spell on Tile" 0x5777d3: a vaga 2 da célula). O fogo (2/3) tira a nuvem só nas células
+    // que ele cobre (SpellArea_FireExtra 0x5189b5): uma parede em cada linha (y = 24, 26, 28) as limpa e o teleporte abre. Uma parede só
+    // no meio (a solução antiga, quando o motor dissipava a nuvem inteira pelo raio [est]) deixa as linhas 24 e 28.
     before(r) { check(r.b.host.spellOnTile(65, 24, 2) === 1 && r.b.host.spellOnTile(67, 26, 2) === 1 && r.b.host.spellOnTile(69, 28, 2) === 1, "as nuvens venenosas (camada 2) cobrem células das 3 linhas de verificação"); },
-    solve(r) { scroll(r, 3, 67, 26, [67, 31]); },
+    solve(r) { for (const y of [24, 26, 28]) scroll(r, 3, 67, y, [67, y + 5]); },
     wrong(r) { scroll(r, 14, 67, 26, [67, 31]); }, // Darkness não dissipa a névoa
     after(r) { check([65, 67, 69].every(x => [24, 26, 28].every(y => r.b.host.spellOnTile(x, y, 2) === 0)), "as 9 células da camada 2 ficam sem névoa"); },
   },

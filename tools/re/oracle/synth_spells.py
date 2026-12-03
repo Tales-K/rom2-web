@@ -122,6 +122,14 @@ ANIMATE_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
 # Summon e o Animate Dead em (40,38) reaproveitam esses objetos (sem o `new` 0x50dc2b), e um 3.º Summon já não acha nenhum (objeto novo).
 # Depois o próprio corpo: Animate Dead em (35,39) (o corpo posto no estado 4: um Ghost novo, Z, na célula), Z com vida −11 e Unit_Die (sem
 # +0x148, o corpo fica: estado 2), e o Animate Dead em (35,39) de novo levanta Z, que é também o 1.º desfeito de [0x672f64] (reaproveita a si)
+# `--scene cloud` (item 8 da F2): os ramos do fogo e do veneno de SpellArea_FireExtra 0x5189b5 (folha de SpellArea_MarkCells 0x5183a2),
+# pela fantasma do script (0x4f086f, como o "Make spell effect" 0x5783be): Poison Cloud numa célula e, 4 tiques depois, Wall of Fire nela
+# (o fogo tira a nuvem, vaga 2, e a vaga 1); Poison Cloud noutra e Fireball por cima; e Poison Cloud de novo onde a parede ainda queima
+# (o veneno novo sai na hora: vaga 0 com fogo). Mesmo formato do TRAP_SCENE.
+CLOUD_OUT = "synth_m10_cloud"
+CLOUD_SCENE = [(0, (0, 4), 6, 100, ("cell", MONSTER2)), (4, (0, 4), 3, 100, ("cell", MONSTER2)), (6, (0, 4), 6, 100, ("cell", MONSTER)),
+               (10, (0, 4), 2, 100, ("cell", MONSTER)), (14, (0, 4), 6, 100, ("cell", MONSTER2))]
+CLOUD_FNS = [0x5183A2, 0x518024, 0x518833, SPELL_APPLY]
 REUSE_OUT = "synth_m10_reuse"
 REUSE_K = 60
 REUSE_FNS = [SPELL_APPLY, 0x510089, 0x50E173]
@@ -200,6 +208,7 @@ def main():
     animate = sc == "animate"
     trap = sc == "trap"
     reuse = sc == "reuse"
+    cloud = sc == "cloud"
     global T0
     T0 = int(opt("--t0", str(T0)))
     drain_mage = sc == "drainmage"
@@ -226,6 +235,8 @@ def main():
         OUT, FNS = TRAP_OUT, TRAP_FNS
     if reuse:
         OUT, FNS = REUSE_OUT, REUSE_FNS
+    if cloud:
+        OUT, FNS = CLOUD_OUT, CLOUD_FNS
     if only:                                                         # só o replay dos pares já gravados
         verify(only)
         return
@@ -264,7 +275,7 @@ def main():
         mo = o.u32(us[MONSTER] + 0x10)
         cast(o, pr, 0x11, us[MAGE], None, 120, o.read(mo, 1)[0], o.read(mo + 1, 1)[0])
         scene = []
-    if trap:                                                         # as fantasmas nascem entre os tiques (trap_step)
+    if trap or cloud:                                                # as fantasmas nascem entre os tiques (trap_step)
         scene = []
     magic_l = o.u32(0x672F64) + 4                                    # a CList [0x672f64]+4 (nó: +0 próximo, +8 dado)
 
@@ -328,7 +339,7 @@ def main():
     phantoms: set[int] = set()
 
     def trap_step(k):
-        for t, (dx, dy), sid, p, tgt in TRAP_SCENE if trap else []:
+        for t, (dx, dy), sid, p, tgt in TRAP_SCENE if trap else CLOUD_SCENE if cloud else []:
             if t != k:
                 continue
             cell = isinstance(tgt, tuple)
@@ -357,7 +368,7 @@ def main():
     pr.t = T0 + ticks
     pr.refresh_objects()
     n = 0
-    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon or animate or trap or reuse else SWEEP):
+    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth or summon or animate or trap or reuse or cloud else SWEEP):
         for p in range(0, 256, SWEEP_STEP.get(sid, 17)):
             tgt = us[MONSTER] if sid in (0x12, 0x1D, 0x1C, 0x1A) and MONSTER in us else us[MAGE]
             cast(o, pr, sid, us[MAGE], tgt, p, no_xp=True)

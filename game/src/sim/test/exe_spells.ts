@@ -15,6 +15,7 @@ import {
   spellAttachToTarget, spellDamageObject, spellFireDamageObj, spellInstance, spellProjectileDist, spellRelease, unitAddHeal, fn_0x510089,
 } from "../exe/spells";
 import { randInclusive } from "../exe/rand";
+import { scriptSpellOnTile, scriptSpellOnUnit, scriptTileSpellDuration, scriptUnitSpellDuration } from "../exe/script";
 import { fn_0x4f0832, fn_0x4f06ac, fn_0x4f086f, serverWorldTick } from "../exe/trap";
 import type { CombatHooks } from "../exe/combat";
 import { fn_0x5131ef, unitXpOnHit } from "../exe/xp";
@@ -193,6 +194,13 @@ function finCm(cm: CallMem): CallMem {
   return new CallMem(d);
 }
 
+/** Valor do script (despachante 0x574955; thiscall no mundo): o resultado vai para this + 4·(+0 do registro) + 0xc784. */
+const scriptValue = (f: (c: Ctx, w: WorldRec, r: number) => number): Check => (d, cm) => {
+  const c = ctx(d, cm), w = world(c, d.this), r = A(d, 0);
+  const v = f(c, w, r);
+  return done(c, null) ?? checkSpellWorld(c) ?? eq("valor em +0xc784", v, finView(cm).u32(d.this + cm.u32(r) * 4 + 0xc784));
+};
+
 const CHECKS: Record<string, Check> = {
   "0x4f06ac": trapCheck((w, d) => fn_0x4f06ac(w, A(d, 0) & 0xff, A(d, 1) & 0xff, A(d, 2) & 0xff, A(d, 3) & 0xffff)),
   "0x4f0832": trapCheck((w, d) => {
@@ -326,6 +334,22 @@ const CHECKS: Record<string, Check> = {
       ?? list(uc + 0x44, w.lists.corpses, "cadáveres +0x44");
   },
   "0x519d7f": runSp((c, d, s) => { spellRelease(world(c), s, U(c, A(d, 0)), T(c, A(d, 1)), H); return null; }),
+  // o script (item 8 da F2; tools/re/oracle/script_pairs.py, pastas m<missão>_script): `this` = o mundo (+0xa50 o mapa), o argumento =
+  // o registro do valor/ação (+8 + 4·k os parâmetros, +0x5c a unidade)
+  "0x5777d3": scriptValue((c, w, r) => scriptSpellOnTile(w, c.cm.u32(r + 8), c.cm.u32(r + 0xc), c.cm.u32(r + 0x10))),
+  "0x577857": scriptValue((c, _w, r) => scriptSpellOnUnit(U(c, c.cm.u32(r + 0x5c)), c.cm.u32(r + 8))),
+  "0x578696": (d, cm) => {
+    const c = ctx(d, cm), w = world(c, d.this), r = A(d, 0);
+    // as vagas da célula só recebem SpellArea (0x55a8f8, chamado só por SpellArea_Process 0x517cfe): o +0x50 delas é conferido
+    w.spellObjAt = (a: number) => w.spellObjs.get(a >>> 0) ?? obj(c, w, a, VT_SPELL_AREA);
+    scriptTileSpellDuration(w, c.cm.u32(r + 8), c.cm.u32(r + 0xc), c.cm.u32(r + 0x10), c.cm.u16(r + 0x14));
+    return done(c, null) ?? checkSpellWorld(c);
+  },
+  "0x57871f": (d, cm) => {
+    const c = ctx(d, cm), w = world(c), r = A(d, 0);
+    scriptUnitSpellDuration(w, U(c, c.cm.u32(r + 0x5c)), c.cm.u32(r + 8), c.cm.u16(r + 0xc));
+    return done(c, null) ?? checkSpellWorld(c);
+  },
 };
 void finView;
 
