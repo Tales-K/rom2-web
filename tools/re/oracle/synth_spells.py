@@ -86,6 +86,12 @@ DRAIN_OUT = "synth_m10_drain"
 DRAIN_SCENE = [(0x1A, ALLY, MONSTER, 0), (0x1A, ALLY, MONSTER2, 60), (0x1A, ALLY, MAGE, 120), (0x1A, ALLY, MONSTER, 255),
                (0x1A, ALLY, MONSTER2, 200), (0x1A, ALLY, ALLY, 90)]
 DRAIN_FNS = [SPELL_APPLY, 0x510484, 0x56E6B8, 0x51366B, 0x5118BE]
+# `--scene drainmage`: a mesma Drain Life com o MAGO lançando (a experiência pelo dano sobe o nível dentro do lançamento: 0x513128 →
+# 0x5128cb → vtable+0x58 → 0x51c3e4 refaz o livro); saída à parte
+DRAIN_MAGE_OUT = "synth_m10_drain_mage"
+DRAIN_MAGE_SCENE = [(0x1A, MAGE, MONSTER, 0), (0x1A, MAGE, MONSTER2, 60), (0x1A, MAGE, ALLY, 120), (0x1A, MAGE, MONSTER, 255),
+                    (0x1A, MAGE, MONSTER2, 200), (0x1A, MAGE, MAGE, 90)]
+DRAIN_MAGE_FNS = [SPELL_APPLY, 0x510484, 0x513128, 0x5128CB, 0x51366B, 0x51C3E4]
 # `--scene tele`: Teleport (0x17, astral: Unit_TeleportTo 0x55a96c para a célula do ponto) de quem lança para células em volta dele
 # (livres ou ocupadas: a que não serve não move), no chão; deslocamentos (dx, dy) a partir da célula de quem lança
 TELE_OUT = "synth_m10_tele"
@@ -161,8 +167,9 @@ def main():
     ticks, nver = int(opt("--ticks", "400")), int(opt("--verify", "0"))
     only = int(opt("--verify-only", "0"))
     sc = opt("--scene", "")
-    fire, bliz, prism, bldg, drain, tele, earth = (sc == "fire", sc == "bliz", sc == "prism", sc == "bldg", sc == "drain", sc == "tele",
-                                                   sc == "earth")
+    fire, bliz, prism, bldg, drain, tele, earth = (sc == "fire", sc == "bliz", sc == "prism", sc == "bldg", sc in ("drain", "drainmage"),
+                                                   sc == "tele", sc == "earth")
+    drain_mage = sc == "drainmage"
     global OUT, FNS
     if fire:
         OUT, FNS = FIRE_OUT, FIRE_FNS
@@ -173,7 +180,7 @@ def main():
     if bldg:
         OUT, FNS = BLDG_OUT, BLDG_FNS
     if drain:
-        OUT, FNS = DRAIN_OUT, DRAIN_FNS
+        OUT, FNS = (DRAIN_MAGE_OUT, DRAIN_MAGE_FNS) if drain_mage else (DRAIN_OUT, DRAIN_FNS)
     if tele:
         OUT, FNS = TELE_OUT, TELE_FNS
     if earth:
@@ -190,7 +197,8 @@ def main():
     pr.t = T0
     pr.refresh_objects()
     us = units(o)
-    scene = FIRE_SCENE if fire else BLIZ_SCENE if bliz else PRISM_SCENE if prism else DRAIN_SCENE if drain else SCENE
+    scene = (FIRE_SCENE if fire else BLIZ_SCENE if bliz else PRISM_SCENE if prism else DRAIN_MAGE_SCENE if drain_mage else DRAIN_SCENE if drain
+             else SCENE)
     if bldg:                                                         # no chão, na célula do prédio
         for sid, x, y, p in BLDG_SCENE:
             cast(o, pr, sid, us[MAGE], None, p, x, y)
@@ -229,7 +237,7 @@ def main():
     pr.t = T0 + ticks
     pr.refresh_objects()
     n = 0
-    for sid in ([0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth else SWEEP):
+    for sid in ([] if drain_mage else [0x1A] if drain else [] if fire or bliz or prism or bldg or tele or earth else SWEEP):
         for p in range(0, 256, SWEEP_STEP.get(sid, 17)):
             tgt = us[MONSTER] if sid in (0x12, 0x1D, 0x1C, 0x1A) and MONSTER in us else us[MAGE]
             cast(o, pr, sid, us[MAGE], tgt, p, no_xp=True)

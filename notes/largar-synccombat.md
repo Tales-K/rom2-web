@@ -915,6 +915,12 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
   lançamento: o alcance +0x9 da instância trocada da cena sai 11 no nosso e 7 no original (o recálculo 0x51c3e4 pelo poder da esfera).
   Não está provado se é coisa da cena (a instância do livro com a definição e o poder trocados) ou da porta (0x5128cb/0x51366b/0x51c3e4).
   Próximo passo: comparar as escritas em +0xa8/+0x116 do mago nesse par.
+  **Resolvido (2026-12-03): era do arnês de teste, não da porta.** Nas escritas do original o alcance da instância vai 7 → 11 → 7: a
+  subida de nível (astral 10 → 11, +0xb2/+0x120) refaz o livro (0x51c3e4) e a instância volta a 7. O `runSp` do exe_spells.ts criava a
+  magia `this` com um `spellFrom` próprio, e o livro de quem lança (`bookFrom`) criava outro objeto para o mesmo endereço; o recálculo
+  atualizava a cópia do livro e a conferência lia a outra. Agora a magia `this` é a do livro (`bookAlias`, um objeto só, como no jogo).
+  A cena com o mago lançando fica em `--scene drainmage` (refs/oracle/pairs/synth_m10_drain_mage, com 0x513128/0x5128cb/0x51366b/
+  0x51c3e4): Spell_Apply 8/8; todas as pastas do 0x519db8 continuam 100 %.
 - Teste (ai.ts): o dano por magia é contado também pelo `clientDrain`, porque a Drain avisa o cliente por Server_Event, não por 0x504b1d.
 
 # Teleport pelo exe (Spell_Apply 0x17) (2026-12-03)

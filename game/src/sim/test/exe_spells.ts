@@ -16,7 +16,7 @@ import {
 } from "../exe/spells";
 import type { CombatHooks } from "../exe/combat";
 import { fn_0x5131ef, unitXpOnHit } from "../exe/xp";
-import { VT_DIRECT_DAMAGE, VT_POINT_EFFECT, VT_SPELL_AREA, VT_TRANSPORT, type BookSpellRec, type SpellObjRec, type WorldRec } from "../exe/types";
+import { VT_DIRECT_DAMAGE, VT_POINT_EFFECT, VT_SPELL_AREA, VT_TRANSPORT, type BookSpellRec, type SpellObjRec, type UnitRec, type WorldRec } from "../exe/types";
 import {
   A, AL, EAX, M, U, checkFields, checkSpellWorld, ctx, done, eq, finView, itemFrom, mapObjFrom, packMapObj, payloadFrom, ptrListFrom, runPairs, runS, spellFrom, spellObjFrom,
   worldRec, type CallMem, type Check, type Ctx, type Field, type Pair, type Rec,
@@ -49,6 +49,13 @@ const runSp = (f: (c: Ctx, d: Pair, s: BookSpellRec) => number | null, ret?: (v:
   return done(c, f(c, d, s), ret) ?? checkSpellWorld(c) ?? checkFields(cm, s.addr, s as unknown as Rec, SPELL_FIELDS, "magia");
 };
 const T = (c: Ctx, a: number) => (a === 0 ? null : U(c, a));
+/** A magia `this` é a do livro de quem lança (um objeto só, como no jogo): o recálculo do livro (0x51c3e4, depois de uma subida de nível
+ *  dentro do lançamento) a refaz e a conferência lê a mesma (synth_m10_drain_mage: o alcance 11 → 7 do original). */
+function bookAlias(u: UnitRec, s: BookSpellRec): UnitRec {
+  const i = u.book.spells.findIndex(x => x !== null && (x.addr >>> 0) === (s.addr >>> 0));
+  if (i >= 0) u.book.spells[i] = s;
+  return u;
+}
 /** o objeto é um prédio (vtable 0x5d1268/0x5d1228: Map_ObjectAtCell 0x559b7f) */
 const isBuilding = (c: Ctx, a: number): boolean => { const v = c.cm.u32(a) >>> 0; return v === 0x5d1268 || v === 0x5d1228; };
 /** o objeto `this` de um método chamado pelo despacho virtual (a vtable foi lida pelo chamador) */
@@ -149,7 +156,7 @@ const CHECKS: Record<string, Check> = {
     const w = world(c), s = w.map.structAt(d.this);
     return fn_0x5201b2(w, s, A(d, 0) === 0 ? null : payloadFrom(c.cm, A(d, 0) - 0x48, VT_DIRECT_DAMAGE).dmg);
   }, EAX),
-  "0x519db8": runSp((c, d, s) => { const w = world(c); spellApply(w, s, U(c, A(d, 0)), T(c, A(d, 1)), A(d, 2) & 0xff, A(d, 3) & 0xff, HX(w)); return null; }),
+  "0x519db8": runSp((c, d, s) => { const w = world(c); spellApply(w, s, bookAlias(U(c, A(d, 0)), s), T(c, A(d, 1)), A(d, 2) & 0xff, A(d, 3) & 0xff, HX(w)); return null; }),
   "0x519d7f": runSp((c, d, s) => { spellRelease(world(c), s, U(c, A(d, 0)), T(c, A(d, 1)), H); return null; }),
 };
 void finView;
