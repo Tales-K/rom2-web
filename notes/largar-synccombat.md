@@ -1434,3 +1434,54 @@ index fe52d35..c81b3ec 100644
   nascem: os 29 `case` do Spell_Apply estão portados (a ponte `hookRelease` não é alcançada) e as áreas espelhadas do exe são inertes
   no `stepAreas` (sem dano, sem efeitos, `until` infinito). Sobram os saves antigos, os testes do motor antigo e a absorção da poção
   (item 12, uso de item 0x24).
+
+# Morte: mochila, item, saco e loja (item 9 da lista; levantamento, 2026-12-03)
+
+Estruturas (C do exe; nenhuma espelhada ainda: o `UnitRec` só tem `f7c: Obj7cRec` com o peso +0x20, e `f74`/`f78` como `ItemRec` parcial):
+- **Mochila** (+0x7c da unidade; 0x24 bytes, construtor 0x5299b3): CObList (0x544930 → 0x544950, bloco 10; contagem +0xc lida por
+  0x53de20 → 0x53de40), +0x1c índice de inserção (0x7fff = no fim), +0x20 peso = Σ contagem (+0x42) × peso (+0x4a). Destrutor com
+  delete 0x493480 (→ 0x5299dd: RemoveAll 0x544c20 e o CObList 0x544d20).
+- **Pack_AddItem** 0x529ac2 → 0x529ae2(pack, índice +0x1c, item): zera o byte +0x4d do item; se o item empilha (vtable+0x50 ≠ 0),
+  procura na lista um de mesmo id (+0x40 u16, 0x544160) que também empilhe: soma a contagem +0x42, faz OR das flags +8, soma o peso e
+  destrói o item novo (vtable+4 com 1). Senão insere na posição do índice (0x544d40 × índice, 0x544d70) ou no fim (0x544a50), e soma o
+  peso.
+- **Item** (classe com vtable; criado por Item_FactoryByName 0x4fba5f, 0x524070(min, max) dos sacos aleatórios ou pela loja): +8
+  flags, +0x1c valor (o preço; Sack_UpdateValue soma), +0x3c modelo, +0x40 id u16 (classe (id >> 8) & 0xf, 0x53bff0), +0x42 contagem,
+  +0x4a peso, +0x4d byte, +0x20 lista dos efeitos mágicos (já espelhada em `ItemRec.magic`), +0x84 magia da arma.
+- **Saco** (0x50 bytes, vtable 0x5d1530, base de objeto de mapa 0x50d549; construtores 0x52a683 (mochila nova vazia) e 0x52a71d (a
+  mochila recebida), ambos → 0x52a780): +4 id do mapa de bits dinâmico (0x4f8d90; o destrutor 0x52a7fc o devolve por 0x4f8d3d e
+  destrói a mochila), +0x10 objeto de mapa (centro da célula: 0x551383, senão 0x54fca8), +0x1c valor, +0x3c ouro, +0x40 mochila,
+  +0x44 "do herói" (o 4.º argumento), +0x48/+0x4a = 0, +0x4c = 0xffff (cliente).
+- **Contentor dos sacos**: [[0x6044c4]+0x7c]+8 (0x1c bytes, 0x53ab10, criado na carga se não existe); o save o serializa por 0x52d5b2
+  (junto do 0x53bbd0 da lista +0x10).
+
+Quem faz o quê:
+- **Sack_Add** 0x52ab07(contentor, célula, mochila, ouro, do herói): acha o saco da célula (0x553ab3 → 0x553ad1). Sem saco: `new 0x50`
+  com a mochila recebida (0x52a71d) ou com uma vazia (0x52a683), posto no mapa por 0x52ad3d (0x5538c7; se não cabe, destrói o saco,
+  devolvendo o id, e retorna 0). Com saco e mochila: tira e repõe o saco no contentor (0x53cbf0/0x544ed0) e junta a mochila recebida
+  na dele (0x529e5b). Depois: ouro += , +0x44 |= do herói, valor refeito (Sack_UpdateValue 0x52a895 = ouro + Σ item+0x1c); se
+  ⌊log10(valor)⌋ mudou, aviso ao cliente (0x503672) ou +0x4c = 0xffff no multijogador (+0x74). Conta em x87 (0x584de4 = log10,
+  CRT_ftol): desmontar.
+- **Sack_Create** 0x52acf6 = Sack_Add + aviso ao cliente. **Unit_DeathLoot** 0x5109f5 = Sack_Create na célula de unidade+0x10.
+- **Unit_Die** 0x510a70 (já portado até os ganchos): +0x78 → mochila (vtable+0x48 faz o item; exec 0); +0x74 (arma) se o modelo do
+  item [0xf] ≠ 0 (exec 0); vtable+0x4c (humanos: 0x512697, as 12 vagas de equipamento +0x20c..+0x238 → mochila, uma a uma); NPC ("NPC"
+  no nome do modelo) ou +0x1a0: a mochila é destruída e nasce vazia; monstro (+0xe ≥ 0x40) sem +0x1a0: ouro (modelo 0x26..0x28) e
+  item (0x29..0x2c: Shop_Init 0x5254e7 com {min, max, 100, 1, máscara}, Shop_Gen 0x525f67(100, 1, min, max, saída), um sorteado por
+  Rand_Inclusive(n − 1), contagem 1, Pack_AddItem). Se a mochila tem itens ou há ouro: Unit_DeathLoot(mochila, ouro, dono+0x38 ==
+  unidade) e a unidade fica com uma mochila nova. **O herói morto deixa saco no exe** (com +0x44 = 1); no motor antigo, não [est].
+- **"Drop all"** (ação 0x14 do script, 0x578330): Unit_DeathLoot(mochila, 0, 0) SEMPRE (mesmo vazia: Sack_Add põe saco de valor 0) e
+  mochila nova. O host (`MissionHost.dropAll`) hoje sai cedo sem itens nem ouro.
+- **Sacos da carga**: o leitor do mapa 0x564072 (2765 bytes; Pack_AddItem para as unidades com `bags`) e os aleatórios 0x564b5a
+  (0x524070, multijogador). O `buildMission` põe as `bags` em `u.items`/`u.gold` ou em `World.loot`.
+
+O motor antigo hoje (ganchos de `DieHooks` em world.ts): `packDrop` zera `u.items/u.gold`; `lootItem` sorteia do `itemPool` por
+preço, sem a máscara [est] (a loja não está portada; o sorteio do índice tem o consumo certo, GAME_DIFFS #84); `packCount` conta o
+ouro como item [est: no exe o ouro carregado da carga é da mochila? a decifrar no 0x564072]; `sackDrop` → `World.addLoot` (um saco
+por célula, sem id do mapa de bits: as invocadas que vêm depois ganham ids diferentes do exe); `onDieHuman` nada. O save guarda
+`World.loot` (snapshot.ts) e `u.items`.
+
+Corpus: nada disso roda nos 3 episódios-base; a m30_join (2400 tiques, 8 mortes) só chama o 0x53de20 (mochilas vazias, sem saco).
+Ordem da porta: (2) cenas sintéticas com saco (unidade com itens morta por dano, monstro com ouro, dois sacos na mesma célula, o
+herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_Create/0x529ae2/0x52a780/Sack_UpdateValue;
+(3) a loja (Shop_Init/Shop_Gen, máscara) com os pares; (4) o mundo lê os sacos do exe (apresentação, recolher, save) e sai o
+`World.loot`.
