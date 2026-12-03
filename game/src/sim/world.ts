@@ -2606,8 +2606,10 @@ export class World {
     u.cooldown = 0;
     u.castAuto = false;
     // a sub-tarefa de ataque da IA relança a magia escolhida no mesmo alvo assim que a espera acaba (sonda c1/c2); a ordem do jogador
-    // só se cumpre se for a desta magia (a IA pode ter dado outra durante o lançamento: fuga, outro alvo, outra magia)
-    if (wasCast && !auto && u.order.type === "cast" && u.order.spell === finished?.id && (u.order.target ?? 0) === finishedTarget) {
+    // só se cumpre se for a desta magia (a IA pode ter dado outra durante o lançamento: fuga, outro alvo, outra magia). A ordem que só
+    // espelha a tarefa 8/9 do pensamento (`exe`) fica: quem para é o exe (0x56e906 com IA+0x60 = 0 → 0x56dbc6); o AI_Autocast 0x56bc7b
+    // põe IA+0x60 = 1 e a magia se repete no alvo assim que a espera acaba (m110_join T=560: o Heal de novo no druida que passou ao jogador)
+    if (wasCast && !auto && u.order.type === "cast" && !u.order.exe && u.order.spell === finished?.id && (u.order.target ?? 0) === finishedTarget) {
       const o = u.order, sdef = u.spells.find(x => x.id === o.spell);
       if (!(this.isAiPlayerUnit(u) && o.target && o.target !== u.id && sdef && isOffensive(sdef) && sdef.kind !== "summon")) this.command(u, { type: "none" });
     }

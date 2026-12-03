@@ -818,3 +818,14 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
 - Bateria verde: test:sim, test:script, typecheck, golden 80,75 %, loadcmp 46/46 ×2, tickcmp `--all`; `--joins` igual, com a m110 em
   **560**: o 24897 (druida que passou ao jogador) lança magia no exe (act 0xd, mana 238 → 233) e no nosso não. Suspeita: a classe 8 do
   lado humano (0x5696e8, ponte da fila) ou o AutoCasting do jogador.
+
+# m110 sem divergência (6 de 6): a magia do AI_Autocast se repete (2026-12-02)
+- Em T=560 o 24897 (druida que passou ao jogador, Stand ground) já está lançando de novo no oráculo (IA+8 = 8, IA+9 = 2, fase 5,
+  mana 238 → 233) logo depois do fim do Heal anterior. O AI_Autocast 0x56bc7b põe IA+0x60 = 1, então o 0x56e906 não chama o 0x56dbc6
+  e a tarefa 8 fica: a magia se repete no alvo assim que a espera acaba, sem esperar o pensamento. Não era a classe 8 (0x5696e8).
+- O nosso cancelava: o `hookDone` (fim da espera, +0x136 = 1) dava a ordem `none` a quem tinha a ordem `cast` da mesma magia,
+  inclusive a ordem que só espelha a tarefa 8/9 do pensamento (`exe: true`), e isso zerava a IA+8. Agora a ordem `exe` fica, e quem
+  para é o exe (0x56e906 com IA+0x60 = 0 → 0x56dbc6). A ordem do jogador (sem `exe`) continua acabando como antes.
+- Bateria verde: test:sim, test:script 49/49, typecheck, golden 80,75 %, loadcmp 46/46 ×2, tickcmp `--all` sem divergência;
+  `--joins`: m30 2037, m60 302, **m31/m50/m70/m110 sem divergência**. Critério da F2 "livre ≥ 99 % em ≥ 6 missões": 6 de 6
+  (docs/PLANO-FIDELIDADE-JOGO.md). Fica: o herói e os companheiros pelo 0x5145d1 (m60), as pontes e a formação #25.

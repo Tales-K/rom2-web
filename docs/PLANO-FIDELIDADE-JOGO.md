@@ -74,9 +74,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
 `--ci`, loadcmp, test:sim, test:script):
 - loadcmp 46/46 (com e sem MapRec): **cumprido**.
 - golden `--ci` verde (80,75 %): **cumprido**.
-- tickcmp livre ≥ 99 % em ≥ 6 missões: **5 de 6**. Sem divergência na corrida livre: 10 (6 episódios longos + m10_start/m10_mage),
-  20 (m20_start), 31, 50 e 70 (episódios da junção, 2400 tiques). Fora: m30 (2037/2400, artefato do episódio — lixo de pilha de
-  0x54e886 no Unicorn), m60 (302: subida de nível do companheiro) e m110 (517: o "How many units contains this group" do script).
+- tickcmp livre ≥ 99 % em ≥ 6 missões: **6 de 6 (cumprido em 2026-12-02)**. Sem divergência na corrida livre: 10 (6 episódios longos
+  + m10_start/m10_mage), 20 (m20_start), 31, 50, 70 e 110 (episódios da junção, 2400 tiques). A m110 fechou com os valores do script
+  no começo do ciclo (0x57485b → 0x574899), a troca de dono pelo 0x4f0568 e o Heal do AI_Autocast repetido pela IA+0x60. Fora: m30
+  (2037/2400, artefato do episódio — lixo de pilha de 0x54e886 no Unicorn) e m60 (302: subida de nível do companheiro).
 - Sem divergência nomeada do motor antigo: **não cumprido**. Ficam: Summon/Animate Dead/Teleport/Wall of Earth/Drain Life no gancho
   `spellApply`; os atributos do herói e dos companheiros pelo `syncCombat` (`exeBase` só nas unidades do mapa); o despachante humano
   da classe 8 (0x5696e8, gancho `castClass`); o conjurador das armadilhas de magia (0x4f06ac, `trapCast`); a lista
