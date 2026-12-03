@@ -1147,3 +1147,24 @@ index fe52d35..c81b3ec 100644
 - Fica: os chamadores do script (0x578440 "Cast spell", 0x5783be) e o 0x57a47d (a lista +0x10) ainda não chamam a fantasma; o
   0x50e173 com nome (Human_Create pelo modelo) segue na fábrica do motor. Próximo da fila: o modo "defend" ligado à classe 8, depois a
   formação #25.
+
+# Levantamento: o modo "defend" e a classe 8 (2026-12-03, fim da tarde; antes de mexer no código)
+- No exe só dois caminhos chamam 0x570c84 (defender a unidade → 0x570e83 e 0x56d5b9 em cada membro → classe 8, IA+0x10 = alvo,
+  IA+0x70 = alcance, 3 quando o parâmetro é 0):
+  1. **Script**: AI_GroupCommandDispatch 0x577cee, `case 10` (o comando 11 do script, `GroupCommandCode.Defend`, "Const 11" do nosso
+     runtime): `0x570c84(mundo, grupo do script +0x60, unidade +0x5c, alcance = parâmetro +0xc)`. O grupo é o do script, sem regrupar.
+  2. **Cliente**: Server_PacketDispatcher 0x4f515d, pacote de ordem com +9 = 0x1b (sub-comando 9): monta um grupo NOVO com as unidades
+     da seleção (+0x12 quantas, +0x13.. os ids; 0x52b06f → 0x52af8c + 0x510745 em cada uma → 0x53d690 na lista do dono), acha o alvo
+     pelo id +0xe e chama `0x570c84(mundo, grupo novo, alvo, 0)`, ou seja alcance 3. Quem manda o 0x1b é o 0x418fc1 do cliente
+     (seleção +0x9d0, alvo = id), e os dois chamadores dele são cliques da interface com o cursor de defender (0x4175c7 no mapa,
+     0x4ad00e no minimapa).
+- **O original nunca põe "defend" sozinho nos companheiros.** O Server_InnNpcCreate 0x4f312a cria Igles/Dina num grupo próprio com
+  AI_NewGroupStandGround, e nenhum caminho do servidor nem do cliente manda o 0x1b sem clique. O `attachFollowers` (os companheiros
+  defendem o herói com alcance 4 ao entrar na missão: MissionScene, loader dos testes) é uma escolha nossa [est]. Ligado à classe 8, ele
+  passa a ser o equivalente do jogador clicar "Defend" no herói com os companheiros selecionados: o caminho 2, com alcance 0 → 3.
+- No nosso hoje: o `AiMode` "defend" (attachFollowers, PartyControl "defend", o host do script) e a ordem "defend" do herói pensam no
+  motor antigo (`legacyAi`/`legacyOrder`). O `orders.ts` ainda tem um 0x570c84 que dá NotPorted, cópia do portado em `tasks.ts`.
+- Plano: (a) o comando 11 do script → 0x570c84 no grupo do script com o alcance dele (jogador de IA pelo `exeApplyGroupCmd`; lado
+  humano pelo mesmo ponto do Guard do script); (b) a ordem do cliente (PartyControl, attachFollowers, ordem "defend" do herói) →
+  `clientOrder` com o sub-comando 9 (grupo novo [est: um por unidade, como as outras ordens do cliente], alcance 0); (c) sai o
+  "defend" do motor antigo e a cópia NotPorted do orders.ts.
