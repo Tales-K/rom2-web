@@ -928,3 +928,46 @@ m10_hydun_x1 (2600), m10_ogre_x1 (1200).** Reancoradas 100/100/100 (as longas 99
   (causa 2); passou a aparecer com o fluxo novo de sorteios.
 - Bateria: test:sim, test:script 49/49, test:campaign 41/41, typecheck, golden 80,95 %, loadcmp 46/46 ×2, tickcmp `--all` e `--joins`
   sem divergência na corrida livre (só a m30 em 2037).
+
+# Wall of Earth (Spell_Apply 0x11): a meio, NÃO commitada (2026-12-03)
+- O `case` 0x11 só cria a carga "Effect" zerada (Spell_WallObject 0x51ca4d) e segue para a distribuição em área (SpellArea_Wall 0x5182b6;
+  a parede só nas células sem unidade, 0x551edb). A porta é curta (patch abaixo). Os pares da cena sintética nova
+  (`synth_spells.py --scene earth`, refs/oracle/pairs/synth_m10_earth) batem 100 % COM a porta: Spell_Apply 8/8, 0x517c1a 6/6,
+  0x517cfe 526/526, 0x518681 978/978, 0x55a8f8 2425/2425, 0x542d50 3/3.
+- O que impede o commit: o enigma da m94 (missions_90s, "Spell on Tile (camada 3)") falha. O roteiro pede paredes horizontais em
+  y=113 e y=117 (de 63 a 67) e o pilar em x=65 com (63,115)/(66,115) livres. Com a parede do exe, a camada 3 depois dos três
+  pergaminhos fica assim (x 60..70):
+    y=113..115 ....##.....   (2 × 3 em x=64..65)
+    y=116..117 ...#####...   (5 × 2)
+  A 1.ª parede (65,113, lançada de (65,118)) não aparece, e as outras saem com 2 de espessura. O traçado está provado pelos pares;
+  falta ver os dados de entrada da cena do teste: de onde e para onde o herói lança (`scroll`), o alcance, a direção de quem lança e a
+  duração da parede (f50 = definição[0xb] × 16 + poder × 16 ÷ 10: a 1.ª pode acabar antes da 3.ª). E ver como o enigma se resolve no
+  jogo de verdade.
+- O patch (game/src/sim/exe/spells.ts):
+```diff
+diff --git a/game/src/sim/exe/spells.ts b/game/src/sim/exe/spells.ts
+index fe52d35..c81b3ec 100644
+--- a/game/src/sim/exe/spells.ts
++++ b/game/src/sim/exe/spells.ts
+@@ -411,7 +411,7 @@ export function fn_0x518d1e(wd: WorldRec, param_1: SpellObjRec, param_2: MapObjR
+  *  ≠ 0) é o do exe; aqui vale o da definição ([0x10] ou [0x11] > 0 ⇒ instância ≠ 0, salvo o byte que dá a volta: NotPorted). */
+ export function spellApplyPorted(s: BookSpellRec): boolean {
+   const id = s.id & 0xff;
+-  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17) return true;
++  if (id === 0x18 || id === 0x1b || id === 0x1a || id === 0x17 || id === 0x11) return true;
+   if (EFFECT_CASES.has(id)) return true;   // lote 5: as cargas "Effect" (no alvo e em área: SpellArea)
+   if (id === 0x1a || id === 0) return false;
+   // dano preso ao alvo (distribuição 1), em área de uma vez ou com duração (3: Fireball → SpellArea_ApplyAll 0x518833; 4: Wall of Fire →
+@@ -498,6 +498,11 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
+         }
+         return;
+       }
++      case 0x11:
++        // Wall of Earth: a carga "Effect" zerada (Spell_WallObject 0x51ca4d) e a distribuição em área (SpellArea_Wall 0x5182b6 marca só as
++        // células sem unidade, 0x551edb)
++        local_48 = spellWallObject(wd);
++        break;
+       case 0x17: {
+         // Teleport (0x51a554): Unit_TeleportTo 0x55a96c de quem lança para a célula do ponto/alvo (local_24); destino que não serve não
+         // move (e não para); Server_Event 0x10 ao cliente (`clientTeleport`)
+```
