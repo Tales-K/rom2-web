@@ -22,3 +22,16 @@ __pycache__/
 !/.claude/skills/
 /game/docs/COMPARE/
 /tools/refcap/original/sigs/
+
+# curiosidades: contêm arte e áudio do jogo original (copyright da Nival/Monolith), NÃO redistribuir; regenerar com tools/pipeline/curiosidades.py
+/docs/curiosidades_assets/
+/docs/curiosidades.html
+
+# fuzzer: execuções (logs, capturas) e perfis temporários do navegador
+/tools/fuzz/.profile*/
+/tools/fuzz/.profile-*
+/tools/fuzz/runs/
+
+# rascunhos locais de sessão
+/scratch_*.log
+/game/src/sim/test/_scratch_*.ts
