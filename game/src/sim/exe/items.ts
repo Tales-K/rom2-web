@@ -15,7 +15,8 @@
  *   +0x40), vtable+0x4c (preço: 0x527862 armadura, 0x52823a escudo, 0x528e04 arma, 0x52340f mágico; 0x51e318 o custo do efeito,
  *   0x51e41a (1,5^(Σ/70) + 1) × Σ × 50, 0x51f48d o preço do efeito "castSpell" 0x29), vtable+0x40 (cópia de 1 unidade: 0x527bba/0x527992,
  *   0x52959a/0x528fd8, 0x5283df/0x52836a, 0x523839/0x5232bb), 0x52350b (iguais para juntar), 0x544180/0x51cbfb (efeitos iguais).
- *   A destruição (vtable+4) é `itemDelete`: os efeitos da lista e o item saem dos mapas do mundo.
+ *   A destruição (vtable+4) é `itemDelete`: os efeitos da lista e o item saem dos mapas do mundo. Pelo id (etapa 4): 0x4fbf01 `itemById` e
+ *   a fábrica pelo slot 0x4fbf99 `itemFactory`.
  */
 import { cstrLeft, cstrRight, cstrTrimLeft, cstrTrimRight, deletePayload, fn_0x51cb98, fn_0x51e8fa, getI40 } from "./effects";
 import { crtFtol } from "./path";
@@ -206,6 +207,30 @@ export function magicItemByClass(wd: WorldRec, slot: number, cls: number, h: Ite
   it.f0c = cls & 0xff;
   fn_0x523148(wd, it, slot, h);
   return it;
+}
+
+// ------------------------------------------------------------------------------------------------- pelo id
+
+/** 0x4fbf99 (thiscall; o `this` não é lido; slot, shape, material, classe): a fábrica pelo slot — 1 arma (new 0x88 + 0x528a07), 2 escudo
+ *  (new 0x6c + 0x528084), 3..0xd armadura (new 0x6c + 0x5275d2), 0xe item mágico (new 0x54 + 0x522ee0(0xe, classe)); outro → 0. */
+export function itemFactory(wd: WorldRec, slot: number, shape: number, material: number, cls: number, h: ItemHooks = {}): ItemRec | null {
+  const param_1 = slot & 0xff;
+  if (param_1 === 1) return weaponNew(wd, shape, material, cls, h);
+  if (param_1 === 2) return shieldNew(wd, shape, material, cls, h);
+  if (param_1 < 3 || 0xd < param_1) {
+    if (param_1 === 0xe) return magicItemByClass(wd, 0xe, cls, h);
+    return null;
+  }
+  return armorNew(wd, shape, material, cls, h);
+}
+
+/** 0x4fbf01 (thiscall; id): o item pelo id +0x40 (o id do items.json; 0x544120): slot = bits 8..11; no item mágico (slot 0xe) a classe é
+ *  o byte baixo inteiro e shape/material 0, senão shape = bits 5..7, material = bits 12..15, classe = bits 0..4. Chamado pela carga dos
+ *  sacos do mapa (0x564072) e pelo script (0x57800b). */
+export function itemById(wd: WorldRec, id: number, h: ItemHooks = {}): ItemRec | null {
+  const v = id & 0xffff, slot = (v >> 8) & 0xf;
+  if (slot === 0xe) return itemFactory(wd, slot, 0, 0, v & 0xff, h);
+  return itemFactory(wd, slot, (v >> 5) & 7, (v >> 0xc) & 0xf, v & 0x1f, h);
 }
 
 /** 0x523148 (thiscall; slot): o registro da classe (+0x3c), o tipo pelo começo do nome (CString::Find == 0: "Potion" 3, "Book" 5,

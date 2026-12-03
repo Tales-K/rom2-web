@@ -1578,3 +1578,17 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
 - Prova: `test/exe_itemdata.ts` (no test:sim) compara a imagem com o despejo da imagem do exe (refs/oracle/item_tables.json) por tudo o
   que exe/items.ts e exe/shop.ts leem: 239 registros iguais (nomes com o NUL, colunas, os 14 bytes, os doubles bit a bit, o byte e o
   texto dos mágicos).
+
+## Item 9, etapa 4b-1: o item pelo id (2026-12-03)
+
+- `exe/items.ts`: 0x4fbf01 `itemById` (thiscall, o `this` só é repassado; ret 4): slot = bits 8..11 do id; slot 0xe → classe = o byte
+  baixo, shape/material 0; senão shape bits 5..7, material 12..15, classe 0..4; e 0x4fbf99 `itemFactory` (slot 1 arma, 2 escudo,
+  3..0xd armadura, 0xe mágico pela classe; outro → 0). O id do items.json é o +0x40 do exe (0x544120), então este é o caminho do
+  mundo do id para o `ItemRec` (a carga dos sacos do mapa 0x564072 e o script 0x57800b também o usam).
+- Pares: `tools/re/oracle/synth_itemid.py` (m10_mage_s102, tique 200: 0x4fbf01 com cada id do items.json e os ids 0 e 0xf00; 2 s;
+  replay 10/10 + 10/10). `exe_shop.ts`: 0x4fbf01 514/514, 0x4fbf99 514/514.
+- O que o items.json (tools/data/derive.py) diz e o exe não, nos 512 ids, pela porta sobre a imagem do mundo (item-tables.json):
+  420 iguais em id, preço (+0x1c) e peso (+0x4a); 58 pergaminhos com outro preço (o exe: 100, 1000, 5000.. = a coluna da tabela;
+  o items.json: 41, 58, 83..), livros e poções com +0x4a = 1 (o items.json: 10, 5, 2, 3), os 19 itens de missão com preço −1 (0 no
+  items.json). Diferença de dados da apresentação (loja da campanha, peso no inventário), não da porta: fica para quando o inventário
+  e a loja lerem o `ItemRec` (seguimento, não corrigido aqui).

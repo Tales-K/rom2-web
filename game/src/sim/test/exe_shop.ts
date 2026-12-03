@@ -1,12 +1,12 @@
 /**
  * Prova da porta sim/exe/items.ts e sim/exe/shop.ts (item 9 da F2, etapa 3: os itens e a loja do saque da morte) contra os pares
- * sintéticos de tools/re/oracle/synth_shop.py (pasta refs/oracle/pairs/synth_m10_shop), com o arnês de exe_recon.ts: retorno, sorteios,
+ * sintéticos de tools/re/oracle/synth_shop.py (pasta refs/oracle/pairs/synth_m10_shop; o item pelo id: synth_itemid.py, synth_m10_itemid), com o arnês de exe_recon.ts: retorno, sorteios,
  * os itens tocados e os novos (campos, bytes da classe, objeto de mapa, efeitos). As tabelas lidas pelos endereços (ExeData) vêm da
  * memória do par e, no que ele não leu, do despejo refs/oracle/item_tables.json (tools/re/oracle/dump_item_tables.py). Rodar em game/:
  *   npx tsx src/sim/test/exe_shop.ts            (EXE_SHOP_ONLY=0x5275d2,... para só algumas)
  */
 import {
-  VT_ARMOR, VT_ITEM, VT_SHIELD, VT_WEAPON, armorNew, fn_0x51e318, fn_0x51e41a, fn_0x51e78e, fn_0x52350b, itemPrice, itemSplitOne, magicItemByClass, magicItemByName, shieldNew,
+  VT_ARMOR, VT_ITEM, VT_SHIELD, VT_WEAPON, armorNew, fn_0x51e318, fn_0x51e41a, fn_0x51e78e, fn_0x52350b, itemById, itemFactory, itemPrice, itemSplitOne, magicItemByClass, magicItemByName, shieldNew,
   weaponNew,
 } from "../exe/items";
 import { itemStackable } from "../exe/sack";
@@ -120,6 +120,10 @@ const CHECKS: Record<string, Check> = {
   "0x528a07": ctor((_c, d, w) => weaponNew(w, A(d, 0), A(d, 1), A(d, 2), {})),
   "0x522fab": ctor((c, d, w) => magicItemByName(w, cstr(c, A(d, 0)), {})),
   "0x522ee0": ctor((_c, d, w) => magicItemByClass(w, A(d, 0), A(d, 1), {})),
+  // pelo id (synth_m10_itemid: cada id do items.json e dois sem fábrica): 0x4fbf01 (id) e 0x4fbf99 (slot, shape, material, classe; os
+  // bytes foram empurrados como dword com lixo nos altos)
+  "0x4fbf01": run((_c, d, w) => itemById(w, A(d, 0))?.addr ?? 0, EAX),
+  "0x4fbf99": run((_c, d, w) => itemFactory(w, A(d, 0) & 0xff, A(d, 1) & 0xff, A(d, 2) & 0xff, A(d, 3) & 0xff)?.addr ?? 0, EAX),
   // vtable+0x4c (fastcall; item): o preço
   ...Object.fromEntries(Object.entries(PRICE).map(([f, vt]) => [f, run((c, d, w) => self(c, d, w, vt, it => itemPrice(w, it)), EAX)])),
   // vtable+0x40 (fastcall; item): a cópia de uma unidade

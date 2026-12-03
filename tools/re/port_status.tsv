@@ -233,8 +233,8 @@ addr	name	size	file	line	status	ts	note
 0x4fa928	FUN_004fa928	372	game/g_4f0000.c	5528	pending		
 0x4faa9c	FUN_004faa9c	493	game/g_4f0000.c	5578	pending		
 0x4fba5f	Item_FactoryByName	1186	game/g_4f0000.c	6023	pending		
-0x4fbf01	FUN_004fbf01	152	game/g_4f0000.c	6221	pending		
-0x4fbf99	FUN_004fbf99	441	game/g_4f0000.c	6240	pending		
+0x4fbf01	FUN_004fbf01	152	game/g_4f0000.c	6221	ported	itemById	exe/items.ts; synth_m10_itemid 514/514
+0x4fbf99	FUN_004fbf99	441	game/g_4f0000.c	6240	ported	itemFactory	exe/items.ts; synth_m10_itemid 514/514
 0x4fd6b1	FUN_004fd6b1	167	game/g_4f0000.c	6440	pending		
 0x4fd85f	FUN_004fd85f	34	game/g_4f0000.c	6530	pending		
 0x4ffa94	FUN_004ffa94	70	game/g_4f0000.c	8166	out		cliente/rede: sessão e montagem de pacotes (0x4ff000-0x50cfff)
