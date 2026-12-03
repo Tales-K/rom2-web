@@ -7,7 +7,7 @@ import type { Game } from "../core/game";
  *     MM = id & 31 (classe no slot; o material não conta: Iron Dagger 0x0102 e Silver Dagger 0x3142 = s01i02); K = parte da fala (1..3);
  *   - `books/<NN>`: NN = id da magia do livro [est]; `effects/<NN>`: id do efeito/encantamento [est].
  * O manifest `assets/audio/speech/voices.json` (tools/pipeline/voices.py) lista o que existe: sem arquivo = silêncio, sem erro.
- * A tela da loja (scenes/ShopScene.ts) ainda não chama este módulo (ver docs/GAPS.md [VOZES]).
+ * A tela da loja (scenes/ShopScene.ts) chama `commentOnEquip` ao vestir um item (notes/audio-triggers.md).
  */
 export type ShopDir = "shop" | "shop_druid" | "shop_kaarg";
 
@@ -45,5 +45,17 @@ export class ShopVoices {
     const ids = this.item(dir, itemId);
     if (!ids.length) { game.audio.stopSpeech(); return; }
     void game.audio.playSpeechSeq(ids).catch(() => undefined);
+  }
+
+  /**
+   * Comentário do lojista ao VESTIR um item na loja (único gatilho destas falas no exe, 0x4b5ffa): com 30% de chance
+   * (`random(100) < 30`), se ele não estiver falando, toca UMA parte ao acaso (`s%.2di%.2dp%d`, parte = random(3)+1; arquivo ausente = mudo).
+   * O ramo de livro/efeito do exe (`books/NN`, `effects/NN`) não é usado: não se veste livro e o id do efeito não está decifrado.
+   */
+  commentOnEquip(game: Game, dir: ShopDir, itemId: number, rnd: () => number = Math.random): void {
+    if (rnd() * 100 >= 30 || game.audio.speaking) return;
+    const part = 1 + Math.floor(rnd() * 3);
+    const id = this.item(dir, itemId).find(s => s.endsWith(`p${part}`));
+    if (id) void game.audio.playSpeech(id, { duck: false }).catch(() => undefined);
   }
 }

@@ -1,4 +1,5 @@
 import type { GameState } from "./state";
+import { PRIO_UI, VoiceSlots } from "./voiceslots";
 
 /**
  * Música, efeitos e falas. Arquivos em public/assets/audio/ (gerados por tools/pipeline/media.py):
@@ -35,7 +36,38 @@ interface Track {
 }
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
-const MAX_VOICES = 32;
+
+/** Opções de `playSfx` (ver core/sounds.ts): modo de exclusividade, barramento de volume, pan estilo DirectSound e rótulo do log. */
+export interface SfxOpts {
+  /** overlap = sempre; ifIdle = não toca se o mesmo arquivo ainda toca; restart = para o que toca e recomeça */
+  mode?: "overlap" | "ifIdle" | "restart";
+  /** volume de efeitos (padrão) ou de fala (vozes de unidade, dor/morte, comentário do lojista no original) */
+  bus?: "sfx" | "speech";
+  /** pan em centésimos de dB (−10000..10000; >0 atenua a esquerda), como IDirectSoundBuffer::SetPan */
+  pan?: number;
+  /** nome do evento (core/sounds.ts) para o log de depuração */
+  tag?: string;
+  /** prioridade do exe (0..255; 0x80 interface, 0xdc cliques/laços, (10000−|vol|)/100 posicional): decide quem perde a voz quando as 16 estão em uso */
+  prio?: number;
+}
+
+/** Voz em laço (rio, fogo, ambiente de cidade/loja): volume e pan ajustáveis a cada quadro, como 0x41f4a0/0x41f540 no exe. */
+export interface LoopVoice {
+  /** ainda tocando (ou carregando); false depois de `stop()` ou de ter sido cortada por prioridade */
+  readonly alive: boolean;
+  setVolume(v: number): void;
+  setPan(pan: number): void;
+  stop(): void;
+}
+
+/** Entrada do log de efeitos (`game.audio.sfxLog`, últimas 400; `onSfx` recebe cada uma) para comparar sequências com o original. */
+export interface SfxLogEntry { t: number; key: string; tag?: string; vol: number; pan: number; bus: string; mode: string; prio?: number; result: "play" | "busy" | "dup" | "missing" | "locked" | "full" | "cut" }
+
+/** voz em curso: fonte, caminho, escopo, slot/prioridade da tabela de 16 vozes e os ganhos de volume/pan */
+interface ActiveVoice {
+  src: AudioBufferSourceNode; scope: string; path: string; slot: number; prio: number; nodes: AudioNode[];
+  gain: GainNode; gl: GainNode; gr: GainNode; loop: boolean; out: boolean;
+}
 
 export class AudioManager {
   private state?: GameState;
@@ -55,12 +87,17 @@ export class AudioManager {
   private sfxGain?: GainNode;
   private sfxIndex?: Promise<SfxIndex | null>;
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
-  private voices = 0;
+  /** 16 vozes com prioridade (0x45ab9c; core/voiceslots.ts) */
+  private readonly slots = new VoiceSlots<ActiveVoice>();
   private lastSfxAt = new Map<string, number>();
   /** "escopo" dos efeitos: cada cena que quer poder calar os seus sons ao sair (ex.: "mission") marca um escopo ao entrar */
   private sfxScope = "";
   private scopeEpoch = new Map<string, number>();
-  private active = new Set<{ src: AudioBufferSourceNode; scope: string }>();
+  private active = new Set<ActiveVoice>();
+  private speechGain?: GainNode;
+  /** log de depuração dos efeitos pedidos (ver SfxLogEntry) */
+  readonly sfxLog: SfxLogEntry[] = [];
+  onSfx?: (e: SfxLogEntry) => void;
 
   private speechEl?: HTMLAudioElement;
   private speechDone?: () => void;
@@ -90,7 +127,10 @@ export class AudioManager {
   get sfxVolume(): number { return this.state?.settings.sfxVolume ?? this._sfx; }
   set sfxVolume(v: number) { this._sfx = clamp01(v); if (this.state) this.state.settings.sfxVolume = this._sfx; if (this.sfxGain) this.sfxGain.gain.value = this._sfx; }
   get speechVolume(): number { return this.state?.settings.speechVolume ?? this._speech; }
-  set speechVolume(v: number) { this._speech = clamp01(v); if (this.state) this.state.settings.speechVolume = this._speech; if (this.speechEl) this.speechEl.volume = this._speech; }
+  set speechVolume(v: number) { this._speech = clamp01(v); if (this.state) this.state.settings.speechVolume = this._speech; if (this.speechEl) this.speechEl.volume = this._speech; if (this.speechGain) this.speechGain.gain.value = this._speech; }
+
+  /** Há uma fala (playSpeech/playSpeechSeq) tocando agora. */
+  get speaking(): boolean { return !!this.speechEl; }
 
   /** Libera o áudio (primeiro gesto do usuário). */
   unlock(): void {
@@ -191,6 +231,9 @@ export class AudioManager {
 
   /** Avança fades e sincroniza volumes (também chamado em intervalo fixo; independe de requestAnimationFrame). */
   private tick(dtMs: number): void {
+    // volumes de efeitos/fala dos efeitos WebAudio seguem state.settings (menu Sound Options muda o estado direto)
+    if (this.sfxGain && this.sfxGain.gain.value !== this.sfxVolume) this.sfxGain.gain.value = this.sfxVolume;
+    if (this.speechGain && this.speechGain.gain.value !== this.speechVolume) this.speechGain.gain.value = this.speechVolume;
     const vol = this.musicVolume * this.duck;
     for (const t of [...this.tracks]) {
       if (t.level !== t.target) {
@@ -223,6 +266,9 @@ export class AudioManager {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.sfxVolume;
       this.sfxGain.connect(this.ctx.destination);
+      this.speechGain = this.ctx.createGain();
+      this.speechGain.gain.value = this.speechVolume;
+      this.speechGain.connect(this.ctx.destination);
       if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => undefined);
     } catch { this.ctx = undefined; }
     return this.ctx;
@@ -268,36 +314,133 @@ export class AudioManager {
   /** Cala os efeitos do escopo que ainda tocam e cancela os que ainda estão sendo carregados/decodificados. */
   stopSfxScope(scope: string): void {
     this.scopeEpoch.set(scope, (this.scopeEpoch.get(scope) ?? 0) + 1);
-    for (const a of [...this.active]) if (a.scope === scope) { try { a.src.stop(); } catch { /* já terminou */ } }
+    for (const a of [...this.active]) if (a.scope === scope) this.stopVoice(a);
     if (this.sfxScope === scope) this.sfxScope = "";
   }
 
-  /** Toca um efeito por nome ou id do sfx.reg. `volume` (0..1) multiplica o volume de efeitos. */
-  playSfx(nameOrId: string | number, volume = 1): void {
-    if (!this.unlocked) return;
-    const scope = this.sfxScope, epoch = this.scopeEpoch.get(scope) ?? 0;
+  private logSfx(e: Omit<SfxLogEntry, "t">): void {
+    // o ajudante "toca se ocioso" é chamado todo quadro em alguns gatilhos (carroça, drink): não enche o log com "busy" repetido da mesma chave
+    const last = this.sfxLog[this.sfxLog.length - 1];
+    if (e.result === "busy" && last && last.result === "busy" && last.key === e.key) return;
+    const r: SfxLogEntry = { t: Math.round(performance.now()), ...e };
+    this.sfxLog.push(r);
+    if (this.sfxLog.length > 400) this.sfxLog.splice(0, this.sfxLog.length - 400);
+    try { this.onSfx?.(r); } catch { /* hook de depuração */ }
+  }
+
+  /** Algum efeito deste arquivo (nome/id já resolvido) está tocando. */
+  private playingPath(path: string): boolean { for (const a of this.active) if (a.path === path) return true; return false; }
+
+  /** O efeito de nome `name` (caminho sem extensão, ex.: "point1", "town/buy") está tocando agora? */
+  isSfxPlaying(name: string): boolean {
+    const n = `sfx/${name.replace(/\\/g, "/").toLowerCase()}.`;
+    for (const a of this.active) if (a.path.toLowerCase().includes(n)) return true;
+    return false;
+  }
+
+  /** Para a voz (corte por prioridade, restart, escopo ou fim do laço) e libera o slot. */
+  private stopVoice(a: ActiveVoice): void {
+    this.slots.release(a.slot, a);
+    this.active.delete(a);
+    try { a.src.stop(); } catch { /* já terminou */ }
+    for (const n of a.nodes) { try { n.disconnect(); } catch { /* já solto */ } }
+  }
+
+  /** Cria a cadeia de nós (ganho de volume + pan estilo DirectSound) e começa a tocar; devolve a voz ou undefined (sem slot). */
+  private startVoice(buf: AudioBuffer, path: string, volume: number, pan: number, prio: number, bus: "sfx" | "speech", scope: string, loop: boolean,
+    base: Omit<SfxLogEntry, "t" | "result" | "key">, key: string): ActiveVoice | undefined {
+    const ctx = this.ctx, out = bus === "speech" ? this.speechGain : this.sfxGain;
+    if (!ctx || !out) return undefined;
+    const rec = { src: ctx.createBufferSource(), scope, path, slot: -1, prio, nodes: [] as AudioNode[], loop } as unknown as ActiveVoice;
+    // 16 vozes (0x45ab9c): sem slot livre, corta a de menor prioridade se for estritamente menor que a deste pedido; senão descarta
+    const slot = this.slots.acquire(prio, rec, victim => {
+      this.logSfx({ key: victim.path.replace(/^assets\/audio\/sfx\//, "").replace(/\.\w+$/, ""), tag: "cut", vol: 0, pan: 0, bus, mode: "cut", prio: victim.prio, result: "cut" });
+      this.stopVoice(victim);
+    });
+    if (slot < 0) { this.logSfx({ ...base, key, result: "full" }); return undefined; }
+    rec.slot = slot;
+    const src = rec.src;
+    src.buffer = buf;
+    src.loop = loop;
+    const g = ctx.createGain(), gl = ctx.createGain(), gr = ctx.createGain(), m = ctx.createChannelMerger(2);
+    rec.gain = g; rec.gl = gl; rec.gr = gr;
+    g.gain.value = clamp01(volume);
+    this.applyPan(rec, pan);
+    src.connect(gl); src.connect(gr); gl.connect(m, 0, 0); gr.connect(m, 0, 1); m.connect(g); g.connect(out);
+    rec.nodes = [g, gl, gr, m];
+    this.active.add(rec);
+    src.onended = () => { if (this.active.has(rec)) this.stopVoice(rec); };
+    src.start();
+    return rec;
+  }
+
+  /** DirectSound: pan > 0 atenua o canal esquerdo em pan/100 dB (e vice-versa); o outro canal fica intacto (mono em ambos). */
+  private applyPan(rec: ActiveVoice, pan: number): void {
+    const att = Math.pow(10, -Math.min(10000, Math.abs(pan)) / 2000);
+    rec.gl.gain.value = pan > 0 ? att : 1;
+    rec.gr.gain.value = pan < 0 ? att : 1;
+  }
+
+  /**
+   * Toca um efeito por nome ou id do sfx.reg. `volume` (0..1) multiplica o volume do barramento (efeitos ou fala).
+   * `opts.mode`: "ifIdle" não toca se o mesmo arquivo ainda toca; "restart" para o que toca e recomeça (core/sounds.ts).
+   * `opts.prio`: prioridade do exe para o corte entre as 16 vozes (padrão 0x80 = ajudante de interface).
+   */
+  playSfx(nameOrId: string | number, volume = 1, opts: SfxOpts = {}): void {
     const key = String(nameOrId);
+    const mode = opts.mode ?? "overlap", bus = opts.bus ?? "sfx", pan = opts.pan ?? 0, prio = opts.prio ?? PRIO_UI;
+    const base = { key, tag: opts.tag, vol: Math.round(clamp01(volume) * 1000) / 1000, pan: Math.round(pan), bus, mode, prio: Math.trunc(prio) };
+    if (!this.unlocked) { this.logSfx({ ...base, result: "locked" }); return; }
+    const scope = this.sfxScope, epoch = this.scopeEpoch.get(scope) ?? 0;
     const now = performance.now();
-    if (now - (this.lastSfxAt.get(key) ?? -1e9) < 30) return;          // evita rajadas idênticas no mesmo quadro
+    if (mode === "overlap" && now - (this.lastSfxAt.get(key) ?? -1e9) < 30) { this.logSfx({ ...base, result: "dup" }); return; }   // rajadas idênticas no mesmo quadro
     this.lastSfxAt.set(key, now);
     void this.resolveSfx(nameOrId).then(path => {
-      if (!path) return null;
-      return this.loadBuffer(path);
-    }).then(buf => {
-      const ctx = this.ctx;
-      if (!buf || !ctx || !this.sfxGain || this.voices >= MAX_VOICES) return;
+      if (!path) { this.logSfx({ ...base, result: "missing" }); return null; }
+      return this.loadBuffer(path).then(buf => ({ buf, path }));
+    }).then(r => {
+      if (!r || !r.buf || !this.ctx) return;
       if (scope && (this.scopeEpoch.get(scope) ?? 0) !== epoch) return;      // a cena do efeito já saiu
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const g = ctx.createGain();
-      g.gain.value = clamp01(volume);
-      src.connect(g); g.connect(this.sfxGain);
-      this.voices++;
-      const rec = { src, scope };
-      this.active.add(rec);
-      src.onended = () => { this.voices--; this.active.delete(rec); g.disconnect(); };
-      src.start();
+      if (mode === "ifIdle" && this.playingPath(r.path)) { this.logSfx({ ...base, result: "busy" }); return; }
+      if (mode === "restart") for (const a of [...this.active]) if (a.path === r.path && !a.loop) this.stopVoice(a);
+      const shown = r.path.replace(/^assets\/audio\/sfx\//, "").replace(/\.\w+$/, "");
+      if (this.startVoice(r.buf, r.path, volume, pan, prio, bus, scope, false, base, key)) this.logSfx({ ...base, key: shown, result: "play" });
     }).catch(() => undefined);
+  }
+
+  /**
+   * Voz em laço (flag de laço do 0x45aa2f): rio/fogo da missão (volume e pan atualizados a cada quadro), ambiente de cidade/loja/taverna.
+   * Devolve na hora; o som começa quando o arquivo chega. `stop()` antes disso cancela.
+   */
+  playLoop(nameOrId: string | number, volume = 1, opts: SfxOpts = {}): LoopVoice {
+    const key = String(nameOrId);
+    const bus = opts.bus ?? "sfx", prio = opts.prio ?? PRIO_UI;
+    const base = { key, tag: opts.tag, vol: Math.round(clamp01(volume) * 1000) / 1000, pan: Math.round(opts.pan ?? 0), bus, mode: "loop", prio: Math.trunc(prio) };
+    const scope = this.sfxScope, epoch = this.scopeEpoch.get(scope) ?? 0;
+    let vol = volume, pan = opts.pan ?? 0, stopped = false;
+    let voice: ActiveVoice | undefined;
+    const h: LoopVoice = {
+      get alive() { return !stopped; },
+      setVolume: v => { vol = v; if (voice) voice.gain.gain.value = clamp01(v); },
+      setPan: p => { pan = p; if (voice) this.applyPan(voice, p); },
+      stop: () => { stopped = true; if (voice) { this.stopVoice(voice); voice = undefined; } },
+    };
+    if (!this.unlocked) { this.logSfx({ ...base, result: "locked" }); stopped = true; return h; }
+    void this.resolveSfx(nameOrId).then(path => {
+      if (!path) { this.logSfx({ ...base, result: "missing" }); return null; }
+      return this.loadBuffer(path).then(buf => ({ buf, path }));
+    }).then(r => {
+      if (!r || !r.buf || !this.ctx || stopped) return;
+      if (scope && (this.scopeEpoch.get(scope) ?? 0) !== epoch) { stopped = true; return; }
+      voice = this.startVoice(r.buf, r.path, vol, pan, prio, bus, scope, true, base, key);
+      if (voice) {
+        const rec = voice;
+        const prevEnd = rec.src.onended;
+        rec.src.onended = e => { prevEnd?.call(rec.src, e); if (voice === rec) { voice = undefined; stopped = true; } };   // cortada por prioridade
+        this.logSfx({ ...base, key: r.path.replace(/^assets\/audio\/sfx\//, "").replace(/\.\w+$/, ""), result: "play" });
+      } else stopped = true;
+    }).catch(() => undefined);
+    return h;
   }
 
   /** Pré-carrega efeitos (por nome ou id) para evitar atraso na primeira vez. */
