@@ -410,6 +410,13 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       (a reação ao agressor é a do exe, IA+0x68 e os pensamentos portados) e `cone()` não tinha caminho, porque só as magias 9 (Acid
       Stream: área progressiva, 0x51806c) e 11 (Prismatic Spray: 0x519c04) são "cone" em sim/spells.ts. Golden e junções iguais aos
       da HEAD.
+      **O `exeTask` e o resto do motor antigo das ordens (2026-12-04)**: as 21 leituras de `Unit.exeTask` instrumentadas (golden 117
+      episódios, campanha, tickcmp --all e --joins, script, test:sim inteiro, inventário) nunca o viram falso: a sincronia dos grupos
+      (`exeGroupSync`) o põe em todas as unidades antes de qualquer leitura. Saem o campo e os ramos de fora dele: o `rollProc` (a magia
+      de chance no golpe: é o pensamento, 0x56acc8), `taskClass` (a classe +0x50 pela ordem [est]), a chegada/patrulha do motor antigo
+      no `act`, a guarda/andar/recuar/patrulha andando pelo `walkTo` com o `fleeCell` e o `nearestEnemy`, o `patrolAdvance`, `fleeX/fleeY`;
+      com eles a linha de visão de estruturas [est] (`nearestEnemy` e `hasLos`, sim/los.ts): o exe não testa linha de visão (o filtro
+      0x567a16 só olha diplomacia e Invisibility). world.ts: 3760 → 3609 linhas. Golden, junções e tickcmp iguais aos da HEAD.
   14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,
       0x56d572, 0x56c8da, 0x56af23, 0x569857, 0x569638, 0x553ab3, 0x53ddf0, 0x52c129, 0x52b321, 0x5201b2, 0x51c29e (fora da
       fantasma), 0x516ea0, 0x5131ef, 0x513128, 0x510534 e os `case` restantes do 0x4f515d. Sem par no corpus: cada uma pede um

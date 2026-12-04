@@ -57,16 +57,14 @@
  * script → 1, hold → −1, move → 4, swarm → 5, jogador humano parado → 3 / andando → 4; o resto → 0 (tarefas por unidade = o gancho
  * `unitThink` = o `aiThink`/`heroThink` antigos, até o lote 3). Acordar os grupos é a porta de 0x55b5f1 (setores de 8×8; `f48` = sempre
  * acordado: todos no jogo normal, `alwaysAwake` nos estados importados). Depois do pensamento `syncOrdersFromTasks` lê a tarefa IA+8 que o
- * porte deixou (1 andar, 5 atacar, 0xb/0 parada) e a escreve na ordem da unidade (`exeTask` = a ordem vem do porte: `act` não a reinterpreta
- * na chegada). Visão: a porta de Vision_Compute (sim/exe/vision.ts) sobre as tabelas do objeto de visão no MapRec (mapbuild as copia).
+ * porte deixou (1 andar, 5 atacar, 0xb/0 parada) e a escreve na ordem da unidade (a ordem vem do porte: `act` não a reinterpreta na chegada). Visão: a porta de Vision_Compute (sim/exe/vision.ts) sobre as tabelas do objeto de visão no MapRec (mapbuild as copia).
  */
 import { fn_0x4f8cc9, fn_0x4f8cec, fn_0x4f8d3d, fn_0x4f8d90 } from "./exe/ids";
-import { BLOCK_BORDER, BLOCK_SPELL, BLOCK_STRUCTURE, Grid, MAP_BORDER } from "./grid";
+import { BLOCK_BORDER, BLOCK_SPELL, Grid, MAP_BORDER } from "./grid";
 import { skillExp, skillFromExp } from "./stats";
-import { lineOfSight } from "./los";
 import { CellStructRec, MAP_HEIGHT_OFF, MAP_WIDTH_OFF, MapObjRec, MapRec, OccRec, PackRec, SackRec, UnitRec, WorldRec } from "./exe/types";
 import { bookApplyKeep, listSet, scalarFields, type ExeGroupsJson } from "./exe/recio";
-import { CListPtr, CListWord, type ListPos } from "./exe/mfc";
+import { CListPtr } from "./exe/mfc";
 import { mapRecFromGrid, exeMaskOf } from "./exe/mapbuild";
 import { fn_0x51680d, fn_0x52c17c, structLoad, type AlmStructInput } from "./exe/structs";
 import { unitActionMachine, type MachineHooks } from "./exe/action";
@@ -470,9 +468,6 @@ export class Unit {
   withdrawHp = 0;
   /** vida (absoluta) abaixo da qual foge de inimigos a ≤ raio de guarda + 5 (Wimpy) [exe 0x56cb0c] */
   wimpyHp = 0;
-  /** destino da fuga/recuo em andamento */
-  fleeX = -1;
-  fleeY = -1;
   /** ordem a retomar quando o alvo atual morrer (patrulha/guarda interrompidas por um ataque automático) */
   resume: Order | null = null;
   /** criada durante a missão (invocação): o snapshot guarda os dados estáticos dela */
@@ -494,8 +489,6 @@ export class Unit {
   groupRadius = 0;
   /** alvo que a guarda do grupo deu a esta unidade no último pensamento (`+0x1c4 +0x20`, 0x57240b) — vista para os testes/comparador */
   groupTarget = 0;
-  /** a ordem corrente foi escrita pelo pensamento portado a partir da tarefa IA+8 (`syncOrdersFromTasks`): `act` não a reinterpreta */
-  exeTask = false;
   /** não é do exe: o pensamento portado acabou de dar a tarefa de magia 8/9 (gancho `castTask`): `applyTaskOrder` escreve a ordem uma vez */
   castThisThink = false;
   /** o pensamento deste tique mandou a unidade fugir/recuar (AI_GroupFlee): a tarefa de andar vale sobre a ordem do gancho */
@@ -921,7 +914,6 @@ export class World {
         const key = this.exeGroupCmdKey(u);
         if (key !== null && this.humanScriptCmd.get(u.id) !== key) { this.humanScriptCmd.set(u.id, key); this.exeApplyGroupCmd(u, u.rec.type, key); }
       }
-      u.exeTask = true;
       return u.rec.type;
     }
     const gid = u.group || -u.id;
@@ -951,7 +943,6 @@ export class World {
     }
     const key = this.exeGroupCmdKey(u);
     if (key !== null && this.groupCmdApplied.get(g.addr) !== key) { this.groupCmdApplied.set(g.addr, key); this.exeApplyGroupCmd(u, g, key); }
-    u.exeTask = true;
     return g;
   }
   /** Os jogadores e grupos espelhados do exe no save (`WorldSnapshot.exeGroups`): os registros, as listas, os mapas e o comando de
@@ -1324,10 +1315,9 @@ export class World {
       const r = u.rec, cmd = (r.type.stats.f20 << 24) >> 24;
       u.groupRadius = u.group ? r.type.stats.f2d & 0xff : u.groupRadius;
       u.groupTarget = r.ai.f20 ? this.unitByAddr(r.ai.f20)?.id ?? 0 : 0;
-      const driven = u.exeTask || u.fledThisThink || u.castThisThink;
       u.fledThisThink = false;
       void cmd;
-      if (!driven || !u.alive || u.phased || u.suspended) continue;   // grupo suspenso pelo script: fica parado (como no motor antigo) [est]
+      if (!u.alive || u.phased || u.suspended) continue;   // grupo suspenso pelo script: fica parado (como no motor antigo) [est]
       this.applyTaskOrder(u);
     }
   }
@@ -1728,9 +1718,7 @@ export class World {
     else if (o.type === "attack") u.target = o.target;
     if (o.type === "attack") u.lastTarget = o.target;
     else if (o.type !== "cast") u.target = 0;
-    if (o.type === "retreat") { u.fleeX = -1; u.fleeY = -1; }
     if (o.type === "guard") u.home = { x: o.x, y: o.y };
-    if (!this.isAiPlayerUnit(u)) u.exeTask = true;
   }
 
   /** Volta à ordem interrompida (patrulha/guarda do jogador) ou fica parado. */
@@ -2294,33 +2282,6 @@ export class World {
 
   // ------------------------------------------------------------------------------------------- consultas para a IA
 
-  /** Inimigo visível mais próximo de `u` dentro de `radius` (células), opcionalmente medido a partir de `from`. */
-  nearestEnemy(u: Unit, radius: number, filter?: (v: Unit) => boolean, from?: Cell): Unit | undefined {
-    let best: Unit | undefined, bd = Infinity;
-    const ox = from ? from.x + 0.5 : u.x, oy = from ? from.y + 0.5 : u.y;
-    for (const v of this.units) {
-      if (v === u || !v.targetable || !this.isEnemy(u, v) || !this.canSee(u, v)) continue;   // caídos também (a IA os escolhe)
-      if (v.id === u.unreachTarget && this.tick - u.unreachTick < 5 * TICKS_PER_SEC) continue;   // inalcançável há pouco (ver Unit.unreachTarget)
-      if (filter && !filter(v)) continue;
-      const fd = (v.x - ox) ** 2 + (v.y - oy) ** 2;
-      if (fd > radius * radius) continue;
-      const d = (v.x - u.x) ** 2 + (v.y - u.y) ** 2;
-      if (d < bd && lineOfSight(this.grid, u.cx, u.cy, v.cx, v.cy, BLOCK_STRUCTURE)) { bd = d; best = v; }
-    }
-    return best;
-  }
-
-  /** Há inimigo (em qualquer sentido da diplomacia) a ≤ r células? (fuga/recuo) */
-  nearestEnemyAny(u: Unit, r: number): Unit | undefined {
-    let best: Unit | undefined, bd = r * r;
-    for (const v of this.units) {
-      if (v === u || !v.active || (!this.isEnemy(u, v) && !this.isEnemy(v, u))) continue;
-      const d = (v.x - u.x) ** 2 + (v.y - u.y) ** 2;
-      if (d <= bd) { bd = d; best = v; }
-    }
-    return best;
-  }
-
   /** Unidades vivas num raio (células) de (x,y). */
   unitsInRadius(x: number, y: number, radius: number, filter?: (v: Unit) => boolean): Unit[] {
     const out: Unit[] = [];
@@ -2352,18 +2313,6 @@ export class World {
     const r = u.rec;
     machineRan = false;
     try {
-    // ordem de andar: o pensamento (0x569321, tique ≡ 7) larga a tarefa 1 (IA+8 = 0) quando a CÉLULA já é a do destino, mesmo a meio
-    // passo; a classe da tarefa (+0x50) só vira "parado" no pensamento em que a unidade já está no centro (medido: herói da m10_start
-    // no centro em T=49 → as duas em T=50; da m10_mage a meio passo em T=97 → IA+8 = 0 em T=98, classe 1 até o pensamento seguinte)
-    if (u.order.type === "move" && this.thinkNow && !u.exeTask && u.cx === u.order.x && u.cy === u.order.y) {
-      if (u.rec.ai.sub === 3 && !u.order.arrived) { u.order.arrived = true; u.rec.ai.task = 0; }
-      else this.command(u, { type: "none" });
-    }
-    // patrulha: o pensamento (0x569b62 → 0x56c8af) passa ao ponto seguinte quando a célula já é a do ponto, idem (medido: m20_start,
-    // 24620, T=575→576); até lá Unit_WalkNear parado no ponto (ação 1)
-    if (u.order.type === "patrol" && this.thinkNow && !u.exeTask) {
-      if (u.cx === (r.ai.f02 & 0xff) && u.cy === (r.ai.f02 >> 8)) this.patrolAdvance(r);
-    }
     // sub-ação em curso do exe (IA+9: 1 golpe, 2 magia, 3 passo, 4 efeito, 0xff parado): o despachante 0x56dca2 a continua antes de
     // qualquer ordem; a máquina de ação (0x50f12c = o golpe/a magia do motor antigo, `progressAttack`) roda depois dele no mesmo
     // tique. No fim (pronto = 1 no tique E) o despachante solta o pedido em E + 1 (ação 0) e a tarefa volta em E + 2 (sonda c1/c2:
@@ -2371,7 +2320,7 @@ export class World {
     if (r.ai.sub !== 0) { this.machine(u); return; }
     // tarefa 4 (perseguir a unidade IA+0x18 até o alcance IA+0x14: 0x56c960 → 0x56ea52 no despachante), que só a classe 8 (defender,
     // 0x5696e8) põe pelo porte: sem ordem do motor antigo para ela, o despachante a continua até o pensamento seguinte
-    if (u.exeTask && (r.ai.task & 0xff) === 4) { this.machine(u); return; }
+    if ((r.ai.task & 0xff) === 4) { this.machine(u); return; }
     const o = u.order;
     switch (o.type) {
       case "none":
@@ -2379,7 +2328,6 @@ export class World {
         // tique (0x56e5bc: sorteios 0x56e629/0x56e656, giro por 0x556454); a tarefa importada do oráculo vale até o pensamento.
         // A tarefa 6 (fim de caminho 0x56ed4e: atacar quem está ao alcance, 0x56eff3) também segue no despachante
         if (u.suspended) { this.stop(u); return; }
-        if (!u.exeTask && this.idleTask(u) && this.thinkNow && r.ai.task !== 0xb) r.ai.task = 0xb;
         if ((r.ai.task === 0xb && this.idleTask(u)) || r.ai.task === 6) { this.machine(u); return; }
         this.stop(u);
         return;
@@ -2389,56 +2337,37 @@ export class World {
         return;
       case "guard":
         // pelo porte (botão Guard: AI_GroupCmd_Guard → classe 0xb, 0x569cc9 no pensamento) a tarefa é a do exe, como no defender
-        if (u.exeTask) { this.machineUB(u); return; }
-        // a IA (ai.ts) decide atacar (com volta à guarda em `resume`); sem alvo, volta ao posto [exe 0x56a5fc]
-        if ((u.cx !== o.x || u.cy !== o.y) && !this.walkTo(u, o.x, o.y, 0)) this.stop(u);
-        else if (u.cx === o.x && u.cy === o.y) this.stop(u);
+        this.machineUB(u);
         return;
       case "move": {
-        // o enxame do motor antigo só fora do porte (modos do motor antigo): pelo porte é o comando 5 do grupo (0x5709b8 → 0x57063e)
-        if (o.attackMove && !u.exeTask && (this.tick + u.id) % 4 === 0) {
-          const e = this.nearestEnemy(u, this.sightOf(u));
-          if (e) { this.command(u, { type: "attack", target: e.id }); return; }
-        }
         // no destino a tarefa de andar (IA+8 = 1) só acaba no pensamento (acima; medido: o herói da m10_start chega em T=43 e larga a
         // tarefa em T=50); até lá Unit_WalkNear 0x56e4ac dá ação 1 parada. Largada a meio passo (IA+8 = 0): parado até o pensamento.
         if (o.arrived) { this.stop(u); return; }
-        // pelo porte (`exeTask`) a tarefa de andar é a do exe (0x56d032, 0x573198): o motor antigo não reescreve IA+8/IA+0xa. Com IA+8
+        // a tarefa de andar é a do exe (0x56d032, 0x573198): o motor antigo não reescreve IA+8/IA+0xa. Com IA+8
         // largada pelo pensamento e a classe +0x50 ainda 1 (`applyTaskOrder`), parado como a ordem "none" (medido: herói da
         // m10_start_s16, T=44–50: IA+8 = 0 até o pensamento, sem voltar a andar)
-        if (u.exeTask) {
-          // [est] destino fora da área útil (a fuga de 0x5728fa para IA+0x9c = 0): no exe, lixo de pilha no backtrace 0x54e886; como no
-          // `walkTo`, a célula limitada à área útil (medido: m20_mage_s404, 24639, T=288: o original anda para oeste)
-          if (r.ai.task === 1 && !this.exeExact) {
-            const x = r.ai.f0a & 0xff, y = (r.ai.f0a >> 8) & 0xff;
-            const cx = Math.max(MAP_BORDER, Math.min(this.grid.w - MAP_BORDER - 1, x)), cy = Math.max(MAP_BORDER, Math.min(this.grid.h - MAP_BORDER - 1, y));
-            if (cx !== x || cy !== y) r.ai.f0a = ((cy & 0xff) << 8) | (cx & 0xff);
-          }
-          if (r.ai.task !== 1 && r.ai.task !== 6 && r.ai.task !== 0xb) this.stop(u);
-          else if (!this.machineUB(u)) { u.order = { type: "none" }; this.stop(u); return; }
-          // o despachante acabou a tarefa de andar (fim do caminho 0x56dc24 → Stand ground 0x56dba1, classe 0xc; medido: herói da
-          // m10_start_s16, ordem para a célula ocupada em T=55): a ordem apresentada também
-          if ((r.task & 0xff) !== 1 && r.ai.task !== 1) u.order = { type: "none" };
-          return;
+        // [est] destino fora da área útil (a fuga de 0x5728fa para IA+0x9c = 0): no exe, lixo de pilha no backtrace 0x54e886; como no
+        // `walkTo`, a célula limitada à área útil (medido: m20_mage_s404, 24639, T=288: o original anda para oeste)
+        if (r.ai.task === 1 && !this.exeExact) {
+          const x = r.ai.f0a & 0xff, y = (r.ai.f0a >> 8) & 0xff;
+          const cx = Math.max(MAP_BORDER, Math.min(this.grid.w - MAP_BORDER - 1, x)), cy = Math.max(MAP_BORDER, Math.min(this.grid.h - MAP_BORDER - 1, y));
+          if (cx !== x || cy !== y) r.ai.f0a = ((cy & 0xff) << 8) | (cx & 0xff);
         }
-        if (!this.walkTo(u, o.x, o.y, 0)) { this.command(u, { type: "none" }); this.stop(u); }
+        if (r.ai.task !== 1 && r.ai.task !== 6 && r.ai.task !== 0xb) this.stop(u);
+        else if (!this.machineUB(u)) { u.order = { type: "none" }; this.stop(u); return; }
+        // o despachante acabou a tarefa de andar (fim do caminho 0x56dc24 → Stand ground 0x56dba1, classe 0xc; medido: herói da
+        // m10_start_s16, ordem para a célula ocupada em T=55): a ordem apresentada também
+        if ((r.task & 0xff) !== 1 && r.ai.task !== 1) u.order = { type: "none" };
         return;
       }
       case "retreat": {
         // pelo porte (botão 8: 0x570c31 → classe 0x16, AI_FleeAction no pensamento) a tarefa é a do exe
-        if (u.exeTask) { this.machineUB(u); return; }
-        if (u.fleeX < 0) {
-          const c = this.fleeCell(u, Math.max(6, this.sightOf(u)));
-          if (!c) { this.command(u, { type: "none" }); this.stop(u); return; }
-          u.fleeX = c.x; u.fleeY = c.y;
-        }
-        if ((u.cx === u.fleeX && u.cy === u.fleeY) || !this.walkTo(u, u.fleeX, u.fleeY, 0)) { this.command(u, { type: "none" }); this.stop(u); }
+        this.machineUB(u);
         return;
       }
       case "use": {
         // pelo porte a tarefa é a do exe (0x56d22b: classe 0xf; 0x56af23 põe IA+8 = 0xf, 0x56ecbc anda até a estrutura e põe a ação 0xf, o
         // caso 0xf da máquina usa, 0x56dbc6 → Stand ground); a ordem apresentada acaba quando a classe deixa de ser 0xf
-        if (!u.exeTask) { this.command(u, { type: "none" }); return; }
         if (!this.machineUB(u)) { u.order = { type: "none" }; this.stop(u); return; }
         if ((r.task & 0xff) !== 0xf) u.order = { type: "none" };
         return;
@@ -2447,7 +2376,6 @@ export class World {
         // pelo porte a tarefa é a do exe (0x56da98: classe 2; 0x56c8da anda até a célula e põe IA+8 = 7, 0x56ea24 a ação 2, o caso 2 da
         // máquina recolhe, 0x56dbc6 → Stand ground); a ordem apresentada acaba quando a classe deixa de ser 2 (também sem saco na célula:
         // o `case` 0xf não muda nada)
-        if (!u.exeTask) { this.command(u, { type: "none" }); return; }
         if (!this.machineUB(u)) { u.order = { type: "none" }; this.stop(u); return; }
         if ((r.task & 0xff) !== (o.type === "pickup" ? 2 : 0x1a)) u.order = { type: "none" };
         return;
@@ -2462,16 +2390,7 @@ export class World {
       }
       case "patrol": {
         // pelo porte a tarefa é a do exe (classe 0xa: AI_Task_Patrol 0x569b62 no pensamento, o ponto seguinte e o inimigo à vista nele)
-        if (u.exeTask) { this.machineUB(u); return; }
-        if ((this.tick + u.id) % 4 === 0) {
-          const e = this.nearestEnemy(u, this.sightOf(u));
-          if (e) { const back = { ...o }; this.command(u, { type: "attack", target: e.id }); u.resume = back; return; }
-        }
-        // fim do caminho com o ponto bloqueado (cauda de 0x56dca2: IA+2 ← ponto seguinte da lista) deixa IA+8 = 0: a patrulha só
-        // volta a andar no pensamento seguinte (medido: m20_start, 24620, T=234 → 240). O ponto corrente é IA+2 (lista IA+0xb4)
-        if (r.ai.task !== 1 && !this.thinkNow) { this.stop(u); return; }
-        if (!r.ai.patrol.find(r.ai.f02 & 0xffff, null)) r.ai.f02 = ((o.ay & 0xff) << 8) | (o.ax & 0xff);   // ponto importado fora da lista
-        if (!this.walkTo(u, r.ai.f02 & 0xff, r.ai.f02 >> 8, 0)) this.patrolAdvance(r);   // ponto inalcançável: segue para o outro
+        this.machineUB(u);
         return;
       }
       case "defend":
@@ -2488,7 +2407,7 @@ export class World {
         // guarda do script segue no alvo morto até o pensamento e só então volta ao posto)
         // (com uma ordem para retomar — a guarda/patrulha do motor antigo que pôs este ataque — ela volta como antes)
         // (a IA também: a tarefa 5 do pensamento portado segue no caído até a ação 0x10 dele — o morcego da m10 bate na maga caída)
-        if (o.type === "attack" && t && !t.targetable && u.exeTask && (this.isAiPlayerUnit(u) || !u.resume)) return;
+        if (o.type === "attack" && t && !t.targetable && (this.isAiPlayerUnit(u) || !u.resume)) return;
         if (o.type === "attack" && (!t || !t.targetable)) { this.resumeOrNone(u); this.stop(u); return; }
         // lado humano: a ordem nova espera o pensamento 1×/s (termina o passo em curso e fica parado até lá)
         if (!u.orderArmed) { this.stop(u); return; }
@@ -2496,7 +2415,7 @@ export class World {
         // necromantes; Igles ainda batendo no lagarto) solta o alvo em vez de reabrir a guerra no próximo golpe; só o clique forçado insiste
         if (o.type === "attack" && t && t.player !== u.player && !o.forced && !this.hostile(u.player, t.player) && !this.hostile(t.player, u.player)) { this.resumeOrNone(u); this.stop(u); return; }
         // o pergaminho do lado humano pelo porte: a tarefa 8/9 e a magia (IA+0x30, a instância do item) vêm do pacote 0x25/0x26 — nunca reescritas
-        const scrollExe = o.type === "cast" && o.spell.startsWith("scroll:") && u.exeTask && !this.isAiPlayerUnit(u);
+        const scrollExe = o.type === "cast" && o.spell.startsWith("scroll:") && !this.isAiPlayerUnit(u);
         const spell = o.type === "cast" ? u.spells.find(s => s.id === o.spell) ?? u.procSpells.find(p => p.spell.id === o.spell)?.spell : undefined;
         if (o.type === "cast" && !spell) { this.command(u, { type: "none" }); return; }
         // Heal pode mirar quem ainda está morrendo (sangrando): levanta se a vida passar de 0 [exe 0x51a2b8] (sim/necro.ts)
@@ -2516,7 +2435,7 @@ export class World {
           this.machine(u);
           // lado humano pelo porte: a magia começou (0x56e906 com +0x60 = 0 → 0x56dbc6, Stand ground: classe 0xd → 0xc, posto = a
           // célula) — a ordem apresentada acaba no mesmo tique, como a de andar (medido: herói da m10_mage, T=241→242)
-          if (o.type === "cast" && u.exeTask && !this.isAiPlayerUnit(u) && (r.task & 0xff) !== 0xd && (r.ai.sub as number) === 2) { u.order = { type: "none" }; return; }
+          if (o.type === "cast" && !this.isAiPlayerUnit(u) && (r.task & 0xff) !== 0xd && (r.ai.sub as number) === 2) { u.order = { type: "none" }; return; }
           // a perseguição acabou sem alcançar o alvo (fim de caminho, 0x56ed4e: a tarefa virou 0, 0xb ou 6). Ataque de jogador de IA:
           // a ordem antiga acaba (o pensamento do exe decide a seguinte) e o alvo fica fora da escolha da IA por uns segundos
           // (Unit.unreachTarget); lado humano e magias: a ordem fica e a tarefa volta a 5/8 no tique seguinte (no exe, no pensamento)
@@ -2530,14 +2449,14 @@ export class World {
         // a do pensamento (`exe`) não é reescrita: depois do pouso do Teleport o exe deixa IA+8 = 0 até o pensamento seguinte, e reescrever 9
         // com o ponto antigo lançava outro Teleport para o mesmo lugar (0x56cb8c portado: a ordem apresentada é a da tarefa 9 do exe)
         // (a do lado humano pelo porte também não: a classe 0xe do 0x56d446 a escreve no pensamento, AI_TeleportCast)
-        if (!(o.type === "cast" && (o.exe || scrollExe || (u.exeTask && !this.isAiPlayerUnit(u))))) {
+        if (!(o.type === "cast" && (o.exe || scrollExe || !this.isAiPlayerUnit(u)))) {
           r.ai.task = 9; r.ai.f3c = (((ty & 0xff) << 8) | (tx & 0xff)) & 0xffff; r.ai.range = spell!.range & 0xff; r.ai.f30 = this.spellAddr(spell!);
         }
         u.castAuto = false;
         this.machine(u);
         // a magia começou (0x56e986: IA+9 = 2, ação 0xe): a ordem do lado humano acaba como a da magia na unidade (pelo porte: 0x56e986 →
         // 0x56dbc6, Stand ground — a classe 0xe vira 0xc no mesmo tique, antes da ação 0xe)
-        if (!this.isAiPlayerUnit(u) && (r.ai.sub as number) === 2 && ((r.act & 0xff) === 0xe || (u.exeTask && (r.task & 0xff) !== 0xe))) u.order = { type: "none" };
+        if (!this.isAiPlayerUnit(u) && (r.ai.sub as number) === 2 && ((r.act & 0xff) === 0xe || (r.task & 0xff) !== 0xe)) u.order = { type: "none" };
         return;
       }
     }
@@ -2560,17 +2479,6 @@ export class World {
     if (spell.kind !== "buff" && spell.kind !== "shield" && spell.kind !== "heal") this.breakInvisibility(u);
     this.events.push({ type: "cast", unit: u.id, spell: spell.id });
     this.events.push({ type: "spell", unit: u.id, spell: spell.id, target: t?.id, x: tx, y: ty, auto });
-  }
-
-  /** Spell 1..3 / Probability 1..3 do template: r = rand(0..99) < chance → essa magia (a última que passar) [exe 0x56acc8]. */
-  private rollProc(u: Unit, t: Unit): SpellDef | null {
-    if (!u.procSpells.length) return null;
-    let pick: SpellDef | null = null;
-    for (const p of u.procSpells) if (Math.floor(this.rng.draw(0x56ad33) * 100 / 32768) < p.chance) pick = p.spell;
-    if (!pick) return null;
-    // Teleport só se o alvo estiver a mais de 2 células [exe 0x56ad82]
-    if (Number(pick.id) === SPELL.Teleport) return Math.max(Math.abs(t.cx - u.cx), Math.abs(t.cy - u.cy)) > 2 ? pick : null;
-    return pick;
   }
 
   private breakInvisibility(u: Unit): void {
@@ -2605,23 +2513,6 @@ export class World {
     if (u.rec.walk.dir === want) return false;
     unitTurnStep(u.rec, want);
     return true;
-  }
-
-  /** Classe da tarefa da unidade (+0x50) pela ordem: decide o ramo do fim do caminho do despachante (0x56dca2). [est] */
-  private taskClass(u: Unit): number {
-    switch (u.order.type) {
-      case "move": case "pickup": case "retreat": case "follow": return 1;
-      case "patrol": return 0xa;
-      case "use": return 0xf;
-      // as classes com alvo (3: IA+0xc, 8: IA+0x10) só com o ponteiro escrito: o despachante portado (0x569321) o lê quando a unidade
-      // volta ao pensamento do exe [est: a classe do motor antigo é só para o ramo do fim de caminho de 0x56dca2]
-      case "attack": { const t = this.get(u.order.target); if (!t) break; u.rec.ai.f0c = t.rec.addr; return 3; }
-      // a magia da tarefa 8/9 do exe (AI_CastAtTarget 0x56c72b, o autocast): o exe não muda a classe +0x50
-      // a magia na unidade do cliente é a classe 0xd (0x5702be → 0x56d3e6: IA+0x28 = alvo); a classe 8 é defender a unidade IA+0x10
-      // (0x570c84 → 0x56d5b9 → 0x5696e8, exe/tasks.ts)
-      case "cast": { if (u.order.exe) return u.rec.task; const t = u.order.target ? this.get(u.order.target) : undefined; if (!t) break; u.rec.ai.f28 = t.rec.addr; return 0xd; }
-    }
-    return u.isHero ? 0xc : 0xb;
   }
 
   private readonly exeHooks: MachineHooks = {
@@ -2769,15 +2660,6 @@ export class World {
     died: r => { const u = this.unitByAddr(r.addr); if (u) { if (u.alive) this.fall(u); this.consumeDeath(u); } },
   };
 
-  /** Ponto seguinte da patrulha (adaptador do pensamento 0x569b62: a mesma volta pela lista IA+0xb4 que a cauda de 0x56dca2 faz —
-   *  Find do ponto corrente, o seguinte, ou a cabeça no fim). */
-  private patrolAdvance(r: UnitRec): void {
-    const pos: ListPos = { p: r.ai.patrol.find(r.ai.f02 & 0xffff, null) };
-    if (pos.p === null) { if (r.ai.patrol.head) r.ai.f02 = r.ai.patrol.getHead(); return; }
-    CListWord.getNext(pos);
-    r.ai.f02 = pos.p === null ? r.ai.patrol.getHead() : CListWord.getNext(pos);
-  }
-
   /** Um tique da máquina de ação portada (0x50f12c: efeitos, queda/morte, despachante 0x56dca2, golpe/magia) para a unidade e a
    *  sincronização do motor: `grid.occ` (célula do chão), estado de animação (ação 1 andar/girar, 3 golpe, 0xd/0xe magia), chegada ao
    *  centro (saque automático). Campos que o motor antigo ainda calcula (velocidade com Haste/Slow, mana, dono, classe da tarefa) entram
@@ -2792,7 +2674,6 @@ export class World {
       if (u.turnFromRecompute === -1) u.turnFromRecompute = r.speed & 0xff;
       r.walk.turnRate = (u.turnFromRecompute ?? u.stats.turnSpeed ?? Math.round(u.stats.speed * 16)) & 0xff;
       r.attackRange = this.attackRange(u) & 0xff;   // +0x12c (AI_AttackRange 0x56ac5b sem magia escolhida no registro)
-      if (!u.exeTask) r.task = this.taskClass(u);   // pelo porte, a classe +0x50 vem dos tratadores das ordens (exe/orders.ts)
     }
     EXE_GLOBALS.w6044c4 = this.secClock() & 0xffff;
     // [est: estado importado sem o despejo do exe — janelas do golden] a magia em curso (+0x64) não vem no estado exportado: a do motor
@@ -2804,7 +2685,7 @@ export class World {
       // lado humano: a ordem do cliente é de uma vez (o pacote põe a tarefa). Se o despachante a larga (0x56dca2, cauda do caminho
       // dinâmico vazio: IA+8 = 0 e 0x56ed4e), ela não volta — a ordem apresentada do motor antigo acaba junto (m60_join T=97: o herói
       // perto do alvo que anda fica parado, IA+8 = 0, até a ordem seguinte)
-      if (task0 === 5 && (r.ai.task & 0xff) === 0 && u.order.type === "attack" && u.exeTask && !this.isAiPlayerUnit(u)) u.order = { type: "none" };
+      if (task0 === 5 && (r.ai.task & 0xff) === 0 && u.order.type === "attack" && !this.isAiPlayerUnit(u)) u.order = { type: "none" };
     } catch (e) {
       if (!(e instanceof NotPorted)) throw e;
       // ramo do exe ainda não portado (exec 0 no corpus): a unidade para em vez de derrubar o jogo
@@ -2881,10 +2762,7 @@ export class World {
     if (!(r.ai.sub === 1 && r.ai.f15 === 0 && r.act === 3 && r.f58 === 0)) return;
     const u = this.unitByAddr(r.addr), t = this.unitByAddr(r.f5c);
     if (!u || !t) return;
-    // magia de chance: no exe é o pensamento (AI_Task_Attack 0x56acc8, sorteio 0x56ad33 → 0x56a981, tarefa 8/9) — portado para as
-    // unidades que o pensamento comanda (`exeTask`); as de fora dele (`exeTask` falso) ainda sorteiam no golpe
-    const proc = t.active && !u.exeTask ? this.rollProc(u, t) : null;
-    if (proc) { this.asCast(u, proc, t, t.cx, t.cy); return; }
+    // magia de chance: é o pensamento (AI_Task_Attack 0x56acc8, sorteio 0x56ad33 → 0x56a981, tarefa 8/9), portado
     u.castSpell = null;
     this.breakInvisibility(u);
     this.events.push({ type: "attack", unit: u.id, target: t.id });
@@ -3084,10 +2962,6 @@ export class World {
     return out;
   }
 
-  /** Linha de visão livre de estruturas entre duas unidades [est]. A guarda NÃO a usa (o filtro 0x567a16 do exe só olha diplomacia e
-   *  Invisibility); fica para consultas de diagnóstico. */
-  hasLos(u: Unit, v: Unit): boolean { return lineOfSight(this.grid, u.cx, u.cy, v.cx, v.cy, BLOCK_STRUCTURE); }
-
   /** Inimigos vivos a distância de Chebyshev ≤ r (quadrado 2r+1, como 0x54ec6a + filtro 0x567a16 do exe). */
   enemiesInSquare(u: Unit, r: number): Unit[] {
     return this.units.filter(v => v !== u && v.active && v.hp > 0 && (this.isEnemy(u, v) || this.isEnemy(v, u))
@@ -3113,31 +2987,6 @@ export class World {
     }
     const clamp = (v: number, hi: number) => Math.max(8, Math.min(hi - 9, v >> 8));
     return { x: clamp(nx, this.grid.w), y: clamp(ny, this.grid.h) };
-  }
-
-  /** Célula de fuga: a ~`dist` células, na direção oposta à soma dos inimigos próximos [exe 0x56c9bc: foge dos inimigos a ≤ raio+5]. */
-  fleeCell(u: Unit, dist: number, radius = 10): Cell | null {
-    let vx = 0, vy = 0, n = 0;
-    for (const v of this.units) {
-      if (!v.active || v === u || !this.isEnemy(v, u) && !this.isEnemy(u, v)) continue;
-      const dx = u.x - v.x, dy = u.y - v.y, d = Math.hypot(dx, dy);
-      if (d > radius || d < 0.01) continue;
-      vx += dx / d; vy += dy / d; n++;
-    }
-    if (!n) return null;
-    const len = Math.hypot(vx, vy) || 1;
-    vx /= len; vy /= len;
-    for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
-      const c = Math.cos(turn), s = Math.sin(turn);
-      const ax = vx * c - vy * s, ay = vx * s + vy * c;
-      for (let r = dist; r >= 2; r -= 2) {
-        const x = Math.floor(u.x + ax * r), y = Math.floor(u.y + ay * r);
-        if (!this.grid.passable(x, y, u.flying)) continue;
-        const free = this.grid.nearestFree(x, y, u.flying, 1, u.id);
-        if (free) return free;
-      }
-    }
-    return null;
   }
 
   // ------------------------------------------------------------------------------------------- combate
