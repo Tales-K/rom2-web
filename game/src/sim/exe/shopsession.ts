@@ -17,7 +17,7 @@ import { CListPtrIter } from "./mfc";
 import { CShopShelfRec, fn_0x522d70, shopGenerate, type CShopHooks, type CShopRec } from "./shop";
 import { EXE_GLOBALS, MapObjRec, PackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
 import {
-  cheatCreateGold, fn_0x529ae2, fn_0x529fb6, fn_0x553ab3, itemStackable, packAddItem, packDelete, packNew, sackCreate, serverEventPackSent,
+  cheatCreateGold, fn_0x529ae2, fn_0x529fb6, fn_0x553ab3, itemStackable, packAddItem, packDelete, packNew, sackAdd, sackCreate, serverEventPackSent,
   type SackHooks,
 } from "./sack";
 import { fn_0x52350b, itemDelete, itemSplitOne } from "./items";
@@ -474,7 +474,7 @@ export const fn_0x5211d7 = fn_0x522af3;   // Statistics → 0x522af3
  *  e 0x521099. `cs` = 0x4f3cad (a loja estática no jogo de um jogador; null: nada). */
 export function packetShopEnter(wd: WorldRec, cs: CShopRec | null, u: UnitRec, h: ShopSessionHooks = {}): void {
   if (cs === null) return;
-  fn_0x510745(u);
+  fn_0x510745(wd, u);
   u.owner!.fa6c = ((mapObjCellY(u.mapObj) & 0xff) << 8) | (mapObjCellX(u.mapObj) & 0xff);
   fn_0x521099(wd, cs, u, h);
 }
@@ -575,4 +575,25 @@ export function packetItemMove(wd: WorldRec, cs: CShopRec | null, u: UnitRec, sr
     local_54 |= 0x82000;
   }
   if (((local_54 | u.f150) & 0x200000) !== 0) serverEventPackSent(wd, u);   // Server_Event (envio: stub de cliente)
+}
+
+/** Pacote 0x23 (largar ouro; +5 o jogador, +0xa a quantia i32, +0xe a célula x | y << 8; o `case` 0x23 de 0x4f515d). O jogador
+ *  (0x5167c6; sem ele o registro "Order error: no such Player") e a 1.ª unidade da lista dele (+0x24, GetHead 0x53c9e0: `u`, o herói no
+ *  jogo de um jogador [est]); sem unidade, quantia < 1 ou maior que o ouro do jogador (+0x3c), nada. Senão +0x3c −= quantia e Sack_Add
+ *  (sem mochila, do herói = 1) na célula do pacote se a < 3 da unidade nos dois eixos, senão na dela. O perfil 0x4e9e97 (a cada 15 s)
+ *  só age no multijogador. O cliente (0x4411a2, o OK da janela "Drop money") manda a célula da unidade +0x3f6c dele. */
+export function packetDropGold(wd: WorldRec, u: UnitRec | null, amount: number, cell: number, h: SackHooks = {}): void {
+  const pl = u?.owner ?? null;
+  if (u === null || pl === null) return;
+  const local_98 = amount | 0;
+  if (local_98 < 1 || (pl.f3c | 0) < local_98) return;
+  pl.f3c = (pl.f3c - local_98) | 0;
+  const x = cell & 0xff, y = (cell >> 8) & 0xff;
+  if (Math.abs((mapObjCellX(u.mapObj) & 0xff) - x) < 3 && Math.abs((mapObjCellY(u.mapObj) & 0xff) - y) < 3) {
+    const pos = new MapObjRec();
+    mapObjInit(pos, x, y, wd.map.addr);   // 0x54f971 (local)
+    sackAdd(wd, pos, null, local_98, 1, h);
+  } else {
+    sackAdd(wd, u.mapObj, null, local_98, 1, h);
+  }
 }

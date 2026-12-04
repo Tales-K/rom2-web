@@ -793,6 +793,9 @@ export class WorldRec {
   /** os objetos de magia pelo endereço: os da lista `lists.spellObjs` e as cargas presas a eles (`SpellObjRec.f4c`) */
   readonly spellObjs = new Map<number, SpellObjRec>();
   readonly payloads = new Map<number, SpellPayloadRec>();
+  /** não é do exe: as magias criadas por `new` 0x14 + 0x51906d fora dos livros e das armas (o pergaminho dos pacotes 0x25/0x26, em
+   *  unidade+0x44/+0x64), pelo endereço; a vtable+4 (destruir) as tira */
+  readonly itemSpells = new Map<number, BookSpellRec>();
   /** não é do exe: a memória estática das tabelas de itens (exe/items.ts) */
   data: ExeData = NO_EXE_DATA;
   /** as duas palavras da pilha que o comparador da loja 0x52571c lê sem inicializar (exe/shop.ts, `QsortStack`): o que sobrou das

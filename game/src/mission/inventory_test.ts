@@ -8,7 +8,7 @@
  */
 import { parseScript } from "../script";
 import type { HeroState } from "../core/state";
-import { buildMission, heroStats, refreshHero, type MissionData } from "./setup";
+import { buildMission, heroStats, refreshHero, spellDef, type MissionData } from "./setup";
 import { HeroInventory } from "./inventory";
 import { restoreMission, snapshotMission, type MissionSnapshot } from "../sim/snapshot";
 import { hasItemId, packEntries, unitBody } from "../sim/itemkey";
@@ -215,6 +215,42 @@ console.log("inventário pelo servidor portado (pacote 0x22: corpo, mochila, ch�
   const body0 = u.rec.f84;
   inv.drinkFromPack(h.inventory.findIndex(e => e.id === "3649"));
   check(u.rec.f84 === body0 + 1 && !h.inventory.some(e => e.id === "3649"), `a poção de Body: +0x84 ${body0} → ${u.rec.f84}`);
+}
+
+console.log("pergaminho pelos pacotes 0x25/0x26 (a instância do item, fora do livro):");
+for (const gnd of [false, true]) {
+  const h = fighter();
+  h.inventory = [{ id: "3654" }, { id: "3591", count: 2 }];
+  const b = buildMission(data, h, noop);
+  const w = b.world, u = b.hero;
+  const t = w.units.filter(x => x.alive && w.hostile(1, x.player))
+    .sort((a, c) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(c.x - u.x, c.y - u.y))[0]!;
+  (w as unknown as { teleport(v: unknown, x: number, y: number): void }).teleport(t, u.cx + 4, u.cy);
+  const hp0 = t.hp;
+  const def = { ...spellDef(2, data.spells?.["2"], 50), id: "scroll:3591", mana: 0 };
+  u.spells.push(def);
+  w.command(u, gnd ? { type: "cast", spell: def.id, x: t.cx, y: t.cy } : { type: "cast", spell: def.id, target: t.id }, true, true);
+  const left = () => packEntries(w.exeWorld, u.rec.f7c).find(e => e.id === "3591")?.count ?? 0;
+  check(u.rec.f68 !== null && w.exeWorld.itemSpells.size === 1 && left() === 1 && u.rec.book.spells.every(s => !s),
+    `${gnd ? "0x26 no chão" : "0x25 na unidade"}: o pergaminho sai da mochila (+0x68), a magia nasce fora do livro`);
+  let began = false;
+  for (let k = 0; k < 16 * 4; k++) { w.step(); if (u.castSpell?.id === def.id) began = true; }
+  check(began && t.hp < hp0 && u.rec.f68 === null && u.rec.f64 === 0 && w.exeWorld.itemSpells.size === 0 && left() === 1,
+    `lançado (vida ${hp0} → ${t.hp}); fim da magia: o item e a instância destruídos (0x50f12c), sobra 1`);
+}
+
+console.log("ouro pelo pacote 0x23 (0x4f515d `case` 0x23, Sack_Add):");
+{
+  const h = fighter();
+  const b = buildMission(data, h, noop);
+  const w = b.world, u = b.hero;
+  const cell = (x: number, y: number) => (x & 0xff) | ((y & 0xff) << 8);
+  const goldAt = (x: number, y: number) => w.loot.filter(l => l.x === x && l.y === y).reduce((s, l) => s + l.gold, 0);
+  check(w.clientDropGold(u, 30, cell(u.cx, u.cy), 100) === 30 && u.rec.owner!.f3c === 70 && goldAt(u.cx, u.cy) === 30, "30 de 100: o saco na célula do herói");
+  check(w.clientDropGold(u, 5, cell(u.cx + 2, u.cy), 70) === 5 && goldAt(u.cx + 2, u.cy) === 5, "a 2 células: o saco na célula do pacote");
+  check(w.clientDropGold(u, 5, cell(u.cx + 3, u.cy), 65) === 5 && goldAt(u.cx, u.cy) === 35, "a 3 células: o saco na célula do herói (junta)");
+  check(w.clientDropGold(u, 61, cell(u.cx, u.cy), 60) === 0 && w.clientDropGold(u, 0, cell(u.cx, u.cy), 60) === 0 && goldAt(u.cx, u.cy) === 35,
+    "mais que o ouro do jogador ou < 1: nada");
 }
 
 console.log(`\n${passes} ok, ${failures} falhas`);

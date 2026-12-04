@@ -592,8 +592,8 @@ export interface HeroSheet {
 
 /** 0x5105e6 (fastcall): larga a magia de item (0x510745), solta o item consumível em +0x68 sem pedido pronto e zera a ação: +0x64,
  *  +0x58, +0x54, +0x50 = 0, +0x136 = 1. */
-export function fn_0x5105e6(u: UnitRec): void {
-  fn_0x510745(u);
+export function fn_0x5105e6(wd: WorldRec, u: UnitRec): void {
+  fn_0x510745(wd, u);
   if ((u.ready & 0xff) === 0 && u.f68 !== null && (fn_0x53bff0(u.f68) & 0xff) === 0xe) { u.f68 = null; u.f64 = 0; }
   u.f64 = 0;
   u.f58 = 0;
@@ -628,7 +628,7 @@ export function heroCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, sheet: H
     u.f7c.f20 = sheet.packWeight | 0;
   }
   for (const it of sheet.items) fn_0x512638(wd, u, it, h);
-  fn_0x5105e6(u);
+  fn_0x5105e6(wd, u);
   u.f94 = u.f96;
   u.mana = u.f9c;
   u.f13c = 0;

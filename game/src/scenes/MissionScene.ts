@@ -63,15 +63,11 @@ const MUSIC: Record<number, string> = { 10: "b09" };
 /** Borda do mapa que a câmera não mostra (células): na captura do original o herói da missão 10 (célula 11) aparece em x≈110 px,
  *  ou seja, a câmera para 8 células antes da borda (docs/COMPARE/mission10_start.png). */
 const CAM_BORDER = 8;
-/** Intervalo entre duas poções (tiques da simulação, 1,5 s): não decifrado no exe (docs/GAPS.md). */
-const POTION_COOLDOWN = Math.round(1.5 * TICKS_PER_SEC);
 
 type Mode = null | "attack" | "move" | "swarm" | "cast";
 /** comandos da barra (hud) + "Stand still" (tecla L, sem botão no original) */
 type ScCommand = CommandName | "still";
 
-/** Efeito temporário de poção de regeneração (aplicado pela cena; volta no save em `MissionUiState.potionFx`). */
-interface TimedFx { kind: "healthRegen" | "manaRegen"; perSec: number; until: number; acc: number; }
 
 /** MissionResult + variáveis de cenário alteradas pelo script ("Set variable" de escopo de cenário: host.scenarioVars), para o
  *  motor de campanha aplicar as regras (docs/REQUESTS.md [MOTOR-A]). */
@@ -156,10 +152,8 @@ export default class MissionScene extends Scene {
   private ready = false;
   private music = "";
   private resume?: MissionSave;
-  private potionReady = 0;
-  private potionFx: TimedFx[] = [];
   /** pergaminho em uso: magia temporária `scroll:<item>` na lista do herói até o lançamento começar */
-  private scrollCast: { spell: string; item: string } | null = null;
+  private scrollCast: { spell: string; item: string; ordered?: number } | null = null;
   /** velocidade do jogo: tiques da simulação por tique real (settings.gameSpeed; padrão = nível 4 "Normal" = 1,0081 ≈ 16,13 tiques/s, como o original; 9 níveis, Keypad+/Keypad- ou [ ], mission/gamespeed.ts). */
   private gameSpeed = speedFactor(SPEED_NORMAL);
   private fog!: Fog;
@@ -364,8 +358,8 @@ export default class MissionScene extends Scene {
     return {
       objectives: [...this.objectives], messages: [...this.shownMessages], documents: this.documents, elapsedMs: this.elapsed, hallKills: this.hallKills,
       cam: { ...this.cam }, zoom: this.zoom, gameSpeed: this.gameSpeed, selected: this.selected?.id, active: this.active.id,
-      // extras desta cena: herói da entrada (para Restart/End Quest), névoa explorada, poções em efeito
-      startHero: this.startHero, fog: encodeRuns(this.fog.explored), potionReady: this.potionReady, potionFx: this.potionFx,
+      // extras desta cena: herói da entrada (para Restart/End Quest), névoa explorada (as poções com duração são do registro: lista +0x20)
+      startHero: this.startHero, fog: encodeRuns(this.fog.explored),
       // v2: falas pendentes, aliados em retirada (suspensos até a fuga acabar), pergaminho escolhido e não lançado (o "andar e usar" da
       // alavanca é a ordem "use" da simulação, salva com ela)
       groups: this.groups.snapshot(), extra: [...this.extra.list],
@@ -384,8 +378,6 @@ export default class MissionScene extends Scene {
     if (ui.gameSpeed) this.gameSpeed = migrateSpeedFactor(ui.gameSpeed);
     if (ui.startHero) this.startHero = ui.startHero as HeroState;
     if (typeof ui.fog === "string") decodeRuns(ui.fog, this.fog.explored);
-    this.potionReady = Number(ui.potionReady) || 0;
-    this.potionFx = Array.isArray(ui.potionFx) ? ui.potionFx as TimedFx[] : [];
     this.selected = (ui.selected ? this.world.get(ui.selected) : undefined) ?? this.hero; this.view.selectedId = this.selected.id;
     const act = typeof ui.active === "number" ? this.world.get(ui.active) : undefined;
     this.active = act && act.alive && isOwn(this.hero, act) ? act : isOwn(this.hero, this.selected) && this.selected.alive ? this.selected : this.hero;
@@ -399,7 +391,7 @@ export default class MissionScene extends Scene {
     this.partyCtl.restore(Array.isArray(ui.retreating) ? ui.retreating as number[] : undefined);
     this.scrollCast = null;                              // a magia temporária voltou na lista do herói pelo snapshot (Unit.spells `scroll:*`)
     const sc = ui.scrollCast as { spell: string; item: string } | null | undefined;
-    if (sc && this.hero.spells.some(sp => sp.id === sc.spell)) this.scrollCast = { spell: sc.spell, item: sc.item };
+    if (sc && this.hero.spells.some(sp => sp.id === sc.spell)) this.scrollCast = { spell: sc.spell, item: sc.item, ordered: (sc as { ordered?: number }).ordered };
     // falas que estavam na tela/na fila voltam a ser mostradas (sem contar de novo em shownMessages)
     for (const n of Array.isArray(ui.pendingMsgs) ? ui.pendingMsgs as number[] : []) this.queueMessage(n);
     this.fog.update(this.world);
@@ -863,6 +855,8 @@ export default class MissionScene extends Scene {
         else if (tgt === "friend" || tgt === "self") this.giveOrder({ type: "cast", spell: sp.id, target: (target && !hostileTo(target) ? target : h).id }, h);
         else if (target && target !== h) this.giveOrder({ type: "cast", spell: sp.id, target: target.id }, h);
         else { this.hud.say("Choose a target for the spell"); return; }
+        // o pergaminho mandado (pacote 0x25/0x26 com o herói do exe): a magia temporária fica até o lançamento começar (a apresentação)
+        if (this.scrollCast && sp.id === this.scrollCast.spell) this.scrollCast.ordered = this.world.tick;
         this.setMode(null);   // ordem de magia: sem clique nem voz no original (o som sai no lançamento)
         return;
       }
@@ -1044,7 +1038,7 @@ export default class MissionScene extends Scene {
     if (this.mode === "cast" && m !== "cast") {
       this.hud.toggleSpellbook(false);
       // pergaminho escolhido mas não lançado: some a magia temporária (o pergaminho continua na mochila)
-      if (this.scrollCast && this.hero.castSpell?.id !== this.scrollCast.spell) this.dropScrollSpell();
+      if (this.scrollCast && this.scrollCast.ordered === undefined && this.hero.castSpell?.id !== this.scrollCast.spell) this.dropScrollSpell();
     }
     this.mode = m;
     const map: Record<string, CommandName> = { attack: "attack", move: "move", swarm: "swarm", cast: "cast" };
@@ -1171,52 +1165,26 @@ export default class MissionScene extends Scene {
     }
   }
 
-  /** Usa a poção/pergaminho da posição i da mochila. */
+  /** Usa a poção/pergaminho da posição i da mochila (só o herói da criação portada: o servidor é quem aplica). */
   private useItem(i: number): void {
     const e = this.heroState.inventory[i];
     if (!e || !this.hero.alive) return;
     const fx = this.inv.useEffect(e.id);
-    if (!fx) { this.hud.say("This item cannot be used here"); this.audio.ui("error"); return; }
+    if (!fx || !this.inv.exe) { this.hud.say("This item cannot be used here"); this.audio.ui("error"); return; }
     if (fx.scroll) { this.useScroll(e.id, fx.scroll.spell, fx.scroll.power); return; }
-    if (this.inv.exe) {
-      // a poção pelo servidor portado (pacote 0x22 2 → 1; 0x523613): vida, mana, os atributos (+0x84..+0x8a) e os efeitos com duração
-      // ficam no registro; o cliente original não tem espera entre poções (nenhum texto "cannot drink" no exe)
-      const r = this.hero.rec;
-      this.inv.drinkFromPack(i);
-      const st = this.heroState.stats;
-      st.body = (r.f84 << 16) >> 16; st.agility = (r.f86 << 16) >> 16; st.mind = (r.f88 << 16) >> 16; st.spirit = (r.f8a << 16) >> 16;
-      this.audio.ui("potion");
-      this.inventoryChanged(false, true);
-      return;
-    }
-    if (this.world.tick < this.potionReady) { this.hud.say("You cannot drink another potion yet"); this.audio.ui("error"); return; }
-    const h = this.hero;
-    let eqChanged = false;
-    if (fx.health) { const v = Math.min(fx.health, h.maxHp - Math.ceil(h.hp)); h.hp = Math.min(h.maxHp, h.hp + fx.health); this.view.floatText(h, `+${Math.max(0, v)}`, 0x80ff80); }
-    if (fx.mana) { h.mana = Math.min(h.maxMana, h.mana + fx.mana); this.view.floatText(h, `+${fx.mana} mana`, 0x80b0ff); }
-    if (fx.attrs) {
-      for (const [k, v] of Object.entries(fx.attrs)) this.heroState.stats[k as keyof HeroState["stats"]] += v!;
-      this.view.floatText(h, Object.entries(fx.attrs).map(([k, v]) => `${k} +${v}`).join(" "), 0xffd84a);
-      eqChanged = true;
-    }
-    if (fx.timed) {
-      const until = this.world.tick + Math.round(fx.timed.seconds * TICKS_PER_SEC);
-      if (fx.timed.kind === "absorption") {
-        h.buffs = h.buffs.filter(b => b.spell !== "potion");
-        h.buffs.push({ kind: "absorption", amount: fx.timed.amount, until, spell: "potion" });
-      } else {
-        // regeneração: valor/100 pontos por segundo durante a duração (aproximação nossa; docs/GAPS.md)
-        this.potionFx = this.potionFx.filter(p => p.kind !== fx.timed!.kind);
-        this.potionFx.push({ kind: fx.timed.kind, perSec: fx.timed.amount / 100, until, acc: 0 });
-      }
-    }
-    this.inv.take(i);
-    this.potionReady = this.world.tick + POTION_COOLDOWN;
+    // a poção pelo servidor portado (pacote 0x22 2 → 1; 0x523613): vida, mana, os atributos (+0x84..+0x8a) e os efeitos com duração
+    // ficam no registro; o cliente original não tem espera entre poções (nenhum texto "cannot drink" no exe) nem número sobre a unidade
+    // (o comando 0x73 do cliente só mostra o dano voando quando a vida cai)
+    const r = this.hero.rec;
+    this.inv.drinkFromPack(i);
+    const st = this.heroState.stats;
+    st.body = (r.f84 << 16) >> 16; st.agility = (r.f86 << 16) >> 16; st.mind = (r.f88 << 16) >> 16; st.spirit = (r.f8a << 16) >> 16;
     this.audio.ui("potion");
-    this.inventoryChanged(eqChanged);
+    this.inventoryChanged(false, true);
   }
 
-  /** Pergaminho: lança a magia (poder do item) sem gastar mana; o pergaminho some quando o lançamento começa. */
+  /** Pergaminho escolhido (cliente 0x4c7143): a magia temporária `scroll:<item>` com o poder do item até a ordem; o servidor a lança pela
+   *  instância do item (pacote 0x25/0x26), sem gastar mana. */
   private useScroll(item: string, spell: number, power: number): void {
     this.dropScrollSpell();
     this.selectUnit(this.hero);   // mochila e pergaminhos são do herói
@@ -1235,28 +1203,15 @@ export default class MissionScene extends Scene {
     this.scrollCast = null;
   }
 
-  /** a cada quadro: consome o pergaminho quando o lançamento começa */
+  /** a cada quadro: o servidor tirou o pergaminho da mochila na ordem (pacote 0x25/0x26) e o destrói no fim do lançamento (0x50f12c,
+   *  classe 0xe) ou o devolve (0x510745 na ordem seguinte; 0x529ae2 se a magia não é de chão): a mochila vem do registro (`syncItems`);
+   *  a magia temporária sai quando o lançamento começa ou quando a ordem não é mais ela (1 s para a ordem passar pela fila do cliente) */
   private checkScroll(): void {
     const sc = this.scrollCast;
-    if (!sc || this.hero.castSpell?.id !== sc.spell) return;
-    const i = this.heroState.inventory.findIndex(e => e.id === sc.item);
-    if (i >= 0) this.inv.take(i);
-    this.dropScrollSpell();
-    this.inventoryChanged(false);
-  }
-
-  /** Poções de regeneração (por tique da simulação). */
-  private stepPotionFx(): void {
-    if (!this.potionFx.length) return;
-    const h = this.hero, t = this.world.tick;
-    for (const p of this.potionFx) {
-      p.acc += p.perSec / TICKS_PER_SEC;
-      const add = Math.floor(p.acc);
-      if (add <= 0) continue;
-      p.acc -= add;
-      if (p.kind === "healthRegen") h.hp = Math.min(h.maxHp, h.hp + add); else h.mana = Math.min(h.maxMana, h.mana + add);
-    }
-    this.potionFx = this.potionFx.filter(p => p.until > t);
+    if (!sc) return;
+    const o = this.hero.order;
+    const pending = o.type === "cast" && o.spell === sc.spell;
+    if (this.hero.castSpell?.id === sc.spell || (sc.ordered !== undefined && !pending && this.world.tick > sc.ordered + TICKS_PER_SEC)) this.dropScrollSpell();
   }
 
   /** Usa a primeira poção de cura da mochila (tecla H). */
@@ -1278,6 +1233,19 @@ export default class MissionScene extends Scene {
   private dropGold(n: number): void {
     n = Math.min(Math.floor(n), this.totalGold());
     if (n <= 0) return;
+    if (this.inv.exe) {
+      // o OK da janela (cliente 0x4411a2): o pacote 0x23 com a célula da unidade do cliente; o servidor (0x4f515d `case` 0x23) tira do
+      // ouro do jogador e põe o saco (Sack_Add). Sem texto na barra (o "Dropped … gold" não está no jogo)
+      const h = this.hero;
+      n = this.world.clientDropGold(h, n, (h.cx & 0xff) | ((h.cy & 0xff) << 8), this.totalGold());
+      if (n <= 0) return;
+      const fromMission = Math.min(n, h.gold);
+      h.gold -= fromMission;
+      this.world.money[h.player] = Math.max(0, (this.world.money[h.player] ?? 0) - fromMission);
+      this.heroState.gold -= n - fromMission;
+      this.audio.ui("drop");
+      return;
+    }
     const fromMission = Math.min(n, this.hero.gold);
     this.hero.gold -= fromMission;
     this.world.money[1] = Math.max(0, (this.world.money[1] ?? 0) - fromMission);
@@ -1625,7 +1593,6 @@ export default class MissionScene extends Scene {
         this.acc -= TICK_MS; n++;
         this.world.step();
         this.runtime?.update(TICK_MS / 1000);
-        this.stepPotionFx();
         if (this.hud.dialogOpen || this.pendingOutcome) break;
       }
     }

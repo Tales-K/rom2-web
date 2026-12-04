@@ -24,6 +24,7 @@ import { randInclusive } from "./rand";
 import { vt2c, vt30, vt34, vt6c } from "./vtables";
 import { spellRelease, type SpellHooks } from "./spells";
 import { CListPtrIter } from "./mfc";
+import { packAddItem } from "./sack";
 import { EXE_GLOBALS, type DmgRec, type ItemRec, type SpellPayloadRec, type UnitRec, type WalkRec, type WorldRec } from "./types";
 
 /** 0x582c40 (CRT abs, cdecl): |v| em 32 bits (INT_MIN fica INT_MIN). */
@@ -319,11 +320,25 @@ export function fn_0x50ff2d(u: UnitRec, p1: number, p2: number, p3: number, p4: 
   }
 }
 
-/** 0x510745 (fastcall): cancela a magia de item em curso (+0x68 em uso com +0x44 ≠ 2: 1º nó da lista +0x20 do item (0x53ddf0) com
- *  +0x3c == ')' e +0x40 == id da magia +0x64 → solta a magia, devolve o item à mochila +0x7c e zera +0x68). O ramo nunca roda no
- *  corpus (0x53ddf0 exec 0): NotPorted. */
-export function fn_0x510745(u: UnitRec): void {
-  if (u.f68 !== null && (u.f68.f44 & 0xff) !== 2) throw new NotPorted("0x53ddf0");
+/** 0x510745 (fastcall): cancela a magia de item em curso — com o item em uso (+0x68) que não é o cajado (+0x44 ≠ 2), o 1.º nó da lista
+ *  +0x20 do item (0x53ddf0) com +0x3c == ')' (castSpell), a unidade fora das ações 0xd/0xe ou já pronta (+0x136 ≠ 0) e a magia em curso
+ *  (+0x64 ≠ 0): se o id da magia (+8) é o +0x40 do efeito, a magia é destruída (vtable+4), +0x64 = 0, o item volta à mochila (Pack_AddItem
+ *  0x529ac2) e +0x68 = 0; senão só o registro "Unit: Canceling wrong spell from item" (stub). Chega aqui o pergaminho (pacotes 0x25/0x26). */
+export function fn_0x510745(wd: WorldRec, u: UnitRec): void {
+  const it = u.f68;
+  if (it === null || (it.f44 & 0xff) === 2) return;
+  const iVar1 = it.magic[0] ?? null;   // 0x53ddf0
+  if (iVar1 === null || (iVar1.f3c & 0xff) !== 0x29) return;
+  if (!(((u.act | 0) !== 0xd && (u.act | 0) !== 0xe) || (u.ready & 0xff) !== 0)) return;
+  if ((u.f64 >>> 0) === 0) return;
+  if ((wd.spellAt(u.f64).id & 0xff) === (iVar1.f40 & 0xffff)) {
+    wd.itemSpells.delete(u.f64 >>> 0);   // vtable+4 da magia
+    u.f64 = 0;
+    packAddItem(wd, u.f7c!, it);
+    u.f68 = null;
+  } else {
+    // stub: Server_Log ("Unit: Canceling wrong spell from item")
+  }
 }
 
 /** 0x516b2f Unit_StrikeExtra (cdecl): carga extra do golpe: com alvo, agressor vivo (+0x94 > 0; donos ≠ 0 sempre no espelho):

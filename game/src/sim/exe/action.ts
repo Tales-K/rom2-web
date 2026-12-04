@@ -38,7 +38,7 @@ import { unitPickupHere, type SackHooks } from "./sack";
 import { spellApply, spellRelease, spellSpendMana, type SpellHooks } from "./spells";
 import { unitEffectsTick } from "./effects";
 import { unitVt44 } from "./create";
-import { magicItemByName } from "./items";
+import { itemDelete, magicItemByName } from "./items";
 import {
   fn_0x50fc3e, fn_0x50ff2d, fn_0x510745, fn_0x53bff0, fn_0x542560, unitStrikeBegin, unitStrikeExtra, weaponCastsSpell, type CombatHooks,
 } from "./combat";
@@ -634,7 +634,7 @@ export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}
     u.act = 0;
     if ((u.f13c & 0xff) === 0) {
       u.f13c = 1;
-      fn_0x510745(u);
+      fn_0x510745(wd, u);
       u.fbe = (Math.trunc(((u.fbe << 16) >> 16) / 2) << 16) >> 16;
       const cVar22 = vt74(u);
       u.f6c = (cVar22 + 0xff) & 0xff;
@@ -711,7 +711,11 @@ export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}
             else spellApply(wd, wd.spellAt(u.f64), u, null, u.f60 & 0xff, (u.f60 >>> 8) & 0xff, h);
             if (u.f68 !== null) {
               const uVar25 = fn_0x53bff0(u.f68);
-              if ((uVar25 & 0xff) === 0xe) { /* item consumível: o item (+0x68) e a magia (+0x64) são liberados (vtable+4 → delete) */ }
+              if ((uVar25 & 0xff) === 0xe) {
+                // item consumível (o pergaminho): o item (+0x68) e a magia (+0x64) são destruídos (vtable+4(1))
+                itemDelete(wd, u.f68);
+                wd.itemSpells.delete(u.f64 >>> 0);
+              }
               u.f68 = null;
               u.f64 = 0;
             }

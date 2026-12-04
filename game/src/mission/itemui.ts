@@ -357,10 +357,10 @@ export class ItemUi {
     const inv = this.host.inv;
     const e = inv.hero.inventory[i];
     if (!e) return;
-    // a poção solta na boneca é bebida no cliente original (0x4b028d: o item com +8 & 1 sem 0x10 vai ao corpo, 1 da pilha); o pergaminho
-    // (+8 & 0x11) abre o lançamento lá, aqui segue pelo clique direito
+    // solto na boneca, no cliente original (0x4b028d): a poção (+8 & 1 sem 0x10) vai ao corpo, 1 da pilha (bebida); o pergaminho
+    // (+8 & 0x11) fica escolhido no livro (0x4c7143: +0x68 = a posição, +0x64 = a magia − 1) e o modo de lançar (0x418a02, 10)
     if (inv.consumable(e.id)) {
-      if (!fromDrag || (inv.exe && !inv.useEffect(e.id)?.scroll)) this.host.use(i); else this.host.say("Right-click the item to use it");
+      this.host.use(i);
       return;
     }
     const err = inv.equipFromPack(i);

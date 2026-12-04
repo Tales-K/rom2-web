@@ -74,7 +74,7 @@ import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
 import { itemById, itemDelete } from "./exe/items";
 import { itemFromKey, itemKey } from "./itemkey";
-import { packetItemMove } from "./exe/shopsession";
+import { packetDropGold, packetItemMove } from "./exe/shopsession";
 import {
   fn_0x529fb6, fn_0x553ab3, mapBagLoad, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptAddItem, scriptDropAll,
   scriptGiveAll, scriptGiveItem, scriptRemoveItem, scriptRemoveItemEverybody, type MapBagItem, type MapEffectRec,
@@ -638,6 +638,15 @@ export class World {
   clientItemMove(u: Unit, src: number, srcPos: number, dst: number, dstPos: number, count: number): void {
     packetItemMove(this.exeWorld, null, u.rec, src, srcPos, dst, dstPos, count, this.exeHooks);
   }
+  /** O pacote 0x23 do cliente (largar ouro: exe/shopsession.ts `packetDropGold`) com a célula `cell` (x | y << 8). O ouro da cena (o
+   *  trazido + o recolhido na missão) não vive no registro: o +0x3c do jogador é posto em `have` antes do pacote [est]. Devolve quanto saiu. */
+  clientDropGold(u: Unit, amount: number, cell: number, have: number): number {
+    const pl = u.rec.owner;
+    if (!pl) return 0;
+    pl.f3c = have | 0;
+    packetDropGold(this.exeWorld, u.rec, amount, cell, this.exeHooks);
+    return (have | 0) - (pl.f3c | 0);
+  }
   addLoot(x: number, y: number, gold: number, items: readonly string[]): void {
     const w = this.exeWorld, pack = packNew(w);
     packSetIds(w, pack, items);
@@ -702,6 +711,7 @@ export class World {
       // [est: estado importado sem o despejo do exe] ação 0xd/0xe sem a magia em curso: uma magia sem definição (+4 = 0), que o gasto
       // 0x519998 e a aplicação 0x519db8 tratam como o exe (nada sai)
       if ((a >>> 0) === 0) { const r = new BookSpellRec(); r.hasDef = false; return r; }
+      { const s = this.exeWorld.itemSpells.get(a >>> 0); if (s) return s; }   // a magia do pergaminho (pacotes 0x25/0x26)
       for (const u of this.units) for (const s of u.rec.book.spells) if (s && (s.addr >>> 0) === (a >>> 0)) return s;
       // a magia própria da unidade-fantasma das armadilhas (0x4f06ac: +0x64 = a do livro dela)
       for (const p of this.exeWorld.phantoms.values()) for (const s of this.exe.unitAt(p).book.spells) if (s && (s.addr >>> 0) === (a >>> 0)) return s;
@@ -1178,7 +1188,7 @@ export class World {
       for (let i = 0; i < 3; i++) { const ps = u.procSpells[i]; r.ai.f7c[i] = ps ? Number(ps.spell.base ?? ps.spell.id) | 0 : 0; r.ai.f88[i] = ps ? Math.imul(Math.round(ps.chance) | 0, 0x147) : 0; }   // probabilidade × 0x147 (0x511959)
       r.fa5 = Math.max(0, Math.floor(this.sightOf(u))) & 0xff;
       r.f88 = ((u.stats.mind ?? 0) << 16) >> 16;
-      r.hasBook = u.spells.length > 0;
+      r.hasBook = u.spells.some(s => !s.id.startsWith("scroll:"));
       if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
       // IA+0x78: a magia escolhida na interface (CTRL+A; mensagem 0x46 sub 4 → 0x4f69a6) pelo id do livro (0 = golpe)
       { const s = u.selectedSpell ? u.spells.find(x => x.id === u.selectedSpell) : undefined; r.ai.spellSlot = s ? (Number(s.base ?? s.id) & 0xff) : 0; }
@@ -1189,7 +1199,9 @@ export class World {
   }
   /** as magias do livro espelhado: as do motor antigo e as de chance (IA+0x7c: 0x56a981 as busca no livro por Unit_GetBookSpell 0x51c391) */
   private static bookSpells(u: Unit): SpellDef[] {
-    return [...u.spells, ...u.procSpells.map(p => p.spell).filter(p => !u.spells.some(s => (s.base ?? s.id) === (p.base ?? p.id)))];
+    // o pergaminho (`scroll:*`, a magia temporária da cena) não entra no livro: o servidor cria a magia dele no pacote 0x25/0x26 (`clientOrder`)
+    const own = u.spells.filter(s => !s.id.startsWith("scroll:"));
+    return [...own, ...u.procSpells.map(p => p.spell).filter(p => !own.some(s => (s.base ?? s.id) === (p.base ?? p.id)))];
   }
   /** assinatura das magias que o livro espelha (a lista muda no lugar: pergaminhos, magias aprendidas) */
   private static bookSig(u: Unit): string {
@@ -1687,16 +1699,29 @@ export class World {
           }
         }
         else if (o.type === "attack") { const t = this.get(o.target); if (t) g = clientOrder(wd, [r], ClientOrder.AttackUnit, 0, 0, t.rec, 0); }
+        else if (o.type === "cast" && o.spell.startsWith("scroll:")) {
+          // o pergaminho (o cliente 0x4195fa/0x41918e: pacote 0x25 em unidade, 0x26 no chão, +0x10 = a posição dele na mochila): não
+          // entra no livro; a magia nasce no servidor com o poder do pergaminho
+          const key = o.spell.slice("scroll:".length);
+          let pos = -1, k = 0;
+          if (r.f7c) for (const a of r.f7c.items.values()) { if (itemKey(wd.itemAt(a)) === key) { pos = k; break; } k++; }
+          const t = o.target ? this.get(o.target) : undefined;
+          if (pos >= 0) {
+            g = o.target
+              ? (t ? clientOrder(wd, [r], ClientOrder.ScrollAtUnit, 0, 0, t.rec, 0, 0, pos) : null)
+              : clientOrder(wd, [r], ClientOrder.ScrollGround, o.x ?? u.cx, o.y ?? u.cy, null, 0, 0, pos);
+          }
+        }
         else if (o.type === "cast" && o.target) {
           const t = this.get(o.target), s = u.spells.find(x => x.id === o.spell);
           // o livro (+0x140) existe desde o nascimento no exe: espelhado aqui também, não só no pensamento (Unit_GetBookSpell em 0x4f515d)
-          r.hasBook = u.spells.length > 0;
+          r.hasBook = u.spells.some(s => !s.id.startsWith("scroll:"));
           if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
           if (t && s) g = clientOrder(wd, [r], ClientOrder.CastAtUnit, 0, 0, t.rec, Number(s.base ?? s.id) | 0);
         } else if (o.type === "cast") {
           // a magia no chão (o clique 0x41918e: pacote 0x1f → 0x51941a e 0x57033d → 0x56d446: a classe 0xe, AI_TeleportCast no pensamento)
           const s = u.spells.find(x => x.id === o.spell);
-          r.hasBook = u.spells.length > 0;
+          r.hasBook = u.spells.some(s => !s.id.startsWith("scroll:"));
           if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
           if (s) g = clientOrder(wd, [r], ClientOrder.CastGround, o.x ?? u.cx, o.y ?? u.cy, null, Number(s.base ?? s.id) | 0);
         } else if (o.type === "hold") g = clientOrder(wd, [r], ClientOrder.StandGround, 0, 0, null, 0);
@@ -2509,6 +2534,8 @@ export class World {
         // o alvo (de pé ou caído) só segue sendo alvo enquanto há guerra: a paz que chega no meio da luta (feras da missão 53 depois dos
         // necromantes; Igles ainda batendo no lagarto) solta o alvo em vez de reabrir a guerra no próximo golpe; só o clique forçado insiste
         if (o.type === "attack" && t && t.player !== u.player && !o.forced && !this.hostile(u.player, t.player) && !this.hostile(t.player, u.player)) { this.resumeOrNone(u); this.stop(u); return; }
+        // o pergaminho do lado humano pelo porte: a tarefa 8/9 e a magia (IA+0x30, a instância do item) vêm do pacote 0x25/0x26 — nunca reescritas
+        const scrollExe = o.type === "cast" && o.spell.startsWith("scroll:") && u.exeTask && !this.isAiPlayerUnit(u);
         const spell = o.type === "cast" ? u.spells.find(s => s.id === o.spell) ?? u.procSpells.find(p => p.spell.id === o.spell)?.spell : undefined;
         if (o.type === "cast" && !spell) { this.command(u, { type: "none" }); return; }
         // Heal pode mirar quem ainda está morrendo (sangrando): levanta se a vida passar de 0 [exe 0x51a2b8] (sim/necro.ts)
@@ -2524,7 +2551,7 @@ export class World {
           if (o.type === "attack") { if (!this.exeExact || r.ai.task !== 5) { r.ai.task = 5; r.ai.f0c = t.rec.addr; r.ai.range = this.attackRange(u) & 0xff; } }
           // a da tarefa 8 do pensamento do exe (AI_CastAtTarget 0x56c72b) já vem escrita: IA+0x14 = o alcance da instância do livro (+9), não o
           // do motor antigo
-          else if (!(o.type === "cast" && o.exe && (r.ai.task & 0xff) === 8) && (!this.exeExact || r.ai.task !== 8)) { r.ai.task = 8; r.ai.f28 = t.rec.addr; r.ai.range = spell!.range & 0xff; r.ai.f30 = this.spellAddr(spell!); }
+          else if (!(o.type === "cast" && o.exe && (r.ai.task & 0xff) === 8) && !scrollExe && (!this.exeExact || r.ai.task !== 8)) { r.ai.task = 8; r.ai.f28 = t.rec.addr; r.ai.range = spell!.range & 0xff; r.ai.f30 = this.spellAddr(spell!); }
           this.machine(u);
           // lado humano pelo porte: a magia começou (0x56e906 com +0x60 = 0 → 0x56dbc6, Stand ground: classe 0xd → 0xc, posto = a
           // célula) — a ordem apresentada acaba no mesmo tique, como a de andar (medido: herói da m10_mage, T=241→242)
@@ -2542,7 +2569,7 @@ export class World {
         // a do pensamento (`exe`) não é reescrita: depois do pouso do Teleport o exe deixa IA+8 = 0 até o pensamento seguinte, e reescrever 9
         // com o ponto antigo lançava outro Teleport para o mesmo lugar (0x56cb8c portado: a ordem apresentada é a da tarefa 9 do exe)
         // (a do lado humano pelo porte também não: a classe 0xe do 0x56d446 a escreve no pensamento, AI_TeleportCast)
-        if (!(o.type === "cast" && (o.exe || (u.exeTask && !this.isAiPlayerUnit(u))))) {
+        if (!(o.type === "cast" && (o.exe || scrollExe || (u.exeTask && !this.isAiPlayerUnit(u))))) {
           r.ai.task = 9; r.ai.f3c = (((ty & 0xff) << 8) | (tx & 0xff)) & 0xffff; r.ai.range = spell!.range & 0xff; r.ai.f30 = this.spellAddr(spell!);
         }
         u.castAuto = false;
@@ -2809,7 +2836,7 @@ export class World {
     EXE_GLOBALS.w6044c4 = this.secClock() & 0xffff;
     // [est: estado importado sem o despejo do exe — janelas do golden] a magia em curso (+0x64) não vem no estado exportado: a do motor
     // antigo (no exe +0x64 nunca é 0 com a ação 0xd/0xe)
-    if ((r.act === 0xd || r.act === 0xe) && (r.f64 >>> 0) === 0 && u.castSpell) r.f64 = this.spellAddr(u.castSpell);
+    if ((r.act === 0xd || r.act === 0xe) && (r.f64 >>> 0) === 0 && u.castSpell && !u.castSpell.id.startsWith("scroll:")) r.f64 = this.spellAddr(u.castSpell);
     const task0 = r.ai.task & 0xff;
     try {
       unitActionMachine(this.exeWorld, r, this.exeHooks);
@@ -2865,6 +2892,13 @@ export class World {
     // o mapa é do módulo (vários mundos no mesmo processo, objetos refeitos pelo restore): a definição igual da própria unidade
     if (s) return [...u.spells, u.castSpell, u.weaponSpell, ...u.procSpells.map(p => p.spell)]
       .find(x => !!x && x.id === s.id && Math.round(x.power ?? 0) === Math.round(s.power ?? 0) && Math.round(x.mana) === Math.round(s.mana)) ?? s;
+    // a instância do pergaminho (pacotes 0x25/0x26): a magia temporária `scroll:*` do mesmo id na lista da unidade
+    const it = this.exeWorld.itemSpells.get(addr >>> 0);
+    if (it) {
+      const sc = u.spells.filter(x => x.id.startsWith("scroll:") && Number(x.base) === (it.id & 0xff));
+      const key = u.rec.f68 ? `scroll:${itemKey(u.rec.f68)}` : "";
+      return sc.find(x => x.id === key) ?? sc[0] ?? u.castSpell ?? undefined;
+    }
     const o = u.order;
     return (o.type === "cast" ? u.spells.find(x => x.id === o.spell) : undefined) ?? u.castSpell ?? undefined;
   }

@@ -344,6 +344,28 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       saco recolhido mantém o mesmo registro). inventory_test: 36 ok. [est] o bit 1 de +0x1b8 lido como "registro humano"; os bits +8
       do item no cliente vêm do pacote e de uma tabela (0x4387b2), lidos como "usável"/"pergaminho" pelo tipo da poção; a cena não
       mostra mais o número sobre o herói ao beber (o motor antigo mostrava; o original não foi conferido).
+      **D3f (2026-12-04)**: (1) O número ao beber, conferido no cliente: o dano voando é só o comando 0x73 (g_400000, "Take damage"),
+      com a opção +0xabc ligada e a vida nova menor que a antiga (+0x104); a cura não mostra número. Fica fora (a cena não o põe ao
+      beber). O "+N" do evento "heal" da magia Heal/Drain da cena também não é do original (não mexido). (2) Pergaminhos pelos pacotes
+      0x25/0x26 (`case` 0x13/0x14 de 0x4f515d, `ClientOrder.ScrollAtUnit`/`ScrollGround`, +0x10 = a posição na mochila): a última unidade
+      da seleção fora da ação 0x10 tira o item da mochila (0x529fb6, 1 da pilha) para +0x68; o 1.º efeito tem de ser 0x29 (castSpell);
+      a magia nasce do item (new 0x14 + 0x51906d com o id +0x40 e Spell_Instance com o poder +0x42), +0x44 = ela; na unidade 0x5702be,
+      no chão 0x57033d se 0x51941a (senão o item volta, 0x529ae2). No fim do lançamento (0x50f12c) o item da classe 0xe e a magia são
+      apagados; 0x510745 (ramo do item em uso) devolve o item à mochila (Pack_AddItem) se a ordem muda antes. A instância do pergaminho
+      não entra no livro (`World.bookSpells` sem as `scroll:*`: antes elas iam ao livro com o poder de quem lança); a tarefa 8/9 e
+      IA+0x30 do pacote não são reescritas pelo motor antigo; a apresentação acha a `scroll:*` pela magia (`WorldRec.itemSpells`, fora do
+      exe). O cliente: soltar o pergaminho na boneca (0x4b028d → 0x4c7143: +0x68 = a posição, +0x64 = a magia − 1) abre o modo de lançar
+      (0x418a02, 10) — a cena faz isso pela boneca também. No jogo (m10, guerreiro): Fire Arrow do pergaminho no inimigo 13 (tipo 75) a 3 células, a pilha
+      2 → 1 na ordem, a vida 30 → 6, o item e a magia apagados. (3) Ouro pelo pacote 0x23 (`case` 0x23, shopsession.ts
+      `packetDropGold`): o OK da janela "Drop money" (cliente 0x4411a2) manda a quantia e a célula da unidade do cliente; o servidor
+      confere 1 ≤ quantia ≤ +0x3c do jogador, tira e faz Sack_Add (sem mochila, do herói) na célula do pacote a < 3 da unidade, senão
+      na dela. Sem o texto "Dropped … gold" (não está no jogo). No jogo: 100 → 70 e o saco de 30 na célula do herói. (4) Sai o caminho
+      antigo da poção e do pergaminho na cena (a espera de 1,5 s, `potionFx`/`potionReady` no save, o `inv.take` ao beber e ao lançar,
+      o texto "Right-click the item to use it"): sem o herói da criação portada a poção e o pergaminho não são usáveis. inventory_test:
+      44 ok. Os pilotos (sim/test/pilot.ts `castAt`/`castOn`) lançam com um pergaminho de verdade na mochila ("Add item" 3589 + magia,
+      o poder no +0x42), não mais com a `scroll:*` sem item. [est] o +0x3c do jogador é posto no ouro da cena
+      (trazido + recolhido) antes do pacote 0x23; a 1.ª unidade do jogador é o herói; os `case` 0x13/0x14/0x23
+      e o ramo do item de 0x510745 e de 0x50f12c sem par próprio; o som de largar o ouro.
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

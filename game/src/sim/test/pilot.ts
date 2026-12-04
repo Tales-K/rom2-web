@@ -6,7 +6,8 @@
  */
 import type { HeroState } from "../../core/state";
 import type { Unit } from "../world";
-import { buildSpell, spellKey } from "../spells";
+import { itemKey } from "../itemkey";
+import { buildSpell, spellKey, type SpellDef } from "../spells";
 import { defaultHero, spawnFromTemplate } from "../../mission/setup";
 import { execConsoleLine, findTemplate, type ConsoleHost, type ConsoleResult } from "../../mission/console";
 import { pickLines } from "../../mission/messages";
@@ -118,14 +119,26 @@ export function failedWith(r: Run, cause: number, what: string): void {
 }
 
 // ------------------------------------------------------------------------------------------- jogador: magia e pegar item
-let scrollSeq = 0;
+/** Um pergaminho de verdade da magia `spell` na mochila de `who` (o "Add item" do script: 3589 + magia é o de poder 50), com o poder
+ *  `power` no efeito castSpell (+0x42); devolve a magia temporária `scroll:<chave>` da cena (pacotes 0x25/0x26, `World.command`). */
+function giveScroll(r: Run, who: Unit, spell: number, power: number): SpellDef {
+  const w = r.b.world;
+  w.scriptAddItem(who, 3589 + spell);
+  let key = "";
+  for (const a of who.rec.f7c?.items.values() ?? []) {
+    const it = w.exeWorld.itemAt(a), m = it.magic[0];
+    if (m && (m.f3c & 0xff) === 0x29 && (m.f40 & 0xff) === spell) { m.f42 = power & 0xffff; key = itemKey(it); }
+  }
+  return { ...buildSpell(spell, r.data.spells?.[String(spell)], power), id: `scroll:${key}`, mana: 0 };
+}
+
 /**
  * `who` lança a magia `spell` (poder `power`, sem mana, como um pergaminho: MissionScene `scroll:<item>`) no ponto (x, y) estando em `from` (a direção
  * do lançamento define a Wall of Earth). Roda até a ordem terminar; devolve se a ordem chegou ao fim.
  */
 export function castAt(r: Run, who: Unit, spell: number, power: number, x: number, y: number, from?: { x: number; y: number }): boolean {
   const w = r.b.world;
-  const def = { ...buildSpell(spell, r.data.spells?.[String(spell)], power), id: `scroll:t${scrollSeq++}`, mana: 0 };
+  const def = giveScroll(r, who, spell, power);
   who.spells.push(def);
   const susp = who.suspended; who.suspended = true; // a IA do aliado (autocast, defender) não atropela a ordem do jogador
   for (let i = 0; i < 80 && (who.state === "cast" || who.state === "attack" || who.cooldown > 0); i++) run(r, 1, () => keep(r)); // termina o golpe/magia automática em curso
@@ -146,7 +159,7 @@ export function castAt(r: Run, who: Unit, spell: number, power: number, x: numbe
 /** Como `castAt`, mas com alvo unidade (buffs/debuffs: Invisibility, Stone Curse...). */
 export function castOn(r: Run, who: Unit, spell: number, power: number, target: Unit): boolean {
   const w = r.b.world;
-  const def = { ...buildSpell(spell, r.data.spells?.[String(spell)], power), id: `scroll:t${scrollSeq++}`, mana: 0 };
+  const def = giveScroll(r, who, spell, power);
   who.spells.push(def);
   const susp = who.suspended; who.suspended = true;
   for (let i = 0; i < 80 && (who.state === "cast" || who.state === "attack" || who.cooldown > 0); i++) run(r, 1, () => keep(r));
