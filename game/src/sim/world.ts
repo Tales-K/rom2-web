@@ -77,7 +77,7 @@ import {
   scriptGiveAll, scriptGiveItem, scriptRemoveItem, scriptRemoveItemEverybody, type MapBagItem, type MapEffectRec,
 } from "./exe/sack";
 import { worldSecondTick } from "./exe/regen";
-import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
+import { aiAutocast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
 import { DmgRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
 import type { ItemsJson, PhantomJson, SpellObjsJson } from "./exe/recio";
@@ -93,7 +93,7 @@ import { BACKTRACE_UB, fn_0x5538c7, fn_0x5539e5, fn_0x55ba36, fn_0x55be86 } from
 import { EXE_GLOBALS } from "./exe/types";
 import { VIS_COST, VIS_PARENT } from "./vision_tables";
 import { Rng, type RandSite } from "./rng";
-import { castAt, exeFlee, legacyThink, pickOffensive } from "./ai";
+import { castAt, legacyThink, pickOffensive } from "./ai";
 import {
   ClientOrder, EMPTY_GROUP, clientFormation, fn_0x5737ba, fn_0x52afd2, aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, clientOrder, fn_0x4f0568, fn_0x52ae43, fn_0x52af8c, fn_0x53d690,
   aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570cd5, fn_0x570d26,
@@ -1344,26 +1344,9 @@ export class World {
       this.exeSyncDip();
       if (!this.exeExact) this.exeSyncGroups();
     },
-    fleeTeleport: (_w, r) => { const u = this.unitByAddr(r.addr); if (u) { exeFlee(this, u, this.enemiesInSquare(u, UNIT_GUARD_RADIUS + 5), Math.max(1, Math.floor(u.stats.sight)) + 1, UNIT_GUARD_RADIUS); this.fleeTask(u); } },
-    withdrawTeleport: (_w, r) => { const u = this.unitByAddr(r.addr); if (u) { exeFlee(this, u, this.enemiesInSquare(u, 2), Math.max(1, Math.max(1, Math.floor(u.stats.sight)) - 1)); this.fleeTask(u); } },
     fled: (_w, r) => { const u = this.unitByAddr(r.addr); if (u) { u.fledThisThink = true; if (u.order.type !== "retreat") this.events.push({ type: "flee", unit: u.id }); } },
     castTask: (_w, r) => { const u = this.unitByAddr(r.addr); if (u) u.castThisThink = true; },
   };
-
-  /** Fim da fuga por magia do motor antigo (`exeFlee`, ganchos 0x56cb8c/0x56cef3) como no exe: o Teleport no ponto é AI_TeleportCast
-   *  0x56969c (tarefa 9) e o andar é AI_MoveTo 0x56c8af (tarefa 1) — o `applyTaskOrder` os torna a ordem; sem isso a tarefa antiga
-   *  do pensamento apagava a ordem de fuga. */
-  private fleeTask(u: Unit): void {
-    const o = u.order, r = u.rec;
-    u.fledThisThink = true;
-    if (o.type === "cast" && !o.target && o.x !== undefined && o.y !== undefined) {
-      const sp = u.spells.find(x => x.id === o.spell);
-      if (!sp) return;
-      if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
-      const b = r.book.spells[Number(sp.base ?? sp.id) | 0];
-      if (b) aiTeleportCast(this.exeWorld, r, ((o.y & 0xff) << 8) | (o.x & 0xff), b, this.thinkHooks);
-    } else if (o.type === "retreat" && u.fleeX >= 0) aiMoveTo(r, ((u.fleeY & 0xff) << 8) | (u.fleeX & 0xff));
-  }
 
   get(id: number): Unit | undefined { return this.byId.get(id); }
   /** Tira do motor a unidade do registro em `addr` (o objeto desfeito que o Summon/Animate Dead reaproveita: 0x51a595/0x51a91f). */
@@ -2477,7 +2460,9 @@ export class World {
         // magia no chão: a tarefa 9 do exe (0x56ec3f, exe/action.ts: andar até o alcance IA+0x14 de frente para a célula IA+0x3c ou começar
         // a magia, 0x56e986); a do pensamento da IA (AI_TeleportCast 0x56969c) já vem escrita, a ordem do jogador a escreve aqui
         const tx = o.type === "cast" ? o.x ?? u.cx : u.cx, ty = o.type === "cast" ? o.y ?? u.cy : u.cy;
-        if (!(o.type === "cast" && o.exe && (r.ai.task & 0xff) === 9)) {
+        // a do pensamento (`exe`) não é reescrita: depois do pouso do Teleport o exe deixa IA+8 = 0 até o pensamento seguinte, e reescrever 9
+        // com o ponto antigo lançava outro Teleport para o mesmo lugar (0x56cb8c portado: a ordem apresentada é a da tarefa 9 do exe)
+        if (!(o.type === "cast" && o.exe)) {
           r.ai.task = 9; r.ai.f3c = (((ty & 0xff) << 8) | (tx & 0xff)) & 0xffff; r.ai.range = spell!.range & 0xff; r.ai.f30 = this.spellAddr(spell!);
         }
         u.castAuto = false;

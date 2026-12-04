@@ -1609,10 +1609,10 @@ addr	name	size	file	line	status	ts	note
 0x56c960	FUN_0056c960	92	game/g_560000.c	7874	ported	tasks.ts:fn_0x56c960	pares 100% (exe_tasks.ts, cenário sintético m60_defend: join_pairs.py 60 1 400 ... --extra defend; exec 0 no corpus)
 0x56c9bc	AI_FleeAction	336	game/g_560000.c	7891	ported	think.ts:aiFleeAction	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2) (0x56cb8c Teleport: gancho fleeTeleport, exec 0)
 0x56cb0c	AI_Wimpy	128	game/g_560000.c	7951	ported	think.ts:aiWimpy	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
-0x56cb8c	FUN_0056cb8c	389	game/g_560000.c	7976	pending		
+0x56cb8c	FUN_0056cb8c	389	game/g_560000.c	7976	ported	think.ts:fn_0x56cb8c	pares sintéticos synth_m10_flee (tools/re/oracle/synth_flee.py: Teleport/Invisibility no livro; replay idêntico) em exe_think.ts
 0x56cd11	AI_Withdraw	112	game/g_560000.c	8040	ported	think.ts:aiWithdraw	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
-0x56ce0f	AI_WithdrawAction	228	game/g_560000.c	8092	review	think.ts:aiWithdrawAction	tradução direta sem pares (exec 0 no corpus); 0x56cef3 Teleport em gancho
-0x56cef3	AI_WithdrawActionAlt	319	game/g_560000.c	8134	pending		
+0x56ce0f	AI_WithdrawAction	228	game/g_560000.c	8092	ported	think.ts:aiWithdrawAction	pares sintéticos synth_m10_flee (tools/re/oracle/synth_flee.py: Teleport/Invisibility no livro; replay idêntico) em exe_think.ts
+0x56cef3	AI_WithdrawActionAlt	319	game/g_560000.c	8134	ported	think.ts:aiWithdrawActionAlt	pares sintéticos synth_m10_flee (tools/re/oracle/synth_flee.py: Teleport/Invisibility no livro; replay idêntico) em exe_think.ts
 0x56d032	FUN_0056d032	294	game/g_560000.c	8182	ported	orders.ts:fn_0x56d032	pares 100% (exe_orders.ts, 3 episódios)
 0x56d1be	FUN_0056d1be	109	game/g_560000.c	8222	ported	orders.ts:fn_0x56d1be	pares 100% (exe_orders.ts, 3 episódios)
 0x56d22b	FUN_0056d22b	344	game/g_560000.c	8244	pending		

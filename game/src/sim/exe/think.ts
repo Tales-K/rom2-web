@@ -11,7 +11,8 @@
  *    unidade), 0 0x56fe34 → 0x5692d5 (tarefas por unidade: AI_TaskDispatcher 0x569321, tasks.ts), 1 AI_GroupGuardState1
  *    0x57275f, 2 0x572d57, 3 0x57309d, 4 0x573198, 5 0x572e1e, 0x11 0x572ec4, 0x12 0x5728fa (Guard da carga do mapa), 0x13 0x57311c;
  *    depois AI_GroupFlee 0x57377d (AI_WimpyOrWithdraw 0x573713 por unidade: AI_Wimpy 0x56cb0c → AI_FleeAction 0x56c9bc; AI_Withdraw
- *    0x56cd11 → AI_WithdrawAction 0x56ce0f, exec 0: NotPorted).
+ *    0x56cd11 → AI_WithdrawAction 0x56ce0f); com Teleport pagável, 0x56cb8c e AI_WithdrawActionAlt 0x56cef3 (Teleport, Invisibility ou
+ *    andar para o ponto a visão ± 1 do centroide dos inimigos; exec 0: pares sintéticos synth_m10_flee).
  *  - Pensamento do grupo: AI_GroupCentroid 0x56fa63, AI_GroupMaxScanRange 0x56f850, AI_GroupVisibleEnemies 0x571c4d (visão de cada membro,
  *    vision.ts; candidatos mundo+0xa68 e caídos +0xa88 por 0x567a16/0x567ddf), AI_FilterByGroupRadius 0x567e92, AI_GroupAssignTargets
  *    0x57240b (evento 4 na lista do mundo; AI_TargetCost 0x5711ea por par: Chebyshev × 256 + desempate 0x55aa21, tabela de classes
@@ -25,8 +26,7 @@
  *    IA+0x7c/+0x88 com Rand_UniformObject, sítio 0x56ad33 → 0x56a981 (exec 0: NotPorted); sem alvo → AI_EnemiesAroundPost 0x567988;
  *    jogador humano: AI_CastChosenSpell 0x56b059 senão tarefa 5 (+ AI_Autocast se corpo a corpo); IA com livro:
  *    AI_CasterOffensiveSpell 0x57a769 (exec 0: gancho/NotPorted) senão tarefa 5), AI_FleePoint 0x56f765, Grid_FineCoordCentroid 0x558b92
- *    (x87: reconstruída do assembly — float32 nas divisões e no termo independente, _ftol trunca), AI_CanCastCost 0x56bb0d, 0x56cb8c
- *    (fuga por Teleport, exec 0: NotPorted).
+ *    (x87: reconstruída do assembly — float32 nas divisões e no termo independente, _ftol trunca), AI_CanCastCost 0x56bb0d.
  * O mundo, o grupo, o dono e as listas são os registros de types.ts; MFC (listas por 0x55f220/0x55f240, 0x57b140/0x57b160, 0x57b120/
  * 0x53da40, GetCount 0x44fc20): mfc.ts `CListPtr.first/nextAfter/getCount`.
  */
@@ -52,19 +52,14 @@ const crtAbs = (v: number): number => Math.abs(v | 0) | 0;
 
 /** Ganchos: o que ainda vive no motor antigo (8b: magias) e o que não é do exe. Sem gancho → NotPorted. */
 export interface ThinkHooks {
-  /** 0x57a769 AI_CasterOffensiveSpell(unidade, alvo): ≠ 0 = o conjurador de IA lançou (8b; exec 0 no corpus). */
-  casterOffensiveSpell?(wd: WorldRec, u: UnitRec, t: UnitRec): number;
   /** 0x57485b → 0x574899/0x574ba1: um ciclo do script da missão (game/src/script). Sem gancho: nada. */
   script?(wd: WorldRec): void;
-  /** 0x56cb8c (Wimpy com Teleport pagável) e 0x56cef3 (Withdraw idem): fuga por magia (8b; exec 0 no corpus). Sem gancho → NotPorted. */
-  fleeTeleport?(wd: WorldRec, u: UnitRec): void;
-  withdrawTeleport?(wd: WorldRec, u: UnitRec): void;
   /** não é do exe: a unidade acabou de receber a tarefa de fuga/recuo (AI_MoveTo) — a apresentação acompanha. */
   fled?(wd: WorldRec, u: UnitRec): void;
   /** não é do exe: a unidade acabou de receber a tarefa de magia 8 (AI_CastAtTarget) ou 9 (AI_TeleportCast) — a ordem do motor antigo acompanha. */
   castTask?(wd: WorldRec, u: UnitRec): void;
-  /** não é do exe: true = a unidade pensa no motor antigo (modo sem tratador portado, exec 0: follow 0x56d638, still
-   *  0x56dafe/0x56a909) e o comando 0 do grupo (0x56fe34) não a despacha. */
+  /** não é do exe: true = a unidade pensa no motor antigo (as ordens do lado humano sem `case` executado: `World.legacyOrder`) e o
+   *  comando 0 do grupo (0x56fe34) não a despacha. */
   legacyThink?(wd: WorldRec, u: UnitRec): boolean;
 }
 
@@ -758,15 +753,14 @@ export function gridFineCoordCentroid(m: MapRec, u: UnitRec, param_2: number, pa
   return (local_18 * 0x100 + local_14) & 0xffff;
 }
 
-/** 0x56c9bc AI_FleeAction (thiscall): com livro e Teleport (0x17) pagável → 0x56cb8c (exec 0: NotPorted); senão inimigos nos anéis até
+/** 0x56c9bc AI_FleeAction (thiscall): com livro e Teleport (0x17) pagável → 0x56cb8c; senão inimigos nos anéis até
  *  andar+8 + 5: nenhum de pé → AI_Idle 0 (Stand ground); senão anda para a célula a 3 do centroide deles, do lado oposto. */
 export function aiFleeAction(wd: WorldRec, u: UnitRec, h: ThinkHooks): void {
   if (u.hasBook) {
     let iVar3 = aiCanCastCost(u, 0x17);
     if (iVar3 === 0) iVar3 = aiCanCastCost(u, 0x17);
     if (iVar3 !== 0) {
-      if (!h.fleeTeleport) throw new NotPorted("0x56cb8c");
-      h.fleeTeleport(wd, u);
+      fn_0x56cb8c(wd, u, h);
       return;
     }
   }
@@ -791,15 +785,14 @@ export function aiFleeAction(wd: WorldRec, u: UnitRec, h: ThinkHooks): void {
   }
 }
 
-/** 0x56ce0f AI_WithdrawAction (thiscall; exec 0 no corpus — porta sem prova): com livro e Teleport pagável → 0x56cef3 (gancho); senão
+/** 0x56ce0f AI_WithdrawAction (thiscall; exec 0 no corpus — porta sem prova): com livro e Teleport pagável → 0x56cef3; senão
  *  inimigos a ≤ 2 anéis: nenhum → Stand ground; senão anda para a célula a 3 do centroide deles, do lado oposto. */
 export function aiWithdrawAction(wd: WorldRec, u: UnitRec, h: ThinkHooks): void {
   if (u.hasBook) {
     let iVar2 = aiCanCastCost(u, 0x17);
     if (iVar2 === 0) iVar2 = aiCanCastCost(u, 0x17);
     if (iVar2 !== 0) {
-      if (!h.withdrawTeleport) throw new NotPorted("0x56cef3");
-      h.withdrawTeleport(wd, u);
+      aiWithdrawActionAlt(wd, u, h);
       return;
     }
   }
@@ -814,6 +807,74 @@ export function aiWithdrawAction(wd: WorldRec, u: UnitRec, h: ThinkHooks): void 
     const iVar2b = gridFineCoordCentroid(wd.map, u, uVar4b, 3);
     aiMoveTo(u, iVar2b & 0xffff);
     h.fled?.(wd, u);
+  }
+}
+
+/** 0x56cb8c (thiscall; o Wimpy de AI_FleeAction com Teleport pagável): os inimigos de AI_EnemiesAroundPost em volta da célula da unidade
+ *  (anéis até andar+8); nenhum de pé (+0x94 > 0) → AI_Idle 0; senão o ponto a visão (+0xa5) + 1 do centroide deles (AI_FleePoint,
+ *  Grid_FineCoordCentroid): Teleport (0x17) pagável → IA+0x60 = 1 e
+ *  AI_TeleportCast no ponto; senão Invisibility (0xc) pagável e a unidade sem os bits 0xc de +0x144 → IA+0x60 = 1 e AI_CastAtTarget em
+ *  si; senão AI_MoveTo no ponto. (`fled`: gancho da apresentação, não é do exe.) */
+export function fn_0x56cb8c(wd: WorldRec, param_1: UnitRec, h: ThinkHooks): void {
+  const cVar1 = param_1.fa5 & 0xff;
+  const uVar2 = mapObjCellOf(param_1.mapObj) & 0xffff;
+  const local_8 = aiEnemiesAroundPost(wd, param_1, uVar2);
+  const local_10 = new CListPtrIter();
+  let cVar6 = 0;
+  let local_18 = local_10.first(local_8);
+  while (local_18 !== 0) {
+    if (0 < i16(wd.map.unitAt(local_18).f94)) cVar6 = (cVar6 + 1) & 0xff;
+    local_18 = local_10.next();
+  }
+  if (cVar6 === 0) {
+    aiIdle(wd, param_1, 0, h);
+  } else {
+    const uVar3 = aiFleePoint(wd.map, local_8);
+    const iVar4 = gridFineCoordCentroid(wd.map, param_1, uVar3, (cVar1 + 1) & 0xff);
+    let iVar5 = aiCanCastCost(param_1, 0x17);
+    if (iVar5 === 0) {
+      iVar5 = aiCanCastCost(param_1, 0xc);
+      if (iVar5 === 0 || (param_1.effects & 0xc) !== 0) {
+        aiMoveTo(param_1, iVar4 & 0xffff);
+      } else {
+        param_1.ai.f60 = 1;
+        aiCastAtTarget(wd, param_1, param_1, unitGetBookSpell(param_1.book, 0xc)!, h);
+      }
+    } else {
+      param_1.ai.f60 = 1;
+      aiTeleportCast(wd, param_1, iVar4 & 0xffff, unitGetBookSpell(param_1.book, 0x17)!, h);
+    }
+    h.fled?.(wd, param_1);
+  }
+}
+
+/** 0x56cef3 AI_WithdrawActionAlt (thiscall; o Withdraw com Teleport pagável): os inimigos a ≤ 2 anéis (Grid_UnitsInRings + AI_EnemyFilter
+ *  0); nenhum → AI_Task_StandGround; senão o ponto a visão (+0xa5) − 1 do centroide deles e a mesma escolha de 0x56cb8c
+ *  (Teleport, Invisibility, andar). */
+export function aiWithdrawActionAlt(wd: WorldRec, param_1: UnitRec, h: ThinkHooks): void {
+  const cVar1 = param_1.fa5 & 0xff;
+  const uVar2 = mapObjCellOf(param_1.mapObj) & 0xffff;
+  const iVar3 = gridUnitsInRings(wd.map, uVar2, 2);
+  aiEnemyFilter(wd, param_1, iVar3, 0);
+  if (iVar3.getCount() === 0) {
+    aiTaskStandGround(wd, param_1, h);
+  } else {
+    const uVar5 = aiFleePoint(wd.map, iVar3);
+    const iVar4 = gridFineCoordCentroid(wd.map, param_1, uVar5, (cVar1 - 1) & 0xff);
+    let iVar5 = aiCanCastCost(param_1, 0x17);
+    if (iVar5 === 0) {
+      iVar5 = aiCanCastCost(param_1, 0xc);
+      if (iVar5 === 0 || (param_1.effects & 0xc) !== 0) {
+        aiMoveTo(param_1, iVar4 & 0xffff);
+      } else {
+        param_1.ai.f60 = 1;
+        aiCastAtTarget(wd, param_1, param_1, unitGetBookSpell(param_1.book, 0xc)!, h);
+      }
+    } else {
+      param_1.ai.f60 = 1;
+      aiTeleportCast(wd, param_1, iVar4 & 0xffff, unitGetBookSpell(param_1.book, 0x17)!, h);
+    }
+    h.fled?.(wd, param_1);
   }
 }
 

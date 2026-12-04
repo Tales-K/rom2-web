@@ -6,7 +6,8 @@
  *    e o parado da tecla L (0x570bde → tarefa 0x17) já são o exe (exe/orders.ts, exe/tasks.ts). Aproximações nossas; a `World` os marca
  *    `legacyMode` (comando 0 no grupo, fora do despachante 0x569321).
  *  - as magias que a etapa 8b ainda não portou, chamadas pelos ganchos do pensamento portado: `pickOffensive` (AI_CasterOffensiveSpell
- *    0x57a769), `exeFlee` (fuga por Teleport 0x56cb8c/0x56cef3); `casterSupport` (AI_IdleCasterSupport 0x56c592) e `World.exeAutocast`
+ *    0x57a769, que o pensamento portado já chama pela porta: aqui só para os modos do `legacyThink`); a fuga por magia (0x56cb8c/0x56cef3)
+ *    já é a porta (exe/think.ts); AI_IdleCasterSupport 0x56c592 e `World.exeAutocast`
  *    (AI_Autocast 0x56bc7b, CTRL+U) já são a porta (sim/exe/think.ts), pelos adaptadores da World.
  *  - `guardRadius`: a regra do raio do Guard (AI_GroupCmd_Guard 0x5709d9 → 0x57026e), usada pelos testes.
  */
@@ -80,57 +81,6 @@ export function pickOffensive(w: World, u: Unit, t: Unit): SpellDef | null {
     .sort((a, b) => Number(a.base ?? a.id) - Number(b.base ?? b.id));
   if (!list.length) return null;
   return list[w.rng.scaled(list.length, 0x57a862)]!;
-}
-
-// ------------------------------------------------------------------------------------------------ fuga e recuo
-
-/** Fuga do exe [0x56c9bc/0x56cb8c (Wimpy), 0x56ce0f/0x56cef3 (Withdraw)]: com Teleport conhecido e mana ≥ custo → Teleport ao ponto a
- *  `tpDist` células (Wimpy: scanRange+1; Withdraw: scanRange−1) longe do centroide dos inimigos; senão anda até o ponto a 3 células.
- *  Recalculado a cada pensamento (sem tempo mínimo; sem recarga além da mana). Chamada pelos ganchos `fleeTeleport`/`withdrawTeleport`
- *  do pensamento portado (0x56cb8c/0x56cef3: exec 0 no corpus). */
-export function exeFlee(w: World, u: Unit, foes: Unit[], tpDist: number, nearRadius?: number): boolean {
-  const tp = u.spells.find(s => sid(s) === SPELL.Teleport && s.mana <= u.mana);
-  if (tp && u.order.type === "cast" && u.order.spell === tp.id) return true;
-  // [0x56cb8c, telemetria do original: scratch/demo_wimpy/r11] com Teleport (Wimpy) o ponto de fuga é o centroide só dos inimigos a
-  // Chebyshev ≤ raio de guarda da PRÓPRIA unidade (não dos de raio+5 que disparam a fuga): no 2º salto o Skrakan fugiu de um troll a 5
-  // células e ignorou o herói a 9. Sem nenhum inimigo nesse raio o exe chama 0x56afac(0) → 0x56d52b: tarefa Stand ground (0xc) com
-  // POSTO = célula atual (sonda c2: tarefa 12 logo no pouso) — cura-se e, recuperado do Wimpy, volta a lançar no alvo que a guarda do
-  // grupo lhe dá (grupo+0x20 = herói) dali mesmo, sem voltar ao posto antigo.
-  if (tp && nearRadius !== undefined) {
-    const near = foes.filter(v => Math.abs(v.cx - u.cx) <= nearRadius && Math.abs(v.cy - u.cy) <= nearRadius);
-    if (!near.length) {
-      if (u.order.type !== "none") w.command(u, { type: "none" });
-      u.home = { x: u.cx, y: u.cy };
-      casterSupport(w, u);
-      return true;
-    }
-    foes = near;
-  }
-  if (u.order.type !== "retreat") w.events.push({ type: "flee", unit: u.id });
-  if (tp) {
-    const c = w.exeFleePoint(u, foes, tpDist);
-    // [est] ponto além do alcance do Teleport (1 + p div 3): o exe manda lançar no ponto (0x56969c) e não sabemos se anda antes; aqui o
-    // ponto é trazido para dentro do alcance na mesma reta, para o Teleport sair já
-    const d = Math.hypot(c.x - u.cx, c.y - u.cy);
-    if (d > tp.range && d > 0) { const k = tp.range / d; c.x = Math.round(u.cx + (c.x - u.cx) * k); c.y = Math.round(u.cy + (c.y - u.cy) * k); }
-    w.command(u, { type: "cast", spell: tp.id, x: c.x, y: c.y });
-    return true;
-  }
-  const p = w.exeFleePoint(u, foes, 3);
-  const c = w.grid.passable(p.x, p.y, u.flying) ? p : w.grid.nearestFree(p.x, p.y, u.flying, 2, u.id) ?? w.fleeCell(u, 3, 8);
-  if (!c) return false;
-  if (u.order.type === "retreat" && u.fleeX === c.x && u.fleeY === c.y) return true;
-  w.command(u, { type: "retreat" });
-  u.fleeX = c.x; u.fleeY = c.y;
-  return true;
-}
-
-// ------------------------------------------------------------------------------------------------ magias de apoio
-
-/** Conjurador de IA ocioso: a porta de AI_IdleCasterSupport 0x56c592 / AI_CasterShield 0x57a999 (sim/exe/think.ts) pelo adaptador da
- *  World; true se ficou com a tarefa 8 (magia). */
-export function casterSupport(w: World, u: Unit): boolean {
-  return w.exeIdleCasterSupport(u);
 }
 
 // ------------------------------------------------------------------------------------------------ modos sem tratador portado

@@ -166,15 +166,20 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       Monster_/Human_CreateByName pelo modelo, +0x14c = o id do NPC) e o "#summon" do console (Cheat_SummonUnits 0x4f89d1, a mesma
       criação), que passam a nascer pelo exe. Summon/Animate Dead já eram portados (item 5). A ponte fica só para as unidades postas
       direto por `World.spawn` (testes do motor antigo) e os caminhos do motor antigo que a partida real não alcança (`necro.ts`).
-  11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),
+  11. ~~O pensamento do motor antigo nos modos sem tratador executado~~ **feito (2026-12-04)**: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),
       `heroLegacy` (guarda do herói), `pickOffensive` (AI_CasterOffensiveSpell 0x57a769) e `exeFlee` (0x56cb8c/0x56cef3); os
       adaptadores da tarefa 9 (0x56ec3f) e do pós-despacho (0x56b059/0x56acc8). **Parte A feita (2026-12-04)**: o "Follow" do script
       (comando 15 → 0x570cd5 → 0x56d638 → tarefa 0x11 0x569857) e o parado da tecla L (cliente 0x419ffd, pacote 0x12 → 0x570bde →
       0x56d572: tarefa 0x17, o `default` do despachante; o comando 0x13 do grupo → 0x57311c) pelo exe, fora do `legacyThink`. O nome
       do PLANO estava trocado: 0x56dafe/0x56a909 é a tecla P (cliente 0x419f2a, pacote 0x13: a tarefa 0x1a cata os sacos à vista pela
       lista mapa+0xa4510 de 0x559eed, só na ÚLTIMA unidade da seleção), portada e no `clientOrder` (`ClientOrder.Pickup`), mas a
-      cena ainda usa a fila `PickupAllQueue` (item 12). Pares sintéticos synth_m10_follow (9 funções, replay idêntico). Falta: a guarda
-      do herói (`heroLegacy`), `pickOffensive`, `exeFlee` e os adaptadores.
+      cena ainda usa a fila `PickupAllQueue` (item 12). Pares sintéticos synth_m10_follow (9 funções, replay idêntico). **Parte B**: a
+      fuga por magia pelo exe — 0x56cb8c (Wimpy) e AI_WithdrawActionAlt 0x56cef3 (Teleport no ponto a visão ± 1 do centroide dos
+      inimigos; sem Teleport, Invisibility em si se a unidade não tem os bits 0xc de +0x144; senão andar), no lugar dos ganchos
+      `fleeTeleport`/`withdrawTeleport` e do `exeFlee`; AI_WithdrawAction 0x56ce0f saiu de `review`. Pares sintéticos synth_m10_flee
+      (Teleport/Invisibility postos no livro; replay idêntico). O que sobra do motor antigo no pensamento (`heroLegacy`, o
+      `pickOffensive` do `legacyThink` e o `rollProc` do golpe nas unidades fora do `exeTask`) só vale nos modos de `legacyOrder`:
+      sai com o item 12.
   12. As ordens do lado humano sem `case` executado no corpus (0x4f515d; `legacyOrder`): pegar/andar perto (0x22/0x21), guarda (5),
       patrulha (0xb), recuar, vagar, usar (0x24: 0x56d22b/0x56ecbc) e magia no chão (0xd: 0x57033d).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o

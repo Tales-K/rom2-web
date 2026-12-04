@@ -1728,3 +1728,20 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
   Chebyshev > alcance → perseguir (0x56c960); < 2 → o ponto fino de Grid_FineCoordCentroid em volta do líder; senão AI_Idle 0.
 - Prova: tools/re/oracle/synth_follow.py (synth_m10_follow; o herói com dois sacos no anel 1 para a ordem da lista) em exe_tasks.ts;
   a mutação AddTail falha em 0x559eed/0x56a909.
+
+## Item 11 (parte B): a fuga por magia (2026-12-04)
+
+- 0x56cb8c (Wimpy com Teleport pagável, de AI_FleeAction 0x56c9bc) e 0x56cef3 (Withdraw idem, de AI_WithdrawAction 0x56ce0f): inimigos
+  (0x56cb8c: AI_EnemiesAroundPost, anéis até andar+8, conta os de pé; 0x56cef3: Grid_UnitsInRings 2 + AI_EnemyFilter 0); nenhum →
+  AI_Idle 0 / AI_Task_StandGround; senão o ponto Grid_FineCoordCentroid(AI_FleePoint, visão +0xa5 + 1 / − 1) e: Teleport (0x17)
+  pagável → IA+0x60 = 1, AI_TeleportCast; senão Invisibility (0xc) pagável e +0x144 & 0xc = 0 → IA+0x60 = 1, AI_CastAtTarget em si;
+  senão AI_MoveTo. Os dois chamadores só entram com o Teleport pagável: Invisibility e andar só por chamada direta (pares sintéticos).
+- O motor antigo da fuga (`exeFlee`, `World.fleeTask`, ganchos `fleeTeleport`/`withdrawTeleport`) saiu; `World.exeFleePoint` fica só
+  para o teste formulas.ts.
+- A ordem apresentada da fuga agora é a da tarefa 9 do exe (`exe: true`, escrita pelo `applyTaskOrder`), e o `act` deixou de reescrever
+  IA+8 = 9 nas ordens `exe` de magia no chão: depois do pouso o exe deixa IA+8 = 0 até o pensamento seguinte, e a reescrita com o ponto
+  antigo lançava um Teleport a mais para o mesmo lugar (wimpy_mage.ts: o 2º salto saía 3,7 s depois do 1º em 3 sementes; o original
+  1,4–1,7 s). Antes a ordem era a do motor antigo, que o `hookDone` fechava no fim do lançamento.
+- Prova: tools/re/oracle/synth_flee.py (synth_m10_flee: livro do herói, de um conjurador da IA e do aliado com Teleport/Invisibility
+  postos; o herói chega aos monstros de (27, 38..42)) em exe_think.ts; mutações pegas: bits 0xc → 4, ramo da Invisibility → andar,
+  visão + 1.
