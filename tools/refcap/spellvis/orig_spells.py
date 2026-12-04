@@ -1,0 +1,260 @@
+"""F3.3 — o visual de cada magia no ORIGINAL, tique a tique (notes/visual-magias.md).
+
+Cópia `a2_diff` (a `a2_lab` — rand() do cliente constante — mais o relógio virtual: o servidor só anda quando o arnês manda;
+make_diff_runtime.py). O jogo abre uma vez; cada corrida recarrega `m10_mage` pelo F3 com a semente fixa da cena (scene.json),
+dá as 29 magias ao herói (Unit_AddSpellToBook, como o `#modify self +spell n`), põe as 5 habilidades das esferas em `skills`, anda
+o herói até `hero_to`, para, e no tique `cast_at` lança a magia pela ordem do cliente (pacote 0x1e/0x1f, o mesmo dos cliques) —
+salvo as 5 sem índice na tabela do cliente 0x5f8120 (9, 14, 15, 28, 29), lançadas por Spell_Apply 0x519db8 direto (caixa de
+correio, thread principal, entre dois tiques). Depois anda 1 tique por vez e, a cada tique, grava:
+  - o quadro da vista da missão (848×768 da área cliente; o cliente desenha entre dois tiques do GATE);
+  - os objetos de efeito do CLIENTE: CMap da vista+0x9ec (vtable 0x5cd6f0; criados pelos pacotes 0x86/0x8b/0x8c em 0x40d9b2;
+    tique 0x46c1d0 e desenho 0x46cb7b): tipo +0x24 (projectiles.reg), posição +8/+0xc (1/256 de célula), z +0x10, tela +0x54/+0x58,
+    altura +0x6c, direção +0x70, quadro +0x74, contador +0x9c, passos restantes +0xa8;
+  - os efeitos presos às unidades do cliente (CArray +0x130: tipo << 16 | contador; desenho de partículas 0x4676de);
+  - a câmera da vista (+0x5c/+0x60, em células).
+A corrida "base" (sem magia) dá o fundo: a diferença quadro a quadro isola o efeito (spell_visual_compare.py).
+
+    PYTHONUTF8=1 .venv/Scripts/python.exe -X utf8 tools/refcap/spellvis/orig_spells.py [--spells 1,2,...|all] [--no-base]
+        [--out refs/spellvis/orig]
+
+Trava ABSOLUTA da pasta principal (scratch/refcap.lock da cópia de trabalho principal, também a partir de um worktree); o jogo fecha
+no fim, também em erro. Nada de tela cheia: o arnês em janela (launch.Game, dgVoodoo em janela, vigia do modo do monitor).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import struct
+import subprocess
+import sys
+import time
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "refcap", "diff"))
+import original_episode as oe  # noqa: E402  (define A2_RUN_DIR = a2_diff)
+import orig_trace  # noqa: E402
+import capture  # noqa: E402
+import flows  # noqa: E402
+from vclock import SPELL_INDEX  # noqa: E402
+
+
+def main_checkout() -> str:
+    """Pasta da cópia de trabalho PRINCIPAL (a trava e o `scratch/` são dela, mesmo rodando de um worktree)."""
+    try:
+        common = subprocess.check_output(["git", "-C", REPO, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                         text=True).strip()
+        return os.path.dirname(common)
+    except Exception:  # noqa: BLE001
+        return REPO
+
+
+MAIN = main_checkout()
+orig_trace.LOCK = os.path.join(MAIN, "scratch", "refcap.lock")
+
+GET_APP = 0x401C60
+SPELL_APPLY = 0x519DB8
+FX_VT = 0x5CD6F0
+CUNIT_VT = 0x5CD5D0
+VIEW_W, VIEW_H = 848, 768
+
+
+def cmap_values(p, m: int) -> list[tuple[int, int]]:
+    """(chave, valor) de um CMap<short, ptr> do MFC: +4 tabela, +8 tamanho; CAssoc {próximo, hash, chave, valor}."""
+    out = []
+    table, size = p.u32(m + 4), p.u32(m + 8)
+    if not table or size > 4096:
+        return out
+    heads = struct.unpack(f"<{size}I", p.read(table, 4 * size))
+    for h in heads:
+        a, n = h, 0
+        while a and n < 4096:
+            nxt, _hv, key, val = struct.unpack("<IIII", p.read(a, 16))
+            out.append((key & 0xFFFF, val))
+            a, n = nxt, n + 1
+    return out
+
+
+def carray(p, a: int, n_max: int = 64) -> list[int]:
+    data, size = p.u32(a + 4), p.i32(a + 8)
+    if not data or size <= 0:
+        return []
+    size = min(size, n_max)
+    return list(struct.unpack(f"<{size}I", p.read(data, 4 * size)))
+
+
+def read_fx(p, fx: int) -> dict:
+    b = p.read(fx, 0x158)
+    i = lambda o: struct.unpack_from("<i", b, o)[0]  # noqa: E731
+    d = {"addr": hex(fx), "vt": hex(i(0)), "type": i(0x24), "x": i(8) / 256, "y": i(0xC) / 256, "z": i(0x10),
+         "sx": i(0x54), "sy": i(0x58), "alt": i(0x6C), "dir": i(0x70), "frame": i(0x74), "count": i(0x9C), "left": i(0xA8),
+         "tx": i(0x90) / 256, "ty": i(0x94) / 256, "tunit": struct.unpack_from("<h", b, 0x8E)[0], "mode": b[0x8C]}
+    trail = carray(p, fx + 0x144, 16)
+    if trail:
+        d["trail"] = [[(t & 0xFFFF) / 256, (t >> 16) / 256] for t in trail]
+    return d
+
+
+class Rig:
+    def __init__(self, s: oe.Session, scene: dict):
+        self.s, self.p, self.vc, self.sc = s, s.p, s.vc, scene
+
+    def view(self) -> int:
+        return self.p.u32(self.vc.call(GET_APP) + 0xD0)
+
+    def camera(self, view: int) -> list[int]:
+        return [self.p.i32(view + 0x5C), self.p.i32(view + 0x60)]
+
+    def set_camera(self, view: int, cx: int, cy: int):
+        """Rola a vista pelas mesmas rotinas da borda da tela (0x403f4f x, 0x403fc5 y; thiscall(view, ±1))."""
+        for _ in range(200):
+            x, y = self.camera(view)
+            if (x, y) == (cx, cy):
+                return
+            if x != cx:
+                self.vc.call(0x403F4F, view, [1 if cx > x else 0xFFFFFFFF])
+            if y != cy:
+                self.vc.call(0x403FC5, view, [1 if cy > y else 0xFFFFFFFF])
+            if self.camera(view) == [x, y]:
+                break
+        print("   [aviso] câmera em", self.camera(view), "pedida", (cx, cy), flush=True)
+
+    def effects(self, view: int) -> list[dict]:
+        out = []
+        for key, val in cmap_values(self.p, view + 0x9EC):
+            try:
+                d = read_fx(self.p, val)
+            except OSError:
+                continue
+            d["key"] = key
+            out.append(d)
+        return sorted(out, key=lambda d: d["key"])
+
+    def unit_fx(self, view: int) -> list[dict]:
+        out = []
+        for key, cu in cmap_values(self.p, view + 0x9D0):
+            try:
+                lst = carray(self.p, cu + 0x130)
+                if lst:
+                    out.append({"unit": key, "x": self.p.i32(cu + 8) / 256, "y": self.p.i32(cu + 0xC) / 256,
+                                "fx": [[v >> 16, v & 0xFFFF] for v in lst]})
+            except OSError:
+                continue
+        return out
+
+    def client_unit(self, view: int, uid: int) -> dict | None:
+        for key, cu in cmap_values(self.p, view + 0x9D0):
+            if key == uid:
+                return {"x": self.p.i32(cu + 8) / 256, "y": self.p.i32(cu + 0xC) / 256, "hp": self.p.i16(cu + 0x104)}
+        return None
+
+
+def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
+    s, p, vc, sc = rig.s, rig.p, rig.vc, rig.sc
+    seed = int(sc["seed"])
+    s.load(sc["state"], seed)
+    s.rd.rescan()
+    s.rd.set_seed(seed)
+    vc.time_on(oe.VTIME0)
+    units = s.rd.units()
+    hero = s.hero_id(units)
+    ha = s.setup({"spells": list(range(1, 30))}, hero)["hero_addr"]
+    for sph in range(1, 6):                               # habilidades das esferas (+0xa8 + 2i): poder alto e igual nas corridas
+        p.write(ha + 0xA8 + 2 * sph, struct.pack("<h", int(sc["skills"])))
+    tgt = int(sc["target"]["id"])
+    view = rig.view()
+    rig.set_camera(view, *sc["camera"])
+    vc.command("move", [hero], x=sc["hero_to"][0], y=sc["hero_to"][1])
+    step = 0
+    while step < sc["cast_at"]:
+        n = (sc["stop_at"] if step < sc["stop_at"] else sc["cast_at"]) - step
+        vc.step(n, alive=s.g.check_alive)
+        step += n
+        if step == sc["stop_at"]:
+            vc.command("stop", [hero])
+    s.rd.rescan()
+    rig.set_camera(view, *sc["camera"])
+    meta = {"spell": sid, "hero": hero, "hero_addr": hex(ha), "t16": s.srv.time16(), "units": s.rd.units()}
+    if sid is not None:
+        spec = sc["spells"][str(sid)]
+        p.write(ha + 0x9A, struct.pack("<hh", 2000, 2000))   # mana (a máxima volta no próximo recálculo; o gasto vem antes)
+        if spec.get("hurt"):
+            hpmax = p.i16(ha + 0x96)
+            p.write(ha + 0x94, struct.pack("<h", max(1, hpmax // 3)))
+        to = spec["to"]
+        tx, ty = sc["target"]["cell"] if to == "unit" else sc["point"] if to == "point" else (None, None)
+        meta["how"] = "order" if sid in SPELL_INDEX else "Spell_Apply"
+        if sid in SPELL_INDEX:
+            if to == "unit":
+                vc.command("cast_unit", [hero], target=tgt, spell=sid)
+            elif to == "self":
+                vc.command("cast_unit", [hero], target=hero, spell=sid)
+            else:
+                vc.command("cast_point", [hero], x=tx, y=ty, spell=sid)
+        else:
+            book = p.u32(ha + 0x140)
+            data, size = p.u32(book + 8), p.i32(book + 0xC)
+            inst = next((e for e in (p.u32(data + 4 * k) for k in range(size)) if e and p.u8(e + 8) == sid), 0)
+            if not inst:
+                raise RuntimeError(f"magia {sid} fora do livro")
+            ta = s.unit_addr(tgt) if to == "unit" else ha if to == "self" else 0
+            if ta:
+                mo = p.u32(ta + 0x10)
+                tx, ty = p.u8(mo), p.u8(mo + 1)
+            vc.call(SPELL_APPLY, inst, [ha, ta or 0, tx & 0xFF, ty & 0xFF])
+    os.makedirs(out_dir, exist_ok=True)
+    frames = []
+    for k in range(int(sc["ticks"]) + 1):
+        if k:
+            vc.step(1, alive=s.g.check_alive)
+        vc.wait_gate(3)                                    # 2 quadros desenhados depois do tique
+        img = capture.grab(s.g).crop((0, 0, VIEW_W, VIEW_H))
+        img.save(os.path.join(out_dir, f"t{k:03d}.png"))
+        f = {"k": k, "t16": s.srv.time16(), "camera": rig.camera(view), "fx": rig.effects(view), "ufx": rig.unit_fx(view),
+             "hero": rig.client_unit(view, hero), "target": rig.client_unit(view, tgt)}
+        frames.append(f)
+    meta["frames"] = frames
+    with open(os.path.join(out_dir, "log.json"), "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, indent=1)
+    n_fx = max((len(f["fx"]) for f in frames), default=0)
+    log_all[str(sid) if sid is not None else "base"] = {"max_fx": n_fx, "types": sorted({e["type"] for f in frames for e in f["fx"]}),
+                                                       "ufx": sorted({x[0] for f in frames for u in f["ufx"] for x in u["fx"]})}
+    print(f"   {sid if sid is not None else 'base'}: {log_all[str(sid) if sid is not None else 'base']}", flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--spells", default="all")
+    ap.add_argument("--no-base", action="store_true")
+    ap.add_argument("--scene", default=os.path.join(HERE, "scene.json"))
+    ap.add_argument("--out", default=os.path.join(REPO, "refs", "spellvis", "orig"))
+    a = ap.parse_args()
+    sc = json.load(open(a.scene, encoding="utf-8"))
+    ids = list(range(1, 30)) if a.spells == "all" else [int(x) for x in a.spells.split(",")]
+    runs: list[int | None] = ([] if a.no_base else [None]) + ids
+    log_all: dict = {}
+    orig_trace.acquire_lock("spellvis")
+    try:
+        with oe.Session(max_runtime=60 + 40 * len(runs)) as s:
+            rig = Rig(s, sc)
+            for sid in runs:
+                d = os.path.join(a.out, "base" if sid is None else f"s{sid:02d}")
+                try:
+                    run(rig, sid, d, log_all)
+                except Exception:  # noqa: BLE001
+                    log_all[str(sid)] = {"error": traceback.format_exc()}
+                    traceback.print_exc()
+                    s.g.check_alive()
+    finally:
+        orig_trace.release_lock()
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "summary.json"), "w", encoding="utf-8") as fh:
+            json.dump(log_all, fh, indent=1)
+        from launch import list_game_pids
+        print("allods2 restantes:", list_game_pids(), flush=True)
+
+
+if __name__ == "__main__":
+    main()
