@@ -200,7 +200,11 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       EDX de saída do ramo curto de 0x56ea24). **Tecla P feita (2026-12-04)**: a ordem "pickupAll" (pacote 0x13 → 0x56dafe, classe 0x1a:
       0x56a909 escolhe o saco a cada pensamento, a tarefa 0xc 0x56eb2d anda e pega; sem saco à vista Stand ground); sai a fila
       `PickupAllQueue` da cena (vizinho mais próximo [est]). Pares synth_m10_pickcell (0x56eb2d 24/24). Restam usar (0x56d22b,
-      0x56ecbc) e os pergaminhos (0x13/0x14).
+      0x56ecbc) e os pergaminhos (0x13/0x14). **Patrulha feita (2026-12-04)**: a ordem "patrol" do lado humano (só o estado importado a
+      dá: tools/refcap, import_state) pelo `case` 0xb (pacote 0x1d → 0x570d26 → 0x56d6b7, classe 0xa: AI_Task_Patrol no pensamento), fora
+      do `legacyOrder`; a lista [A, B] e o ponto corrente importados por cima. Golden: m20_mage_s401 (24613) com as posições iguais ao
+      original quadro a quadro de T=720 em diante; resta o `target` que o diff_window tira da ordem (o original mantém o alvo de IA na
+      classe 0xa). Resta vagar (`roam`) e usar (parte D: plano D0–D3).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
   14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,

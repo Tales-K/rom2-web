@@ -773,11 +773,10 @@ export class World {
     return r;
   }
   /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — andar perto (usar), patrulha
-   *  (0xb), vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5), o recuar (2), a magia no chão (0xd) e o pegar o saco da
-   *  célula (0xf) são a porta (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
+   *  vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5), o recuar (2), a magia no chão (0xd) e o pegar o saco da
+   *  célula (0xf) e a patrulha (0xb) são a porta (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
   private static legacyOrder(o: Order): boolean {
-    return o.type === "patrol"
-      || o.type === "roam" || (o.type === "move" && !!o.near);
+    return o.type === "roam" || (o.type === "move" && !!o.near);
   }
   legacyMode(u: Unit): boolean { return !this.isAiPlayerUnit(u) && World.legacyOrder(u.order); }
   /** Um grupo novo do exe (0x52ae43: vazio, comando 0, acordado) registrado no mundo espelhado. */
@@ -1285,6 +1284,7 @@ export class World {
     // T=548, classe 1 e IA+8 = 6). Parada no centro (0x573198 → Stand ground ao lado do destino ocupado: classe 1 e IA+8 = 0) = "none"
     const walking = (r.task & 0xff) === 1 && (task === 6 || ((task === 0 || task === 0xb) && r.ai.sub === 3));
     // classe 2 (pegar o saco da célula IA+0xa: 0x56da98 → 0x56c8da; AI_MoveTo até ela reescreve IA+0xa com a mesma célula): "pickup"
+    if ((r.task & 0xff) === 0xa && u.order.type === "patrol") return;   // a patrulha (classe 0xa) fica a ordem apresentada
     if ((r.task & 0xff) === 2) o = { type: "pickup", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
     else if ((r.task & 0xff) === 0x1a) o = { type: "pickupAll" };
     else if (task === 1 || walking) o = { type: "move", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
@@ -1675,6 +1675,9 @@ export class World {
         // o +0xe do pacote (o índice de inserção na mochila) é o +0xe4 da unidade do cliente, que só o construtor 0x45fa00 escreve (0)
         // [est: nenhum outro escritor achado no cliente]
         else if (o.type === "pickup") g = clientOrder(wd, [r], ClientOrder.PickupAt, o.x, o.y, null, 0, 0);
+        // a patrulha (o clique 0x4190be: pacote 0x1d → 0x570d26 → 0x56d6b7, a classe 0xa: AI_Task_Patrol no pensamento) até o ponto B;
+        // a lista [A, B] e o ponto corrente da ordem (o estado importado) ficam por cima, abaixo, como no comando de grupo do script
+        else if (o.type === "patrol") g = clientOrder(wd, [r], ClientOrder.Patrol, o.bx, o.by, null, 0);
         // a tecla P (0x419f2a: um pacote 0x13 por herói da seleção → 0x56dafe, a classe 0x1a)
         else if (o.type === "pickupAll") g = clientOrder(wd, [r], ClientOrder.Pickup, 0, 0, null, 0);
       }
@@ -2329,7 +2332,7 @@ export class World {
     }
     // patrulha: o pensamento (0x569b62 → 0x56c8af) passa ao ponto seguinte quando a célula já é a do ponto, idem (medido: m20_start,
     // 24620, T=575→576); até lá Unit_WalkNear parado no ponto (ação 1)
-    if (u.order.type === "patrol" && this.thinkNow) {
+    if (u.order.type === "patrol" && this.thinkNow && !u.exeTask) {
       if (u.cx === (r.ai.f02 & 0xff) && u.cy === (r.ai.f02 >> 8)) this.patrolAdvance(r);
     }
     // sub-ação em curso do exe (IA+9: 1 golpe, 2 magia, 3 passo, 4 efeito, 0xff parado): o despachante 0x56dca2 a continua antes de
@@ -2423,6 +2426,8 @@ export class World {
         return;
       }
       case "patrol": {
+        // pelo porte a tarefa é a do exe (classe 0xa: AI_Task_Patrol 0x569b62 no pensamento, o ponto seguinte e o inimigo à vista nele)
+        if (u.exeTask) { this.machineUB(u); return; }
         if ((this.tick + u.id) % 4 === 0) {
           const e = this.nearestEnemy(u, this.sightOf(u));
           if (e) { const back = { ...o }; this.command(u, { type: "attack", target: e.id }); u.resume = back; return; }

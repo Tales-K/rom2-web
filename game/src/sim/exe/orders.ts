@@ -509,7 +509,7 @@ export function clientFormation(param_1: PlayerRec, value: number): void {
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */
-export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc, CastGround: 0xd, PickupAt: 0xf } as const;
+export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, Patrol: 0xb, CastAtUnit: 0xc, CastGround: 0xd, PickupAt: 0xf } as const;
 
 /** O `case` 3 de Server_PacketDispatcher 0x4f515d (thiscall; a ordem do cliente para uma seleção de unidades do mesmo dono): regrupa
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
@@ -553,6 +553,8 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
     case ClientOrder.AttackUnit: if (target) fn_0x570946(wd, local_20, target); break;
     case ClientOrder.Swarm: fn_0x5709b8(wd, local_20, x & 0xff, y & 0xff); break;
     case ClientOrder.Defend: if (target) fn_0x570c84(wd, local_20, target, 0); break;
+    // o clique de patrulha (0x4190be, pacote 0x1d): 0x570d26 com o x (+0xa, byte) e o y (+0xc, char) do pacote
+    case ClientOrder.Patrol: fn_0x570d26(wd, local_20, x & 0xff, y & 0xff); break;
     case ClientOrder.CastAtUnit: if (target) fn_0x5702be(wd, local_20, target); break;
     // local_28 = a última magia achada na seleção; sem nenhuma o exe lê +4 de nulo [est: não acontece, o cliente só manda com magia]
     case ClientOrder.CastGround: if (local_28 && fn_0x51941a(local_28)) fn_0x57033d(wd, local_20, x & 0xff, y & 0xff); break;
