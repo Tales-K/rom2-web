@@ -6,7 +6,7 @@
  *     Lightning 10 → 28 / 528; Stone Missile 16 → 40 meteorit / 540 "dust"; Heal 24 → 56 / 556; Shield 27 → 62 / 562 ...);
  *   - flechas: campo `Projectile` do units.reg do atirador (1 arco, 2 besta, 3 orc, 4 goblin);
  *   - layout: `dirs × phases` quadros; dirs 16 = 16 sentidos (0 = S, 4 = O, 8 = N, 12 = L), 9 = metade com espelho, 1 = sem rotação.
- * Tempo: 1 fase por 1/16 s. Os eventos da simulação (blast/area/teleport/effect) chegam por `onSimEvent`.
+ * Tempo: 1 fase a cada 2 tiques de 16/s (0x46c1d0: quadro = contador ÷ 2; o Teleport 0x36, 1 por tique). Os eventos da simulação (blast/area/teleport/effect) chegam por `onSimEvent`.
  */
 import { Assets, ColorMatrixFilter, Container, Graphics, Sprite, type Texture } from "pixi.js";
 import type { Game } from "../core/game";
@@ -38,8 +38,9 @@ export function spellProjectile(id: number | string, wj?: WorldJson): string | u
 /** Efeito de impacto/explosão por magia. */
 const IMPACT: Record<number, string> = { 2: "13", 9: "27", 11: "30", 23: "54" };
 
+/** `born` = tique da simulação em que o efeito nasceu (o contador +0x9c do efeito do cliente conta os tiques desde então) */
 interface FlyFx { sprite: Sprite; def: PrDef; atlas: GridAtlas; born: number; lastX: number; lastY: number; spell?: string; g?: Graphics; }
-interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; frameMs: number; loops: number; }
+interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; tpf: number; loops: number; }
 /** Partículas presas à unidade (mission/unitfx.ts): a lista +0x130, as partículas +0x11c do último tique e os sprites atrás/na frente do corpo. */
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
 interface AreaFx { sprites: { s: Sprite; off: number; cx: number; cy: number }[]; atlas: GridAtlas; def: PrDef; }
@@ -120,7 +121,7 @@ export class Effects {
   }
 
   /** Efeito de uma vez no ponto (células). */
-  spawn(id: string, x: number, y: number, opts: { lift?: number; frameMs?: number; loops?: number } = {}): void {
+  spawn(id: string, x: number, y: number, opts: { lift?: number; tpf?: number; loops?: number } = {}): void {
     const def = this.wj?.projectiles[id];
     const atlas = this.ensure(id);
     if (!def || !atlas) return;
@@ -129,7 +130,7 @@ export class Effects {
     s.position.set(x * TILE, y * TILE - (opts.lift ?? 0) - this.heightAt(x, y));
     s.visible = this.isCellVisible(x, y);
     this.layer.addChild(s);
-    this.shots.push({ sprite: s, atlas, def, born: performance.now(), frameMs: opts.frameMs ?? ANIM_UNIT_MS, loops: opts.loops ?? 1 });
+    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, tpf: opts.tpf ?? 2, loops: opts.loops ?? 1 });
   }
 
   /** Eventos da simulação (chamado pelo MapView). */
@@ -162,8 +163,9 @@ export class Effects {
         fxAttach(this.fxOf(e.unit).list, FX_HEAL, 0x20);
         break;
       case "teleport":
-        this.spawn("54", e.fromX + 0.5, e.fromY + 0.5);
-        this.spawn("54", e.x + 0.5, e.y + 0.5);
+        // tipo 0x36 (0x46c1d0): quadro = contador − 1, 1 fase por tique
+        this.spawn("54", e.fromX + 0.5, e.fromY + 0.5, { tpf: 1 });
+        this.spawn("54", e.x + 0.5, e.y + 0.5, { tpf: 1 });
         break;
       default:
     }
@@ -193,13 +195,13 @@ export class Effects {
         if (def && atlas) {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
-          f = { sprite: s, def, atlas, born: now, lastX: p.x, lastY: p.y, spell: p.spell?.id };
+          f = { sprite: s, def, atlas, born: this.world.tick, lastX: p.x, lastY: p.y, spell: p.spell?.id };
         } else {
           // sem sprite no jogo (onda sônica do morcego, tipos desconhecidos): desenho simples
           const g = new Graphics();
           if (p.kind === "sonic") g.circle(0, 0, 5).stroke({ color: 0x9fe0ff, width: 2, alpha: 0.8 });
           else g.circle(0, 0, 3).fill({ color: 0xffe080 });
-          f = { sprite: g as unknown as Sprite, def: undefined as unknown as PrDef, atlas: undefined as unknown as GridAtlas, born: now, lastX: p.x, lastY: p.y, g };
+          f = { sprite: g as unknown as Sprite, def: undefined as unknown as PrDef, atlas: undefined as unknown as GridAtlas, born: this.world.tick, lastX: p.x, lastY: p.y, g };
         }
         this.layer.addChild(f.g ?? f.sprite);
         this.flying.set(p.id, f);
@@ -215,7 +217,8 @@ export class Effects {
       const tx = t ? t.x : p.tx ?? p.x, ty = t ? t.y : p.ty ?? p.y;
       const dx = tx - p.x, dy = ty - p.y;
       const d = Math.hypot(dx, dy) > 0.01 ? dir16(dx, dy) : dir16(p.x - f.lastX, p.y - f.lastY);
-      const fr = this.frameOf(f.def, d, Math.floor((now - f.born) / ANIM_UNIT_MS));
+      // 0x46c1d0 (ramo padrão): contador +0x9c + 1 a cada tique, quadro +0x74 = (contador ÷ 2) % fases — 1 fase a cada 2 tiques
+      const fr = this.frameOf(f.def, d, Math.floor((this.world.tick - f.born) / 2));
       f.sprite.texture = f.atlas.frame(fr.i);
       f.sprite.scale.x = fr.flip ? -1 : 1;
       f.sprite.position.set(p.x * TILE, p.y * TILE - FLY_H - this.heightAt(p.x, p.y));
@@ -229,7 +232,7 @@ export class Effects {
     // efeitos de uma vez
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i]!;
-      const k = Math.floor((now - s.born) / s.frameMs);
+      const k = Math.floor((this.world.tick - s.born) / s.tpf);
       if (k >= s.def.count * s.loops) { s.sprite.destroy(); this.shots.splice(i, 1); continue; }
       s.sprite.texture = s.atlas.frame(k % (s.def.phases * Math.max(1, s.def.dirs)));
     }
