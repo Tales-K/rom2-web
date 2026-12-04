@@ -680,7 +680,13 @@ export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}
             u.act = 0xd;
           }
         }
-        if ((u.act | 0) === 0xd || (u.act | 0) === 0xe) {
+        if (((u.act | 0) === 0xd || (u.act | 0) === 0xe) && (u.f64 >>> 0) === 0) {
+          // não é do exe [est]: a magia do pergaminho apagada por 0x510745 (a ordem mudou no tique em que o lançamento começa) — o
+          // original cai aqui (0x519998 lê a magia nula, EIP 0x5199ba; synth_scroll.py); o porte solta a sub-ação como no fim da
+          // espera (fase 7: +0x136 = 1), e o despachante segue a ordem nova; o item já voltou à mochila em 0x510745
+          u.ready = 1;
+          h.actionDone?.(u);
+        } else if ((u.act | 0) === 0xd || (u.act | 0) === 0xe) {
           const r = (u.act | 0) === 0xd
             ? spellSpendMana(wd, wd.spellAt(u.f64), u, targetOf(wd, u), 0, 0, h)
             : spellSpendMana(wd, wd.spellAt(u.f64), u, null, u.f60 & 0xff, (u.f60 >>> 8) & 0xff, h);

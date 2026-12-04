@@ -1629,12 +1629,15 @@ export default class MissionScene extends Scene {
 
   /** O comando 0x73 do cliente ("Take damage", g_400000): a cada vida nova da unidade, o número voando (vida guardada +0x104 − vida
    *  nova) só quando a opção +0xabc (Display damage points; `floatText` a confere) está ligada e a vida caiu; a guardada passa a ser a
-   *  nova sempre (a cura só a atualiza). Por tique da simulação [est: o servidor manda a vida a cada mudança; aqui a soma do tique]. */
+   *  nova sempre (a cura só a atualiza). Por tique da simulação (0x45c801 soma os números da mesma unidade com o mesmo selo +0x20)
+   *  [est: o selo lido como o tique]. A cor: as 3 cores pela fração da vida (0x412932..0x41296e: ≥ ½ 0x620508, < ½ 0x620e10, < ¼
+   *  0x620ea0) são calculadas e não usadas (0x4129e5 empurra 0): 0x45c4ea pega a do dono, 0x61fac8 + (jogador +0xc) × 0x20 (as rampas
+   *  de human.pal) [est: a cor única da captura]. O lado e a deriva pelo dono (`floatText` own). */
   private hpSeen = new Map<number, number>();
   private flyingHp(): void {
     for (const u of this.world.units) {
       const hp = u.hp, was = this.hpSeen.get(u.id);
-      if (was !== undefined && hp < was) this.view.floatText(u, String(was - hp));
+      if (was !== undefined && hp < was) this.view.floatText(u, String(was - hp), undefined, u.player === this.hero.player);
       this.hpSeen.set(u.id, hp);
     }
   }

@@ -58,9 +58,6 @@ export interface ThinkHooks {
   fled?(wd: WorldRec, u: UnitRec): void;
   /** não é do exe: a unidade acabou de receber a tarefa de magia 8 (AI_CastAtTarget) ou 9 (AI_TeleportCast) — a ordem do motor antigo acompanha. */
   castTask?(wd: WorldRec, u: UnitRec): void;
-  /** não é do exe: true = a unidade pensa no motor antigo (as ordens do lado humano sem `case` executado: `World.legacyOrder`) e o
-   *  comando 0 do grupo (0x56fe34) não a despacha. */
-  legacyThink?(wd: WorldRec, u: UnitRec): boolean;
 }
 
 // ---------------------------------------------------------------------------------------------------------- folhas por unidade

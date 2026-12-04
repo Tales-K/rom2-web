@@ -48,10 +48,8 @@ import { mapObjCellX, mapObjCellY } from "./path";
 const i16 = (v: number): number => (v << 16) >> 16;
 const i8 = (v: number): number => (v << 24) >> 24;
 
-/** 0x56fe34 (thiscall; mundo, unidade; comando 0 do grupo): → 0x5692d5. Antes, o gancho `legacyThink` (não é do exe): a unidade num
- *  modo cujo tratador tem exec 0 no corpus (follow/still) pensa no motor antigo e não entra no despachante. */
+/** 0x56fe34 (thiscall; mundo, unidade; comando 0 do grupo): → 0x5692d5. */
 export function fn_0x56fe34(wd: WorldRec, param_1: UnitRec, h: ThinkHooks): void {
-  if (h.legacyThink?.(wd, param_1)) return;
   fn_0x5692d5(wd, param_1, h);
 }
 

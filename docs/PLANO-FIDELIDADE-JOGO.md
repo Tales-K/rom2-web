@@ -204,7 +204,7 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       dá: tools/refcap, import_state) pelo `case` 0xb (pacote 0x1d → 0x570d26 → 0x56d6b7, classe 0xa: AI_Task_Patrol no pensamento), fora
       do `legacyOrder`; a lista [A, B] e o ponto corrente importados por cima. Golden: m20_mage_s401 (24613) com as posições iguais ao
       original quadro a quadro de T=720 em diante; resta o `target` que o diff_window tira da ordem (o original mantém o alvo de IA na
-      classe 0xa). Resta vagar (`roam`) e usar (parte D: plano D0–D3).
+      classe 0xa). Resta vagar (`roam`; sem ordem no cliente, sai na D3h) e usar (parte D: plano D0–D3).
       **Parte D0 feita (2026-12-04)**: a carga dos objetos de estrutura pelo exe (exe/structs.ts): 0x561422 (a classe pelo tipo; a placa
       0x46..0x4b com +0x6c = quantas das `actionIndex` primeiras ações do script têm tipo < 0x10002; o dono +0x14 por 0x51680d; +8 = id
       do .alm, +4 = id + 0x6000 e a lista [[0x6044c4]+0x7c]+0 por 0x52c1be), 0x51fd8c/0x51ff33 (a linha de Buildings de data.bin, colunas
@@ -385,6 +385,25 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       (Sack_PickupAll → Cheat_CreateGold), "Give money" do script (0x57830f) e o console somam nele, largar é o pacote 0x23 direto
       (sai a sincronia da cena), a HUD mostra ele e ao sair ele volta à ficha; o save leva-o em `world.money` (uiState.goldStore = 1;
       saves antigos somam o ouro da ficha). inventory_test: 48 ok.
+      **D3h (2026-12-04)**: (1) No jogo (m10, guerreiro novo com 1000): a HUD mostra 1,000; "Drop money" larga e o saco fica na
+      célula do herói (970 + 30 = 1000 no chão, 0 na mochila); o clique no saco recolhe e volta a 1000; o golpe no Bone Snake mostra
+      "12" (30 → 18); o pergaminho de Heal no herói (71 → 103) não mostra número. (2) A ordem nova no tique em que o lançamento do
+      pergaminho começa (o original cai): o porte deixava a unidade presa na ação 0xd, fase 0, com a magia +0x64 = 0 (0x519998 sem
+      magia → 0, e a fase 0 de novo a cada tique). Agora (action.ts, fase 0 de 3/0xd/0xe) sem magia a sub-ação é solta como no fim da
+      espera (+0x136 = 1) e o despachante segue a ordem nova; o pergaminho já voltou à mochila em 0x510745 [est: o original cai].
+      inventory_test: o tique 13, sem exceção, pilha 2, alvo intacto, o herói chega à célula da ordem. (3) O 0x73 no cliente
+      (0x4128cd..0x412a07): as 3 cores pela fração da vida são calculadas e não usadas (0x4129e5 empurra 0 como cor); 0x45c4ea pega a
+      rampa do dono, 0x61fac8 + (jogador +0xc) × 0x20 (as 16 rampas de graphics/units/humans/human.pal, entradas 15..8, carregadas em
+      g_470000); +0x18 = a unidade não é do jogador do cliente; nasce em (unidade +100 ± 16 × vtable+0x20, unidade +0x68 − +0x6c −
+      0x30 × vtable+0x20) e anda (0x45c67b, a cada quadro do cliente 0x45c7c5) x + 1 (do jogador) ou x − 1 (de outro), y − 2; vive
+      1000 ms (0x45c6cd, escondido com unidade +0x7c); 0x45c801 soma no mesmo número a unidade com o mesmo selo +0x20. A cena: o
+      número da unidade do jogador nasce 32 px à direita do de outro e deriva para a direita, o de outro para a esquerda (metade da
+      subida). [est] a cor da rampa do dono (fica a cor única da captura), a posição de base e a velocidade da captura, o selo +0x20
+      lido como o tique, o tamanho vtable+0x20 = 1. (4) Vagar (`roam`): o cliente não tem ordem de vagar (0x5708ff só é chamado pelo
+      despachante do script, 0x577cee, já portado em `exeApplyGroupCmd`); a ordem "roam" do lado humano não tinha quem a desse. Saem
+      a ordem, `legacyOrder`/`legacyMode`, o `legacyThink` (com `pickOffensive`/`castAt`, o gancho do pensamento em 0x56fe34) e
+      `exeAutocast`/`exeIdleCasterSupport` sem chamador: todas as ordens do lado humano são o exe (`clientOrder`). Fica o `rollProc`
+      para as unidades com `exeTask` falso. Com isso o item 12 fecha.
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

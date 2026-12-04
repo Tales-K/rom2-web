@@ -239,6 +239,37 @@ for (const gnd of [false, true]) {
     `lançado (vida ${hp0} → ${t.hp}); fim da magia: o item e a instância destruídos (0x50f12c), sobra 1`);
 }
 
+console.log("ordem nova no 1.º tique do lançamento do pergaminho (o original cai: 0x510745 apaga a magia e 0x519998 lê a nula):");
+{
+  const h = fighter();
+  h.inventory = [{ id: "3654" }, { id: "3591", count: 2 }];
+  const b = buildMission(data, h, noop);
+  const w = b.world, u = b.hero;
+  const t = w.units.filter(x => x.alive && w.hostile(1, x.player))
+    .sort((a, c) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(c.x - u.x, c.y - u.y))[0]!;
+  (w as unknown as { teleport(v: unknown, x: number, y: number): void }).teleport(t, u.cx + 4, u.cy);
+  const hp0 = t.hp;
+  const def = { ...spellDef(2, data.spells?.["2"], 50), id: "scroll:3591", mana: 0 };
+  u.spells.push(def);
+  w.command(u, { type: "cast", spell: def.id, target: t.id }, true, true);
+  const left = () => packEntries(w.exeWorld, u.rec.f7c).find(e => e.id === "3591")?.count ?? 0;
+  let sent = -1, err: unknown = null;
+  const log: string[] = [], dest = { x: u.cx - 1, y: u.cy };
+  try {
+    for (let k = 0; k < 16 * 4; k++) {
+      const r = u.rec;
+      if (sent < 0 && r.f68 && r.f64 && ((r.act | 0) !== 0xd && (r.act | 0) !== 0xe || (r.ready & 0xff) !== 0)) {
+        w.command(u, { type: "move", x: dest.x, y: dest.y }, true, true); sent = k;
+      }
+      w.step();
+    }
+  } catch (e) { err = e; }
+  check(sent >= 0 && err === null, `a ordem no tique ${sent} não lança exceção (${err ? String(err) : "ok"})`);
+  check(u.rec.f68 === null && u.rec.f64 === 0 && w.exeWorld.itemSpells.size === 0 && left() === 2 && t.hp === hp0,
+    `o lançamento é cancelado e o pergaminho volta à mochila (pilha ${left()}, vida do alvo ${hp0} → ${t.hp}) [est]`);
+  check(u.cx === dest.x && u.cy === dest.y && (u.rec.act | 0) === 0, `a unidade não fica presa na ação 0xd: segue a ordem nova (célula ${u.cx},${u.cy})`);
+}
+
 console.log("ouro pelo pacote 0x23 (0x4f515d `case` 0x23, Sack_Add) e o dinheiro do jogador (+0x3c = World.money):");
 {
   const h = fighter();

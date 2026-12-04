@@ -64,10 +64,15 @@ interface UnitView {
   lift: number;
 }
 
-interface Floater { t: Text; y0: number; born: number; }
+interface Floater { t: Text; x0: number; y0: number; born: number; dx: number; }
 /** texto de dano do original (m10 combate, 19/10): algarismos font3 salmão 0xe77152 com sombra, a 2 px da ponta direita da barra e 10 px abaixo do trilho,
  *  subindo ~27 px/s por 1 s */
 const DAMAGE_COLOR = 0xe77152, DAMAGE_LIFE_MS = 1000, DAMAGE_RISE_PX_S = 27;
+/** o comando 0x73 do cliente (0x412907..0x412a07 → 0x45c4ea; o andar 0x45c67b a cada quadro do cliente, 0x45c7c5): o número da unidade
+ *  de outro jogador (+0x18 = 1) nasce 16 px × tamanho (vtable+0x20) à esquerda e anda x − 1, y − 2 por quadro; o da unidade do próprio
+ *  jogador nasce 16 px à direita e anda x + 1, y − 2; vive 1000 ms (0x45c6cd). [est] a posição de base e a subida vêm da captura acima
+ *  (tida como de uma unidade de outro jogador); a deriva lateral = metade da subida; o tamanho 1. */
+const DAMAGE_OWN_SHIFT_PX = 32, DAMAGE_DRIFT_PX_S = DAMAGE_RISE_PX_S / 2;
 
 export class MapView {
   readonly root = new Container();
@@ -444,6 +449,7 @@ export class MapView {
       const f = this.floaters[i]!;
       const age = performance.now() - f.born;
       f.t.y = Math.round(f.y0 - age * DAMAGE_RISE_PX_S / 1000);
+      if (f.dx) f.t.x = Math.round(f.x0 + f.dx * age * DAMAGE_DRIFT_PX_S / 1000);
       if (age >= DAMAGE_LIFE_MS) { f.t.destroy(); this.floaters.splice(i, 1); }
     }
     const t4 = performance.now();
@@ -614,16 +620,19 @@ export class MapView {
     for (const [id, c] of this.lootGfx) if (!alive.has(id)) { c.destroy({ children: true }); this.lootGfx.delete(id); }
   }
 
-  floatText(u: Unit, text: string, _color?: number): void {
+  /** `own`: o número de dano do 0x73 — true na unidade do próprio jogador, false na de outro (o lado e a deriva); sem ele, os textos que
+   *  não são do 0x73 (sobem sem deriva, como antes). */
+  floatText(u: Unit, text: string, _color?: number, own?: boolean): void {
     if (this.game.state.settings.damagePoints === false) return;
     const v = this.views.get(u.id);
     const g = this.barGeometry(u, v);
     const t = makeText(text, { font: "font3", color: DAMAGE_COLOR });
+    const x = g.x2 + 2 + (own ? DAMAGE_OWN_SHIFT_PX : 0);
     // vários números do mesmo alvo no mesmo instante não se sobrepõem: desloca 8 px para baixo cada um
-    const stack = this.floaters.filter(f => f.t.x === g.x2 + 2 && performance.now() - f.born < 150).length;
-    t.position.set(g.x2 + 2, g.y + 10 + stack * 8);
+    const stack = this.floaters.filter(f => f.x0 === x && performance.now() - f.born < 150).length;
+    t.position.set(x, g.y + 10 + stack * 8);
     this.fx.addChild(t);
-    this.floaters.push({ t, y0: t.y, born: performance.now() });
+    this.floaters.push({ t, x0: x, y0: t.y, born: performance.now(), dx: own === undefined ? 0 : own ? 1 : -1 });
   }
 
   /** Unidade sob o ponto (px do mundo), usando a caixa do sprite. */

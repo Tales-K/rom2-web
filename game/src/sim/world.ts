@@ -80,7 +80,7 @@ import {
   scriptGiveAll, scriptGiveItem, scriptRemoveItem, scriptRemoveItemEverybody, type MapBagItem, type MapEffectRec,
 } from "./exe/sack";
 import { worldSecondTick } from "./exe/regen";
-import { aiAutocast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
+import { fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
 import { DmgRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
 import type { ItemsJson, PhantomJson, SpellObjsJson } from "./exe/recio";
@@ -96,7 +96,6 @@ import { BACKTRACE_UB, fn_0x5538c7, fn_0x5539e5, fn_0x55ba36, fn_0x55be86 } from
 import { EXE_GLOBALS } from "./exe/types";
 import { VIS_COST, VIS_PARENT } from "./vision_tables";
 import { Rng, type RandSite } from "./rng";
-import { castAt, legacyThink, pickOffensive } from "./ai";
 import {
   ClientOrder, EMPTY_GROUP, clientFormation, fn_0x5737ba, fn_0x52afd2, aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, clientOrder, fn_0x4f0568, fn_0x52ae43, fn_0x52af8c, fn_0x53d690,
   aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570cd5, fn_0x570d26,
@@ -810,13 +809,6 @@ export class World {
     }
     return r;
   }
-  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — a patrulha vagar. O defender (9), o
-   *  parado (a tecla L: 0x570bde), a guarda (5), o recuar (2), a magia no chão (0xd), o pegar o saco da célula (0xf), a patrulha (0xb) e
-   *  o usar a estrutura (0x12) são a porta (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
-  private static legacyOrder(o: Order): boolean {
-    return o.type === "roam";
-  }
-  legacyMode(u: Unit): boolean { return !this.isAiPlayerUnit(u) && World.legacyOrder(u.order); }
   /** Um grupo novo do exe (0x52ae43: vazio, comando 0, acordado) registrado no mundo espelhado. */
   private exeNewGroup(): UnitTypeRec {
     const g = fn_0x52ae43(new UnitTypeRec());
@@ -921,17 +913,15 @@ export class World {
         fn_0x570b8b(this.exeWorld, g);
         this.exeGroups.set(-u.id, g);
       }
-      const legacy = this.legacyMode(u);
-      if (legacy && u.rec.type.stats.f20 !== 0) u.rec.type.stats.f20 = 0;
       // Guard do script numa unidade do lado humano (aliado da m10_mage): o despachante do script 0x577cee dá o comando 1 ao grupo dela
       // como a qualquer outro (traço: grupo do jogador 1 com comando 1) — uma vez por mudança DA UNIDADE (as ordens do cliente reagrupam
       // 0x5703c0 e trocam o comando depois; por grupo, o grupo novo recebia a guarda de volta: Putnik da missão 53 não andava). Idem o
       // Defend do script (11 → 0x570c84 com o alcance do script); o defender do cliente (`command`, pacote 0x1b) já marca a assinatura
-      else if (!legacy && !u.isHero && (u.ai.type === "guard" || u.ai.type === "defend" || u.ai.type === "follow")) {
+      if (!u.isHero && (u.ai.type === "guard" || u.ai.type === "defend" || u.ai.type === "follow")) {
         const key = this.exeGroupCmdKey(u);
         if (key !== null && this.humanScriptCmd.get(u.id) !== key) { this.humanScriptCmd.set(u.id, key); this.exeApplyGroupCmd(u, u.rec.type, key); }
       }
-      u.exeTask = !legacy;
+      u.exeTask = true;
       return u.rec.type;
     }
     const gid = u.group || -u.id;
@@ -959,13 +949,9 @@ export class World {
       g.members.addTail(u.rec.addr);
       g.owner = p;
     }
-    const legacy = this.legacyMode(u);
-    if (legacy) { if (g.stats.f20 !== 0) g.stats.f20 = 0; }
-    else {
-      const key = this.exeGroupCmdKey(u);
-      if (key !== null && this.groupCmdApplied.get(g.addr) !== key) { this.groupCmdApplied.set(g.addr, key); this.exeApplyGroupCmd(u, g, key); }
-    }
-    u.exeTask = !legacy;
+    const key = this.exeGroupCmdKey(u);
+    if (key !== null && this.groupCmdApplied.get(g.addr) !== key) { this.groupCmdApplied.set(g.addr, key); this.exeApplyGroupCmd(u, g, key); }
+    u.exeTask = true;
     return g;
   }
   /** Os jogadores e grupos espelhados do exe no save (`WorldSnapshot.exeGroups`): os registros, as listas, os mapas e o comando de
@@ -1185,7 +1171,7 @@ export class World {
     // passo fora do tique importado o reaplicava (Stand ground 0x570b8b zera IA+8 — m20_start, corrida sem reimportar, T=1)
     this.groupCmdApplied.clear();
     for (const u of this.units) {
-      const g = byUnit.get(u.rec.addr >>> 0), key = g && !this.legacyMode(u) ? this.exeGroupCmdKey(u) : null;
+      const g = byUnit.get(u.rec.addr >>> 0), key = g ? this.exeGroupCmdKey(u) : null;
       if (g && key !== null) this.groupCmdApplied.set(g.addr, key);
     }
   }
@@ -1293,28 +1279,7 @@ export class World {
     bookApplyKeep(u.rec);
     b.keep = null;
   }
-  /** AI_IdleCasterSupport 0x56c592 portado, chamado pelo pensamento do motor antigo (modos `legacyMode`): true se ficou com a tarefa 8
-   *  (a ordem de magia do motor antigo é escrita a partir dela). */
-  /** AI_Autocast 0x56bc7b portado, chamado pelo pensamento do motor antigo (modos `legacyMode`: follow/still do lado humano):
-   *  a tarefa 8 que ele deixa (IA+0x28 alvo, IA+0x30 magia) começa já a sub-ação 2 (o que 0x56ebc0 → 0x56e906 fariam) e a ordem do motor
-   *  antigo fica — nesses modos a World reescreve IA+8 pela ordem a cada tique. true se começou a lançar. */
-  exeAutocast(u: Unit): boolean {
-    if (!u.alive || this.stunned(u)) return false;
-    aiAutocast(this.exeWorld, u.rec, this.thinkHooks);
-    if (!u.castThisThink) return false;
-    u.castThisThink = false;
-    const r = u.rec, s = this.spellFor(u, r.ai.f30), t = this.unitByAddr(r.ai.f28);
-    if (!s) return false;
-    this.castNow(u, s, t);
-    return true;
-  }
-  /** AI_IdleCasterSupport 0x56c592 portado, chamado pelo motor antigo (idem). */
-  exeIdleCasterSupport(u: Unit): boolean {
-    aiIdleCasterSupport(this.exeWorld, u.rec, this.thinkHooks);
-    if (!u.castThisThink) return false;
-    this.applyTaskOrder(u);
-    return true;
-  }
+
   /** A ordem do motor antigo a partir da tarefa IA+8 que o porte deixou (1 andar para IA+0xa, 5 atacar IA+0xc, 8 magia IA+0x30 em IA+0x28,
    *  0xb/0 parada); só a apresentação: os registros (tarefa, destino, alvo, perseguição) já são os do exe. */
   private applyTaskOrder(u: Unit): void {
@@ -1374,14 +1339,8 @@ export class World {
     EXE_GLOBALS.clock16 = this.absClock16();
     this.syncOrdersFromTasks();
   }
-  /** Ganchos do pensamento: magias (8b) no motor antigo e os modos sem tratador (`legacyMode`). */
+  /** Ganchos do pensamento (as magias da etapa 8b e o script). */
   private readonly thinkHooks: ThinkHooks = {
-    legacyThink: (_w, r) => {
-      const u = this.unitByAddr(r.addr);
-      if (!u || !this.legacyMode(u)) return false;
-      if (u.alive && !u.phased && !u.suspended && !u.helpless && !this.stunned(u)) legacyThink(this, u);
-      return true;
-    },
     // o script roda dentro do pensamento (0x57485b), antes do AI_PlayerThink: a diplomacia e os comandos de grupo que ele dá já valem
     // neste pensamento (o exe os escreve direto no mundo e nos grupos; aqui passam pelo motor antigo e são espelhados de novo)
     script: () => {
@@ -1673,7 +1632,7 @@ export class World {
       const key = this.exeGroupCmdKey(u);
       if (key !== null) this.humanScriptCmd.set(u.id, key);
     }
-    if (client && !now && !this.isAiPlayerUnit(u) && !World.legacyOrder(o) && this.aiTickAt(this.tick + 1)) {
+    if (client && !now && !this.isAiPlayerUnit(u) && this.aiTickAt(this.tick + 1)) {
       this.clientQueue.push([u, o]);
       return;
     }
@@ -1697,61 +1656,59 @@ export class World {
     if (!this.isAiPlayerUnit(u) && (resend || !sameOrder(u.order, o))) {
       const wd = this.exeWorld, r = u.rec;
       let g: UnitTypeRec | null = null;
-      if (!World.legacyOrder(o)) {
-        if (o.type === "move") {
-          // andar (pacote 0x16, 0x418bc3) ou enxame até a célula (pacote 0x1a, 0x418d78: o cursor de enxame — modo Swarm ou Ctrl no chão)
-          const sel = this.selOrder, sub = o.attackMove ? ClientOrder.Swarm : ClientOrder.Walk;
-          if (!sel) g = clientOrder(wd, [r], sub, o.x, o.y, null, 0);
-          else {
-            if (!sel.sent) { sel.sent = true; sel.g = clientOrder(wd, sel.units.map(v => v.rec), sub, o.x, o.y, null, 0); }
-            g = sel.g;
-          }
+      if (o.type === "move") {
+        // andar (pacote 0x16, 0x418bc3) ou enxame até a célula (pacote 0x1a, 0x418d78: o cursor de enxame — modo Swarm ou Ctrl no chão)
+        const sel = this.selOrder, sub = o.attackMove ? ClientOrder.Swarm : ClientOrder.Walk;
+        if (!sel) g = clientOrder(wd, [r], sub, o.x, o.y, null, 0);
+        else {
+          if (!sel.sent) { sel.sent = true; sel.g = clientOrder(wd, sel.units.map(v => v.rec), sub, o.x, o.y, null, 0); }
+          g = sel.g;
         }
-        else if (o.type === "attack") { const t = this.get(o.target); if (t) g = clientOrder(wd, [r], ClientOrder.AttackUnit, 0, 0, t.rec, 0); }
-        else if (o.type === "cast" && o.spell.startsWith("scroll:")) {
-          // o pergaminho (o cliente 0x4195fa/0x41918e: pacote 0x25 em unidade, 0x26 no chão, +0x10 = a posição dele na mochila): não
-          // entra no livro; a magia nasce no servidor com o poder do pergaminho
-          const key = o.spell.slice("scroll:".length);
-          let pos = -1, k = 0;
-          if (r.f7c) for (const a of r.f7c.items.values()) { if (itemKey(wd.itemAt(a)) === key) { pos = k; break; } k++; }
-          const t = o.target ? this.get(o.target) : undefined;
-          if (pos >= 0) {
-            g = o.target
-              ? (t ? clientOrder(wd, [r], ClientOrder.ScrollAtUnit, 0, 0, t.rec, 0, 0, pos) : null)
-              : clientOrder(wd, [r], ClientOrder.ScrollGround, o.x ?? u.cx, o.y ?? u.cy, null, 0, 0, pos);
-          }
-        }
-        else if (o.type === "cast" && o.target) {
-          const t = this.get(o.target), s = u.spells.find(x => x.id === o.spell);
-          // o livro (+0x140) existe desde o nascimento no exe: espelhado aqui também, não só no pensamento (Unit_GetBookSpell em 0x4f515d)
-          r.hasBook = u.spells.some(s => !s.id.startsWith("scroll:"));
-          if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
-          if (t && s) g = clientOrder(wd, [r], ClientOrder.CastAtUnit, 0, 0, t.rec, Number(s.base ?? s.id) | 0);
-        } else if (o.type === "cast") {
-          // a magia no chão (o clique 0x41918e: pacote 0x1f → 0x51941a e 0x57033d → 0x56d446: a classe 0xe, AI_TeleportCast no pensamento)
-          const s = u.spells.find(x => x.id === o.spell);
-          r.hasBook = u.spells.some(s => !s.id.startsWith("scroll:"));
-          if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
-          if (s) g = clientOrder(wd, [r], ClientOrder.CastGround, o.x ?? u.cx, o.y ?? u.cy, null, Number(s.base ?? s.id) | 0);
-        } else if (o.type === "hold") g = clientOrder(wd, [r], ClientOrder.StandGround, 0, 0, null, 0);
-        else if (o.type === "still") g = clientOrder(wd, [r], ClientOrder.Still, 0, 0, null, 0);
-        // o botão Guard (cliente 0x418a02 → 0x418e51: pacote 0x17 → AI_GroupCmd_Guard com raio 0) e o Recuar (botão 8, 0x419e72: pacote 0x14
-        // → 0x570c31: a classe 0x16, AI_FleeAction a cada pensamento)
-        else if (o.type === "guard") g = clientOrder(wd, [r], ClientOrder.Guard, 0, 0, null, 0);
-        else if (o.type === "retreat") g = clientOrder(wd, [r], ClientOrder.Retreat, 0, 0, null, 0);
-        else if (o.type === "defend") { const t = this.get(o.unit); if (t) g = clientOrder(wd, [r], ClientOrder.Defend, 0, 0, t.rec, 0); }
-        // o clique no saco (0x419d8e: pacote 0x21 → 0x553a87 e 0x56da98, a classe 2: 0x56c8da / tarefa 7 0x56ea24 e o caso 2 da máquina);
-        // o +0xe do pacote (o índice de inserção na mochila) é o +0xe4 da unidade do cliente, que só o construtor 0x45fa00 escreve (0)
-        // [est: nenhum outro escritor achado no cliente]
-        else if (o.type === "pickup") g = clientOrder(wd, [r], ClientOrder.PickupAt, o.x, o.y, null, 0, 0);
-        // a patrulha (o clique 0x4190be: pacote 0x1d → 0x570d26 → 0x56d6b7, a classe 0xa: AI_Task_Patrol no pensamento) até o ponto B;
-        // a lista [A, B] e o ponto corrente da ordem (o estado importado) ficam por cima, abaixo, como no comando de grupo do script
-        else if (o.type === "patrol") g = clientOrder(wd, [r], ClientOrder.Patrol, o.bx, o.by, null, 0);
-        // a tecla P (0x419f2a: um pacote 0x13 por herói da seleção → 0x56dafe, a classe 0x1a)
-        else if (o.type === "pickupAll") g = clientOrder(wd, [r], ClientOrder.Pickup, 0, 0, null, 0);
-        // usar a estrutura (o cursor de uso 0x41a0b5: um pacote 0x24 por unidade da seleção, +0xe = o +4 do objeto sob o cursor)
-        else if (o.type === "use") { const s = this.exeStructById(o.structure); g = clientOrder(wd, [r], ClientOrder.Use, 0, 0, null, 0, s ? s.f04 & 0xffff : 0); }
       }
+      else if (o.type === "attack") { const t = this.get(o.target); if (t) g = clientOrder(wd, [r], ClientOrder.AttackUnit, 0, 0, t.rec, 0); }
+      else if (o.type === "cast" && o.spell.startsWith("scroll:")) {
+        // o pergaminho (o cliente 0x4195fa/0x41918e: pacote 0x25 em unidade, 0x26 no chão, +0x10 = a posição dele na mochila): não
+        // entra no livro; a magia nasce no servidor com o poder do pergaminho
+        const key = o.spell.slice("scroll:".length);
+        let pos = -1, k = 0;
+        if (r.f7c) for (const a of r.f7c.items.values()) { if (itemKey(wd.itemAt(a)) === key) { pos = k; break; } k++; }
+        const t = o.target ? this.get(o.target) : undefined;
+        if (pos >= 0) {
+          g = o.target
+            ? (t ? clientOrder(wd, [r], ClientOrder.ScrollAtUnit, 0, 0, t.rec, 0, 0, pos) : null)
+            : clientOrder(wd, [r], ClientOrder.ScrollGround, o.x ?? u.cx, o.y ?? u.cy, null, 0, 0, pos);
+        }
+      }
+      else if (o.type === "cast" && o.target) {
+        const t = this.get(o.target), s = u.spells.find(x => x.id === o.spell);
+        // o livro (+0x140) existe desde o nascimento no exe: espelhado aqui também, não só no pensamento (Unit_GetBookSpell em 0x4f515d)
+        r.hasBook = u.spells.some(s => !s.id.startsWith("scroll:"));
+        if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
+        if (t && s) g = clientOrder(wd, [r], ClientOrder.CastAtUnit, 0, 0, t.rec, Number(s.base ?? s.id) | 0);
+      } else if (o.type === "cast") {
+        // a magia no chão (o clique 0x41918e: pacote 0x1f → 0x51941a e 0x57033d → 0x56d446: a classe 0xe, AI_TeleportCast no pensamento)
+        const s = u.spells.find(x => x.id === o.spell);
+        r.hasBook = u.spells.some(s => !s.id.startsWith("scroll:"));
+        if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
+        if (s) g = clientOrder(wd, [r], ClientOrder.CastGround, o.x ?? u.cx, o.y ?? u.cy, null, Number(s.base ?? s.id) | 0);
+      } else if (o.type === "hold") g = clientOrder(wd, [r], ClientOrder.StandGround, 0, 0, null, 0);
+      else if (o.type === "still") g = clientOrder(wd, [r], ClientOrder.Still, 0, 0, null, 0);
+      // o botão Guard (cliente 0x418a02 → 0x418e51: pacote 0x17 → AI_GroupCmd_Guard com raio 0) e o Recuar (botão 8, 0x419e72: pacote 0x14
+      // → 0x570c31: a classe 0x16, AI_FleeAction a cada pensamento)
+      else if (o.type === "guard") g = clientOrder(wd, [r], ClientOrder.Guard, 0, 0, null, 0);
+      else if (o.type === "retreat") g = clientOrder(wd, [r], ClientOrder.Retreat, 0, 0, null, 0);
+      else if (o.type === "defend") { const t = this.get(o.unit); if (t) g = clientOrder(wd, [r], ClientOrder.Defend, 0, 0, t.rec, 0); }
+      // o clique no saco (0x419d8e: pacote 0x21 → 0x553a87 e 0x56da98, a classe 2: 0x56c8da / tarefa 7 0x56ea24 e o caso 2 da máquina);
+      // o +0xe do pacote (o índice de inserção na mochila) é o +0xe4 da unidade do cliente, que só o construtor 0x45fa00 escreve (0)
+      // [est: nenhum outro escritor achado no cliente]
+      else if (o.type === "pickup") g = clientOrder(wd, [r], ClientOrder.PickupAt, o.x, o.y, null, 0, 0);
+      // a patrulha (o clique 0x4190be: pacote 0x1d → 0x570d26 → 0x56d6b7, a classe 0xa: AI_Task_Patrol no pensamento) até o ponto B;
+      // a lista [A, B] e o ponto corrente da ordem (o estado importado) ficam por cima, abaixo, como no comando de grupo do script
+      else if (o.type === "patrol") g = clientOrder(wd, [r], ClientOrder.Patrol, o.bx, o.by, null, 0);
+      // a tecla P (0x419f2a: um pacote 0x13 por herói da seleção → 0x56dafe, a classe 0x1a)
+      else if (o.type === "pickupAll") g = clientOrder(wd, [r], ClientOrder.Pickup, 0, 0, null, 0);
+      // usar a estrutura (o cursor de uso 0x41a0b5: um pacote 0x24 por unidade da seleção, +0xe = o +4 do objeto sob o cursor)
+      else if (o.type === "use") { const s = this.exeStructById(o.structure); g = clientOrder(wd, [r], ClientOrder.Use, 0, 0, null, 0, s ? s.f04 & 0xffff : 0); }
       if (g) this.exeGroups.set(-u.id, g);
       else { r.walk.chaseTarget = 0; r.ai.f50 = 0; }
     }
@@ -1773,7 +1730,7 @@ export class World {
     else if (o.type !== "cast") u.target = 0;
     if (o.type === "retreat") { u.fleeX = -1; u.fleeY = -1; }
     if (o.type === "guard") u.home = { x: o.x, y: o.y };
-    if (!this.isAiPlayerUnit(u)) u.exeTask = !this.legacyMode(u);
+    if (!this.isAiPlayerUnit(u)) u.exeTask = true;
   }
 
   /** Volta à ordem interrompida (patrulha/guarda do jogador) ou fica parado. */
@@ -2166,9 +2123,7 @@ export class World {
       if (!u.active) continue;
       if (u.cooldown > 0) u.cooldown--;
       if (this.stunned(u)) { if (u.state === "move" || u.state === "attack" || u.state === "cast") this.setState(u, "idle"); continue; }
-      // o pensamento que DECIDE (alvo, magia, fuga) é 1×/s, no `exeThink` (pelo porte: grupos, tarefas por unidade e ordens do cliente).
-      // Só os modos sem tratador portado (`legacyMode`: follow/still) pensam aqui no motor antigo, entre um pensamento e outro
-      if (!this.isAiPlayerUnit(u) && !u.exeTask && (u.isHero || (this.tick + u.id) % 4 === 0) && !u.suspended && !u.helpless) legacyThink(this, u);
+      // o pensamento que DECIDE (alvo, magia, fuga) é 1×/s, no `exeThink` (pelo porte: grupos, tarefas por unidade e ordens do cliente)
       this.act(u);
     }
     this.stepProjectiles();
@@ -2519,9 +2474,6 @@ export class World {
         if (!this.walkTo(u, r.ai.f02 & 0xff, r.ai.f02 >> 8, 0)) this.patrolAdvance(r);   // ponto inalcançável: segue para o outro
         return;
       }
-      case "roam":
-        this.stop(u);
-        return;
       case "defend":
         // a ordem do cliente (pacote 0x1b) pôs a classe 8 (0x570c84 → 0x56d5b9: IA+0x10 = o defendido, IA+8 = 0); o despachante segue a
         // tarefa que o pensamento (0x5696e8) escolher — a ordem apresentada vira a dela (`applyTaskOrder`)
@@ -2930,7 +2882,7 @@ export class World {
     const u = this.unitByAddr(r.addr), t = this.unitByAddr(r.f5c);
     if (!u || !t) return;
     // magia de chance: no exe é o pensamento (AI_Task_Attack 0x56acc8, sorteio 0x56ad33 → 0x56a981, tarefa 8/9) — portado para as
-    // unidades que o pensamento comanda (`exeTask`); as dos modos do motor antigo (`legacyMode`) ainda sorteiam no golpe
+    // unidades que o pensamento comanda (`exeTask`); as de fora dele (`exeTask` falso) ainda sorteiam no golpe
     const proc = t.active && !u.exeTask ? this.rollProc(u, t) : null;
     if (proc) { this.asCast(u, proc, t, t.cx, t.cy); return; }
     u.castSpell = null;
