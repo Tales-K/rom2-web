@@ -168,7 +168,13 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       direto por `World.spawn` (testes do motor antigo) e os caminhos do motor antigo que a partida real não alcança (`necro.ts`).
   11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),
       `heroLegacy` (guarda do herói), `pickOffensive` (AI_CasterOffensiveSpell 0x57a769) e `exeFlee` (0x56cb8c/0x56cef3); os
-      adaptadores da tarefa 9 (0x56ec3f) e do pós-despacho (0x56b059/0x56acc8).
+      adaptadores da tarefa 9 (0x56ec3f) e do pós-despacho (0x56b059/0x56acc8). **Parte A feita (2026-12-04)**: o "Follow" do script
+      (comando 15 → 0x570cd5 → 0x56d638 → tarefa 0x11 0x569857) e o parado da tecla L (cliente 0x419ffd, pacote 0x12 → 0x570bde →
+      0x56d572: tarefa 0x17, o `default` do despachante; o comando 0x13 do grupo → 0x57311c) pelo exe, fora do `legacyThink`. O nome
+      do PLANO estava trocado: 0x56dafe/0x56a909 é a tecla P (cliente 0x419f2a, pacote 0x13: a tarefa 0x1a cata os sacos à vista pela
+      lista mapa+0xa4510 de 0x559eed, só na ÚLTIMA unidade da seleção), portada e no `clientOrder` (`ClientOrder.Pickup`), mas a
+      cena ainda usa a fila `PickupAllQueue` (item 12). Pares sintéticos synth_m10_follow (9 funções, replay idêntico). Falta: a guarda
+      do herói (`heroLegacy`), `pickOffensive`, `exeFlee` e os adaptadores.
   12. As ordens do lado humano sem `case` executado no corpus (0x4f515d; `legacyOrder`): pegar/andar perto (0x22/0x21), guarda (5),
       patrulha (0xb), recuar, vagar, usar (0x24: 0x56d22b/0x56ecbc) e magia no chão (0xd: 0x57033d).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o

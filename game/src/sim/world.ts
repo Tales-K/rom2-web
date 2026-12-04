@@ -96,7 +96,7 @@ import { Rng, type RandSite } from "./rng";
 import { castAt, exeFlee, legacyThink, pickOffensive } from "./ai";
 import {
   ClientOrder, EMPTY_GROUP, clientFormation, fn_0x5737ba, fn_0x52afd2, aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, clientOrder, fn_0x4f0568, fn_0x52ae43, fn_0x52af8c, fn_0x53d690,
-  aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570d26,
+  aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570cd5, fn_0x570d26,
 } from "./exe/orders";
 import { fn_0x570c84 } from "./exe/tasks";
 import { canRevive, healDying, onFell, raiseDead, summonCreature, CORPSE } from "./necro";
@@ -770,17 +770,14 @@ export class World {
     }
     return r;
   }
-  /** Modos/ordens sem tratador no exe executado pelo corpus (follow 0x56d638, still 0x56dafe → tarefa 0x1a 0x56a909: exec 0,
-   *  NotPorted): a unidade pensa no motor antigo (`legacyThink`), com o comando 0 no grupo e fora do despachante de tarefas. O "defend"
-   *  é a classe 8 do exe (0x570c84 → 0x56d5b9 → 0x5696e8, exe/tasks.ts). */
-  private static legacyAi(a: AiMode): boolean { return a.type === "follow" || a.type === "still"; }
   /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — pegar/andar perto (0x22), magia no
-   *  chão (0xd), guarda (5), patrulha (0xb), seguir, recuar, vagar, parado. O defender (9) é a porta (`clientOrder`, 0x570c84). */
+   *  chão (0xd), guarda (5), patrulha (0xb), recuar, vagar. O defender (9) e o parado (a tecla L: 0x570bde) são a porta (`clientOrder`);
+   *  o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
   private static legacyOrder(o: Order): boolean {
-    return o.type === "follow" || o.type === "still" || o.type === "pickup" || o.type === "guard" || o.type === "patrol"
+    return o.type === "pickup" || o.type === "guard" || o.type === "patrol"
       || o.type === "retreat" || o.type === "roam" || (o.type === "move" && !!o.near) || (o.type === "cast" && !o.target);
   }
-  legacyMode(u: Unit): boolean { return World.legacyAi(u.ai) || (!this.isAiPlayerUnit(u) && World.legacyOrder(u.order)); }
+  legacyMode(u: Unit): boolean { return !this.isAiPlayerUnit(u) && World.legacyOrder(u.order); }
   /** Um grupo novo do exe (0x52ae43: vazio, comando 0, acordado) registrado no mundo espelhado. */
   private exeNewGroup(): UnitTypeRec {
     const g = fn_0x52ae43(new UnitTypeRec());
@@ -819,6 +816,7 @@ export class World {
       case "patrol": return `p:${a.x},${a.y}`;
       case "roam": return "r";
       case "defend": return this.get(a.unit) ? `d:${a.unit},${a.range & 0xff}` : null;
+      case "follow": return this.get(a.unit) ? `f:${a.unit},${a.range & 0xff}` : null;
       default: return null;
     }
   }
@@ -836,7 +834,8 @@ export class World {
   /** O comando do script para o grupo (AI_GroupCommandDispatch 0x577cee): 1 Guard → AI_GroupCmd_Guard, 3 Stand ground → 0x570b8b,
    *  4 Move → AI_GroupCmd_Move, 5 Swarm2 → AI_GroupCmd_Swarm2 (o comando 2 Swarm do script, 0x5708bc, chega aqui como Swarm2 [est: o
    *  `AiMode` não os distingue]), 10 Attack → 0x570946 (o `AiMode` enxame com a ordem de atacar que o script deu), 11 Defend → 0x570c84
-   *  (a unidade +0x5c e o alcance +0xc do comando; exe/tasks.ts), 14 Patrol → 0x570d26, 17 Roam → 0x5708ff. */
+   *  (a unidade +0x5c e o alcance +0xc do comando; exe/tasks.ts), 14 Patrol → 0x570d26, 15 Follow → 0x570cd5 (o líder +0x5c e o alcance
+   *  +0xc: a tarefa 0x11), 17 Roam → 0x5708ff. */
   private exeApplyGroupCmd(u: Unit, g: UnitTypeRec, key: string): void {
     const wd = this.exeWorld, a = u.ai;
     switch (a.type) {
@@ -863,6 +862,7 @@ export class World {
       }
       case "roam": fn_0x5708ff(wd, g); break;
       case "defend": { const t = this.get(a.unit); if (t) fn_0x570c84(wd, g, t.rec, a.range & 0xff); break; }
+      case "follow": { const t = this.get(a.unit); if (t) fn_0x570cd5(wd, g, t.rec, a.range & 0xff); break; }
       default: return;
     }
     void key;
@@ -888,7 +888,7 @@ export class World {
       // como a qualquer outro (traço: grupo do jogador 1 com comando 1) — uma vez por mudança DA UNIDADE (as ordens do cliente reagrupam
       // 0x5703c0 e trocam o comando depois; por grupo, o grupo novo recebia a guarda de volta: Putnik da missão 53 não andava). Idem o
       // Defend do script (11 → 0x570c84 com o alcance do script); o defender do cliente (`command`, pacote 0x1b) já marca a assinatura
-      else if (!legacy && !u.isHero && (u.ai.type === "guard" || u.ai.type === "defend")) {
+      else if (!legacy && !u.isHero && (u.ai.type === "guard" || u.ai.type === "defend" || u.ai.type === "follow")) {
         const key = this.exeGroupCmdKey(u);
         if (key !== null && this.humanScriptCmd.get(u.id) !== key) { this.humanScriptCmd.set(u.id, key); this.exeApplyGroupCmd(u, u.rec.type, key); }
       }
@@ -1610,7 +1610,7 @@ export class World {
     const idx = new Map(this.units.map((u, i) => [u, i] as const));
     const bucket = (u: Unit): number => ((u.rec.f04 & 0xffff) >> 4) % 17;
     const list = us.filter(u => u.active).sort((a, b) => bucket(a) - bucket(b) || idx.get(b)! - idx.get(a)!);
-    if (list.length < 2 || o.type !== "move" || o.near || list.some(u => this.isAiPlayerUnit(u) || World.legacyAi(u.ai))) {
+    if (list.length < 2 || o.type !== "move" || o.near || list.some(u => this.isAiPlayerUnit(u))) {
       for (const u of list) this.command(u, o, true, now);
       return;
     }
@@ -1629,7 +1629,7 @@ export class World {
       const key = this.exeGroupCmdKey(u);
       if (key !== null) this.humanScriptCmd.set(u.id, key);
     }
-    if (client && !now && !this.isAiPlayerUnit(u) && !World.legacyAi(u.ai) && !World.legacyOrder(o) && this.aiTickAt(this.tick + 1)) {
+    if (client && !now && !this.isAiPlayerUnit(u) && !World.legacyOrder(o) && this.aiTickAt(this.tick + 1)) {
       this.clientQueue.push([u, o]);
       return;
     }
@@ -1654,7 +1654,7 @@ export class World {
     if (!this.isAiPlayerUnit(u) && (resend || !sameOrder(u.order, o))) {
       const wd = this.exeWorld, r = u.rec;
       let g: UnitTypeRec | null = null;
-      if (!World.legacyAi(u.ai) && !World.legacyOrder(o)) {
+      if (!World.legacyOrder(o)) {
         if (o.type === "move" && !o.near) {
           // andar (pacote 0x16, 0x418bc3) ou enxame até a célula (pacote 0x1a, 0x418d78: o cursor de enxame — modo Swarm ou Ctrl no chão)
           const sel = this.selOrder, sub = o.attackMove ? ClientOrder.Swarm : ClientOrder.Walk;
@@ -1672,6 +1672,7 @@ export class World {
           if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
           if (t && s) g = clientOrder(wd, [r], ClientOrder.CastAtUnit, 0, 0, t.rec, Number(s.base ?? s.id) | 0);
         } else if (o.type === "hold") g = clientOrder(wd, [r], ClientOrder.StandGround, 0, 0, null, 0);
+        else if (o.type === "still") g = clientOrder(wd, [r], ClientOrder.Still, 0, 0, null, 0);
         else if (o.type === "defend") { const t = this.get(o.unit); if (t) g = clientOrder(wd, [r], ClientOrder.Defend, 0, 0, t.rec, 0); }
       }
       if (g) this.exeGroups.set(-u.id, g);

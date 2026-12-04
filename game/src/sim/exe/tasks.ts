@@ -6,8 +6,14 @@
  *    classes 3 (IA+0xc) e 8/0x11 (IA+0x10) e a chegada da classe 1 (fim do caminho dinâmico andar+0x90 com andar+0x76 = a célula) → parar
  *    0x56dbc6; 0 → ação +0x54 = 0; 1 → AI_MoveTo(IA+0xa); 3 → AI_Task_Attack(IA+0xc); 0xa → AI_Task_Patrol; 0xb → 0x569cc9 → AI_Task_Guard;
  *    0xc → AI_Task_StandGround; 0xd → AI_CastAtTarget(IA+0x28, IA+0x30); 0xe → AI_TeleportCast(IA+0x3c, IA+0x30); 0x16 → AI_FleeAction;
- *    0x1b → ação 0x1b; qualquer outra → ação 0 e AI_Idle 0 (Stand ground); 2 0x56c8da, 4 0x569638, 8 0x5696e8, 0xf 0x56af23, 0x11
- *    0x569857, 0x18 0x56f492, 0x19 0x56f71a, 0x1a 0x56a909: exec 0 no corpus, NotPorted.
+ *    0x1b → ação 0x1b; qualquer outra → ação 0 e AI_Idle 0 (Stand ground; a 0x17 da tecla L, 0x56d572); 8 0x5696e8; 0x11 0x569857
+ *    (seguir) e 0x1a 0x56a909 (catar sacos) pelos pares sintéticos synth_m10_follow; 2 0x56c8da, 4 0x569638, 0xf 0x56af23, 0x18
+ *    0x56f492, 0x19 0x56f71a: exec 0 no corpus, NotPorted.
+ *  - 0x569857 (tarefa 0x11, seguir o líder IA+0x10): Chebyshev entre as células > alcance IA+0x70 → perseguir (0x56c960); < 2 → anda
+ *    para o ponto fino de Grid_FineCoordCentroid em volta do líder (AI_MoveTo); senão AI_Idle 0.
+ *  - 0x56a909 (tarefa 0x1a, a tecla P): 0x559eed(mapa, unidade, 1) — a lista mapa+0xa4510 das células com saco (0x553ad1) que a unidade
+ *    alcança (0x55cd50; 0x55a10b), a própria célula primeiro, depois os anéis 1..visão +0xa5 (de cima/baixo, depois dos lados), parando no
+ *    1.º achado; vazia → AI_StandGroundAt; senão IA+0xa = a cabeça e IA+8 = 0xc.
  *  - AI_Task_StandGround 0x56a1fb (tarefa 0xc): 0x569fd4 (visão da unidade recomputada (0x553681, Vision_UnitMap); a célula de quem
  *    bateu num membro de IA, IA+0x58, conta como vista por 20 pensamentos (IA+0x5a); candidatos mundo+0xa68 = as unidades de [0x68d2dc]
  *    em células vistas, inimigas (AI_EnemyFilter), de pé (0x567ddf põe as caídas em +0xa88); sem nenhuma de pé, as caídas); o alvo = o
@@ -22,20 +28,20 @@
  *    0x55f0d0 no fim); AI_MoveTo(ponto).
  * AI_CastChosenSpell 0x56b059 e AI_Autocast 0x56bc7b estão em think.ts (8b); fica em gancho AI_CasterOffensiveSpell 0x57a769 (exec 0).
  */
-import { aiAngleTiebreak, aiEnemyFilter, fn_0x53a5a0, fn_0x567ddf, fn_0x56dba1, fn_0x56dbc6, fn_0x56dbfb } from "./action";
+import { aiAngleTiebreak, aiEnemyFilter, aiStandGroundAt, fn_0x53a5a0, fn_0x567ddf, fn_0x56dba1, fn_0x56dbc6, fn_0x56dbfb } from "./action";
 import { CListPtrIter, CListWord, type ListPos } from "./mfc";
 import { bookSpellAt, fn_0x570e83 } from "./orders";
 import {
   aiCastAtTarget, aiCastChosenSpell, aiEnemiesAroundPost, aiFleeAction, aiIdle, aiIdleAlt, aiMoveTo, aiTargetCost, aiTaskAttack, aiTeleportCast, gridFineCoordCentroid,
   type ThinkHooks,
 } from "./think";
-import { MAP_VISION_OFF, VIS_SEEN_OFF, type UnitRec, type UnitTypeRec, type WorldRec } from "./types";
+import { MAP_VISION_OFF, VIS_SEEN_OFF, type MapRec, type UnitRec, type UnitTypeRec, type WorldRec } from "./types";
 import { fn_0x553681, visionUnitMap } from "./vision";
 import { gridUnitsInRings } from "./walk_action";
 import type { CListPtr } from "./mfc";
 import { fn_0x55f330, gridChebyshevDist, mapObjCellOf, mapObjSubCellCenter } from "./walk";
 import { aiUnitDistance, fn_0x52b22a, fn_0x5568e4, NotPorted } from "./walk_action";
-import { aiAttackRange, fn_0x55be86, unitGetBookSpell } from "./wave";
+import { aiAttackRange, fn_0x553ad1, fn_0x55be86, fn_0x55cd50, unitGetBookSpell } from "./wave";
 import { mapObjCellX, mapObjCellY } from "./path";
 
 const i16 = (v: number): number => (v << 16) >> 16;
@@ -81,11 +87,11 @@ export function aiTaskDispatcher(wd: WorldRec, param_1: UnitRec, h: ThinkHooks):
     case 0xd: aiCastAtTarget(wd, param_1, (ai.f28 >>> 0) === 0 ? null : wd.map.unitAt(ai.f28), bookSpellAt(wd, ai.f30), h); break;
     case 0xe: aiTeleportCast(wd, param_1, ai.f3c & 0xffff, bookSpellAt(wd, ai.f30), h); break;
     case 0xf: throw new NotPorted("0x56af23");
-    case 0x11: throw new NotPorted("0x569857");
+    case 0x11: fn_0x569857(wd, param_1, wd.map.unitAt(ai.f10), h); break;
     case 0x16: aiFleeAction(wd, param_1, h); break;
     case 0x18: throw new NotPorted("0x56f492");
     case 0x19: throw new NotPorted("0x56f71a");
-    case 0x1a: throw new NotPorted("0x56a909");
+    case 0x1a: fn_0x56a909(wd, param_1); break;
     case 0x1b: param_1.act = 0x1b; break;
     default: param_1.act = 0; aiIdle(wd, param_1, 0, h); break;
   }
@@ -321,6 +327,83 @@ export function fn_0x5696e8(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, h:
           aiMoveTo(param_1, iVar8 & 0xffff);
         }
     }
+  }
+}
+
+/** 0x569857 (thiscall; tarefa 0x11: unidade, o líder IA+0x10): seguir — Chebyshev entre as células maior que o alcance IA+0x70 →
+ *  perseguir (0x56c960); a menos de 2 células → anda para o ponto fino de Grid_FineCoordCentroid 0x558b92 em volta do líder; senão
+ *  AI_Idle 0 (o comando 15 "Follow" do script: 0x577cee → 0x570cd5 → 0x56d638). */
+export function fn_0x569857(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, h: ThinkHooks): void {
+  const bVar1 = param_1.ai.f70 & 0xff;
+  const uVar5 = mapObjCellY(param_2.mapObj) & 0xff;
+  const uVar6 = mapObjCellX(param_2.mapObj) & 0xff;
+  const uVar7 = mapObjCellY(param_1.mapObj) & 0xff;
+  const uVar2 = mapObjCellX(param_1.mapObj) & 0xff;
+  let bVar3 = gridChebyshevDist(uVar2, uVar7, uVar6, uVar5) & 0xff;
+  if (bVar1 < bVar3) {
+    fn_0x56c960(param_1, param_2, bVar1);
+  } else if (bVar3 < 2) {
+    bVar3 = mapObjCellY(param_2.mapObj) & 0xff;
+    const bVar4 = mapObjCellX(param_2.mapObj) & 0xff;
+    const iVar8 = gridFineCoordCentroid(wd.map, param_1, (Math.imul(bVar3 * 0x10000 + bVar4, 0x100)) >>> 0, bVar1);
+    aiMoveTo(param_1, iVar8 & 0xffff);
+  } else {
+    aiIdle(wd, param_1, 0, h);
+  }
+}
+
+/** 0x55a10b (thiscall; mapa, unidade, célula): há saco na célula (0x553ad1) e a unidade a alcança (0x55cd50). */
+export function fn_0x55a10b(m: MapRec, param_1: UnitRec, param_2: number): number {
+  if (fn_0x553ad1(m, param_2 & 0xffff) !== 0 && fn_0x55cd50(m, param_1, param_2 & 0xffff) !== 0) return 1;
+  return 0;
+}
+
+/** 0x559eed (thiscall; mapa, unidade, parar no 1.º): a lista mapa+0xa4510 (RemoveAll 0x5421b0, AddHead 0x55f170: o último achado é a cabeça) das células com saco
+ *  que a unidade alcança: a própria célula (só o saco, 0x553ad1) e, sem ela ou sem `param_2`, os anéis 1..visão +0xa5 — em cada anel,
+ *  para cada deslocamento −r..r, a linha de baixo (+r) e a de cima (−r) e, fora dos cantos (|d| ≠ r), as colunas +r e −r; com
+ *  `param_2`, acaba no fim do deslocamento em que a lista deixou de ser vazia. */
+export function fn_0x559eed(m: MapRec, param_1: UnitRec, param_2: number): void {
+  const uVar2 = mapObjCellOf(param_1.mapObj) & 0xffff;
+  const bVar1 = param_1.fa5 & 0xff;
+  const l = m.pickupCells;
+  l.removeAll();
+  let iVar3 = fn_0x553ad1(m, uVar2);
+  if (iVar3 === 0 || (l.addHead(uVar2), param_2 === 0)) {
+    let local_10 = 1;
+    while (local_10 < bVar1 + 1) {
+      for (let local_18 = -local_10; local_18 < local_10 + 1; local_18++) {
+        const uVar5 = (Math.imul(local_10, 0x100) + local_18 + uVar2) & 0xffff;
+        iVar3 = fn_0x55a10b(m, param_1, uVar5);
+        if (iVar3 !== 0) l.addHead(uVar5);
+        let local_c = (uVar2 + Math.imul(local_10, -0x100) + local_18) & 0xffff;
+        iVar3 = fn_0x55a10b(m, param_1, local_c);
+        if (iVar3 !== 0) l.addHead(local_c);
+        const uVar4 = Math.abs(local_18);   // 0x582c40 abs
+        if (uVar4 !== local_10) {
+          local_c = (uVar2 + Math.imul(local_18, 0x100) + local_10) & 0xffff;
+          iVar3 = fn_0x55a10b(m, param_1, local_c);
+          if (iVar3 !== 0) l.addHead(local_c);
+          local_c = (uVar2 + Math.imul(local_18, 0x100) - local_10) & 0xffff;
+          iVar3 = fn_0x55a10b(m, param_1, local_c);
+          if (iVar3 !== 0) l.addHead(local_c);
+        }
+        if (param_2 !== 0 && l.getCount() !== 0) return;
+      }
+      local_10 = (local_10 + 1) & 0xff;
+    }
+  }
+}
+
+/** 0x56a909 (thiscall; tarefa 0x1a, a tecla P: 0x56dafe): catar — 0x559eed(mapa, unidade, 1); sem célula → AI_StandGroundAt 0x56d52b;
+ *  senão IA+0xa = a cabeça (GetHead 0x55f0d0: a última célula achada) e IA+8 = 0xc. */
+export function fn_0x56a909(wd: WorldRec, param_1: UnitRec): void {
+  fn_0x559eed(wd.map, param_1, 1);
+  const iVar1 = wd.map.pickupCells.getCount();
+  if (iVar1 === 0) {
+    aiStandGroundAt(wd, param_1);
+  } else {
+    param_1.ai.f0a = wd.map.pickupCells.getHead() & 0xffff;
+    param_1.ai.task = 0xc;
   }
 }
 

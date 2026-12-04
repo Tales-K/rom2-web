@@ -7,8 +7,9 @@
  */
 import {
   aiTaskDispatcher, aiTaskGuard, aiTaskPatrol, aiTaskStandGround, fn_0x567911, fn_0x567945, fn_0x567f49, fn_0x5692d5, fn_0x569308, fn_0x5696e8, fn_0x569968,
-  fn_0x569fd4, fn_0x56a73b, fn_0x56c840, fn_0x56c960, fn_0x56d5b9, fn_0x56fe34, fn_0x570c84,
+  fn_0x569fd4, fn_0x56a73b, fn_0x56c840, fn_0x56c960, fn_0x56d5b9, fn_0x56fe34, fn_0x570c84, fn_0x569857, fn_0x56a909, fn_0x559eed, fn_0x55a10b,
 } from "../exe/tasks";
+import { fn_0x56d572, fn_0x56d638, fn_0x56dafe, fn_0x570bde, fn_0x570cd5 } from "../exe/orders";
 import type { ThinkHooks } from "../exe/think";
 import { A, M, U, groupFrom, ptrListFrom, run, runPairs, worldRec, type Check, type Ctx } from "./exe_recon";
 
@@ -38,6 +39,16 @@ const CHECKS: Record<string, Check> = {
   "0x570c84": run((c, d) => { const w = world(c, d.this); fn_0x570c84(w, groupFrom(c.cm, A(d, 0)), U(c, A(d, 1)), A(d, 2)); return null; }),
   "0x56d5b9": run((c, d) => { const w = world(c, d.this); fn_0x56d5b9(w, U(c, A(d, 0)), U(c, A(d, 1)), A(d, 2)); return null; }),
   "0x5696e8": run((c, d) => { const w = world(c, d.this); fn_0x5696e8(w, U(c, A(d, 0)), U(c, A(d, 1)), H); return null; }),
+  // seguir (comando 15 do script), catar (tecla P) e parado (tecla L): exec 0 no corpus, pares sintéticos synth_m10_follow
+  "0x570cd5": run((c, d) => { const w = world(c, d.this); fn_0x570cd5(w, groupFrom(c.cm, A(d, 0)), U(c, A(d, 1)), A(d, 2)); return null; }),
+  "0x56d638": run((c, d) => { const w = world(c, d.this); fn_0x56d638(w, U(c, A(d, 0)), U(c, A(d, 1)), A(d, 2)); return null; }),
+  "0x569857": run((c, d) => { const w = world(c, d.this); fn_0x569857(w, U(c, A(d, 0)), U(c, A(d, 1)), H); return null; }),
+  "0x56dafe": run((c, d) => { const w = world(c, d.this); fn_0x56dafe(w, U(c, A(d, 0))); return null; }),
+  "0x56a909": run((c, d) => { const w = world(c, d.this); fn_0x56a909(w, U(c, A(d, 0))); return null; }),
+  "0x559eed": run((c, d) => { const m = M(c, d.this); fn_0x559eed(m, U(c, A(d, 0)), A(d, 1)); return null; }),
+  "0x55a10b": run((c, d) => { const m = M(c, d.this); return fn_0x55a10b(m, U(c, A(d, 0)), A(d, 1) & 0xffff); }),
+  "0x570bde": run((c, d) => { const w = world(c, d.this); fn_0x570bde(w, groupFrom(c.cm, A(d, 0))); return null; }),
+  "0x56d572": run((c, d) => { const w = world(c, d.this); fn_0x56d572(w, U(c, A(d, 0))); return null; }),
   "0x56c960": run((c, d) => { world(c); fn_0x56c960(U(c, A(d, 0)), U(c, A(d, 1)), A(d, 2)); return null; }),
   "0x569968": run((c, d) => { const w = world(c, d.this); fn_0x569968(w, U(c, A(d, 0)), U(c, A(d, 1)), H); return null; }),
   "0x56a73b": run((c, d) => { const w = world(c, d.this); fn_0x56a73b(w, U(c, A(d, 0)), U(c, A(d, 1)), H); return null; }),

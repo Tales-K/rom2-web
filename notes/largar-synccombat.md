@@ -1711,3 +1711,20 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
 - Mundo: a arma real +0x74 não é mais reescrita pela ponte do `syncCombat` (só a magia +0x84 vira a do livro espelhado, que a máquina
   do motor antigo reconhece pelo endereço); o save guarda os vestidos por endereço (`ItemsJson.eq`) e a magia +0x84 inteira
   (`spf`); o herói refeito (`refreshHero`) tira os vestidos velhos do mundo e põe os novos.
+
+## Item 11 (parte A): seguir, parado e catar (2026-12-04)
+
+- A interface do original (0x4004xx, a tecla pelo código): P (0x50) → 0x419f2a → pacote 3 tipo 0x13; L (0x4c) → 0x419ffd → tipo 0x12.
+  No servidor (0x4f515d, `case` tipo − 0x12): 0 → 0x570bde (grupo: 0x570e83, 0x56d572 em cada membro, comando 0x13), 1 → 0x56dafe na
+  variável do laço do regrupamento — a ÚLTIMA unidade procurada da seleção (0x4f3a19), não todas.
+- L: 0x56d572 põe a tarefa 0x17 (o `default` do despachante 0x569321: ação 0 e AI_Idle 0), o posto IA+0 = a célula; o comando 0x13 do
+  grupo vai a 0x57311c (AI_IdleAlt em cada unidade), então o despachante por unidade não roda enquanto ele vale.
+- P: a tarefa 0x1a (0x56a909) chama 0x559eed(mapa, unidade, 1): a lista CList<WORD> mapa+0xa4510 (RemoveAll, AddHead 0x55f170 — o
+  último achado é a cabeça) das células com saco (0x553ad1) que a unidade alcança (0x55cd50): a própria célula; senão os anéis 1..visão
+  +0xa5, em cada anel para d = −r..r a linha +r e a −r e, fora dos cantos, as colunas +r e −r, parando no fim do d em que achou. Vazia →
+  AI_StandGroundAt; senão IA+0xa = a cabeça e IA+8 = 0xc.
+- Follow do script (comando 15, case 0xe de 0x577cee): 0x570cd5 = 0x570e83 (comando 0) e 0x56d638 em cada membro (o líder: Stand
+  ground 0x56dba1; senão tarefa 0x11, IA+0x10 = líder, IA+8 = 0, alcance IA+0x70 = o parâmetro, 0 → 3). A tarefa 0x11 (0x569857):
+  Chebyshev > alcance → perseguir (0x56c960); < 2 → o ponto fino de Grid_FineCoordCentroid em volta do líder; senão AI_Idle 0.
+- Prova: tools/re/oracle/synth_follow.py (synth_m10_follow; o herói com dois sacos no anel 1 para a ordem da lista) em exe_tasks.ts;
+  a mutação AddTail falha em 0x559eed/0x56a909.

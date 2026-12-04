@@ -55,8 +55,9 @@ export class PartyControl {
         world.command(u, { type: "none" });
         break;
       case "still":
+        // a tecla L (cliente 0x419ffd → pacote 0x12 → 0x570bde: a tarefa 0x17 em cada membro): a ordem do cliente pela porta
         u.ai = { type: "still" };
-        world.command(u, { type: "none" });
+        world.command(u, o, true);
         break;
       case "defend":
         // o clique de Defend (cliente 0x418fc1 → pacote 0x1b → 0x570c84 com alcance 0): a classe 8 do exe pela ordem do cliente

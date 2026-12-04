@@ -204,7 +204,8 @@ export function fn_0x56d6b7(wd: WorldRec, param_1: UnitRec, param_2: number, par
   visionCompute(wd.map, param_1, mapObjCellOf(param_1.mapObj) & 0xffff);
 }
 
-/** 0x56dafe (thiscall; unidade): 0x56dbfb, +0x50 = 0x1a, andar+0x90 = 0, IA+8 = 0 (pacote 0x13; exec 0 no corpus). */
+/** 0x56dafe (thiscall; unidade): 0x56dbfb, +0x50 = 0x1a, andar+0x90 = 0, IA+8 = 0 (a tecla P do cliente, 0x419f2a: pacote 0x13, `case` 1
+ *  de 0x4f515d; a tarefa 0x1a cata os sacos, 0x56a909; pares sintéticos synth_m10_follow). */
 export function fn_0x56dafe(wd: WorldRec, param_1: UnitRec): void {
   fn_0x56dbfb(wd, param_1);
   param_1.task = 0x1a;
@@ -386,11 +387,42 @@ export function fn_0x570d26(wd: WorldRec, param_1: UnitTypeRec, param_2: number,
   for (let local_8 = param_1.members.first(); local_8 !== 0; local_8 = param_1.members.nextAfter(local_8)) fn_0x56d6b7(wd, wd.map.unitAt(local_8), param_2 & 0xff, i8(param_3));
 }
 
-/** 0x570bde (thiscall; grupo): 0x56d572 em cada membro (exec 0: NotPorted); comando 0x13. */
+/** 0x570bde (thiscall; grupo): parado — 0x570e83 e 0x56d572 em cada membro; comando 0x13 (a tecla L do cliente, 0x419ffd: pacote 0x12,
+ *  `case` 0 de 0x4f515d; pares sintéticos synth_m10_follow). */
 export function fn_0x570bde(wd: WorldRec, param_1: UnitTypeRec): void {
   fn_0x570e83(wd, param_1);
-  if (param_1.members.first() !== 0) throw new NotPorted("0x56d572");
+  for (let local_8 = param_1.members.first(); local_8 !== 0; local_8 = param_1.members.nextAfter(local_8)) fn_0x56d572(wd, wd.map.unitAt(local_8));
   param_1.stats.f20 = 0x13;
+}
+
+/** 0x56d572 (thiscall; unidade): 0x56dbfb, +0x50 = 0x17 (o `default` do despachante: AI_Idle 0), o posto IA+0 = a célula, IA+8 = 0. */
+export function fn_0x56d572(wd: WorldRec, param_1: UnitRec): void {
+  fn_0x56dbfb(wd, param_1);
+  param_1.task = 0x17;
+  param_1.ai.f00 = mapObjCellOf(param_1.mapObj) & 0xffff;
+  param_1.ai.task = 0;
+}
+
+/** 0x570cd5 (thiscall; grupo, líder, alcance): seguir — 0x570e83 e 0x56d638 em cada membro (o comando 15 "Follow" do script: case 0xe de
+ *  AI_GroupCommandDispatch 0x577cee; pares sintéticos synth_m10_follow). O comando do grupo fica o 0 do 0x570e83. */
+export function fn_0x570cd5(wd: WorldRec, param_1: UnitTypeRec, param_2: UnitRec, param_3: number): void {
+  fn_0x570e83(wd, param_1);
+  for (let local_8 = param_1.members.first(); local_8 !== 0; local_8 = param_1.members.nextAfter(local_8)) fn_0x56d638(wd, wd.map.unitAt(local_8), param_2, param_3);
+}
+
+/** 0x56d638 (thiscall; unidade, líder, alcance): 0x56dbfb; o próprio líder → Stand ground (0x56dba1); senão +0x50 = 0x11, IA+0x10 = o
+ *  líder, IA+8 = 0 e o alcance IA+0x70 = o parâmetro (0 → 3). */
+export function fn_0x56d638(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, param_3: number): void {
+  fn_0x56dbfb(wd, param_1);
+  if (param_1 === param_2) {
+    fn_0x56dba1(wd, param_1);
+  } else {
+    param_1.task = 0x11;
+    param_1.ai.f10 = param_2.addr >>> 0;
+    param_1.ai.task = 0;
+    if ((param_3 & 0xff) === 0) param_1.ai.f70 = 3;
+    else param_1.ai.f70 = param_3 & 0xff;
+  }
 }
 
 /** 0x570c31 (thiscall; grupo): 0x56da4f em cada membro (exec 0: NotPorted); comando 0. */
@@ -398,12 +430,6 @@ export function fn_0x570c31(wd: WorldRec, param_1: UnitTypeRec): void {
   fn_0x570e83(wd, param_1);
   if (param_1.members.first() !== 0) throw new NotPorted("0x56da4f");
   param_1.stats.f20 = 0;
-}
-
-/** 0x570cd5 (thiscall; grupo, unidade, raio): seguir — 0x56d638 em cada membro (exec 0: NotPorted). */
-export function fn_0x570cd5(wd: WorldRec, param_1: UnitTypeRec, _param_2: UnitRec, _param_3: number): void {
-  fn_0x570e83(wd, param_1);
-  if (param_1.members.first() !== 0) throw new NotPorted("0x56d638");
 }
 
 /** A magia do livro com o endereço dado (o exe guarda o ponteiro; `WorldRec.spellAt` o resolve). */
@@ -433,7 +459,7 @@ export function clientFormation(param_1: PlayerRec, value: number): void {
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */
-export const ClientOrder = { Walk: 4, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc } as const;
+export const ClientOrder = { Still: 0, Pickup: 1, Walk: 4, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc } as const;
 
 /** O `case` 3 de Server_PacketDispatcher 0x4f515d (thiscall; a ordem do cliente para uma seleção de unidades do mesmo dono): regrupa
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
@@ -464,6 +490,9 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
     }
   }
   switch (sub) {
+    case ClientOrder.Still: fn_0x570bde(wd, local_20); break;
+    // a tecla P: 0x56dafe só na ÚLTIMA unidade procurada da seleção (a variável do laço de 0x4f3a19 fica com ela; morta = nula: nada [est])
+    case ClientOrder.Pickup: { const last = units[units.length - 1]!; if ((last.act >>> 0) !== 0x10) fn_0x56dafe(wd, last); break; }
     case ClientOrder.Walk: case ClientOrder.DefendLocation: aiGroupCmdMove(wd, local_20, x & 0xff, y & 0xff); break;
     case ClientOrder.StandGround: fn_0x570b8b(wd, local_20); break;
     case ClientOrder.AttackUnit: if (target) fn_0x570946(wd, local_20, target); break;

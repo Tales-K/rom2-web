@@ -1,8 +1,10 @@
 /**
  * O que SOBROU do motor antigo da IA depois da porta do pensamento (etapa 9: sim/exe/think.ts, tasks.ts, orders.ts — grupos, tarefas
  * por unidade e ordens do cliente/script, 1×/s). Aqui ficam:
- *  - `legacyThink`: os modos sem tratador executado no corpus (exec 0 → NotPorted nos tratadores 0x56d638 follow, 0x56dafe/0x56a909
- *    still): "follow" dos grupos do script e as ordens still/follow do herói. O "defend" já é a classe 8 do exe (0x570c84, exe/tasks.ts). Aproximações nossas; a `World` os marca `legacyMode` (comando 0 no grupo, fora do despachante 0x569321).
+ *  - `legacyThink`: as ordens do lado humano sem `case` executado no corpus (guarda do herói, pegar/andar perto, patrulha, recuar,
+ *    vagar, magia no chão; `World.legacyOrder`). O "defend" (classe 8, 0x570c84), o "Follow" do script (0x570cd5 → tarefa 0x11 0x569857)
+ *    e o parado da tecla L (0x570bde → tarefa 0x17) já são o exe (exe/orders.ts, exe/tasks.ts). Aproximações nossas; a `World` os marca
+ *    `legacyMode` (comando 0 no grupo, fora do despachante 0x569321).
  *  - as magias que a etapa 8b ainda não portou, chamadas pelos ganchos do pensamento portado: `pickOffensive` (AI_CasterOffensiveSpell
  *    0x57a769), `exeFlee` (fuga por Teleport 0x56cb8c/0x56cef3); `casterSupport` (AI_IdleCasterSupport 0x56c592) e `World.exeAutocast`
  *    (AI_Autocast 0x56bc7b, CTRL+U) já são a porta (sim/exe/think.ts), pelos adaptadores da World.
@@ -158,22 +160,7 @@ export function legacyThink(w: World, u: Unit): void {
       else if (!s && u.order.type === "cast") { w.command(u, { type: "attack", target: t.id }); u.resume = r; }
     }
   }
-  const sight = w.sightOf(u);
-  switch (ai.type) {
-    case "still":
-      // Stand still (tecla L, tarefa 0x17): não ataca nem reage; só interrompe um golpe em curso
-      if (busy) w.command(u, { type: "none" });
-      return;
-    case "follow": {
-      const lead = w.get(ai.unit);
-      if (!lead || !lead.active) { u.ai = { type: "guard", range: MINIMAL_GUARD_RANGE }; u.home = { x: u.cx, y: u.cy }; return; }
-      const far = dist(lead, u) > ai.range + 0.5;
-      if (far && u.order.type !== "follow") w.command(u, { type: "follow", unit: lead.id, range: Math.max(1, Math.floor(ai.range / 2)) });
-      return;
-    }
-    default:
-      return;
-  }
+  void ai;
 }
 
 /** O herói nas ordens still/follow/guarda (sem tratador portado): a ordem do jogador manda. */
@@ -194,8 +181,6 @@ function heroLegacy(w: World, u: Unit): void {
     return;
   }
   switch (order.type) {
-    case "still":
-      return;   // Stand still (L): não ataca ninguém [exe: tarefa 0x17]
     case "guard": {
       // Guard do herói (pacote 5: sem `case` executado no corpus) [est]: alvos no raio em volta do posto, revide de quem bateu há < 3 s
       const r = guardRadius(order.range);

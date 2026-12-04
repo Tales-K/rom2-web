@@ -603,6 +603,7 @@ export const MAP_WAVES_STATIC_OFF = 0x58584;  // i32 ondas extras da busca está
 export const MAP_WAVES_DYNAMIC_OFF = 0x58588; // i32 ondas extras da busca dinâmica
 export const MAP_DYN_NEAR_OFF = 0x58594;  // i32 distância (Chebyshev) até a qual o caminho dinâmico é refeito (0x555dc2)
 export const MAP_DYN_LEN_OFF = 0x58598;   // i32 tamanho da lista estática acima do qual o alvo dinâmico sai dela
+export const MAP_PICKUP_OFF = 0xa4510;  // CList<WORD> (cabeçalho 0x1c): as células com saco ao alcance (0x559eed; MapRec.pickupCells)
 export const MAP_FOOT_OFF = 0xa452c;    // u8[8*8] rascunho da pegada (0x55be86)
 export const MAP_RINGS_OFF = 0x5400c;   // objeto de 0x54ec6a: +4 CList<void*> de unidades (MapRec.ringUnits, cabeçalho 0x1c)
 export const MAP_OCC_P04_OFF = 0x54030; // u32 = occCur+4 unidade (tipo 1/2) que ocupa a célula (0x5503af, 0x55073f, 0x551edb)
@@ -655,6 +656,8 @@ export class MapRec implements PathRec, FlagGridRec, ByteGridRec {
   occ = new CMapShortOcc();
   /** +0x54010 CList<void*> de endereços de unidade (dentro do objeto em +0x5400c; 0x54ec6a). */
   ringUnits = new CListPtr();
+  /** +0xa4510 CList<WORD> as células com saco que a unidade alcança (0x559eed; a tarefa 0x1a 0x56a909 lê a cabeça). */
+  pickupCells = new CListWord();
   /** +0x58d80 ponteiro para o mundo. */
   world: WorldRec | null = null;
   readonly structs = new Map<number, CellStructRec>();

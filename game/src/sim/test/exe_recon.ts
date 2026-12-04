@@ -8,7 +8,7 @@
  */
 import { CListEvent, CListEventNode, CListNode, CListPtr, CListPtrNode, CListWord, CMapAssoc, CMapShortOcc } from "../exe/mfc";
 import {
-  BookSpellRec, CellStructRec, DefRec, DmgRec, PackRec, SackRec, EVENT_SIZE, EXE_GLOBALS, ItemRec, MAP_OCC_MAP_OFF, MAP_RINGS_OFF, MAP_WORLD_OFF, MapObjRec,
+  BookSpellRec, CellStructRec, DefRec, DmgRec, PackRec, SackRec, EVENT_SIZE, EXE_GLOBALS, ItemRec, MAP_OCC_MAP_OFF, MAP_PICKUP_OFF, MAP_RINGS_OFF, MAP_WORLD_OFF, MapObjRec,
   MapRec, OccRec, PlayerRec, SPELL_DEF_N, SpellBookRec, SpellObjRec, SpellPayloadRec, TemplateRec, UnitListsRec, UnitRec, UnitTypeRec,
   VT_DIRECT_DAMAGE, VT_SPELL_AREA, VT_TRANSPORT, WorldRec, type ExeData,
 } from "../exe/types";
@@ -187,6 +187,7 @@ export function mapFrom(cm: CallMem, base: number, mkUnit?: (addr: number) => Un
   }
   m.occ = occMapFrom(cm, base + MAP_OCC_MAP_OFF);
   m.ringUnits = ptrListFrom(cm, base + MAP_RINGS_OFF + 4);
+  m.pickupCells = listFrom(cm, base + MAP_PICKUP_OFF);
   return m;
 }
 
@@ -395,7 +396,8 @@ export function bookFrom(cm: CallMem, b: number): SpellBookRec {
 
 const OCC_HDR_LO = MAP_OCC_MAP_OFF, OCC_HDR_HI = MAP_OCC_MAP_OFF + 0x1c;
 const RINGS_LO = MAP_RINGS_OFF + 4, RINGS_HI = MAP_RINGS_OFF + 4 + 0x1c;
-const skip = (i: number): boolean => (i >= OCC_HDR_LO && i < OCC_HDR_HI) || (i >= RINGS_LO && i < RINGS_HI);
+const PICKUP_LO = MAP_PICKUP_OFF, PICKUP_HI = MAP_PICKUP_OFF + 0x1c;
+const skip = (i: number): boolean => (i >= OCC_HDR_LO && i < OCC_HDR_HI) || (i >= RINGS_LO && i < RINGS_HI) || (i >= PICKUP_LO && i < PICKUP_HI);
 
 /** Todo byte que a porta mudou foi escrito pelo original e todo byte escrito pelo original está igual ao final. */
 export function checkMap(cm: CallMem, m: TestMap, before: Uint8Array): string | null {
@@ -413,7 +415,8 @@ export function checkMap(cm: CallMem, m: TestMap, before: Uint8Array): string | 
     if (i < 0 || i >= MapRec.SIZE || skip(i)) continue;
     if (after[i] !== cm.fin.get(a)) return `mapa+0x${i.toString(16)}: porta ${after[i]} ≠ original ${cm.fin.get(a)}`;
   }
-  return checkOccMap(cm, base + MAP_OCC_MAP_OFF, m.occ) ?? checkPtrList(cm, base + RINGS_LO, m.ringUnits, "mapa+0x54010");
+  return checkOccMap(cm, base + MAP_OCC_MAP_OFF, m.occ) ?? checkPtrList(cm, base + RINGS_LO, m.ringUnits, "mapa+0x54010")
+    ?? checkList(cm, base + MAP_PICKUP_OFF, m.pickupCells, "mapa+0xa4510");
 }
 
 // ------------------------------------------------------------------------------------------- campos espelhados por offset
