@@ -429,7 +429,7 @@ export function checkMap(cm: CallMem, m: TestMap, before: Uint8Array): string | 
 
 export type Field = [off: number, size: 1 | 2 | 4, key: string, signed?: boolean];
 export const UNIT_FIELDS: Field[] = [
-  [0x00, 4, "vtbl"], [0x04, 4, "f04"], [0x0e, 2, "f0e"], [0x40, 4, "f40"], [0x43, 1, "f43"], [0x44, 4, "f44"], [0x48, 1, "f48"], [0x49, 1, "size"], [0x4a, 1, "kind"],
+  [0x00, 4, "vtbl"], [0x04, 4, "f04"], [0x0e, 2, "f0e"], [0x1c, 4, "f1c"], [0x40, 4, "f40"], [0x43, 1, "f43"], [0x44, 4, "f44"], [0x48, 1, "f48"], [0x49, 1, "size"], [0x4a, 1, "kind"],
   [0x4c, 1, "f4c"], [0x50, 4, "task"], [0x54, 4, "act"], [0x58, 4, "f58"], [0x5c, 4, "f5c"], [0x60, 4, "f60"], [0x64, 4, "f64"],
   [0x6c, 1, "f6c"], [0x86, 2, "f86", true], [0x88, 2, "f88", true], [0x8c, 2, "speed", true], [0x94, 2, "f94", true], [0x96, 2, "f96", true],
   [0x98, 2, "f98", true], [0x9a, 2, "mana", true], [0x9c, 2, "f9c", true], [0x9e, 2, "f9e", true], [0xa2, 1, "fa2"], [0xa3, 1, "fa3"], [0xa5, 1, "fa5"],

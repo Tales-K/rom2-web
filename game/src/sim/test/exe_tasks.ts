@@ -11,7 +11,7 @@ import {
 } from "../exe/tasks";
 import { fn_0x553a87 } from "../exe/wave";
 import { fn_0x56d22b, fn_0x56d572, fn_0x56d638, fn_0x56da98, fn_0x56dafe, fn_0x570bde, fn_0x570cd5 } from "../exe/orders";
-import { fn_0x52bfa3, fn_0x52bfe7, fn_0x52c129 } from "../exe/structs";
+import { fn_0x520137, fn_0x52bfa3, fn_0x52bfe7, fn_0x52c129, fn_0x52c17c } from "../exe/structs";
 import type { ThinkHooks } from "../exe/think";
 import { A, EAX, M, U, groupFrom, mapObjFrom, ptrListFrom, run, runPairs, worldRec, type Check, type Ctx } from "./exe_recon";
 
@@ -40,6 +40,15 @@ const addrOf = (s: { addr: number } | null): number => (s ? s.addr | 0 : 0);
 const CHECKS: Record<string, Check> = {
   // usar a estrutura (o pacote 0x24, o caso 0x12 de 0x4f515d; a classe 0xf e o caso 0xf da máquina): exec 0 no corpus, pares sintéticos
   // synth_m9x_use (F2 item 12 D1)
+  // a vtable+0x14 das estruturas a cada segundo (0x4f0548 → 0x52c17c; a fonte recupera 1 de vida a cada 60 s, 0x520137): F2 item 12 D2,
+  // pares synth_m40_use (o corpus roda as duas sem fonte a recuperar)
+  "0x52c17c": run((c, d) => { fn_0x52c17c(structWorld(c, d.this)); return null; }),
+  "0x520137": run((c, d) => {
+    const mp = c.cm.has(MAP_PTR) ? c.cm.u32(MAP_PTR) : 0;
+    const w = worldRec(c, c.cm.has(WORLD_PTR) ? c.cm.u32(WORLD_PTR) : 0, M(c, mp));
+    fn_0x520137(w.map.structAt(d.this));
+    return null;
+  }),
   "0x52bfa3": run((c, d) => addrOf(fn_0x52bfa3(structWorld(c, d.this), A(d, 0))), EAX),
   "0x52bfe7": run((c, d) => { const w = structWorld(c, d.this); return addrOf(fn_0x52bfe7(w, mapObjFrom(c.cm, A(d, 0)))); }, EAX),
   "0x52c129": run((c, d) => { const w = structWorld(c, d.this); return addrOf(fn_0x52c129(w, mapObjFrom(c.cm, A(d, 0)))); }, EAX),

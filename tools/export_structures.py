@@ -105,6 +105,10 @@ def main():
         db = databin_row(o["ID"])
         if db is not None:
             table[o["ID"]]["db"] = db
+        # "Usable" do structures.reg: o cliente marca a estrutura sob o cursor como usável (0x4180c6: +0x8c da definição → bit 0x800, o
+        # cursor de uso 0x626d18 e o pacote 0x24 no clique, 0x41a0b5): fontes, alavancas, placas, altares, túmulos, Saving Place, lojas, tavernas
+        if o.get("Usable"):
+            table[o["ID"]]["usable"] = 1
     with open(os.path.join(WEB, "data", "structures.json"), "w", encoding="utf-8") as fh:
         json.dump(table, fh, separators=(",", ":"))
     print("estruturas exportadas:", len(table), " ignorados:", skipped[:8], "...", len(skipped))

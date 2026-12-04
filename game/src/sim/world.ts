@@ -68,7 +68,7 @@ import { CellStructRec, MAP_HEIGHT_OFF, MAP_WIDTH_OFF, MapObjRec, MapRec, OccRec
 import { bookApplyKeep, listSet, scalarFields, type ExeGroupsJson } from "./exe/recio";
 import { CListPtr, CListWord, type ListPos } from "./exe/mfc";
 import { mapRecFromGrid, exeMaskOf } from "./exe/mapbuild";
-import { fn_0x51680d, structLoad, type AlmStructInput } from "./exe/structs";
+import { fn_0x51680d, fn_0x52c17c, structLoad, type AlmStructInput } from "./exe/structs";
 import { unitActionMachine, type MachineHooks } from "./exe/action";
 import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
@@ -2096,6 +2096,9 @@ export class World {
       EXE_GLOBALS.clock16 = this.absClock16() - 1;
       EXE_GLOBALS.w6044c4 = this.secClock() & 0xffff;
       worldSecondTick(this.exeWorld, this.exeHooks);
+      // 0x4f0548 → 0x52c17c: a vtable+0x14 das estruturas (a fonte recupera 1 de vida a cada 60 s, 0x520137; F2 item 12 D2); o resto de
+      // 0x4f0548 (0x52a8f3, os sacos: visibilidade de rede) não está portado
+      fn_0x52c17c(this.exeWorld, this.exeHooks);
       EXE_GLOBALS.clock16 = this.absClock16();
     }
     // ordem do servidor: jogadores em ordem e, em cada um, as unidades por id (sonda rngprobe: a posição dos sorteios do olhar em volta

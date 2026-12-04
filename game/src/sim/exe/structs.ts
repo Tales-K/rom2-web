@@ -20,6 +20,8 @@
  *  - 0x54c620 / 0x54c690 (o registro do bloco 4 na memória, 0x534ad4): `almStructRecs`.
  * F2 item 12 D1 (usar alavancas/placas): 0x52bfa3 (a estrutura pelo id +4, pacote 0x24), 0x52bfe7 (a 1.ª a Chebyshev < 3) e 0x52c129 (a
  * mesma a partir de (x − 1, y − 1) da unidade: o `case` 0xf da máquina 0x50f12c); pares sintéticos synth_m9x_use (exe_tasks.ts).
+ * F2 item 12 D2 (fontes): 0x52c17c (a vtable+0x14 de cada estrutura da lista, a cada segundo: 0x4f0548 de Server_Tick) e 0x520137 (a
+ * vtable+0x14 do prédio e da placa: a fonte, tipos 0xf/0x10, recupera 1 de vida a cada 60 s até a máxima +0x44).
  * Prova: o tique 0 das 46 missões (refs/oracle/load, `npm run loadcmp`: campos `est.*` e os bytes do MapRec).
  */
 import { fn_0x54feae } from "./spells";
@@ -28,7 +30,7 @@ import { mapObjCellX, mapObjCellY } from "./path";
 import { fn_0x5508a0, fn_0x550a53 } from "./wave";
 import { fn_0x54fb7f } from "./action";
 import { CListPtrIter } from "./mfc";
-import { CellStructRec, MapObjRec, VT_BUILDING, VT_INN, VT_SHOP, VT_SIGNPOST, type MapRec, type PlayerRec, type WorldRec } from "./types";
+import { CellStructRec, EXE_GLOBALS, MapObjRec, VT_BUILDING, VT_INN, VT_SHOP, VT_SIGNPOST, type MapRec, type PlayerRec, type WorldRec } from "./types";
 
 /** Registro de estrutura do arquivo do mapa na memória (0x14 bytes; 0x534ad4 bloco 4 → 0x54c620 / 0x54c690). */
 export interface AlmStructRec {
@@ -214,6 +216,38 @@ export function fn_0x52bfa3(wd: WorldRec, param_1: number): CellStructRec | null
     const s = wd.map.structAt(local_8);
     if ((s.f04 | 0) === ((param_1 << 16) >> 16)) return s;
     local_8 = wd.structList.nextAfter(local_8);
+  }
+}
+
+/** 0x52c17c (fastcall; a lista [[0x6044c4]+0x7c]+0): a vtable+0x14 de cada estrutura, do começo (iterador 0x5408d0/0x5408e0/0x540930).
+ *  Server_Tick 0x4f08c0 a chama pela 0x4f0548 logo depois de World_SecondTick (o tique em que o relógio de 16/s ≡ 0xc). */
+export function fn_0x52c17c(wd: WorldRec, h: { clientStruct?(s: CellStructRec): void } = {}): void {
+  const local_10 = new CListPtrIter();
+  let local_8 = local_10.first(wd.structList);
+  while (local_8 !== 0) {
+    structVt14(wd.map.structAt(local_8), h);
+    local_8 = local_10.next();
+  }
+}
+
+/** vtable+0x14 do objeto de estrutura: 0x520137 no prédio (0x5d1268) e na placa (0x5d1228); a loja (0x52106d → Shop_MultiplayerRegen) e a
+ *  taverna (0x534011) são da D3 — nenhuma missão as tem (D0), sem efeito aqui [est]. */
+function structVt14(s: CellStructRec, h: { clientStruct?(s: CellStructRec): void }): void {
+  switch (s.vtbl >>> 0) {
+    case VT_BUILDING: case VT_SIGNPOST: fn_0x520137(s, h); return;
+    case VT_SHOP: case VT_INN: return;   // D3 (0x52106d / 0x534011): não portadas
+  }
+  throw new Error(`estrutura vtable 0x${(s.vtbl >>> 0).toString(16)} sem slot +0x14 espelhado`);
+}
+
+/** 0x520137 (fastcall; vtable+0x14 do prédio): com o relógio de segundos [0x6044c4] múltiplo de 60, a fonte (+0x40 = 0xf ou 0x10) com
+ *  0 ≤ vida +0x42 < máxima +0x44 recupera 1 (0x503672: cliente). */
+export function fn_0x520137(param_1: CellStructRec, h: { clientStruct?(s: CellStructRec): void } = {}): void {
+  const c = EXE_GLOBALS.w6044c4 >>> 0;
+  const t = param_1.f40 & 0xff, hp = (param_1.hp << 16) >> 16;
+  if (c % 0x3c === 0 && (t === 0xf || t === 0x10) && hp < ((param_1.hpMax << 16) >> 16) && -1 < hp) {
+    param_1.hp = hp + 1;
+    h.clientStruct?.(param_1);   // stub: cliente (0x503672)
   }
 }
 

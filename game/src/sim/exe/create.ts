@@ -14,20 +14,22 @@
  * os efeitos do "{...}"); o item que volta da vtable+0x38 (o trocado; o que não serve; a armadura de quem não tem equipamento) vai para a
  * mochila +0x7c (0x510883 / 0x512638). Sem as tabelas de itens (`NO_EXE_DATA`) a criação não tem itens.
  * Não portado: o nome com "." (nível/sexo, só nos modelos de herói "Start_"/"*" de 0x5145d1) e o ramo de herói (param_2 ≠ 0),
- * vtable+0x5c dos humanos (0x51754d: +0x1c pela conta x87 que o C perdeu; +0x1c fica 0).
+ * F2 item 12 D2 (as fontes do caso 0xf de 0x50f12c): a vtable+0x44 pelo registro (`unitVt44`), o item mágico na vtable+0x38 (0x523613: usar
+ * = beber: os efeitos da lista +0x20 na unidade e o item destruído) e a vtable+0x5c (0x51754d no humano/herói: +0x1c = soma de +0x23c[1..5]
+ * × 0,01 truncada — a conta x87 que o C perdeu, do assembly; 0x5423c0 no monstro só lê +0x1c).
  */
 import { fn_0x53a5a0 } from "./action";
 import { fn_0x515617, fn_0x5113e7, fn_0x5127d2, fxVt40, unitRecompute, vt58 } from "./effects";
 import { crtFtol } from "./path";
-import { vt30 } from "./vtables";
+import { vt30, VT_HERO, VT_HUMAN, VT_MONSTER } from "./vtables";
 import { fn_0x55f330 } from "./walk";
 import { aiAttackRange } from "./wave";
 import { fn_0x510745, fn_0x53bff0 } from "./combat";
 import { DefRec, NO_EXE_DATA, PackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
 import { packAddItem, packNew } from "./sack";
-import { armorByName, recCol, shieldByName, VT_ARMOR, VT_SHIELD, VT_WEAPON, weaponByName } from "./items";
+import { armorByName, itemDelete, recCol, shieldByName, VT_ARMOR, VT_ITEM, VT_SHIELD, VT_WEAPON, weaponByName } from "./items";
 import { itemVt3c, unitVt48 } from "./equip";
-import { fn_0x5238c5 } from "./spells";
+import { fn_0x5238c5, payloadApply } from "./spells";
 import { fn_0x51906d } from "./trap";
 import type { CombatHooks } from "./combat";
 
@@ -358,17 +360,62 @@ function defAdd(d: DefRec, p: DefRec): void {
   d.abs = s16(d.abs + p.abs);
 }
 
-/** item vtable+0x38 (vestir) pela classe: o item que volta. O item mágico (0x5236e0) não chega aqui na criação. */
+/** item vtable+0x38 (vestir) pela classe: o item que volta. O item mágico (vtable 0x5d1388: 0x523613, usar/beber) só chega aqui pelas fontes
+ *  (0x50f12c caso 0xf, F2 item 12 D2). */
 function itemVt38(wd: WorldRec, it: ItemRec, u: UnitRec, h: CombatHooks): ItemRec | null {
   switch (it.vtbl >>> 0) {
     case VT_WEAPON: return fn_0x5290cc(wd, it, u, h);
     case VT_SHIELD: return fn_0x52846b(wd, it, u, h);
     case VT_ARMOR: return fn_0x527a13(wd, it, u, h);
+    case VT_ITEM: return fn_0x523613(wd, it, u, h);
   }
   throw new NotPortedItem(it);
 }
 class NotPortedItem extends Error {
   constructor(it: ItemRec) { super(`vtable+0x38 do item vtable 0x${(it.vtbl >>> 0).toString(16)} na criação`); }
+}
+
+/** 0x523613 (thiscall; vtable+0x38 do item mágico; unidade): com a unidade viva (+0x94 > 0) cada efeito da lista +0x20 (do começo;
+ *  0x53b110/0x53b120/0x53b170) com +0x3d = 0 ganha o bit 8 e age nela (vtable+0x3c da carga), a vtable+0x5c da unidade, e o item é
+ *  destruído (vtable+4) — devolve 0; com a unidade a 0 devolve o próprio item (vai para a mochila). */
+export function fn_0x523613(wd: WorldRec, it: ItemRec, u: UnitRec, h: CombatHooks): ItemRec | null {
+  if (0 < s16(u.f94)) {
+    for (const e of it.magic) {
+      if ((e.f3d & 0xff) === 0) e.f3d = (e.f3d | 8) & 0xff;
+      payloadApply(wd, e, u, h);
+    }
+    unitVt5c(u);
+    // stub: perfil do herói em arquivo (0x4e9e97) quando o nome do registro +0x3c+4 tem "ody"/"ind"/"eaction"/"pirit" e GetTickCount −
+    // dono+0xa74 > 15000 (cliente/arquivo; as poções de atributo)
+    itemDelete(wd, it);   // vtable+4(1)
+    return null;
+  }
+  return it;
+}
+
+/** vtable+0x5c da unidade: 0x51754d (humano/herói), 0x5423c0 (monstro: só devolve +0x1c). */
+export function unitVt5c(u: UnitRec): number {
+  if (u.vtbl === VT_HUMAN || u.vtbl === VT_HERO) return fn_0x51754d(u);
+  if (u.vtbl === VT_MONSTER) return u.f1c | 0;
+  throw new Error(`vtable 0x${(u.vtbl >>> 0).toString(16)} sem slot +0x5c espelhado`);
+}
+
+/** 0x51754d (fastcall; vtable+0x5c do humano/herói): +0x1c = ftol(soma de +0x23c[1..5] (i32) × 0,01 (qword 0x5d08a0)). O C perdeu a conta
+ *  x87 (`CRT_ftol()` sem argumento); do assembly: fild da soma, fmul 0,01, ftol (trunca). A constante é um pouco maior que 1/100, então o
+ *  produto em double trunca igual ao de 80 bits (nenhum inteiro cai entre os dois). */
+export function fn_0x51754d(u: UnitRec): number {
+  let local_4 = 0;
+  for (let local_8 = 1; local_8 < 6; local_8++) local_4 = (local_4 + u.f23c[local_8]!) | 0;
+  local_4 = Math.trunc(local_4 * 0.01) | 0;
+  u.f1c = local_4;
+  return local_4;
+}
+
+/** vtable+0x44 da unidade pelo registro: 0x510883 (monstro), 0x512638 (humano/herói). */
+export function unitVt44(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): void {
+  if (u.vtbl === VT_MONSTER) fn_0x510883(wd, u, it, h);
+  else if (u.vtbl === VT_HUMAN || u.vtbl === VT_HERO) fn_0x512638(wd, u, it, h);
+  else throw new Error(`vtable 0x${(u.vtbl >>> 0).toString(16)} sem slot +0x44 espelhado`);
 }
 
 /** 0x510883 (thiscall; vtable+0x44 do monstro): item+0x38; o que volta vai para a mochila e a vtable+0x5c (0x5423c0: só lê +0x1c). */
@@ -492,7 +539,7 @@ export function humanCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, h: Comb
   unitRecompute(wd, u);   // vtable+0x58 (0x51366b)
   u.f94 = u.f96;
   u.mana = u.f9c;
-  // vtable+0x5c (0x51754d): +0x1c pela conta x87 perdida no C — não portado (+0x1c fica 0)
+  unitVt5c(u);   // vtable+0x5c (0x51754d)
   return out;
 }
 

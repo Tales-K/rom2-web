@@ -11,6 +11,9 @@ das alavancas o matariam no caminho). Missões 93..96: as duas alavancas (estrut
 (liga e desliga), um id sem estrutura (só o log) e, na 93, a alavanca 2 de novo com o herói já ao lado. Missão 10: a placa (a ação do
 script +0x6c: 0x574f3f é o despachante de ações do script, fora da porta; o argumento sai no log e é conferido aqui contra o +0x6c).
 
+Fontes (F2 item 12 D2; `--missions 30,40`): cada fonte (tipos 0xf cura / 0x10 mana) usada 4 vezes — 3 de vida e a seca; a vida do herói
+fica em 40 antes de cada tique (em vez da máxima) para a Potion Big Healing bebida (0x523613 pela vtable+0x44 0x512638) aparecer.
+
 Da máquina 0x50f12c só ficam as chamadas em que a ação +0x54 lida é 0xf (o caso do uso) e nenhuma passa pela placa (o script da ação
 mexe no mundo inteiro). Saída: refs/oracle/pairs/synth_m<missão>_use/<addr>.jsonl. Testado por game/src/sim/test/exe_tasks.ts e
 exe_combat.ts (0x50f12c). Sem `--verify`: as missões desde a carga não têm imagem (join_pairs.py).
@@ -33,7 +36,8 @@ import join_episode as J  # noqa: E402
 import resume as R  # noqa: E402
 
 MACHINE, SCRIPT_ACTION = 0x50F12C, 0x574F3F
-FNS = [0x52BFA3, 0x56D22B, 0x56AF23, 0x56ECBC, 0x52C129, 0x52BFE7, MACHINE, SCRIPT_ACTION]
+FNS = [0x52BFA3, 0x56D22B, 0x56AF23, 0x56ECBC, 0x52C129, 0x52BFE7, MACHINE, SCRIPT_ACTION, 0x512638, 0x523613, 0x51754D, 0x52C17C, 0x520137]
+FOUNTAIN_LOW_HP = 40
 VT_HERO = 0x5D0FB8
 STRUCT_LIST_REG = 0x6044C4
 
@@ -46,10 +50,13 @@ def hero_of(o) -> int:
     raise SystemExit("sem herói")
 
 
-def heal(o, h: int) -> None:
+def heal(o, h: int, low: bool = False) -> None:
     """A vida do herói (+0x94) = a máxima (+0x96) entre os tiques: os monstros junto das alavancas o matariam no caminho (a sonda grava a
-    vida lida como entrada; nada mais muda)."""
-    o.write(h + 0x94, o.read(h + 0x96, 2))
+    vida lida como entrada; nada mais muda). Nas fontes (`low`): 40, para a cura da poção aparecer."""
+    if low:
+        o.write(h + 0x94, R.struct.pack("<h", FOUNTAIN_LOW_HP))
+    else:
+        o.write(h + 0x94, o.read(h + 0x96, 2))
 
 
 def structs(o) -> dict[int, int]:
@@ -70,6 +77,8 @@ def scene(mis: int) -> list[int]:
         sp = [p["structure"] for p in m.get("signposts") or [] if p.get("enabled")]
         return sp[:1]
     lev = [s["id"] for s in m["structures"] if s["kind"] in (28, 29, 76, 77)]
+    if not lev:
+        return [s["id"] for s in m["structures"] if s["kind"] in (15, 16) for _ in range(4)]
     out = []
     for i in lev:
         out += [i, i]
@@ -87,6 +96,7 @@ def run(mis: int, wait: int) -> tuple[dict[int, list[dict]], list[str]]:
     pr = F.Probe(o, F.parse_fns(["0x%x" % a for a in FNS], None))
     o.uc.ctl_flush_tb()
     log: list[str] = []
+    low = mis not in (93, 94, 95, 96, 10)
     t = 0
     for sid in scene(mis):
         target = (0x6000 + (sid if sid else 999)) & 0xFFFF
@@ -98,7 +108,7 @@ def run(mis: int, wait: int) -> tuple[dict[int, list[dict]], list[str]]:
         while True:
             t += 1
             k += 1
-            heal(o, h)
+            heal(o, h, low)
             pr.before_tick(t)
             o.tick()
             if o.u32(h + 0x50) != 0xF or k >= wait:
@@ -110,7 +120,7 @@ def run(mis: int, wait: int) -> tuple[dict[int, list[dict]], list[str]]:
             "; placa +0x6c = %d" % R.struct.unpack("<i", o.read(s + 0x6C, 4))[0] if s and o.u32(s) == 0x5D1228 else ""))
         for _ in range(4):                                    # a ação 0xf termina no despachante seguinte (0x56dbc6)
             t += 1
-            heal(o, h)
+            heal(o, h, low)
             pr.before_tick(t)
             o.tick()
     if pr.frames:

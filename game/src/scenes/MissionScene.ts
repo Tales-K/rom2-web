@@ -867,6 +867,9 @@ export default class MissionScene extends Scene {
     // alavanca (estrutura "Switch" das missões 93-96 e 103): o clique na pegada ou na imagem logo acima é a ordem de usar; só um inimigo na frente tem prioridade
     const lever = this.host && (!target || !hostileTo(target)) && !ctrl ? switchAtCell(this.host, cx, cy) : undefined;
     if (lever !== undefined) { this.useStructure(lever); return; }
+    // estrutura usável (fonte, altar, túmulo...: o "Usable" do structures.reg; F2 item 12 D2): o clique é a mesma ordem de usar
+    const usable = (!target || !hostileTo(target)) && !ctrl ? this.usableAt(cx, cy) : undefined;
+    if (usable !== undefined) { this.useStructure(usable); return; }
     if (target && target !== h) {
       // unidade do jogador (aliado do grupo): só seleciona; inimigo: ataca com a unidade ativa e mostra o painel dele
       if (ck === "toggleSelect" && isOwn(this.hero, target) && target.alive) { this.toggleSelected(target); return; }
@@ -936,6 +939,24 @@ export default class MissionScene extends Scene {
     const cur = add ? this.selectedOwn() : [];
     this.setSelection([...cur, ...inside.filter(u => !cur.includes(u))]);
     this.voice(inside[0]!, "select");
+  }
+
+  /** Estrutura usável sob a célula ("Usable" do structures.reg: o cliente 0x4180c6 põe o bit 0x800 pela definição +0x8c, o cursor de uso
+   *  e o pacote 0x24 no clique; F2 item 12 D2): fontes, altares, túmulos, Saving Place, lojas/tavernas. Alavancas (`switchAtCell`) e placas
+   *  (`useSignpost`) têm o caminho delas. A pegada do objeto de estrutura do exe (canto +0x10, largura +0x60, altura +0x61) ou a imagem
+   *  acima dela (h/32 − th células) [est: o cliente testa o retângulo de seleção do sprite]. */
+  private usableAt(cx: number, cy: number): number | undefined {
+    for (const st of this.data.map.structures) {
+      if (st.id == null || (st.kind >= 28 && st.kind <= 29) || (st.kind >= 70 && st.kind <= 75)) continue;
+      const def = this.data.structures[String(st.kind)];
+      if (!def?.usable) continue;
+      const s = this.world.exeStructById(st.id);
+      if (!s) continue;
+      const x0 = s.mapObj.x & 0xff, y0 = s.mapObj.y & 0xff, w = s.width & 0xff, hh = s.height & 0xff;
+      const up = Math.max(0, Math.round(def.h / 32) - (def.th ?? hh));
+      if (cx >= x0 && cx < x0 + w && cy >= y0 - up && cy < y0 + hh) return st.id;
+    }
+    return undefined;
   }
 
   /** Placas clicáveis (signposts do mapa, os objetos "Pointer" 0x46..0x4b): o clique é a ordem de usar (`useStructure`); a placa usada
@@ -1492,7 +1513,7 @@ export default class MissionScene extends Scene {
       const w = this.worldPoint(p.x, p.y);
       const { cx: cellX, cy: cellY } = this.groundCell(w);
       const overSack = !this.mode && !!sackAtCell(this.world, cellX, cellY, this.actor);
-      const overLever = !this.mode && !overSack && switchAtCell(this.host, cellX, cellY) !== undefined;
+      const overLever = !this.mode && !overSack && (switchAtCell(this.host, cellX, cellY) !== undefined || this.usableAt(cellX, cellY) !== undefined);
       const u = overSack || overLever ? undefined : this.view.pick(w.x, w.y, undefined, this.mode === "cast" ? "all" : "hostile");
       this.view.hoverId = u?.id ?? 0;
       if (overSack || overLever) name = "pickup";   // sem cursor próprio de alavanca nas notas: a mão de "pegar" (interação)

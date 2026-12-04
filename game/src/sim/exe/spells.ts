@@ -787,7 +787,7 @@ export function fn_0x518efd(wd: WorldRec, o: SpellObjRec): void {
 }
 
 /** vtable+0x3c da carga (aplicar no alvo): 0x51e65b no dano; 0x51ce12 no efeito com duração (exe/effects.ts). */
-function payloadApply(wd: WorldRec, p: SpellPayloadRec, t: UnitRec, h: CombatHooks): void {
+export function payloadApply(wd: WorldRec, p: SpellPayloadRec, t: UnitRec, h: CombatHooks): void {
   if (p.vtbl === VT_DIRECT_DAMAGE) fn_0x51e65b(wd, p, t, h);
   else if (p.vtbl === VT_EFFECT) fn_0x51ce12(wd, p, t, h);
   else throw new NotPorted(`carga vtable 0x${p.vtbl.toString(16)}`);

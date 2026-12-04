@@ -13,6 +13,7 @@ import {
   fn_0x57977a, unitPhysicalDamage, unitStrikeBegin, unitStrikeExtra, unitStrikeHit, weaponCastsSpell,
 } from "../exe/combat";
 import { unitActionMachine, type MachineHooks } from "../exe/action";
+import { fn_0x51754d, fn_0x523613, unitVt44 } from "../exe/create";
 import { corpseDecay, unitDie } from "../exe/death";
 import { randInclusive } from "../exe/rand";
 import { fn_0x519441, spellSpendMana } from "../exe/spells";
@@ -52,6 +53,11 @@ function dmgArg(c: Ctx, p: number, a: UnitRec | null): DmgRec | null {
 
 const CHECKS: Record<string, Check> = {
   "0x542560": run((c, d) => (fn_0x542560(U(c, d.this)) ? 1 : 0), AL),
+  // fontes (F2 item 12 D2; synth_m30_use/synth_m40_use): a vtable+0x44 do humano/herói com a poção nova, o item mágico bebido (vtable+0x38)
+  // e a vtable+0x5c do humano/herói
+  "0x512638": run((c, d) => { const w = WR(c, c.cm.u32(WORLD_PTR)); unitVt44(w, U(c, d.this), w.itemAt(A(d, 0)), HOOKS); return null; }),
+  "0x523613": run((c, d) => { const w = WR(c, c.cm.u32(WORLD_PTR)); return fn_0x523613(w, w.itemAt(d.this), U(c, A(d, 0)), HOOKS)?.addr ?? 0; }, EAX),
+  "0x51754d": run((c, d) => fn_0x51754d(U(c, d.this)), EAX),
   "0x5106d2": run((c, d) => fn_0x5106d2(U(c, d.this), A(d, 0)), EAX),
   "0x5169de": run((c, d) => fn_0x5169de(U(c, A(d, 0)), U(c, A(d, 1))), EAX),
   "0x51fa25": run((c, d) => randInclusive(WR(c, 0), A(d, 0), 0x51fa25), EAX),

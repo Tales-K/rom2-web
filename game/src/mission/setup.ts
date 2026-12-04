@@ -65,7 +65,7 @@ export interface MissionData {
   map: MapJson;
   objects: Record<string, { name: string; w: number; h: number }>;
   /** `db` = as 6 colunas da linha de Buildings de data.bin (tools/export_structures.py; a carga 0x561422 as lê) */
-  structures: Record<string, { name: string; w: number; h: number; tw: number; th: number; db?: number[] }>;
+  structures: Record<string, { name: string; w: number; h: number; tw: number; th: number; db?: number[]; usable?: number }>;
   unitsStatic: Record<string, { name: string; w: number; h: number; cx: number; cy: number }>;
   anim: AnimTable;
   terrain?: TerrainTable;

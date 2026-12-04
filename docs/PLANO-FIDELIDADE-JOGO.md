@@ -232,6 +232,22 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       na classe 0xf; episódios novos m94_use (o herói usa a alavanca 2 em T=514 e morre depois: 1.ª divergência livre em T=149, rng, a
       mesma família da m96_join) e m10_use (a placa duas vezes: nenhuma divergência, com e sem ressincronização), por join_episode.py
       `--use`. [est] a máscara de rede +0x18 que 0x503672 escreve na estrutura (cliente, não espelhada).
+      **Parte D2 feita (2026-12-04)**: as fontes. Antes, um NotPorted na máquina não derrubava a cena (World.machine o pega: a unidade
+      para, um aviso por endereço e a ordem vira nenhuma); agora o caso 0xf de 0x50f12c não tem mais NotPorted alcançável (só o modo de
+      jogo 4, rede). Fonte 0xf (cura) ou 0x10 (mana) com vida > 0: vida − 1 (0x503672 do cliente), `new` 0x54 + 0x522fab("Potion Big
+      Healing"/"Potion Big Mana", já portada) e vt+0x44 da unidade (0x510883 monstro, 0x512638 humano/herói) → vt+0x38 do item mágico
+      0x523613 (beber: com a unidade viva, cada efeito da lista +0x20 ganha +0x3d |= 8 se 0 e roda o vt+0x3c do efeito, 0x51ce12 ou
+      0x51e65b; depois vt+0x5c da unidade, 0x51754d no humano/herói = +0x1c = ftol(soma(+0x23c[1..5]) × 0.01) pelo x87 do assembly,
+      0x5423c0 no monstro só lê; o perfil 0x4e9e97 é stub; o item é apagado). A regeneração: no tique de segundo, depois do
+      World_SecondTick, 0x4f0548 → 0x52c17c (vt+0x14 de cada estrutura da lista) → 0x520137 nos prédios e placas: +1 de vida nas fontes
+      quando [0x6044c4] % 60 == 0 e 0 ≤ vida < máx. Cliente: o cursor de usar vem da flag 0x800 de 0x4180c6 (def +0x8c = "Usable" em
+      structures.reg; export_structures.py grava `usable`, 32 tipos) e o clique numa estrutura usável que não é alavanca nem placa dá a
+      ordem "use". Prova: pares synth_m40_use (synth_use.py `--missions 40`, herói com 40 de vida, fonte 33 três goles e uma seca) —
+      0x512638 3/3, 0x523613 3/3, 0x51754d 3/3, 0x50f12c 14/14 (exe_combat.ts), 0x52c17c 540/540 e 0x520137 28080/28080 (exe_tasks.ts);
+      no jogo (m40) o herói bebe na fonte 33 (vida 62 → 142, o máximo; a fonte 3 → 2 e volta a 3 no tique 973). [est] loja (0x52106d) e
+      taverna (0x534011) no vt+0x14 são no-op até a D3; 0x52a8f3 (sacos, o resto de 0x4f0548) não portada; o retângulo do clique e do
+      cursor nas estruturas usáveis (pegada do objeto + linhas acima pela altura do sprite); a fonte de mana (0x10) só pela identidade do
+      código (nenhum gole de mana nos pares).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

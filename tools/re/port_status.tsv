@@ -196,7 +196,7 @@ addr	name	size	file	line	status	ts	note
 0x4ef1f5	FUN_004ef1f5	344	game/g_4e0000.c	9490	pending		
 0x4eff90	FUN_004eff90	574	game/g_4e0000.c	10022	pending		
 0x4f04cf	Server_WorldTick	121	game/g_4f0000.c	118	ported	serverWorldTick	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
-0x4f0548	FUN_004f0548	32	game/g_4f0000.c	143	pending		
+0x4f0548	FUN_004f0548	32	game/g_4f0000.c	143	pending		F2 item 12 D2: a parte 0x52c17c (vt+0x14 das estruturas) roda em world.ts depois do World_SecondTick; falta 0x52a8f3 (sacos)
 0x4f0568	FUN_004f0568	324	game/g_4f0000.c	154	ported	orders.ts:fn_0x4f0568	pelo script (0x578291/0x5782ba, World.changeOwner); sem a lista de unidades do dono, a máscara +0x18 e o aviso ao cliente; m110_join livre T=533 -> 560
 0x4f06ac	FUN_004f06ac	390	game/g_4f0000.c	199	ported	fn_0x4f06ac	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x4f0832	FUN_004f0832	61	game/g_4f0000.c	263	ported	fn_0x4f0832	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
@@ -372,7 +372,7 @@ addr	name	size	file	line	status	ts	note
 0x50ec60	FUN_0050ec60	283	game/g_500000.c	10576	ported	fn_0x50ec60	exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2)
 0x50f048	FUN_0050f048	29	game/g_500000.c	10695	ported	vtables.ts:vt74	slot +0x74 (monstro): modelo[0x21] (exec 7)
 0x50f065	FUN_0050f065	199	game/g_500000.c	10707	ported	fn_0x50f065	exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2)
-0x50f12c	Unit_ActionMachine	2795	game/g_500000.c	10734	ported	action.ts:unitActionMachine	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2): 96413 chamadas, 100% fora dos ganchos (laço dos efeitos 0x50ee14 com lista não vazia, magia 0x519998/0x519db8/0x519d7f, 0x510a70 lote 3); case 2 (0x553ab3) exec 0 = NotPorted; case 0xf (F2 item 12 D1): loja/taverna = pacote do cliente (D3), placa = ação do script +0x6c (0x574f3f, gancho), alavancas 0x1c/0x1d/0x4c/0x4d alternam +0x42 (0x503672 cliente), modo de jogo 4 (rede) fora, fontes 0x522fab NotPorted (D2); pares synth_m10_use 1/1, synth_m96_use 4/4
+0x50f12c	Unit_ActionMachine	2795	game/g_500000.c	10734	ported	action.ts:unitActionMachine	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2): 96413 chamadas, 100% fora dos ganchos (laço dos efeitos 0x50ee14 com lista não vazia, magia 0x519998/0x519db8/0x519d7f, 0x510a70 lote 3); case 2 (0x553ab3) exec 0 = NotPorted; case 0xf (F2 item 12 D1): loja/taverna = pacote do cliente (D3), placa = ação do script +0x6c (0x574f3f, gancho), alavancas 0x1c/0x1d/0x4c/0x4d alternam +0x42 (0x503672 cliente), modo de jogo 4 (rede) fora, fontes (D2): vida −1, poção grande 0x522fab bebida por vt+0x44 (0x510883/0x512638) → vt+0x38 0x523613 (efeitos vt+0x3c, vt+0x5c 0x51754d, perfil 0x4e9e97 stub); pares synth_m10_use 1/1, synth_m96_use 4/4; pares synth_m40_use 14/14 (3 goles da fonte 33 e 1 seca), 0x512638 3/3, 0x523613 3/3, 0x51754d 3/3 (exe_combat.ts; essas três fora do fecho do tsv)
 0x50fc3e	FUN_0050fc3e	28	game/g_500000.c	11161	ported	combat.ts:fn_0x50fc3e	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2) (884 amostradas, stride 8); relógio de 16/s = EXE_GLOBALS.clock16
 0x50fc5a	Unit_Regen	723	game/g_500000.c	11170	ported	unitRegen	pares 0x50fc5a.jsonl 100% - 6026 chamadas, 3 episodios; exe/regen.ts
 0x50ff2d	FUN_0050ff2d	348	game/g_500000.c	11240	ported	combat.ts:fn_0x50ff2d	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2) (2064 amostradas, stride 4)
@@ -515,7 +515,7 @@ addr	name	size	file	line	status	ts	note
 0x51fb4d	FUN_0051fb4d	28	game/g_510000.c	10003	pending		
 0x51fd8c	FUN_0051fd8c	137	game/g_510000.c	10169	ported	fn_0x51fd8c	structs.ts: loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
 0x51ff33	FUN_0051ff33	394	game/g_510000.c	10247	ported	fn_0x51ff33	structs.ts: loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0) (inclui a ponte de tamanho variável: +0x64 = 0, +0x68 = 0xffffffff)
-0x520137	FUN_00520137	123	game/g_520000.c	31	pending		raiz extra: executada no corpus sem chamador no callgraph (vtable/ponteiro)
+0x520137	FUN_00520137	123	game/g_520000.c	31	ported	structs.ts:fn_0x520137	F2 item 12 D2: regeneração das fontes 0xf/0x10 (+1 de vida quando [0x6044c4] % 60 == 0 e 0 <= vida < máx; 0x503672 cliente = stub); pares synth_m40_use 28080/28080 (exe_tasks.ts)
 0x5201b2	FUN_005201b2	234	game/g_520000.c	50	ported	spells.ts:fn_0x5201b2	pares synth_m10_bldg 19/19 (dano > 0 em todos; a vida +0x42 conferida em 0x51e65b 22/22); a lista [[0x6044c4]+0x7c]+0x10 não é espelhada (PONTE)
 0x520ee6	FUN_00520ee6	171	game/g_520000.c	711	review	fn_0x520ee6	structs.ts: só o estado do objeto (+0xc0, prateleiras da carga); 0x522289 (objeto da loja, +0x6c) não portado; nenhuma loja nas 46 missões: sem prova (D3)
 0x521083	Shop_RegenerateMsg3f	22	game/g_520000.c	806	pending		
@@ -642,7 +642,7 @@ addr	name	size	file	line	status	ts	note
 0x52c040	FUN_0052c040	129	game/g_520000.c	8700	pending		
 0x52c0c1	FUN_0052c0c1	104	game/g_520000.c	8729	pending		
 0x52c129	FUN_0052c129	83	game/g_520000.c	8752	ported	structs.ts:fn_0x52c129	F2 item 12 D1: 0x52bfe7 de (x-1, y-1) (caso 0xf de 0x50f12c); pares synth_m9x_use 100% (exe_tasks.ts)
-0x52c17c	FUN_0052c17c	66	game/g_520000.c	8773	pending		
+0x52c17c	FUN_0052c17c	66	game/g_520000.c	8773	ported	structs.ts:fn_0x52c17c	F2 item 12 D2: vt+0x14 de cada estrutura da lista [[0x6044c4]+0x7c] (0x520137 prédio/placa; loja 0x52106d e taverna 0x534011 = no-op [est], D3); pares synth_m40_use 540/540 (exe_tasks.ts)
 0x52c1be	FUN_0052c1be	43	game/g_520000.c	8791	ported	fn_0x52c1be	structs.ts: ordem da lista e +4; loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
 0x52c1e9	FUN_0052c1e9	34	game/g_520000.c	8802	pending		
 0x52c279	FUN_0052c279	353	game/g_520000.c	8843	ported	fn_0x52c279	exe_spells.ts: pares 100% (m10_mage) 958/958 (+2 Shield em gancho); Server_WorldTick antes das unidades

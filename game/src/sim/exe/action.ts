@@ -37,6 +37,8 @@ import { unitDie, type DieHooks } from "./death";
 import { unitPickupHere, type SackHooks } from "./sack";
 import { spellApply, spellRelease, spellSpendMana, type SpellHooks } from "./spells";
 import { unitEffectsTick } from "./effects";
+import { unitVt44 } from "./create";
+import { magicItemByName } from "./items";
 import {
   fn_0x50fc3e, fn_0x50ff2d, fn_0x510745, fn_0x53bff0, fn_0x542560, unitStrikeBegin, unitStrikeExtra, weaponCastsSpell, type CombatHooks,
 } from "./combat";
@@ -621,7 +623,7 @@ function weaponSpellInstead(u: UnitRec): boolean {
  * zerados), fase 7, contador = relax (+0x135) + espera da arma (clamp((peso +0x4a + (30 − Reaction +0x86) × 5) / 12, 0, 12), só com
  * arma e vtable+0x30) + rand(3) (0x50f7b7) [+ nível da magia, byte]; 7 espera: contador−−, a 0 fase 0 e +0x136 = 1 (o despachante
  * solta a sub-ação); 0xf usar (F2 item 12 D1): a 1.ª estrutura a ≤ 2 de (x − 1, y − 1) — loja/taverna (cliente), placa (a ação do script
- * +0x6c), alavancas/altares 0x1c/0x1d/0x4c/0x4d (+0x42 alterna 0 ↔ 1) — e as fontes a < 3 (0xf/0x10: D2, NotPorted).
+ * +0x6c), alavancas/altares 0x1c/0x1d/0x4c/0x4d (+0x42 alterna 0 ↔ 1) — e as fontes a < 3 (0xf/0x10: a poção grande bebida, D2).
  */
 export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}): void {
   if ((u.act | 0) === 0x10) return;
@@ -773,14 +775,23 @@ export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}
           h.clientStruct?.(local_3c);   // stub: cliente (0x503672)
         }
       }
-      // fontes (+0x40 = 0xf cura, 0x10 mana) a Chebyshev < 3 da unidade (0x52bfe7, sem o deslocamento): vida −1 e a poção grande na
-      // mochila (0x522fab "Potion Big Healing"/"Potion Big Mana" + vtable+0x44) — F2 item 12 D2, não portado
+      // fontes (+0x40 = 0xf cura, 0x10 mana) a Chebyshev < 3 da unidade (0x52bfe7, sem o deslocamento; F2 item 12 D2): com vida, vida − 1
+      // (0x503672: cliente), new 0x54 + 0x522fab "Potion Big Healing"/"Potion Big Mana" e a vtable+0x44 da unidade (0x510883/0x512638 →
+      // vtable+0x38 do item mágico 0x523613: a unidade viva bebe, o item é destruído)
       local_3c = fn_0x52bfe7(wd, u.mapObj);
       if (local_3c !== null) {
         if ((local_3c.f40 & 0xff) === 0xf) {
-          if (0 < ((local_3c.hp << 16) >> 16)) throw new NotPorted("0x522fab");
+          if (0 < ((local_3c.hp << 16) >> 16)) {
+            local_3c.hp = ((local_3c.hp << 16) >> 16) - 1;   // > 0 antes: sem estouro
+            h.clientStruct?.(local_3c);   // stub: cliente (0x503672)
+            const local_48 = magicItemByName(wd, "Potion Big Healing", {});
+            unitVt44(wd, u, local_48, h);
+          }
         } else if ((local_3c.f40 & 0xff) === 0x10 && 0 < ((local_3c.hp << 16) >> 16)) {
-          throw new NotPorted("0x522fab");
+          local_3c.hp = ((local_3c.hp << 16) >> 16) - 1;   // > 0 antes: sem estouro
+          h.clientStruct?.(local_3c);   // stub: cliente (0x503672)
+          const local_4c = magicItemByName(wd, "Potion Big Mana", {});
+          unitVt44(wd, u, local_4c, h);
         }
       }
       break;
