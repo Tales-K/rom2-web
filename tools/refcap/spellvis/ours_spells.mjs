@@ -1,0 +1,196 @@
+// F3.3 — o visual de cada magia no NOSSO jogo, tique a tique, na mesma cena do original (scene.json; notes/visual-magias.md).
+//
+//   node tools/refcap/spellvis/ours_spells.mjs [--spells 1,2|all] [--no-base] [--url http://127.0.0.1:5174/] [--out refs/spellvis/ours]
+//                                             [--browser caminho.exe] [--headful]
+//
+// O jogo roda no servidor de desenvolvimento (Vite; `window.game`, `window.__mission`). Como em tools/refcap/ours/capture.mjs:
+// Chrome/Edge sem janela, WebGL por software (SwiftShader), relógio virtual (performance.now congelado, ticker do Pixi avançado à mão):
+// cada quadro avança 62,5 ms = 1 tique de 16/s, então o quadro k é o estado depois de k tiques, como no original (o cliente do exe
+// anda os objetos de efeito 1 vez por tique: 0x488aa1 → 0x40d9b2 → mensagem 0x401 → 0x40bcd8 → vtable+0x3c).
+// Mago do criador de personagem (como `m10_mage`), as 29 magias no livro, as 5 habilidades das esferas em `skills`, missão 10 com as
+// falas fechadas; o herói anda até `hero_to`, segura a posição em `stop_at` e lança no tique `cast_at`; câmera no canto `camera`
+// (células, como a vista +0x5c/+0x60 do original). Por tique: o quadro 848×768 e os efeitos que a tela desenha (mission/effects.ts:
+// projéteis, efeitos de uma vez, áreas, auras: sprite, quadro, posição em px de tela).
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "../../..");
+const require = (await import("node:module")).createRequire(path.join(ROOT, "tools/refcap/ours/package.json"));
+const puppeteer = require("puppeteer-core");   // instalado em tools/refcap/ours (npm i)
+const W = 1024, H = 768, VIEW_W = 848, TICK = 62.5;
+
+function args(argv) {
+  const a = { spells: "all", base: true, url: "http://127.0.0.1:5174/", out: path.join(ROOT, "refs/spellvis/ours"), browser: null, headful: false,
+    scene: path.join(HERE, "scene.json") };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i], v = () => argv[++i];
+    if (k === "--spells") a.spells = v();
+    else if (k === "--no-base") a.base = false;
+    else if (k === "--url") a.url = v();
+    else if (k === "--out") a.out = path.resolve(v());
+    else if (k === "--browser") a.browser = v();
+    else if (k === "--headful") a.headful = true;
+    else if (k === "--scene") a.scene = v();
+    else throw new Error(`argumento desconhecido: ${k}`);
+  }
+  return a;
+}
+
+function findBrowser(explicit) {
+  for (const c of [explicit, process.env.REFCAP_BROWSER, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].filter(Boolean)) if (fs.existsSync(c)) return c;
+  throw new Error("Chrome/Edge não encontrado; use --browser");
+}
+
+const CLOCK_SCRIPT = `(() => {
+  const pn = performance.now.bind(performance);
+  let frozen = null, off = 0;
+  performance.now = () => frozen !== null ? frozen : pn() + off;
+  window.__refcapClock = {
+    freeze() { if (frozen === null) frozen = pn() + off; return frozen; },
+    advance(ms) { if (frozen === null) frozen = pn() + off; frozen += ms; return frozen; },
+    release() { if (frozen !== null) { off = frozen - pn(); frozen = null; } },
+  };
+})();`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** estado dos efeitos que a tela desenha (mission/effects.ts), em px de TELA (vista da missão) */
+const FX_DUMP = () => {
+  const m = __mission, fx = m.view.effects, cam = m.cam, z = m.zoom;
+  const scr = s => { const p = s.getGlobalPosition(); return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; };
+  const fr = s => { const t = s.texture, f = t?.frame; return f ? { x: f.x, y: f.y, w: f.width, h: f.height } : null; };
+  const img = d => d?.image ?? null;
+  const out = { cam: [cam.x, cam.y], zoom: z, tick: m.world.tick, flying: [], shots: [], areas: [], auras: [], layer: fx.layer.parent?.label ?? null };
+  for (const [id, f] of fx.flying) {
+    const s = f.g ?? f.sprite;
+    out.flying.push({ id, image: img(f.def), pos: scr(s), frame: f.g ? null : fr(f.sprite), flip: s.scale.x < 0, visible: s.visible, spell: f.spell ?? null });
+  }
+  for (const s of fx.shots) out.shots.push({ image: img(s.def), pos: scr(s.sprite), frame: fr(s.sprite), visible: s.sprite.visible });
+  for (const [id, a] of fx.areas) out.areas.push({ id, image: img(a.def), n: a.sprites.length, cells: a.sprites.map(s => [s.cx, s.cy]),
+    frames: a.sprites.slice(0, 4).map(s => fr(s.s)) });
+  // partículas presas às unidades (mission/unitfx.ts): a lista +0x130 e as partículas do tique (x, y, z, sprite, quadro)
+  for (const [id, a] of fx.unitFx ?? []) out.auras.push({ unit: id, image: `pr_${a.parts[0]?.sprite ?? a.list[0]?.type}.webp`, list: a.list.map(e => [e.type, e.cnt]), n: a.parts.length, parts: a.parts.map(p => [p.x, p.y, p.z, p.sprite, p.frame]) });
+  const u = m.hero;
+  out.flags = { paused: m.paused, menu: m.menuPaused, user: m.userPaused, dialog: m.hud.dialogOpen, ended: m.ended, acc: m.acc, speed: m.gameSpeed, ready: m.ready, scene: game.scenes.name };
+  out.hero = { id: u.id, x: u.x, y: u.y, hp: u.hp, mana: u.mana, state: u.state, buffs: u.buffs.map(b => b.spell ?? b.kind) };
+  return out;
+};
+
+async function main() {
+  const a = args(process.argv.slice(2));
+  const sc = JSON.parse(fs.readFileSync(a.scene, "utf8"));
+  const ids = a.spells === "all" ? Array.from({ length: 29 }, (_, i) => i + 1) : a.spells.split(",").map(Number);
+  const runs = [...(a.base ? [null] : []), ...ids];
+  const profile = path.join(HERE, ".profile");
+  fs.rmSync(profile, { recursive: true, force: true });
+  const browser = await puppeteer.launch({
+    executablePath: findBrowser(a.browser), headless: !a.headful, userDataDir: profile,
+    defaultViewport: { width: W, height: H, deviceScaleFactor: 1 },
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required", "--mute-audio",
+      `--window-size=${W},${H}`, "--force-device-scale-factor=1", "--hide-scrollbars", "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--no-first-run", "--no-default-browser-check"],
+  });
+  const summary = {};
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
+    await page.evaluateOnNewDocument(CLOCK_SCRIPT);
+    const errors = [];
+    page.on("pageerror", e => errors.push(String(e.message)));
+    await page.goto(a.url, { waitUntil: "load", timeout: 90000 });
+    await page.waitForFunction(() => window.game?.scenes?.name === "boot", { timeout: 90000 });
+    await page.evaluate(() => game.audio.unlock?.());
+    // herói mago pela criação (como o m10_mage do original: o mago padrão "Gildarius")
+    await page.evaluate(async () => { await game.go("chargen"); });
+    await page.waitForFunction(() => game.scenes.name === "chargen" && !game.scenes.switching, { timeout: 60000 });
+    await sleep(700);
+    await page.evaluate(() => { const s = game.scenes.current; s.pickWin(4); if (!s.name?.trim()) { s.name = "Gildarius"; s.updateName(); } s.accept(); });
+    await page.waitForFunction(() => game.scenes.name === "town" && !game.scenes.switching, { timeout: 60000 });
+    const save = await page.evaluate(() => JSON.stringify({ hero: game.state.hero, progress: game.state.progress }));
+
+    for (const sid of runs) {
+      const key = sid === null ? "base" : `s${String(sid).padStart(2, "0")}`;
+      const dir = path.join(a.out, key);
+      fs.mkdirSync(dir, { recursive: true });
+      try {
+        await page.evaluate((s) => {
+          const d = JSON.parse(s);
+          d.hero.spells = Array.from({ length: 29 }, (_, i) => String(i + 1));
+          game.state.hero = d.hero; game.state.progress = d.progress;
+          if ("pendingMission" in game.state) game.state.pendingMission = undefined;
+        }, save);
+        await page.evaluate(async () => { game.app.ticker.start(); __refcapClock.release(); await game.go("mission", { id: 10 }); });
+        await page.waitForFunction(() => window.__mission && window.__mission === game.scenes.current && window.__mission.ready && !game.scenes.current.loading, { timeout: 120000 });
+        // falas da abertura fechadas (o servidor do original também para com fala aberta); o tique 0 é depois delas
+        const closeDialogs = () => page.evaluate(() => { const h = __mission.hud; let n = 0;
+          while ((h.overlayOpen || h.dialogOpen) && n < 50) { if (h.overlayOpen) { h.closeOverlay(); __mission.paused = false; } else h.nextLine(); n++; } return n; });
+        for (let quiet = 0, i = 0; quiet < 12 && i < 100; i++) { quiet = (await closeDialogs()) ? 0 : quiet + 1; await sleep(120); }
+        await page.evaluate(() => { game.app.ticker.stop(); __refcapClock.freeze(); });
+        const t0 = await page.evaluate((sk, cam) => {
+          const m = __mission, h = m.hero;
+          for (let i = 1; i <= 5; i++) h.rec.dmg.sk[i] = sk;              // habilidades das esferas (+0xa8 + 2i), como no original
+          m.acc = 0; m.gameSpeed = 1; m.userPaused = false;
+          m.cam.x = cam[0] * 32; m.cam.y = cam[1] * 32;
+          return m.world.tick;
+        }, Number(sc.skills), sc.camera);
+        // 1 tique por chamada; fala aberta (o servidor para nos dois jogos) é fechada e o tique refeito
+        const stepTick = async () => page.evaluate((ms) => {
+          const m = __mission, h = m.hud, t0 = m.world.tick;
+          for (let i = 0; i < 20 && m.world.tick === t0; i++) {
+            while (h.overlayOpen || h.dialogOpen) { if (h.overlayOpen) { h.closeOverlay(); m.paused = false; } else h.nextLine(); }
+            game.app.ticker.update(__refcapClock.advance(ms));
+          }
+          return m.world.tick; }, TICK);
+        const order = async (o) => page.evaluate((o) => { const m = __mission; m.giveOrder(o, m.hero); }, o);
+        await order({ type: "move", x: sc.hero_to[0], y: sc.hero_to[1] });
+        let step = 0;
+        while (step < sc.cast_at) {
+          await stepTick(); step++;
+          if (step === sc.stop_at) await order({ type: "hold" });
+        }
+        await page.evaluate((cam) => { const m = __mission; m.cam.x = cam[0] * 32; m.cam.y = cam[1] * 32; }, sc.camera);
+        const meta = { spell: sid, tick0: t0, castTick: await page.evaluate(() => __mission.world.tick) };
+        if (sid !== null) {
+          const spec = sc.spells[String(sid)];
+          await page.evaluate((sp, spec, sc) => {
+            const m = __mission, h = m.hero;
+            h.maxMana = 2000; h.mana = 2000;
+            if (spec.hurt) h.hp = Math.max(1, Math.floor(h.maxHp / 3));
+            const tgt = m.world.units.find(u => u.typeId === sc.target.type && u.cx === sc.target.cell[0] && u.cy === sc.target.cell[1])
+              ?? m.world.units.filter(u => u.typeId === sc.target.type && u.alive).sort((p, q) => Math.hypot(p.x - sc.target.cell[0], p.y - sc.target.cell[1]) - Math.hypot(q.x - sc.target.cell[0], q.y - sc.target.cell[1]))[0];
+            const o = spec.to === "unit" ? { type: "cast", spell: String(sp), target: tgt.id } : spec.to === "self" ? { type: "cast", spell: String(sp), target: h.id }
+              : { type: "cast", spell: String(sp), x: sc.point[0], y: sc.point[1] };
+            m.giveOrder(o, h);
+          }, sid, spec, sc);
+          meta.how = "order";
+        }
+        const frames = [];
+        for (let k = 0; k <= sc.ticks; k++) {
+          if (k) await stepTick();
+          await page.evaluate(() => new Promise(r => requestAnimationFrame(() => r())));
+          const buf = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: VIEW_W, height: H } });
+          fs.writeFileSync(path.join(dir, `t${String(k).padStart(3, "0")}.png`), buf);
+          frames.push({ k, ...(await page.evaluate(FX_DUMP)) });
+        }
+        meta.frames = frames;
+        meta.errors = errors.splice(0);
+        fs.writeFileSync(path.join(dir, "log.json"), JSON.stringify(meta, null, 1));
+        const kinds = new Set(frames.flatMap(f => [...f.flying.map(x => x.image), ...f.shots.map(x => x.image), ...f.areas.map(x => x.image), ...f.auras.map(x => x.image)]));
+        summary[key] = { images: [...kinds], errors: meta.errors.length };
+        console.log(key, JSON.stringify(summary[key]));
+      } catch (e) {
+        summary[key] = { error: String(e?.stack ?? e) };
+        console.error(key, e);
+      }
+    }
+  } finally {
+    fs.mkdirSync(a.out, { recursive: true });
+    fs.writeFileSync(path.join(a.out, "summary.json"), JSON.stringify(summary, null, 1));
+    await browser.close();
+  }
+}
+
+main().catch(e => { console.error(e); process.exit(1); });

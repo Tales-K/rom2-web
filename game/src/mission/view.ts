@@ -131,6 +131,7 @@ export class MapView {
     this.effects.heightAt = (x, y) => this.relief.heightAt(x, y);
     this.effects.isVisible = u => this.isVisible(u);
     this.effects.isCellVisible = (x, y) => this.isCellVisible(x, y);
+    this.effects.unitRoot = id => { const v = this.views.get(id); return v && { root: v.root, sprite: v.sprite }; };
     this.fx.addChild(this.effects.layer);
     this.lit.addChild(this.terrain, this.ground, this.shadows, this.sorted, this.light);
     this.lit.filters = [this.litFilter];
