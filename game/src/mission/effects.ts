@@ -95,6 +95,10 @@ export class Effects {
   private emberTick = -1;
   /** vapor (sprite 8) das células de água em brasa */
   private steamFx = new Map<number, Sprite>();
+  /** chama (sprite 15) dos objetos em brasa, no contêiner ordenado dos objetos (`objLayer`), logo na frente do objeto */
+  private flameFx = new Map<number, Sprite>();
+  /** contêiner ordenado por zIndex dos objetos e unidades (MapView.sorted) */
+  objLayer?: Container;
   private stone = (() => { const f = new ColorMatrixFilter(); f.desaturate(); return f; })();
   /** posição da câmera (centro, px do mundo) para o volume dos sons */
   listener = { x: 0, y: 0 };
@@ -437,7 +441,7 @@ export class Effects {
   }
 
   /**
-   * O vapor da água em brasa (0x406f43 ~3978, com a opção de luz DAT_005f17f0, ligada no .data do exe): sprite 8 ("steam") no quadro
+   * O vapor da água em brasa e a chama dos objetos em brasa (0x406f43 ~3978, com a opção de luz DAT_005f17f0, ligada no .data do exe): sprite 8 ("steam") no quadro
    * estado >> 1, centrado no centro da célula menos a altura do chão, enquanto o estado < 0x12.
    */
   private updateSteam(): void {
@@ -453,6 +457,19 @@ export class Effects {
       s.visible = this.isCellVisible(x + 0.5, y + 0.5);
     }
     for (const [k, s] of this.steamFx) if (!live.has(k)) { s.destroy(); this.steamFx.delete(k); }
+    // 0x406f43 ~4195: o objeto da célula em brasa ganha, depois dele, o sprite 15 no quadro estado / 2, centrado no centro da célula − altura
+    const fire = this.scorch && this.objLayer ? this.ensure("15") : undefined;
+    const lit = new Set<number>();
+    if (this.scorch && this.objLayer && fire) for (const { x, y, frame } of this.scorch.flames()) {
+      const k = y * this.scorch.w + x;
+      lit.add(k);
+      let s = this.flameFx.get(k);
+      if (!s) { s = new Sprite(fire.frame(0)); s.anchor.set(0.5); s.zIndex = (y + 1) * TILE - 5; this.objLayer.addChild(s); this.flameFx.set(k, s); }
+      s.texture = fire.frame(frame);
+      s.position.set((x + 0.5) * TILE, (y + 0.5) * TILE - this.heightAt(x + 0.5, y + 0.5));
+      s.visible = this.isCellVisible(x + 0.5, y + 0.5);
+    }
+    for (const [k, s] of this.flameFx) if (!lit.has(k)) { s.destroy(); this.flameFx.delete(k); }
   }
 
   /**

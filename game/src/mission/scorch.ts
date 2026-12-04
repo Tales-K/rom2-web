@@ -8,7 +8,8 @@
  *   +0x44 ≠ −1) no quadro 0.
  * - Lista +0xa94 (célula → estado): o chão em brasa. 0x40c0b0 soma 1 ao estado a cada tique e tira a célula no 22 (0x16); a luz sai pelo
  *   estado ÷ 2 (`emberLight`, 0x40403b) e, na água, o vapor (sprite 8, quadro estado >> 1) enquanto o estado < 0x12, só com a opção de
- *   luz DAT_005f17f0 (0x406f43 ~3978; ligada no .data do exe).
+ *   luz DAT_005f17f0 (0x406f43 ~3978; ligada no .data do exe); na célula com objeto, logo depois do objeto, a chama da Wall of Fire
+ *   (sprite 15, 11 quadros) no quadro estado / 2 (~4195, sem opção).
  * - Quem queima: a explosão da Fireball (efeito 0xd, 0x46c1d0) nas 3 × 3 células em volta — no contador 4 põe em brasa as células ainda
  *   não queimadas com objeto queimável ou água, no contador 8 queima as que não são água ou têm objeto; e a Wall of Fire (0x41c18c, área
  *   3 nova na célula) põe em brasa a célula não queimada com objeto queimável e queima a célula.
@@ -84,6 +85,16 @@ export class Scorch {
     for (const [k, s] of this.embers) {
       if (s + 1 < EMBER_END) this.embers.set(k, s + 1); else this.embers.delete(k);
     }
+  }
+
+  /** Células em brasa com objeto: a chama (sprite 15) no quadro estado / 2 (0x406f43 ~4195). */
+  flames(): { x: number; y: number; frame: number }[] {
+    const out: { x: number; y: number; frame: number }[] = [];
+    for (const [k, s] of this.embers) {
+      const x = k % this.w, y = Math.floor(k / this.w);
+      if (this.objAt(x, y) !== undefined) out.push({ x, y, frame: s >> 1 });
+    }
+    return out;
   }
 
   /** Células de água em brasa com vapor e o quadro (estado >> 1). */

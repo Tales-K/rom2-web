@@ -69,5 +69,14 @@ check(burnVariant(0, 0) === 0 && burnVariant(1, 0) === 1 && burnVariant(0, 1) ==
   check(s.embers.size === 0, "a brasa sai no 22");
 }
 
+// 0x406f43 ~4195: a chama nos objetos em brasa (a árvore na terra e a árvore na água), quadro estado / 2
+{
+  const { s } = make();
+  s.explosion(3, 2, 4);
+  check(s.flames().map(v => `${v.x},${v.y}:${v.frame}`).sort().join(" ") === "2,2:0 4,1:0", "chama no estado 0");
+  for (let i = 0; i < EMBER_END - 1; i++) s.tick();
+  check(s.flames().every(v => v.frame === 10), "estado 21 → quadro 10 (11 quadros do sprite 15)");
+}
+
 console.log(fails ? `scorch: ${fails} falha(s)` : "scorch: ok");
 if (fails) (globalThis as unknown as { process: { exit(c: number): void } }).process.exit(1);

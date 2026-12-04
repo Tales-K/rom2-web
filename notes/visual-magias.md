@@ -107,6 +107,8 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   as ainda não queimadas que têm objeto com DeadObject ou são água; no contador 8 queima as que não são água ou têm qualquer objeto;
   a Wall of Fire (0x41c18c com param_5 = 3, quando o bit da área entra na célula) põe em brasa a célula não queimada com objeto
   queimável e queima a célula (mesmo água: o chão da água não muda).
+- Objeto em brasa (0x406f43 ~4195, logo depois do objeto e da camada B, sem opção): a chama da Wall of Fire (sprite 15, 11 quadros)
+  no quadro estado / 2, centrada no centro da célula − altura — a árvore pega fogo e o quadro anda 0..10 até a brasa sair no 22.
 
 ## Correções feitas (nosso)
 
@@ -124,6 +126,7 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
 | raios do Lightning / Prismatic Spray | um sprite 28 / 30 voando como projétil pelo tempo de voo do sim (Lightning 9 tiques, quadro pela regra padrão) | `mission/rayfx.ts`: o raio de pontos refeito a cada tique do ponto de lançar ao alvo por 13 tiques, quadros 4,3,2,1,0,1,2,1,0,1,2,3,4 (+ cor × 5 no Prismatic); m10_mage: 31–36 pontos por tique | 0x46707e, 0x46c1d0, 0x46d46a, 0x4c8863, 0x4c819d, 0x4c8069, 0x46cb7b |
 | sons de lançar | Wall of Fire 90, Blizzard 523 e outros pela tabela antiga; mais um som ao criar a área | 508 + id × 2 (500 + tipo; 514/522/527 mudos) | 0x467da8, 0x40d9b2 |
 | camada B dos objetos e estruturas (fora das magias; pedida pelo coordenador) | `worldanim.add` escondia a camada B (filha do sprite) e `setChunk` nunca a mostrava: 509 sprites B, 0 visíveis | a B segue o sprite; m10_mage: 326 B visíveis na abertura, 35 979 px mudam no quadro 0 da Fireball (bordas das árvores suavizadas). O exe desenha a B depois do sprite com a opção DAT_00622768 (1 por padrão, 0x44131d; tecla 0x4f troca, 0x400000 ~5760) pela média 50 % (vtable+0x34 = 0x424980 → 0x454656: (fundo >> 1) + (cor >> 1)), igual ao alfa 0,5 nosso; objetos g_400000 ~4160, estruturas 0x461649/0x461890. A sombra da B (vtable+0x3c com DAT_006226d0 = metade de DAT_006226cc, que mudam com a hora: 0x470000 ~4094–4151) não está no nosso: o SHADOW_ALPHA medido nas capturas já soma as duas | g_400000 ~4120–4190, 0x424980, 0x454656 |
+| objeto em brasa | sem chama (cad78b9 só trocava pelo DeadObject) | sprite 15 no quadro estado / 2 na frente do objeto (`Scorch.flames`, `Effects.objLayer` = o contêiner ordenado, zIndex do objeto + 1); m10_mage: explosão em (13,38) → chamas em (12,38) e (14,38), quadro 0 | 0x406f43 ~4195 |
 | chão queimado | nada: a Fireball e a Wall of Fire não deixavam marca | `mission/scorch.ts` (bit 0x2000 e brasas +0xa94); o tile com `dirt.png` (faixas 1–4 do atlas da malha; sprite por cima no terreno plano), o objeto vira o DeadObject, o vapor 8 na água; explosão em (3,2) num mapa de teste: 4 brasas no contador 4, 7 células queimadas no 8; brasa sai no tique 22, vapor até o 17 | 0x46c1d0 (0xd), 0x41c18c, 0x40c0b0, 0x406f43, 0x452bbd, g_400000 ~2618/~4017 |
 
 ## Veredito por magia

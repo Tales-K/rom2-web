@@ -213,6 +213,7 @@ export class MapView {
     const scorch = new Scorch(map.w, map.h, map.tiles, (x, y) => objAt.get(y * map.w + x), id => wj?.objects[String(id)]?.dead);
     scorch.onBurn = (x, y) => { this.terrainMesh?.burn(x, y); this.worldAnim?.burn(x, y); this.burnFlat(x, y); };
     this.effects.scorch = scorch;
+    this.effects.objLayer = this.sorted;
     await this.loadSackFrames();
     // folhas de animação das unidades presentes
     onProgress?.("units");
