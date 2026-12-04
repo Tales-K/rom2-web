@@ -124,9 +124,14 @@ console.log("espelho Unit.items ↔ mochila:");
     r = inv.absorb(b.hero.items); b.hero.items = r.mirror;
     check(h.inventory.some(e => e.id === "3661") && b.host.unitHasItem(b.hero.scriptId, 3661), "Give All: documentos na mochila e o script vê");
   }
+  // "Remove item" (0x578066 → 0x529f3f): UM item com o id sai (uma unidade da pilha), não todos — provado em synth_m10_scriptitems
+  // (tools/re/oracle/synth_scriptitems.py, exe_sacks.ts: a 2.ª remoção da poção ×2 deixa ×1, a 3.ª tira a última)
+  const pots = (ids: readonly string[]) => ids.filter(i => i === "3654").length;
+  const n0 = pots(b.hero.items);
   b.host.removeItem(b.hero.scriptId, 3654);
   r = inv.absorb(b.hero.items); b.hero.items = r.mirror;
-  check(!h.inventory.some(e => e.id === "3654"), "item removido pelo script sai da mochila");
+  check(n0 >= 1 && pots(b.hero.items) === n0 - 1 && h.inventory.filter(e => e.id === "3654").length === n0 - 1,
+    `item removido pelo script: uma poção sai da mochila (${n0} → ${pots(b.hero.items)})`);
   // recálculo ao vestir
   const d0 = b.hero.stats.defense, a0 = b.hero.stats.absorption;
   const helm = Object.entries(data.items!).find(([, v]) => v.slot === "helm" && (v.usableBy ?? []).includes("fighter") && (v.defense ?? 0) > 0)?.[0];

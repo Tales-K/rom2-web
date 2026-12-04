@@ -151,8 +151,11 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      0x5539e5, o contentor, Sack_PickupAll 0x5108fa: ouro ao dono +0x3c por Cheat_CreateGold 0x516238, a mochila na da unidade, o +8 =
      0 dos itens que o Server_Event 0x282000 faz no envio) provado nos pares synth_m10_pickup (exe_sacks.ts); largar da cena, sacos
      do mapa e "Drop all" pela Sack_Add/0x578330; o save guarda os sacos (os antigos voltam pela Sack_Add). A carga dos sacos do mapa
-     (0x564072) com a magia do bloco 9 feita (2026-12-03): igual ao tique 0 do original nas 25 missões com sacos (exe_mapbags.ts). Falta:
-     o script 0x57800b, a criação nos lugares do corpo e o gancho `effectsOnDie`.
+     (0x564072) com a magia do bloco 9 feita (2026-12-03): igual ao tique 0 do original nas 25 missões com sacos (exe_mapbags.ts). As
+     ações de item do script pelo exe (2026-12-03): "Add item" 0x57800b, "Remove item" 0x578066 (uma unidade da pilha), "Give item"
+     0x577f8d (só passa o que quem dá tem), "Remove item from everybody" 0x5780de (um item por unidade; os sacos não) e "Give all"
+     0x5785cb (sem o ouro), provadas em synth_m10_scriptitems (exe_sacks.ts). Falta: a criação nos lugares do corpo e o gancho
+     `effectsOnDie`.
   10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
       modelo, 0x511959: NotPorted) que as criaria pelo exe.
   11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),

@@ -1671,3 +1671,21 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
 - Prova: tools/re/oracle/load_bags.py (refs/oracle/load/bags.json: as mochilas das unidades do mapa e os sacos do tique 0 do carregador
   do exe no Unicorn, nas 25 missões com sacos) em exe_mapbags.ts: tudo igual (id, contagem, preço e efeitos de cada item; célula,
   ouro, valor e itens de cada saco).
+
+## Item 9: as ações de item do script (2026-12-03)
+
+- O leitor do script (0x562745, caso 8 do tipo de argumento) grava o argumento de item no registro da ação +0x6c como
+  (short)(valor + 0xe18): o id +0x40 do exe. Os scripts das missões só usam 54..71; o `gameItem` do host (+3608 abaixo de 1000) dá o
+  mesmo nessa faixa.
+- 0x529ee5 (o 1.º item da mochila com o id) e 0x529f3f (o tira: contagem < 2 sai da lista, senão a vtable+0x40 parte UMA unidade; a
+  mochila perde o peso do devolvido). 0x503236 (o envio da mochila ao jogador, 0x20 < modelo +0xe < 0x40): no servidor só o +8 = 0 dos
+  itens enviados (0x5241bf); o pacote e o Server_SendStats são cliente. O `serverEventPackSent` do Sack_PickupAll passa a chamá-lo.
+- "Add item" 0x57800b: o item pelo id (0x4fbf01; sem fábrica, nada) na mochila e o envio. "Remove item" 0x578066: 0x529f3f e o item
+  destruído — uma unidade só (o motor antigo tirava todas). "Give item" 0x577f8d: 0x529f3f de quem dá, o envio; achado, na mochila de
+  quem recebe e o envio (o motor antigo dava mesmo sem o item). "Remove item from everybody" 0x5780de: cada unidade do contentor
+  [mapa+0xa456c]+4, um item cada; os sacos no chão não (o motor antigo também os limpava). "Give all" 0x5785cb: 0x529e5b(mochila de
+  quem recebe, a de quem dá) e quem dá fica com mochila nova; o ouro não passa (o motor antigo passava a bolsa `gold`).
+- Prova: tools/re/oracle/synth_scriptitems.py (synth_m10_scriptitems: itens do gerador dos sacos, poção empilhada, ids sem fábrica e
+  sem item, Remove from everybody com o objeto de script falso +0xa50 = mapa) em exe_sacks.ts, tudo igual; o arnês confere as mochilas
+  das unidades tocadas pelo peso +0x20 e os nós a partir da cabeça (`packsAfter`: o 0x529ee5 não lê a contagem +0xc, que é o que o
+  `done` usa para conferir a mochila) — a mutação "tirar a pilha inteira" falha em 0x529f3f, 0x578066 e 0x5780de.

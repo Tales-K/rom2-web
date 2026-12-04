@@ -72,7 +72,10 @@ import { unitActionMachine, type MachineHooks } from "./exe/action";
 import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
 import { itemById, itemDelete } from "./exe/items";
-import { fn_0x529fb6, fn_0x553ab3, mapBagLoad, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptDropAll, type MapBagItem, type MapEffectRec } from "./exe/sack";
+import {
+  fn_0x529fb6, fn_0x553ab3, mapBagLoad, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptAddItem, scriptDropAll,
+  scriptGiveAll, scriptGiveItem, scriptRemoveItem, scriptRemoveItemEverybody, type MapBagItem, type MapEffectRec,
+} from "./exe/sack";
 import { worldSecondTick } from "./exe/regen";
 import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
@@ -634,14 +637,6 @@ export class World {
   /** Um saco do bloco 8 na carga do mapa (0x564072, exe/sack.ts `mapBagLoad`): na mochila de `owner` ou no chão em (x, y). */
   exeMapBag(owner: Unit | null, x: number, y: number, money: number, items: readonly MapBagItem[], effects: readonly MapEffectRec[]): void {
     mapBagLoad(this.exeWorld, owner?.rec ?? null, x, y, money, items, effects, this.exeHooks);
-  }
-  /** Os itens do saco `id` (endereço) passam a ser `items` (o script tira um item de todos: `removeItemFromEverybody`). */
-  sackSetItems(id: number, items: readonly string[]): void {
-    const w = this.exeWorld, s = w.sackObjs.get(id >>> 0);
-    if (!s) return;
-    if (s.pack === null) s.pack = packNew(w);
-    packSetIds(w, s.pack, items);
-    sackUpdateValue(w, s);
   }
   /** tabela de magias (data/spells.json) — instalada por behaviors.ts `installMissionAi` */
   spellTable?: SpellTable;
@@ -3568,6 +3563,14 @@ export class World {
   }
   /** Ação "Drop all" do script (0x578330): a mochila inteira num saco na célula da unidade (sempre, mesmo vazia; ouro 0). */
   scriptDropAll(u: Unit): void { scriptDropAll(this.exeWorld, u.rec, this.exeHooks); }
+  /** As ações de item do script (o id já com o +0xe18 do leitor do script, caso 8 de 0x562745): "Add item" 0x57800b, "Remove item"
+   *  0x578066, "Give item" 0x577f8d, "Remove item from everybody" 0x5780de (um item por unidade do contentor; os sacos não) e "Give all"
+   *  0x5785cb (a mochila inteira, sem o ouro). */
+  scriptAddItem(u: Unit, id: number): void { scriptAddItem(this.exeWorld, u.rec, id); }
+  scriptRemoveItem(u: Unit, id: number): void { scriptRemoveItem(this.exeWorld, u.rec, id); }
+  scriptGiveItem(from: Unit, to: Unit, id: number): void { scriptGiveItem(this.exeWorld, from.rec, to.rec, id); }
+  scriptRemoveItemEverybody(id: number): void { scriptRemoveItemEverybody(this.exeWorld, id); }
+  scriptGiveAll(from: Unit, to: Unit): void { scriptGiveAll(this.exeWorld, from.rec, to.rec); }
 
   // ------------------------------------------------------------------------------------------- consultas
 

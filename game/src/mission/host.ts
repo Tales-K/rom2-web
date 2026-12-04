@@ -276,20 +276,24 @@ export class MissionHost implements ScriptHost {
   private setOwner(u: Unit, p: number): void { this.world.changeOwner(u, p); }
   /** "Suspend group" (0x5781a7): o grupo perde o "sempre acordado" (+0x48 = 0); as unidades não param (oráculo m110_join, T=5). */
   suspendGroup(g: number): void { this.world.exeSuspendGroup(g); }
-  addItem(ref: number, item: number): void { const u = this.u(ref); if (u) u.items = [...u.items, gameItem(item)]; }
-  removeItem(ref: number, item: number): void { const id = gameItem(item), u = this.carrier(ref, id); if (u) u.items = u.items.filter(i => i !== id); }
-  giveItem(from: number, to: number, item: number): void { this.removeItem(from, item); this.addItem(to, item); }
+  /** "Add item" (0x57800b): o item pelo id na mochila da unidade (`World.scriptAddItem`). O id do jogo: o leitor do script soma 0xe18 ao
+   *  argumento de item (caso 8; os scripts das missões só usam 54..71, onde `gameItem` dá o mesmo). */
+  addItem(ref: number, item: number): void { const u = this.u(ref); if (u) this.world.scriptAddItem(u, Number(gameItem(item))); }
+  /** "Remove item" (0x578066): um item com o id sai da mochila (uma unidade da pilha) e é destruído. O `carrier` (missão 72) segue. */
+  removeItem(ref: number, item: number): void { const id = gameItem(item), u = this.carrier(ref, id); if (u) this.world.scriptRemoveItem(u, Number(id)); }
+  /** "Give item" (0x577f8d): só passa se quem dá o tem (o motor antigo sempre dava). */
+  giveItem(from: number, to: number, item: number): void {
+    const id = gameItem(item), a = this.carrier(from, id), b = this.u(to);
+    if (a && b) this.world.scriptGiveItem(a, b, Number(id));
+  }
   setBuildingHealth(id: number, hp: number): void { if (this.buildingHp.has(id)) this.buildingHp.set(id, Math.max(0, hp)); }
   /** "Drop all" (0x578330): a mochila da unidade num saco na célula dela (sempre; ouro 0). */
   dropAll(ref: number): void {
     const u = this.u(ref);
     if (u) this.world.scriptDropAll(u);
   }
-  removeItemFromEverybody(item: number): void {
-    const id = gameItem(item);
-    for (const u of this.world.units) if (u.items.includes(id)) u.items = u.items.filter(i => i !== id);
-    for (const l of this.world.loot) if (l.items.includes(id)) this.world.sackSetItems(l.id, l.items.filter(i => i !== id));
-  }
+  /** "Remove item from everybody" (0x5780de): um item com o id de cada unidade do contentor; os sacos no chão ficam como estão. */
+  removeItemFromEverybody(item: number): void { this.world.scriptRemoveItemEverybody(Number(gameItem(item))); }
   /** "Polymorph unit": a forma verdadeira (p0) sai e a forma polimorfada (p1; escondida desde o início da missão por
    *  buildMission) entra no lugar dela, com a mesma proporção de vida. */
   polymorph(trueForm: number, polymorphForm: number): void {
@@ -339,8 +343,7 @@ export class MissionHost implements ScriptHost {
   giveAll(from: number, to: number): void {
     const a = this.u(from), b = this.u(to);
     if (!a || !b) return;
-    b.items = [...b.items, ...a.items]; a.items = [];
-    if (a.gold) { b.gold += a.gold; a.gold = 0; }
+    this.world.scriptGiveAll(a, b);   // 0x5785cb: a mochila inteira; o ouro não passa
     this.cb.giveAll(a, b);
   }
 

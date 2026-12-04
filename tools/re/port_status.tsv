@@ -268,7 +268,7 @@ addr	name	size	file	line	status	ts	note
 0x5018cd	FUN_005018cd	70	game/g_500000.c	1061	pending		
 0x502019	Server_Event	3360	game/g_500000.c	2154	out		cliente: Server_Event (0x4001 queda = gancho MachineHooks.fell; 0x10 ociosa; morte)
 0x502d67	FUN_00502d67	1231	game/g_500000.c	2533	pending		
-0x503236	FUN_00503236	344	game/g_500000.c	2707	pending		
+0x503236	FUN_00503236	344	game/g_500000.c	2707	ported	fn_0x503236	exe/sack.ts; só o +8=0 dos itens (0x5241bf) é servidor; pacote e Server_SendStats stub; synth_m10_scriptitems 24/24 (replay: só o edx difere, função void)
 0x50338e	FUN_0050338e	261	game/g_500000.c	2759	pending		
 0x503493	FUN_00503493	337	game/g_500000.c	2795	pending		
 0x5035e4	FUN_005035e4	142	game/g_500000.c	2855	pending		
@@ -598,8 +598,8 @@ addr	name	size	file	line	status	ts	note
 0x529ae2	FUN_00529ae2	436	game/g_520000.c	6969	ported	fn_0x529ae2	pares sintéticos synth_m10_sack 43/43
 0x529c96	FUN_00529c96	453	game/g_520000.c	7029	pending		
 0x529e5b	FUN_00529e5b	138	game/g_520000.c	7089	ported	fn_0x529e5b	pares sintéticos synth_m10_sack 3/3
-0x529ee5	FUN_00529ee5	90	game/g_520000.c	7112	pending		
-0x529f3f	FUN_00529f3f	119	game/g_520000.c	7135	pending		
+0x529ee5	FUN_00529ee5	90	game/g_520000.c	7112	ported	fn_0x529ee5	exe/sack.ts; synth_m10_scriptitems 36/36
+0x529f3f	FUN_00529f3f	119	game/g_520000.c	7135	ported	fn_0x529f3f	exe/sack.ts; synth_m10_scriptitems 36/36
 0x529fb6	FUN_00529fb6	224	game/g_520000.c	7161	review	fn_0x529fb6	o item inteiro provado pela 0x529e5b 3/3 (synth_m10_sack); o item partido (contagem > pedida: +0x42 −= n−1, vtable+0x40 itemSplitOne, a cópia com +0x42 = n) portado do C e usado pelo mundo (packSetIds), sem par: nenhuma cena gravada tira parte de uma pilha
 0x52a5d3	FUN_0052a5d3	28	game/g_520000.c	7477	pending		
 0x52a683	FUN_0052a683	154	game/g_520000.c	7525	review	sackNewEmpty	sem pares: as mochilas das unidades nunca são nulas (a Sack_Add só a chama com mochila 0)
@@ -1766,10 +1766,10 @@ addr	name	size	file	line	status	ts	note
 0x577cee	AI_GroupCommandDispatch	361	game/g_570000.c	4898	pending		
 0x577e9f	FUN_00577e9f	13	game/g_570000.c	4956	pending		
 0x577eac	FUN_00577eac	225	game/g_570000.c	4965	pending		
-0x577f8d	FUN_00577f8d	126	game/g_570000.c	4989	pending		
-0x57800b	FUN_0057800b	91	game/g_570000.c	5008	pending		
-0x578066	FUN_00578066	120	game/g_570000.c	5026	pending		
-0x5780de	FUN_005780de	201	game/g_570000.c	5043	pending		
+0x577f8d	FUN_00577f8d	126	game/g_570000.c	4989	ported	scriptGiveItem	exe/sack.ts; synth_m10_scriptitems 2/2
+0x57800b	FUN_0057800b	91	game/g_570000.c	5008	ported	scriptAddItem	exe/sack.ts; synth_m10_scriptitems 8/8
+0x578066	FUN_00578066	120	game/g_570000.c	5026	ported	scriptRemoveItem	exe/sack.ts; synth_m10_scriptitems 4/4
+0x5780de	FUN_005780de	201	game/g_570000.c	5043	ported	scriptRemoveItemEverybody	exe/sack.ts; um item por unidade do contentor; synth_m10_scriptitems 1/1
 0x5781a7	FUN_005781a7	29	game/g_570000.c	5075	pending		
 0x5781c4	FUN_005781c4	45	game/g_570000.c	5085	pending		
 0x5781f1	FUN_005781f1	45	game/g_570000.c	5096	pending		
@@ -1785,7 +1785,7 @@ addr	name	size	file	line	status	ts	note
 0x57847e	FUN_0057847e	225	game/g_570000.c	5245	ported	World.exeSetTrap	os 6 bytes do Set trap → 0x55ba36 (C lido; sem par: o corpus não roda o script de armadilha)
 0x57855f	FUN_0057855f	30	game/g_570000.c	5292	pending		
 0x57857d	FUN_0057857d	78	game/g_570000.c	5302	pending		
-0x5785cb	FUN_005785cb	203	game/g_570000.c	5317	pending		
+0x5785cb	FUN_005785cb	203	game/g_570000.c	5317	ported	scriptGiveAll	exe/sack.ts; sem ouro; synth_m10_scriptitems 3/3
 0x578696	FUN_00578696	137	game/g_570000.c	5354	ported	scriptTileSpellDuration	ação 0x1d Tile Spell Duration (exe/script.ts); pares m71/m95_script 3/3
 0x57871f	FUN_0057871f	94	game/g_570000.c	5377	ported	scriptUnitSpellDuration	ação 0x1e Unit Spell Duration (exe/script.ts); o gatilho do m96 nunca dispara: pares sintéticos m96_script 5/5
 0x57877d	FUN_0057877d	117	game/g_570000.c	5397	pending		

@@ -5,7 +5,9 @@
  *   0x52a683/0x52a71d construtores do saco → 0x52a780, 0x52a7fc destrutor, 0x52a895 Sack_UpdateValue, 0x52ad3d põe o saco no mapa,
  *   0x52ab07 Sack_Add, 0x52acf6 Sack_Create, 0x5109f5 Unit_DeathLoot e a ação "Drop all" do script 0x578330; o pegar: 0x553ab3 (o saco
  *   da célula do objeto de mapa), o caso 2 da máquina de ação 0x50f12c (`unitPickupHere`), 0x5108fa Sack_PickupAll e 0x516238
- *   Cheat_CreateGold.
+ *   Cheat_CreateGold; as ações de item do script: 0x57800b "Add item", 0x578066 "Remove item", 0x577f8d "Give item", 0x5780de "Remove
+ *   item from everybody" e 0x5785cb "Give all", com 0x529ee5/0x529f3f (o item pelo id na mochila) e 0x503236 (o envio da mochila: só o
+ *   +8 = 0 dos itens fica no servidor).
  * A memória nova: o saco é `new 0x50` (0x401880, `WorldRec.allocObj`), a mochila `new 0x24` (0x5a1e92, `WorldRec.allocPack`).
  * Provas: tools/re/oracle/synth_sacks.py (pares synth_m10_sack) em game/src/sim/test/exe_sacks.ts.
  */
@@ -14,7 +16,7 @@ import { mapObjCellX, mapObjCellY } from "./path";
 import { fn_0x54fca8, spellWallObject } from "./spells";
 import { fn_0x4f8d3d, fn_0x4f8d90 } from "./ids";
 import { EXE_GLOBALS, MapObjRec, PackRec, SackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
-import { itemById, itemPrice, itemSplitOne } from "./items";
+import { itemById, itemDelete as itemDeleteVt4, itemPrice, itemSplitOne } from "./items";
 import { setI40 } from "./effects";
 import { mapObjInit, mapObjSubCellCenter } from "./walk";
 import { fn_0x5538c7, fn_0x5539e5, fn_0x553ad1 } from "./wave";
@@ -254,6 +256,104 @@ export function cheatCreateGold(p: PlayerRec, param_1: number, h: SackHooks = {}
   h.clientGold?.(p, param_1);   // stub: cliente (0x505347, mensagem 0x67)
 }
 
+/** 0x503236 (thiscall; o servidor 0x6831a8; unidade, jogador, de, até): com 0x20 < modelo +0xe < 0x40 manda os itens [de, até) da
+ *  mochila (de + até = 0: todos, 0x53de20 = contagem) num pacote 0x76 pelo 0x5241bf, que zera o +8 do item, e o pacote pelo
+ *  Server_SendStats (stub: cliente). O jogador (o destino do pacote) não mexe em estado do servidor. */
+export function fn_0x503236(wd: WorldRec, param_1: UnitRec, _param_2: PlayerRec | null, param_3: number, param_4: number): void {
+  const uVar1 = param_1.f0e & 0xffff;
+  if (0x20 < uVar1 && uVar1 < 0x40) {
+    if (((param_3 + param_4) | 0) === 0) {
+      param_3 = 0;
+      param_4 = param_1.f7c!.items.getCount();
+    }
+    // stub: cliente (o cabeçalho do pacote 0x76 em 0x685298: id +4 da unidade, do jogador, de, quantos, 2 | 0x80 se parcial)
+    const it = new CListPtrIter();
+    let local_14 = 0;
+    for (let a = it.first(param_1.f7c!.items); a !== 0; a = it.next(), local_14++) {
+      if ((param_3 >>> 0) <= local_14 && local_14 < (param_4 >>> 0)) {
+        const x = wd.itemAt(a);
+        if ((x.f08 >>> 0) !== 0) x.f08 = 0;   // 0x5241bf: o item no pacote (stub) e +8 = 0
+      }
+    }
+    // stub: cliente (Server_SendStats 0x50164f)
+  }
+}
+
+/** 0x529ee5 (thiscall; mochila; id): o endereço do 1.º item com +0x40 (0x544160) = id; 0 sem ele. */
+export function fn_0x529ee5(wd: WorldRec, p: PackRec, param_1: number): number {
+  const it = new CListPtrIter();
+  let local_8 = it.first(p.items);
+  while (true) {
+    if (local_8 === 0) return 0;
+    if (s16(wd.itemAt(local_8).f40) === s16(param_1)) break;
+    local_8 = it.next();
+  }
+  return local_8;
+}
+
+/** 0x529f3f (thiscall; mochila; id): o item pelo id (0x529ee5) sai da mochila: com contagem +0x42 < 2 sai da lista (0x543760), senão a
+ *  vtable+0x40 parte uma unidade dele (`itemSplitOne`); a mochila perde o peso do devolvido. null sem ele. */
+export function fn_0x529f3f(wd: WorldRec, p: PackRec, param_1: number): ItemRec | null {
+  const a = fn_0x529ee5(wd, p, param_1);
+  if (a === 0) return null;
+  let local_8 = wd.itemAt(a);
+  if ((local_8.f42 & 0xffff) < 2) p.items.remove(a);   // 0x543760: Find 0x543810 + RemoveAt 0x5437a0
+  else local_8 = itemSplitOne(wd, local_8);
+  p.f20 = (p.f20 - itemWeight(local_8)) | 0;
+  return local_8;
+}
+
+/** 0x57800b "Add item" do script (registro da ação: +0x5c a unidade, +0x6c o id): o item pelo id (0x4fbf01) na mochila (Pack_AddItem)
+ *  e o envio da mochila (0x503236 com o dono +0x14). */
+export function scriptAddItem(wd: WorldRec, u: UnitRec, id: number): void {
+  const piVar1 = itemById(wd, id & 0xffff);
+  if (piVar1 !== null) packAddItem(wd, u.f7c!, piVar1);
+  fn_0x503236(wd, u, u.owner, 0, 0);
+}
+
+/** 0x578066 "Remove item" (+0x5c a unidade, +0x6c o id): 0x529f3f e o item destruído (vtable+4(1)); o envio da mochila. */
+export function scriptRemoveItem(wd: WorldRec, u: UnitRec, id: number): void {
+  const piVar1 = fn_0x529f3f(wd, u.f7c!, id);
+  if (piVar1 !== null) itemDeleteVt4(wd, piVar1);
+  fn_0x503236(wd, u, u.owner, 0, 0);
+}
+
+/** 0x577f8d "Give item" (+0x5c de, +0x68 para, +0x6c o id): 0x529f3f na mochila de quem dá e o envio dela; achado, o item entra na
+ *  mochila de quem recebe (Pack_AddItem) e o envio dela. */
+export function scriptGiveItem(wd: WorldRec, from: UnitRec, to: UnitRec, id: number): void {
+  const piVar1 = fn_0x529f3f(wd, from.f7c!, id);
+  fn_0x503236(wd, from, from.owner, 0, 0);
+  if (piVar1 !== null) {
+    packAddItem(wd, to.f7c!, piVar1);
+    fn_0x503236(wd, to, to.owner, 0, 0);
+  }
+}
+
+/** 0x5780de "Remove item from everybody" (thiscall; o script; +0x6c o id): para cada unidade do contentor [mapa+0xa456c]+4 (os sacos
+ *  não), 0x529f3f na mochila — UM item (ou uma unidade da pilha) por unidade —, destruído, e o envio da mochila. */
+export function scriptRemoveItemEverybody(wd: WorldRec, id: number): void {
+  const local_c = new CListPtrIter();
+  let local_10 = local_c.first(wd.lists.all);
+  while (local_10 !== 0) {
+    const u = wd.map.unitAt(local_10);
+    const piVar1 = fn_0x529f3f(wd, u.f7c!, id);
+    if (piVar1 !== null) {
+      itemDeleteVt4(wd, piVar1);
+      fn_0x503236(wd, u, u.owner, 0, 0);
+    }
+    local_10 = local_c.next();
+  }
+}
+
+/** 0x5785cb "Give all" (+0x5c de, +0x68 para): a mochila de quem dá entra na de quem recebe (0x529e5b), quem dá fica com uma mochila
+ *  nova (0x5299b3) e o envio das duas. O ouro não passa. */
+export function scriptGiveAll(wd: WorldRec, from: UnitRec, to: UnitRec): void {
+  fn_0x529e5b(wd, to.f7c!, from.f7c);
+  from.f7c = packNew(wd);
+  fn_0x503236(wd, from, from.owner, 0, 0);
+  fn_0x503236(wd, to, to.owner, 0, 0);
+}
+
 /** O que o Server_Event 0x502019 (unidade, jogador 0, 0x282000, 0xffb, 0, 0) do Sack_PickupAll escreve nos registros no jogo local: o
  *  envio é do cliente (stub), mas a vez do dono (o laço de [0x68d2c4] chama de novo com cada jogador de +0x43 ≠ 0 e com o dono +0x14)
  *  passa pelo 0x503236 (0x200000 e dono = jogador), que manda a mochila +0x7c inteira (0x20 < modelo +0xe < 0x40) item a item pelo
@@ -263,13 +363,7 @@ export function cheatCreateGold(p: PlayerRec, param_1: number, h: SackHooks = {}
 function serverEventPackSent(wd: WorldRec, u: UnitRec): void {
   if ((EXE_GLOBALS.f74 | 0) !== 0) return;   // [est] multijogador: não portado (acima)
   if (vt30(u) === 0 && (u.f04 & 0xffff) < 0x6000 && 0x14 < (u.f14c & 0xffff)) return;
-  const m = u.f0e & 0xffff;
-  if (!(0x20 < m && m < 0x40)) return;
-  const it = new CListPtrIter();
-  for (let a = it.first(u.f7c!.items); a !== 0; a = it.next()) {
-    const x = wd.itemAt(a);
-    if ((x.f08 >>> 0) !== 0) x.f08 = 0;   // 0x5241bf: o bit 0x40 do item no pacote (stub) e +8 = 0
-  }
+  fn_0x503236(wd, u, u.owner, 0, 0);
 }
 
 /** 0x5108fa Sack_PickupAll (thiscall; unidade, saco): o ouro do saco +0x3c > 0 vai para o dono (Cheat_CreateGold no +0x14 da unidade);
