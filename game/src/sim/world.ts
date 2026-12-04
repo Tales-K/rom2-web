@@ -30,7 +30,7 @@
  * MÁQUINA DE AÇÃO (etapa 8a, lote 2): `act(u)` traduz a ordem para a tarefa do exe e chama UMA vez por tique a máquina portada
  * 0x50f12c (`machine`: efeitos → queda/morte → despachante 0x56dca2 → golpe/magia por fases +0x58/+0x6c). O golpe físico é inteiro do
  * exe (0x516c1f → 0x516ceb → 0x516f6f: a vida +0x94 — `hp` é uma vista — cai na porta); a magia sai pelos ganchos `spellSpendMana`/
- * `spellRelease`/`spellApply` (motor antigo, etapa 8b) no ponto exato (0x519998/0x519d7f/0x519db8); os efeitos (`buffs`) andam no gancho
+ * `spellRelease`/`spellApply` portados (0x519998/0x519d7f/0x519db8; os ganchos só a apresentação); os efeitos (`buffs`) andam no gancho
  * `effectsTick` (laço +0x20). A queda (vida < 1: +0x13c = 1, defesa ÷ 2, contador da animação) e a morte (vida < −9) são decididas na
  * máquina; a World só faz a apresentação nos ganchos `fell`/`die` (estado dying/dead, eventos, `onDeath`, saque em `consumeDeath`).
  * Adaptadores do pensamento (etapa 8b): `thinkAfterDispatch` (magia escolhida no livro / de chance / da arma no lugar do golpe, 0x56b059/
@@ -60,34 +60,34 @@
  * porte deixou (1 andar, 5 atacar, 0xb/0 parada) e a escreve na ordem da unidade (a ordem vem do porte: `act` não a reinterpreta na chegada). Visão: a porta de Vision_Compute (sim/exe/vision.ts) sobre as tabelas do objeto de visão no MapRec (mapbuild as copia).
  */
 import { fn_0x4f8cc9, fn_0x4f8cec, fn_0x4f8d3d, fn_0x4f8d90 } from "./exe/ids";
-import { BLOCK_BORDER, BLOCK_SPELL, Grid, MAP_BORDER } from "./grid";
-import { skillExp, skillFromExp } from "./stats";
+import { BLOCK_SPELL, Grid, MAP_BORDER } from "./grid";
+import { skillFromExp } from "./stats";
 import { CellStructRec, MAP_HEIGHT_OFF, MAP_WIDTH_OFF, MapObjRec, MapRec, OccRec, PackRec, SackRec, UnitRec, WorldRec } from "./exe/types";
 import { bookApplyKeep, listSet, scalarFields, type ExeGroupsJson } from "./exe/recio";
 import { CListPtr } from "./exe/mfc";
 import { mapRecFromGrid, exeMaskOf } from "./exe/mapbuild";
 import { fn_0x51680d, fn_0x52c17c, structLoad, type AlmStructInput } from "./exe/structs";
 import { unitActionMachine, type MachineHooks } from "./exe/action";
-import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
-import { corpseDecay, unitDie } from "./exe/death";
-import { itemById, itemDelete } from "./exe/items";
+import { unitStrikeBegin } from "./exe/combat";
+import { unitDie } from "./exe/death";
+import { itemDelete } from "./exe/items";
 import { itemFromKey, itemKey } from "./itemkey";
 import { packetDropGold, packetItemMove } from "./exe/shopsession";
 import {
-  fn_0x529fb6, fn_0x553ab3, mapBagLoad, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptAddItem, scriptDropAll,
+  fn_0x529fb6, fn_0x553ab3, mapBagLoad, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, scriptAddItem, scriptDropAll,
   scriptGiveAll, scriptGiveItem, scriptRemoveItem, scriptRemoveItemEverybody, type MapBagItem, type MapEffectRec,
 } from "./exe/sack";
 import { worldSecondTick } from "./exe/regen";
 import { fn_0x56fe4d, type ThinkHooks } from "./exe/think";
-import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
-import { DmgRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
+import { BookSpellRec, PlayerRec, SpellBookRec, UnitTypeRec } from "./exe/types";
+import { ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
 import type { ItemsJson, PhantomJson, SpellObjsJson } from "./exe/recio";
 import { fn_0x4f0832, fn_0x4f086f, fn_0x51906d, serverWorldTick, unitAddSpellToBook } from "./exe/trap";
 import { spellCasterPower, unitVt58 } from "./exe/effects";
 import { fn_0x512fcb, fn_0x5131ef, fn_0x542770, unitXpOnHit } from "./exe/xp";
 import { randInclusive } from "./exe/rand";
 import { vt30 } from "./exe/vtables";
-import { NotPorted, dirFromDelta16, unitPlaceOnCells, unitRemoveFromCells, unitTurnStep, unitWalkNear } from "./exe/walk_action";
+import { NotPorted, unitPlaceOnCells, unitRemoveFromCells } from "./exe/walk_action";
 import { mapObjInit, mapObjSetFine, mapObjSubCellCenter } from "./exe/walk";
 import { mapObjCellX, mapObjCellY } from "./exe/path";
 import { fn_0x510089, unitRevive } from "./exe/spells";
@@ -100,13 +100,13 @@ import {
   aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570cd5, fn_0x570d26,
 } from "./exe/orders";
 import { fn_0x570c84 } from "./exe/tasks";
-import { canRevive, healDying, onFell, raiseDead, summonCreature, CORPSE } from "./necro";
+import { canRevive, onFell, summonCreature, CORPSE } from "./necro";
 import { selectedSpellRange } from "./spellattack";
 import {
-  EXE_TPS, SPELL, SPHERE_INDEX, buildSpell, isOffensive, powerScale, spellDefColumns, spellKey, spellLayer, stoneCurseTicksMax, type BuffKind,
+  EXE_TPS, SPELL, SPHERE_INDEX, buildSpell, isOffensive, powerScale, spellDefColumns, spellKey, spellLayer, type BuffKind,
   type SpellDef, type SpellEffect, type SpellTable,
 } from "./spells";
-import { BLIZZARD_PULSES, PULSE_EXE_TICKS, acidSteps, areaCells, exeDir8 } from "./areas";
+import { BLIZZARD_PULSES, PULSE_EXE_TICKS, acidSteps } from "./areas";
 import {
   DIP_ALLY, DIP_WAR, TICK_MS, TICKS_PER_SEC,
   type Cell, type Order, type SimEvent, type UnitState, type UnitStats,
@@ -217,15 +217,12 @@ const WTYPE_INDEX: Record<string, number> = { none: 0, blade: 1, axe: 2, bludgeo
 /** As escolas do herói nos índices 1..5 de +0x23c/+0xa8 (exe/xp.ts): esferas (mago) e armas (lutador, a ordem de +0xb6). */
 const HERO_SPHERES = ["fire", "water", "air", "earth", "astral"] as const;
 const HERO_WEAPONS = ["blade", "axe", "bludgeon", "pike", "shooting"] as const;
-/** Elemento do dano B (+0xbb do exe; proteções +0xc4..+0xcc): 1 fogo, 2 água, 3 ar, 4 terra, 5 astral. */
-const ELEMENT_INDEX: Record<string, number> = { fire: 1, water: 2, air: 3, earth: 4, astral: 5 };
 /** a máquina de ação já rodou neste `World.act` (roda exatamente uma vez por tique por unidade, como no exe); rascunho do módulo */
 let machineRan = false;
 /** endereço sintético → definição da magia (World.spellAddr): rascunho do módulo, determinístico por (id, poder, mana) */
 const SPELL_BY_ADDR = new Map<number, SpellDef>();
 /** orçamento da janela 41×41 da visão (World.markVision), reaproveitado */
 const VIS_BUDGET = new Int32Array(41 * 41);
-let VIS_SEEN = new Uint8Array(0);
 
 /** Tiques do servidor do original por segundo (relógio `[[0x6044c4]+4]`; a máquina de ação 0x50f12c anda 1 passo por tique). */
 export const SERVER_TICKS_PER_SEC = 16;
@@ -2007,12 +2004,6 @@ export class World {
       if (a !== b && (t[8 + a * 0x46 + b]! & 1) !== 0 && !this.hostile(a, b)) this.setDiplomacy(a, b, 1);
     }
   }
-  /** mapa de células vistas (zerado) do tamanho do mapa (rascunho do módulo: não faz parte do estado do mundo) */
-  private visionScratch(): Uint8Array {
-    const n = this.grid.w * this.grid.h;
-    if (VIS_SEEN.length !== n) VIS_SEEN = new Uint8Array(n); else VIS_SEEN.fill(0);
-    return VIS_SEEN;
-  }
 
   /** Células que a unidade vê (0x552c28): orçamento `(scan << 7) + 64` no centro de uma janela 41×41; cada célula herda o orçamento do
    *  "pai" (tabela fixa, a vizinha em direção ao centro) menos o passo (128 reto, 181 diagonal) e menos a diferença de altura para a
@@ -2499,10 +2490,6 @@ export class World {
     this.events.push({ type: "effect", unit: u.id, spell: String(SPELL.Invisibility), kind: "invisible", on: false });
   }
 
-  private inRange(u: Unit, tx: number, ty: number, range: number): boolean {
-    if (range <= 1) return Math.max(Math.abs(tx - u.cx), Math.abs(ty - u.cy)) <= 1;
-    return Math.hypot(tx - u.cx, ty - u.cy) <= range + 0.5;
-  }
 
   /** Parada: a tarefa do exe fica 0 (o despachante não faz nada e deixa a ação 0), como o pensamento ao largar a ordem. */
   private stop(u: Unit): void {
@@ -2516,15 +2503,6 @@ export class World {
     return !u.isHero && u.alive && this.isAiPlayerUnit(u) && !u.helpless && !u.suspended && u.order.type === "none" && this.awake(u);
   }
 
-  /** Giro no lugar até olhar para (tx, ty) antes de golpear/lançar: um passo de Unit_TurnStep (0x556454) por tique no rumo do exe
-   *  (0x556b2c, 8 direções). Devolve true enquanto ainda está girando. */
-  private turning(u: Unit, tx: number, ty: number): boolean {
-    if (tx === u.cx && ty === u.cy) return false;
-    const want = dirFromDelta16(u.rec, ((ty & 0xff) << 8) | (tx & 0xff)) & 0xff;
-    if (u.rec.walk.dir === want) return false;
-    unitTurnStep(u.rec, want);
-    return true;
-  }
 
   private readonly exeHooks: MachineHooks = {
     // a placa usada (o caso 0xf da máquina, 0x574f3f): a ação instantânea n do script (motor de script: src/script)
@@ -2537,8 +2515,7 @@ export class World {
     // são o motor antigo
     clientCast: (sp, r, t, x, y) => this.hookCastStart(sp, r, t, x, y),
     noMana: (_sp, r) => { const u = this.unitByAddr(r.addr); if (u?.isHero && this.tick - u.noManaTick >= TICKS_PER_SEC * 2) { u.noManaTick = this.tick; this.events.push({ type: "message", text: "Not enough mana" }); } },
-    // Spell_Apply 0x519db8 portado (exe/spells.ts) na cura e no dano preso ao alvo; os outros `case` ainda são o motor antigo
-    spellApply: (sp, r, t, x, y) => this.hookRelease(sp, r, t, x, y),
+    // Spell_Apply 0x519db8 inteiro na porta (exe/spells.ts, os 29 `case`): sem o gancho `spellApply` (o motor antigo das magias saiu)
     // 0x519c04 portado (exe/spells.ts): o pacote dos raios (0x504391) começa a apresentação no 1.º alvo; os raios são os projéteis de
     // Spell_Apply em cada alvo (clientMissile)
     clientPrismatic: (sp, r, ts) => this.hookCastStart(sp, r, ts[0] ?? null, 0, 0),
@@ -2788,20 +2765,6 @@ export class World {
     if (!spell) return;
     this.beginCast(u, spell, t, t ? t.cx : x, t ? t.cy : y, u.castAuto);
   }
-  /** 0x519db8 Spell_Apply (motor antigo; Spell_Release 0x519d7f e o golpe da arma 0x516ceb portados a chamam): a magia sai. */
-  private hookRelease(sp: number, r: UnitRec, tr: UnitRec | null, x: number, y: number): void {
-    const u = this.unitByAddr(r.addr);
-    if (!u) {
-      // a unidade-fantasma das armadilhas (exe/trap.ts) com um `case` de Spell_Apply ainda fora da porta: PONTE do motor antigo, a magia do
-      // ponto da fantasma na unidade, com o poder dela (a habilidade da esfera; Mind 30)
-      const p = this.phantomSpell(r, sp), t = tr ? this.unitByAddr(tr.addr) : undefined;
-      if (p && t?.active) this.castFromPoint(p, mapObjCellX(r.mapObj), mapObjCellY(r.mapObj), t);
-      return;
-    }
-    const spell = this.spellFor(u, sp) ?? u.castSpell, t = tr ? this.unitByAddr(tr.addr) : undefined;
-    if (!spell) return;
-    this.releaseSpell(u, spell, t, t ? t.cx : x, t ? t.cy : y);
-  }
   /** 0x504b1d ('s' ao cliente) depois do golpe de `a` em `t` (a vida já caiu na porta): evento de HUD, flecha só de desenho. */
   private hookHit(ar: UnitRec, tr: UnitRec, dmg: number): void {
     const a = this.unitByAddr(ar.addr), t = this.unitByAddr(tr.addr);
@@ -2879,7 +2842,7 @@ export class World {
   private hookMissile(sp: number, r: UnitRec, tr: UnitRec | null, ticks: number, px: number, py: number): void {
     const u = this.unitByAddr(r.addr), t = tr ? this.unitByAddr(tr.addr) : undefined;
     if (!u && t) {
-      // o projétil da unidade-fantasma das armadilhas: sai do ponto dela (uma unidade virtual, como a ponte `castFromPoint`)
+      // o projétil da unidade-fantasma das armadilhas: sai do ponto dela (uma unidade virtual, só para o desenho)
       const p = this.phantomSpell(r, sp);
       if (!p) return;
       const x = mapObjCellX(r.mapObj) + 0.5, y = mapObjCellY(r.mapObj) + 0.5;
@@ -3004,75 +2967,6 @@ export class World {
 
   // ------------------------------------------------------------------------------------------- combate
 
-  /** Efeito da magia no momento em que sai da mão (tique `hitTick` da animação). */
-  releaseSpell(u: Unit, s: SpellDef, t: Unit | undefined, x: number, y: number): void {
-    const id = Number(spellKey(s));
-    const friendOrSelf = t && t.active && !this.isEnemy(u, t) ? t : u;
-    switch (s.kind) {
-      case "shield":
-      case "buff":
-        this.applyBuffs(u, s.target === "self" ? u : friendOrSelf, s);
-        this.supportExp(u, s);
-        return;
-      case "heal": {
-        // quem ainda sangra (vida > −10, sem guerra) levanta se a cura passar a vida de 0 [exe 0x51a2b8 → 0x510534] (sim/necro.ts)
-        if (t && !t.alive && healDying(this, u, t, s.min + this.rand1(s.max - s.min, 0x51a35f))) { this.supportExp(u, s); return; }
-        this.healUnit(friendOrSelf, s);
-        this.supportExp(u, s);
-        return;
-      }
-      case "debuff":
-        if (t && t.active) {
-          if (id === SPELL.StoneCurse && !this.stoneCurse(u, t, s)) { this.provoke(u, t); return; }
-          if (id !== SPELL.StoneCurse) this.applyBuffs(u, t, s);
-          this.provoke(u, t);
-        }
-        return;
-      case "drain":
-        if (t && t.active) this.drainLife(u, t, s);
-        return;
-      case "bolt":
-        if (t && t.active) this.launch(u, t, s, s.element);
-        return;
-      case "ball":
-        if (t && t.active) this.launch(u, t, s, s.element);
-        else this.launchAt(u, x, y, s);
-        return;
-      case "cone":
-        // Acid Stream: área progressiva a partir do alvo [exe 0x51806c]. O Prismatic Spray (o outro "cone") não chega aqui: Spell_Release
-        // 0x519d7f o manda a 0x519c04 (os alvos 0x579ddf, exe/spells.ts), não a Spell_Apply
-        this.createArea(u, s, t ? t.cx : x, t ? t.cy : y);
-        return;
-      case "field":
-      case "wall":
-        this.createArea(u, s, t ? t.cx : x, t ? t.cy : y);
-        if (s.defensive) this.supportExp(u, s);
-        return;
-      case "teleport": {
-        const fx = u.cx, fy = u.cy;
-        const tx = t && t !== u ? t.cx : x, ty = t && t !== u ? t.cy : y;
-        if (tx === u.cx && ty === u.cy) return;
-        this.teleport(u, tx, ty);
-        this.command(u, { type: "none" });
-        this.events.push({ type: "teleport", unit: u.id, x: u.cx, y: u.cy, fromX: fx, fromY: fy });
-        // salto feito: a espera fica só relax + rand(0..3), sem o nível da magia (sonda c2: fase 7 com 5–7 tiques logo após o pouso;
-        // Teleport que falha — c1 — espera os 24–27 completos): a máquina 0x50f12c só soma o nível com +0x64 ≠ 0 — o salto o zera [est]
-        if (u.cx !== fx || u.cy !== fy) u.rec.f64 = 0;
-        this.supportExp(u, s);
-        return;
-      }
-      case "raise":
-        // Animate Dead [exe 0x51a91f]: corpo da célula-alvo vira zumbi/esqueleto/fantasma de quem lança (sim/necro.ts)
-        raiseDead(this, u, s, t, x, y);
-        return;
-      case "summon":
-        this.summon(u, s, x, y);
-        return;
-      default:
-        if (t && t.active) this.launch(u, t, s, s.element);
-        void id;
-    }
-  }
 
   /** Aplica os efeitos da magia em `who` (renova o mesmo efeito da mesma magia). */
   private applyBuffs(src: Unit, who: Unit, s: SpellDef): void {
@@ -3090,43 +2984,11 @@ export class World {
     this.syncCombat(who);
   }
 
-  /** Heal [exe 0x51a2b8]: só em unidade viva (vida > −10) que regenera (período ≠ 0, +0x98); cura dmin + rand1(dmax−dmin), até a vida máxima. */
-  healUnit(who: Unit, s: SpellDef): number {
-    if (!who.active || who.stats.healthRegen === 0) return 0;
-    const amount = Math.min(s.min + this.rand1(s.max - s.min, 0x51a35f), Math.max(0, who.maxHp - who.hp));
-    who.hp += amount;
-    this.events.push({ type: "heal", unit: who.id, amount, spell: String(SPELL.Heal) });
-    return amount;
-  }
 
   /** `rand1(n)` do exe = 1 + rand(n − 1) = 1..n (n = 0 → 1) [exe 0x51fa4e]. */
   rand1(n: number, site: RandSite = "ours:rand1"): number { return this.rng.one(n, site); }
 
-  /** Drain Life [exe 0x51a3f3] (instantâneo): d = dmin + rand1(delta) reduzido pela proteção ASTRAL, até vida+10; tira do alvo e cura quem lança. */
-  private drainLife(u: Unit, t: Unit, s: SpellDef): void {
-    let d = s.min + this.rand1(s.max - s.min, 0x51a42a);
-    d = Math.trunc(d * (100 - this.resistOf(t, "astral")) / 100);
-    d = Math.min(d, t.hp + 10);
-    this.events.push({ type: "blast", spell: s.id, x: t.x, y: t.y, radius: 0.5, unit: u.id });
-    if (d <= 0) { this.provoke(u, t); return; }
-    const before = t.hp;
-    this.damage(u, t, d, "astral");
-    const dealt = Math.max(0, before - Math.max(t.hp, -10));
-    if (u.active && dealt > 0) {
-      const h = Math.min(dealt, u.maxHp - u.hp);
-      if (h > 0) { u.hp += h; this.events.push({ type: "heal", unit: u.id, amount: h, spell: String(SPELL.DrainLife) }); }
-    }
-  }
 
-  /** Stone Curse [exe 0x51b6ae]: duração = rand(int(p×15×16×2/100) × (100 − protTerra) div 100) tiques do exe; 0 = sem efeito. */
-  private stoneCurse(u: Unit, t: Unit, s: SpellDef): boolean {
-    const p = s.power ?? 0;
-    const max = p > 255 ? Math.round(s.duration * EXE_TPS) : stoneCurseTicksMax(p, Math.max(0, this.resistOf(t, "earth")), s.mana <= 0);
-    const ticks = p > 255 ? max : this.rng.exe(Math.max(0, max), 0x51b799);
-    if (ticks <= 0) { this.events.push({ type: "message", text: "The spell has no effect" }); return false; }
-    this.applyBuffs(u, t, { ...s, duration: ticks / EXE_TPS });
-    return true;
-  }
 
   private launch(u: Unit, t: Unit, spell: SpellDef | null, kind: string, visual = false): void {
     // Lightning/Prismatic Spray: voo fixo de 5 tiques do exe [exe 0x519b6a]; os outros: Spell Effect Speed/16 células/s
@@ -3137,11 +2999,6 @@ export class World {
     this.events.push({ type: "projectile", id: p.id });
   }
 
-  private launchAt(u: Unit, x: number, y: number, spell: SpellDef): void {
-    const p: Projectile = { id: this.nextId++, from: u.id, to: 0, x: u.x, y: u.y, speed: spell.speed ?? 9, kind: spell.element, spell, done: false, tx: x + 0.5, ty: y + 0.5 };
-    this.projectiles.push(p);
-    this.events.push({ type: "projectile", id: p.id });
-  }
 
   private stepProjectiles(): void {
     for (const p of this.projectiles) {
@@ -3154,10 +3011,7 @@ export class World {
         p.done = true;
         p.x = gx; p.y = gy;
         this.events.push({ type: "projectileHit", id: p.id });
-        const src = this.get(p.from);
-        if (p.visual) continue;
-        if (p.spell?.kind === "ball") { if (src) this.blast(src, p.spell, gx, gy); }
-        else if (src && t && p.spell) this.resolveHit(src, t, p.spell);
+        // só desenho: o efeito é o da porta (Spell_Apply 0x519db8, o golpe 0x516ceb); um projétil antigo de save chega sem efeito
       } else { p.x += dx / d * v; p.y += dy / d * v; }
     }
     if (this.projectiles.length > 64) {
@@ -3165,57 +3019,7 @@ export class World {
     }
   }
 
-  /** Explosão instantânea (Fireball) [exe 0x518833]: todas as células do QUADRADO [x−r..x+r]² (r = Radius, Fireball 3×3); cada unidade
-   *  nelas recebe o dano (o exe divide o dano por tamanho² e acerta uma vez por célula ocupada: no nosso motor de 1 célula é um acerto). */
-  private blast(src: Unit, s: SpellDef, x: number, y: number): void {
-    const r = Math.max(0, s.radius ?? 1), cx = Math.floor(x), cy = Math.floor(y);
-    this.events.push({ type: "blast", spell: s.id, x, y, radius: r + 0.5, unit: src.id });
-    this.splash++;
-    for (const v of this.units) {
-      if (!v.active || Math.abs(v.cx - cx) > r || Math.abs(v.cy - cy) > r) continue;
-      this.resolveHit(src, v, s);
-    }
-    this.splash--;
-  }
 
-  private createArea(src: Unit, s: SpellDef, x: number, y: number): void {
-    const id = Number(spellKey(s));
-    const exeToTicks = (t: number) => Math.round(t * TICKS_PER_SEC / EXE_TPS);
-    // duração em tiques do exe: areaDuration×16 + int(p×16/10) [exe 0x51bcbc]; efeito quando (resto) mod 16 == 0 → 1×/s [exe 0x517d6c]
-    const D = Math.max(1, Math.round((s.areaDuration || s.duration || 5) * EXE_TPS));
-    const progressive = s.distribution === 5 || id === SPELL.Blizzard || id === SPELL.AcidStream;
-    const a: SpellArea = {
-      id: this.nextId++, spell: spellKey(s), kind: s.kind === "wall" ? "wall" : "field", owner: src.id, player: src.player,
-      x, y, radius: Math.max(0, s.radius ?? 0), until: this.tick + exeToTicks(D) + 1,
-      next: this.tick + exeToTicks(D % EXE_TPS || EXE_TPS), period: TICKS_PER_SEC,
-      min: s.min, max: s.max, element: s.element, effects: (s.effects ?? []).map(e => ({ ...e })),
-    };
-    const dir = exeDir8(x - src.cx, y - src.cy);
-    if (progressive) {
-      // Blizzard: 32 pulsos; Acid Stream: 6 passos; um a cada 3 tiques do exe [exe 0x51806c]
-      a.prog = id === SPELL.AcidStream ? "acid" : "blizzard";
-      a.dir = dir; a.step = 0; a.t0 = this.tick;
-      a.next = this.tick;
-      a.until = this.tick + exeToTicks(((a.prog === "acid" ? 6 : BLIZZARD_PULSES) + 1) * PULSE_EXE_TICKS);
-    } else {
-      // parede (distribution 4) [exe 0x5182b6] ou campo em losango |dx|+|dy| ≤ r+1 [exe 0x5183a2]
-      const shape = s.distribution === 4 || s.kind === "wall" ? "wall" : "diamond";
-      const cells: number[] = [];
-      for (const [cx, cy] of areaCells(shape, x, y, a.radius, dir)) {
-        if (!this.grid.inside(cx, cy)) continue;
-        const idx = this.grid.idx(cx, cy);
-        if (a.kind === "wall" && this.grid.occ[idx]) continue; // Wall of Earth: não nasce onde há unidade [exe 0x518526]
-        cells.push(idx);
-      }
-      a.cells = cells;
-      if (a.kind === "wall") this.applyWall(a, true);
-    }
-    // fogo e gelo dissipam a névoa venenosa que cobrem [est: a água "lava" o veneno e o fogo o queima — é assim que o enigma da missão 95 (camada 2
-    // vazia nas 9 células) pode ser resolvido; o original não foi decifrado]
-    if ([SPELL.WallOfFire, SPELL.Blizzard, SPELL.Fireball].includes(Number(spellKey(s)) as never)) this.dispelClouds(x, y, a.radius);
-    this.areas.push(a);
-    this.events.push({ type: "area", id: a.id, spell: a.spell, x, y, radius: a.radius, on: true });
-  }
 
   /** Remove as nuvens (camada 2) cujas células encostam no círculo (x,y,raio). */
   dispelClouds(x: number, y: number, radius: number): void {
@@ -3317,41 +3121,7 @@ export class World {
     this.syncDiplomacyBack();
   }
 
-  /** Resolve o dano de uma magia (projétil/explosão/jato) [exe]: sem teste de acerto nem absorção; dano = int(d × (100 − proteção da
-   *  escola)/100 + 0,75); Drain Life devolve o dano. O golpe físico é inteiro da máquina de ação portada (0x516ceb → 0x516f6f). */
-  resolveHit(a: Unit, t: Unit, spell: SpellDef): void {
-    if (!t.targetable) return;
-    // golpe em quem caiu só vale com guerra; e o golpe de uma ordem de ataque comum que chega depois da paz (feras da 53, no meio do
-    // golpe) não reabre a guerra: só o ataque forçado (Ctrl+clique), a magia e a área insistem
-    if (a.player !== t.player && !this.hostile(a.player, t.player) && !this.hostile(t.player, a.player)
-      && !(a.order.type === "attack" && a.order.forced) && (!t.active || (!spell && !this.splash && a.order.type === "attack"))) return;
-    if (spell.max <= 0 && spell.kind !== "drain") return;
-    // Spell_Release/Spell_Apply → vtable +0x54 (0x516f6f) com a struct da magia: sem dano físico, dano B = min + rand(max − min) contra a
-    // proteção do elemento (sorteios 0x5170f8 e 0x5172b7); marca o agressor na vítima e chama 0x56e6b8 (IA+0x54, evento, diplomacia)
-    const info = new DmgRec();
-    info.elB0 = spell.min & 0xff; info.elB1 = Math.max(0, spell.max - spell.min) & 0xff; info.elK = ELEMENT_INDEX[spell.element] ?? 0;
-    this.syncCombat(a); this.syncCombat(t);
-    EXE_GLOBALS.clock16 = this.absClock16();
-    const dmg = unitPhysicalDamage(this.exeWorld, t.rec, info, a.rec, this.exeHooks);
-    this.syncDiplomacyBack();
-    if (dmg <= 0) { this.events.push({ type: "miss", unit: a.id, target: t.id }); this.provoke(a, t); return; }
-    // unidade invocada/levantada (+0x1a0) não dá experiência [exe 0x512900]
-    const dealt = Math.min(dmg, Math.max(0, t.hp)), up0 = t.hp > 0;
-    this.damage(a, t, dmg, spell.element);
-    // a experiência do dano da magia (0x51e65b: vida > -10 depois do dano → vtable+0x6c, 0x513128) nas magias que o motor antigo resolve
-    if (up0 && t.hp > -10) this.exeXp(a.rec, () => unitXpOnHit(this.exeWorld, a.rec, t.rec, dmg, Number(spell.base ?? spell.id) | 0, this.exeHooks));
-    if (spell.kind === "drain" && a.active && dealt > 0) {
-      a.hp = Math.min(a.maxHp, a.hp + dealt);
-      this.events.push({ type: "heal", unit: a.id, amount: dealt, spell: String(SPELL.DrainLife) });
-    }
-  }
 
-  /** Spell_Apply 0x519db8 → vtable+0x70 (0x5131ef, exe/xp.ts) nas magias que o motor antigo ainda resolve (8b): a experiência pela
-   *  magia lançada; o pergaminho é item em uso (+0x68) e o exe não chama a vtable+0x70 */
-  private supportExp(u: Unit, s: SpellDef): void {
-    if (String(s.id).startsWith("scroll:")) return;
-    this.exeXp(u.rec, () => fn_0x5131ef(this.exeWorld, u.rec, null, Number(s.base ?? s.id) | 0, this.exeHooks));
-  }
 
   /** >0 enquanto uma magia de área (explosão, jato, campo) aplica dano */
   private splash = 0;
@@ -3562,14 +3332,6 @@ export class World {
     return Math.hypot(a.x - x, a.y - y) <= a.radius + 0.5;
   }
 
-  /** "Make spell effect" sem unidade no destino: campos/paredes (Poison Cloud...) viram área no ponto; o resto é ignorado. */
-  castAtPoint(spell: SpellDef, fromX: number, fromY: number, toX: number, toY: number): void {
-    if (spell.kind !== "field" && spell.kind !== "wall") return;
-    const ref = this.units[0];
-    if (!ref) return;
-    const virt = new Unit(0, { kind: "virtual", typeId: 0, player: 0, x: fromX, y: fromY, stats: { ...ref.stats, name: "VirtualCaster" }, timing: ref.timing });
-    this.createArea(virt, spell, toX, toY);
-  }
 
   /** "Cast spell to unit" do script (0x578440): a unidade-fantasma de (x, y) com a ação 0xd na unidade (0x4f0832 no registro
    *  [[0x6044c4]+0x7c]; o poder vai como short e a fantasma o guarda em u16). Ela lança no tique seguinte (Server_WorldTick 0x4f04cf). */
@@ -3581,25 +3343,6 @@ export class World {
     fn_0x4f086f(this.exeWorld, fromX & 0xff, fromY & 0xff, toX & 0xff, toY & 0xff, spell | 0, power === 0 ? 99 : ((power << 16) >> 16) & 0xffff);
   }
 
-  /** Lança uma magia "de fora" (ação de script "Cast spell on unit", armadilhas): projétil/efeito de (x,y) sem unidade de origem.
-   *  Usa uma unidade-fonte virtual do jogador 0 só para o cálculo. */
-  castFromPoint(spell: SpellDef, fromX: number, fromY: number, target: Unit): void {
-    if (!target.active) return;
-    const virt = new Unit(0, { kind: "virtual", typeId: 0, player: 0, x: fromX, y: fromY, stats: { ...target.stats, name: "VirtualCaster" }, timing: target.timing });
-    if (spell.kind === "heal") { this.healUnit(target, spell); return; }
-    if (spell.kind === "buff" || spell.kind === "shield" || spell.kind === "debuff") {
-      // Stone Curse do script ("Cast spell to unit", missão 96): o caminho do script no exe não foi decifrado; mantém a duração fixa
-      // 1,025^p × 10 s [est] em vez da sorteada da magia lançada (0..p×0,3 s), senão as estátuas da 96 acordam em segundos (docs/GAPS.md)
-      const sc = Number(spellKey(spell)) === SPELL.StoneCurse;
-      this.applyBuffs(virt, target, sc ? { ...spell, duration: Math.min(36000, Math.pow(1.025, spell.power ?? 0) * 10) } : spell);
-      return;
-    }
-    if (spell.kind === "field" || spell.kind === "wall") { this.createArea(virt, spell, target.cx, target.cy); return; }
-    const res = this.resistOf(target, spell.element);
-    const dmg = Math.floor(this.rng.int(spell.min, spell.max) * (100 - res) / 100 + 0.75);
-    this.events.push({ type: "blast", spell: spell.id, x: target.x, y: target.y, radius: Math.max(0.5, spell.radius ?? 0), unit: 0 });
-    if (dmg > 0) this.damage(undefined, target, dmg, spell.element);
-  }
 }
 
 /** Uma unidade-fantasma (exe/trap.ts) para o save: registro, andar, IA, objeto de mapa, habilidades e a magia do livro. */

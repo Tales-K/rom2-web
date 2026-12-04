@@ -3,7 +3,7 @@
  * Fontes: tabela Spells do data.bin (alcance, mana, dano, raio, durações, efeitos), fórmulas [UA] de docs/DATA.md
  * (dano × (poder/30 + 1), alcance + poder div 30, duração × 1,025^poder) e leitura estática do allods2.exe (notes/ai-behaviors.md):
  * Bless/Curse = chance (poder %) de dano máximo/mínimo [exe 0x516ceb]; ids das magias = índice 1-based da tabela (bits de knownSpells).
- * Sem PixiJS/DOM. O `World` executa as magias (world.ts `releaseSpell`).
+ * Sem PixiJS/DOM. As magias são as da porta (exe/spells.ts, Spell_Apply 0x519db8); estas definições servem à apresentação e à IA.
  */
 
 /** Como a magia age (a apresentação escolhe o efeito visual por `id`/`kind`). */

@@ -93,41 +93,8 @@ console.log("— áreas [exe 0x556b2c, 0x517ec3, 0x5182b6, 0x5183a2, 0x51806c]")
   check(areaCells("square", 10, 10, 1, 0).length === 9, "Fireball: quadrado 3×3");
 }
 
-console.log("— Heal, Drain Life, Fireball, Blizzard no mundo");
-{
-  const w = world();
-  const caster = dummy(w, 1, 5, 5, 200);
-  const ally = dummy(w, 1, 6, 5, 200);
-  ally.hp = 150;
-  const heal = sp(SPELL.Heal, 0);
-  const got = w.healUnit(ally, heal);
-  check(got >= heal.min + 1 && got <= heal.max, `Heal: dmin + rand1(delta) = ${heal.min + 1}..${heal.max} (curou ${got}) [exe 0x51a2b8]`);
-  ally.hp = 199;
-  check(w.healUnit(ally, heal) === 1, "Heal limitado a vidaMax − vida");
-  const golem = dummy(w, 1, 7, 5, 200, { healthRegen: 0 });
-  golem.hp = 100;
-  check(w.healUnit(golem, heal) === 0 && golem.hp === 100, "Heal não age em unidade de regeneração 0 (+0x98) [exe 0x51a33a]");
-
-  const e1 = dummy(w, 2, 20, 20), e2 = dummy(w, 2, 21, 21), e3 = dummy(w, 2, 22, 20), fx = dummy(w, 1, 15, 20, 500);
-  const fb = sp(SPELL.Fireball, 0);
-  (w as unknown as { blast(s: Unit, f: typeof fb, x: number, y: number): void }).blast(fx, fb, 20.5, 20.5);
-  check(e1.hp < 1000 && e2.hp < 1000 && e3.hp === 1000, `Fireball: quadrado 3×3 (diagonal 21,21 atingida; 22,20 fora) [exe 0x518833]`);
-
-  const d = dummy(w, 2, 30, 30, 50), dr = dummy(w, 1, 29, 30, 100);
-  dr.hp = 60;
-  w.releaseSpell(dr, sp(SPELL.DrainLife, 0), d, 30, 30);
-  check(d.hp < 50 && dr.hp === 60 + (50 - d.hp), `Drain Life instantâneo: tirou ${50 - d.hp}, curou ${dr.hp - 60} [exe 0x51a3f3]`);
-
-  const w2 = world();
-  const mage = dummy(w2, 1, 5, 20, 500);
-  const targets: Unit[] = [];
-  for (let x = 8; x <= 13; x++) for (let y = 18; y <= 23; y++) { const t = dummy(w2, 2, x, y, 1000); t.suspended = true; targets.push(t); }
-  w2.releaseSpell(mage, sp(SPELL.Blizzard, 0), undefined, 10, 20);
-  for (let i = 0; i < 7 * TICKS_PER_SEC; i++) w2.step();
-  const hit = targets.filter(t => t.hp < 1000);
-  const okBox = hit.every(t => t.cx >= 8 && t.cx <= 13 && t.cy >= 18 && t.cy <= 23);
-  check(hit.length > 0 && okBox && w2.areas.length === 0, `Blizzard: 32 pulsos em −2..+3 do centro, acaba em ~6,2 s (${hit.length} atingidos) [exe 0x518143]`);
-}
+// Heal, Drain Life, Fireball e Blizzard: o motor antigo saiu (F2 item 14); a porta de Spell_Apply 0x519db8 tem os pares sintéticos
+// (exe_spells.ts: synth_m10_mage/fire/bliz/drain, tools/re/oracle/synth_spells.py)
 
 console.log("— saque e saco [exe 0x510a70, 0x52ab07, 0x4b1fa9]");
 {

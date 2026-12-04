@@ -21,8 +21,9 @@ async function main(): Promise<void> {
   w.command(h, { type: "attack", target: t.id });
   const hits: number[] = [];
   let swings = 0;
-  const orig = w.resolveHit.bind(w);
-  w.resolveHit = (a, v, s) => { if (a === h && v === t) swings++; orig(a, v, s); };
+  // um golpe = o evento "attack" do adaptador da sub-ação 1 (World.hookStrikeBorn), no passo em que nasce
+  const step = w.step.bind(w);
+  w.step = () => { step(); for (const e of w.events) if (e.type === "attack" && e.unit === h.id && e.target === t.id) swings++; };
   run(r, Math.round(Number(opt("secs", "150")) * TICKS_PER_SEC), () => {
     if (t.hp < t.maxHp) { hits.push(t.maxHp - t.hp); t.hp = t.maxHp; }
     if (h.hp < h.maxHp / 2) h.hp = h.maxHp;

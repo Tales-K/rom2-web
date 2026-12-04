@@ -44,10 +44,6 @@ export const CORPSE = {
   CONSUMED: -10001,
 } as const;
 
-/** Tipos (units.reg) que não se levantam com Animate Dead: zumbis/esqueletos 0x52..0x62 [exe 0x51a9a4]. */
-export const UNRAISABLE_MIN = 0x52, UNRAISABLE_MAX = 0x62;
-/** Templates criados por Animate Dead conforme o estado do corpo [exe 0x51ad30/0x51ae48/0x51af6d]. */
-export const RAISE_TEMPLATE: Record<number, string> = { 2: "F_Zombie.1", 3: "F_Skeleton.1", 4: "Ghost" };
 /** Criaturas do Summon (sorteio 1..3) [exe 0x51a705]. */
 export const SUMMON_CREATURES = ["Squirrel", "Turtle", "Foot_Animated"] as const;
 
@@ -111,57 +107,8 @@ export function summonCreature(w: World, u: Unit, s: SpellDef): Unit | undefined
   return m;
 }
 
-/** Corpo levantável na célula: estado 2, depois 3, depois 4; tipo fora de 0x52..0x62 [exe 0x51a91f]. */
-export function corpseAt(w: World, x: number, y: number): Unit | undefined {
-  for (const want of [2, 3, 4]) {
-    for (const u of w.units) {
-      if (u.alive || u.phased || u.cx !== x || u.cy !== y) continue;
-      if (u.typeId >= UNRAISABLE_MIN && u.typeId <= UNRAISABLE_MAX) continue;
-      if (corpseStage(u) === want) return u;
-    }
-  }
-  return undefined;
-}
-
-/** Animate Dead [exe 0x51a91f]: levanta o corpo da célula-alvo como zumbi/esqueleto/fantasma do jogador de quem lança. */
-export function raiseDead(w: World, u: Unit, s: SpellDef, t: Unit | undefined, x: number, y: number): Unit | undefined {
-  const cx = t && t.alive ? t.cx : x, cy = t && t.alive ? t.cy : y;
-  const c = corpseAt(w, cx, cy);
-  if (!c) return undefined;
-  const stage = corpseStage(c);
-  const init = w.summonFactory?.(u, c.cx, c.cy, s.power ?? 0, RAISE_TEMPLATE[stage]!);
-  if (!init) { w.events.push({ type: "message", text: "Animate Dead is not available" }); return undefined; }
-  c.corpseHp = CORPSE.CONSUMED;
-  const half = stage !== 2;
-  const st = {
-    ...init.stats,
-    health: Math.max(1, half ? Math.floor(c.maxHp / 2) : c.maxHp),
-    attack: c.stats.attack,
-    defense: Math.floor(c.stats.defense / 2),
-    mind: c.stats.mind ?? init.stats.mind,
-  };
-  const p = w.grid.nearestFree(c.cx, c.cy, !!st.flying, 6) ?? { x: c.cx, y: c.cy };
-  const m = w.spawn({ ...init, stats: st, x: p.x, y: p.y, player: u.player });
-  m.dynamic = true; w.exeWorld.lists.magic.addTail(m.rec.addr);   // [0x672f64]+4
-  m.home = { x: m.cx, y: m.cy };
-  m.ai = { type: "hold" };
-  w.syncCombat(m);   // +0x1a0 no registro
-  w.events.push({ type: "summon", unit: m.id, by: u.id });
-  return m;
-}
-
 /** Heal em quem está morrendo [exe 0x51a2b8 → 0x510484]: ainda sangrando (vida > −10), sem guerra e com regeneração. */
 export function canRevive(w: World, healer: Unit, t: Unit): boolean {
   return !t.alive && !t.bodyDead && !t.isHero && !t.phased && t.corpseHp > CORPSE.DEATH
     && !w.hostile(healer.player, t.player) && (t.stats.healthRegen ?? 1) !== 0;
-}
-
-/** Aplica a cura `amount` em quem está morrendo (devolve false se não pode): se a vida passar de 0 a unidade levanta, senão só
- *  sangra menos. */
-export function healDying(w: World, healer: Unit, t: Unit, amount: number): boolean {
-  if (!canRevive(w, healer, t)) return false;
-  const hp = Math.min(t.maxHp, t.corpseHp + amount);
-  if (hp <= 0) t.corpseHp = hp;
-  else w.revive(t, hp);
-  return true;
 }

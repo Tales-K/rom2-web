@@ -117,9 +117,10 @@ function pokes(r: Run, t: number, plan: Plan): void {
   // invocação (Summon, o caminho que cria unidades `dynamic`); o herói em combate nunca fica livre para lançar, então chama o resolvedor da sim
   if (k === 18) (w as unknown as { summon(u: Unit, s: unknown, x: number, y: number): void }).summon(h, { ...buildSpell(SPELL.Summon, r.data.spells?.[String(SPELL.Summon)], 40), id: "scroll:sum" }, hc.x, hc.y);
   switch (k) {
-    case 12: w.castAtPoint(buildSpell(SPELL.WallOfFire, r.data.spells?.[String(SPELL.WallOfFire)], 40), h.x, h.y, hc.x + 3, hc.y); break;
-    case 13: w.castAtPoint(buildSpell(SPELL.PoisonCloud, r.data.spells?.[String(SPELL.PoisonCloud)], 40), h.x, h.y, hc.x - 3, hc.y + 1); break;
-    case 14: w.castAtPoint(buildSpell(SPELL.WallOfEarth, r.data.spells?.[String(SPELL.WallOfEarth)], 40), hc.x, hc.y + 4, hc.x + 1, hc.y + 7); break;
+    // áreas pelo "Make spell effect" do script (a unidade-fantasma 0x4f086f → Spell_Apply 0x519db8 portado)
+    case 12: host.spellEffect(hc.x, hc.y, hc.x + 3, hc.y, SPELL.WallOfFire, 40); break;
+    case 13: host.spellEffect(hc.x, hc.y, hc.x - 3, hc.y + 1, SPELL.PoisonCloud, 40); break;
+    case 14: host.spellEffect(hc.x, hc.y + 4, hc.x + 1, hc.y + 7, SPELL.WallOfEarth, 40); break;
     case 15: host.setTrap(SPELL.Teleport, 30, hc.x + 5, hc.y + 5, hc.x + 5, hc.y + 5, hc.x + 8, hc.y + 8); break;
     case 21: { const e = nearestEnemy(r, 30) ?? sc[0]; if (e) w.command(h, { type: "cast", spell: scroll(r, "fb", SPELL.Fireball), target: e.id }); break; }
     case 24: if (sc[0]) host.setUnitParameter(sc[0].scriptId, 6, 0); break;                    // inconsciente (dazed/weak)
@@ -138,7 +139,7 @@ function pokes(r: Run, t: number, plan: Plan): void {
     case 50: { const s0 = w.exeWorld.structList.first(); if (s0) host.setBuildingHealth(w.exe.structAt(s0).f08, 55); break; }
     default:
       if (t === plan.save + 6) { const ids = [...host.switches.keys()].sort((a, b) => a - b); if (ids[1] != null) host.toggleSwitch(ids[1]); else if (ids[0] != null) host.toggleSwitch(ids[0]); }
-      if (t === plan.save + 9) w.castAtPoint(buildSpell(SPELL.WallOfFire, r.data.spells?.[String(SPELL.WallOfFire)], 30), h.x, h.y, hc.x - 2, hc.y - 2);
+      if (t === plan.save + 9) host.spellEffect(hc.x, hc.y, hc.x - 2, hc.y - 2, SPELL.WallOfFire, 30);
       if (t === plan.save + 12) { const e = nearestEnemy(r, 30); if (e) w.command(h, { type: "cast", spell: scroll(r, "fb", SPELL.Fireball), target: e.id }); }
   }
 }

@@ -459,6 +459,15 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       ataque com CUnit sob o cursor (0x418cb3, IsKindOf 0x5cd410) ou unidade da seleção (0x40c046); a IA ataca unidades e o script
       também [est]. (4) O pacote 3 de 0x4f515d está completo: os tipos sem `case` no exe (3, 0xe, 0x10, 0x11) caem no `default: break`
       (sai o NotPorted). (5) 0x53ddf0 = a cabeça da lista de efeitos do item (`item.magic[0]`), já em uso inline.
+      **Parte B feita**: sai o motor antigo das magias, que a sonda só viu pelo formulas.ts: o gancho `spellApply` do mundo
+      (`hookRelease`; Spell_Apply 0x519db8 tem os 29 `case` na porta, e sem gancho um `case` fora dela vira NotPorted), `releaseSpell`,
+      `castFromPoint` (a ponte da fantasma), `castAtPoint`, `createArea`, `blast`, `resolveHit`, `launchAt`, `healUnit`, `drainLife`,
+      `stoneCurse`, `supportExp`, o efeito do projétil ao chegar (todos são só desenho: o dano é o da porta) e, em sim/necro.ts,
+      `raiseDead`/`corpseAt`/`healDying`. Com eles, o que já estava sem uso: `inRange`, `turning`, `visionScratch` e importações.
+      Testes: os casos de Heal/Drain/Fireball/Blizzard do formulas.ts saem (pares sintéticos synth_m10_mage/fire/bliz/drain); o
+      saveroundtrip faz as áreas pelo "Make spell effect" do script (`host.spellEffect`, a fantasma 0x4f086f); missions_90s levanta pelo
+      `World.revive` (Unit_Revive); dist_run conta os golpes pelo evento "attack". Ficam para saves antigos o passo das áreas sem `exe`
+      (`stepAreas`) e o `applyBuffs` (import_state.ts); o `summon` antigo fica só para o saveroundtrip.
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
   reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.

@@ -22,7 +22,6 @@ import {
   at, beside, BOTH, campaignContract, campaignData, castAt, castOn, check, companionsFail, count, dist, distTo, failCause, failed, failedWith, group, has, heroOf, hold, immortal,
   keep, killAll, makeImmortal, messagesHaveText, noUnsupported, offeredBy, ofPlayer, pickupAt, settle, sub, summary, unit, unstone, VARIANTS,
 } from "./pilot";
-import { healDying } from "../necro";
 import { pickupGoldText, pickupItemText, sackAtCell } from "../../mission/pickup";
 import { switchAtCell } from "../../mission/interact";
 import { fn_0x52c129 } from "../exe/structs";
@@ -494,7 +493,7 @@ async function m101(): Promise<void> {
   // curar o druida chefe também o acorda (vida >= 25%): "Heal" no druida deixado com 1 de vida
   r = start(); settle(r, 5); const dz = unit(r, 7);
   check(dz.downed && dz.corpseHp === 0 && r.b.host.unitParameter(7, 6) === 0, `o druida chefe inconsciente tem vida ${dz.corpseHp}/${dz.maxHp} e o script o vê com 0`);
-  healDying(r.b.world, r.b.hero, dz, Math.ceil(dz.maxHp * 0.5));   // Heal do herói (druidas em paz): levanta de verdade
+  r.b.world.revive(dz, Math.ceil(dz.maxHp * 0.5));   // a cura que levanta (Unit_AddHeal → Unit_Revive 0x510534): de verdade
   check(r.b.host.unitParameter(7, 6) > 0, "curado a 50% da vida (Heal), o druida chefe acorda para o script (vida > 0) mesmo sem ninguém por perto");
   // (o herói fica parado: com o andar do exe a perseguição automática dele ao monstro mais perto o leva a <= 4 do druida)
   r = start(); settle(r, 5); at(r, r.b.hero, 22, 22); r.b.world.command(r.b.hero, { type: "hold" }); settle(r, CYC2);
