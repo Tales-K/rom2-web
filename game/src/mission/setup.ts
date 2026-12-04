@@ -49,14 +49,14 @@ export interface MapJson extends MapLike {
   name: string;
   units: MapUnitJson[];
   players: { id: number; name: string; diplomacy?: number[]; [k: string]: unknown }[];
-  bags?: { unit: number; x: number; y: number; money: number; items: { item: number }[] }[];
+  bags?: { unit: number; x: number; y: number; money: number; items: { item: number; wielded?: number; magic?: number }[] }[];
   signposts?: { structure: number; enabled: boolean; actionIndex: number; action?: number }[];
   music?: { x: number; y: number; radius: number; themes: number[] }[];
   musicDefault?: number[];
   heroEntry?: { x: number; y: number }[];
   groups?: { id: number; units: number[] }[];
   /** bloco 9 do .alm: armadilhas/magias de item; `p1` = magia, `p2` = poder, `entries` = pontos (x, 0x2376 << 16 | y) */
-  effects?: { x: number; y: number; mode?: number; p1: number; p2: number; entries?: [number, number][] }[];
+  effects?: { x: number; y: number; mode?: number; target?: number; p1: number; p2: number; entries?: [number, number][] }[];
 }
 
 export interface MissionData {
@@ -315,6 +315,9 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   if (data.itemTables) world.exeWorld.data = exeDataFromTables(data.itemTables);
   const host = new MissionHost(world, cb);
   host.spellTable = data.spells as SpellTable | undefined;
+  // a tabela Spells do exe vem da data.bin no começo do servidor (0x4eb356): a carga já a lê (o preço do livro dos sacos do mapa,
+  // definição[0x15] pelo 0x52340f); a IA a reinstala depois (installMissionAi)
+  world.spellTable ??= data.spells as SpellTable | undefined;
   const sUnits = data.script?.units ?? [];
   const mapUnits: Unit[] = [];
   map.units.forEach((mu, i) => {
@@ -364,17 +367,12 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
     if (group != null) host.bindGroup(group, u);
     mapUnits.push(u);
   });
-  // sacos que as unidades carregam (largados ao morrer): a carga 0x564072 (um jogador) põe cada item do saco com dono (+0x3c) na mochila
-  // da unidade (Pack_AddItem em [+0x7c]; os vestidos pela vtable+0x44: não portado [est]); o dinheiro do saco (+0x48) só é lido no saco
-  // sem dono (Sack_Add): o da unidade se perde
+  // os sacos do bloco 8 pela carga 0x564072 (um jogador; exe/sack.ts `mapBagLoad`): o item pelo id com a magia do bloco 9 (efeitos na
+  // lista +0x20), na mochila da unidade dona (+0x3c) ou num saco no chão (`unit: 0`: mapas 21, 41, 42, 43, 63, 83, 92, 93, 102) com o
+  // dinheiro; o dinheiro do saco com dono não é lido. [est] dono que não está no mapa: o exe leria uma unidade nula; aqui vira saco no chão
   for (const b of map.bags ?? []) {
     const u = b.unit ? mapUnits.find(x => x.scriptId === b.unit) : undefined;
-    if (!u) {
-      // `unit: 0` = saco no chão (mapas 21, 41, 42, 43, 63, 83, 92, 93, 102): vira loot na célula, que o herói recolhe ao pisar
-      world.addLoot(Math.floor(b.x), Math.floor(b.y), b.money ?? 0, (b.items ?? []).map(it => String(it.item)));
-      continue;
-    }
-    u.items = [...u.items, ...(b.items ?? []).map(it => String(it.item))];
+    world.exeMapBag(u ?? null, Math.floor(b.x), Math.floor(b.y), b.money ?? 0, b.items ?? [], map.effects ?? []);
   }
   if (!host.groups.size) {
     for (const g of map.groups ?? data.script?.groups ?? []) for (const idx of g.units) { const u = mapUnits[idx]; if (u) host.bindGroup(g.id, u); }

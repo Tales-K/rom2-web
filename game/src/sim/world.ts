@@ -72,7 +72,7 @@ import { unitActionMachine, type MachineHooks } from "./exe/action";
 import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
 import { itemById, itemDelete } from "./exe/items";
-import { fn_0x529fb6, fn_0x553ab3, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptDropAll } from "./exe/sack";
+import { fn_0x529fb6, fn_0x553ab3, mapBagLoad, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptDropAll, type MapBagItem, type MapEffectRec } from "./exe/sack";
 import { worldSecondTick } from "./exe/regen";
 import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
@@ -630,6 +630,10 @@ export class World {
     const mo = new MapObjRec();
     mapObjInit(mo, x & 0xff, y & 0xff, w.map.addr);   // 0x54f971 → 0x54f9b9
     sackAdd(w, mo, pack, gold | 0, 0, this.exeHooks);
+  }
+  /** Um saco do bloco 8 na carga do mapa (0x564072, exe/sack.ts `mapBagLoad`): na mochila de `owner` ou no chão em (x, y). */
+  exeMapBag(owner: Unit | null, x: number, y: number, money: number, items: readonly MapBagItem[], effects: readonly MapEffectRec[]): void {
+    mapBagLoad(this.exeWorld, owner?.rec ?? null, x, y, money, items, effects, this.exeHooks);
   }
   /** Os itens do saco `id` (endereço) passam a ser `items` (o script tira um item de todos: `removeItemFromEverybody`). */
   sackSetItems(id: number, items: readonly string[]): void {

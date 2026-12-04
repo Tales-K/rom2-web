@@ -11,15 +11,17 @@
  */
 import { CListPtrIter } from "./mfc";
 import { mapObjCellX, mapObjCellY } from "./path";
-import { fn_0x54fca8 } from "./spells";
+import { fn_0x54fca8, spellWallObject } from "./spells";
 import { fn_0x4f8d3d, fn_0x4f8d90 } from "./ids";
 import { EXE_GLOBALS, MapObjRec, PackRec, SackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
-import { itemSplitOne } from "./items";
-import { mapObjSubCellCenter } from "./walk";
+import { itemById, itemPrice, itemSplitOne } from "./items";
+import { setI40 } from "./effects";
+import { mapObjInit, mapObjSubCellCenter } from "./walk";
 import { fn_0x5538c7, fn_0x5539e5, fn_0x553ad1 } from "./wave";
 import { fn_0x50f065 } from "./create";
 import type { CombatHooks } from "./combat";
 import { vt30 } from "./vtables";
+import { NotPorted } from "./walk_action";
 import type { PlayerRec } from "./types";
 
 const s16 = (v: number) => (v << 16) >> 16;
@@ -319,4 +321,67 @@ export function unitDeathLoot(wd: WorldRec, u: UnitRec, param_1: PackRec | null,
 export function scriptDropAll(wd: WorldRec, u: UnitRec, h: SackHooks = {}): void {
   unitDeathLoot(wd, u, u.f7c, 0, 0, h);
   u.f7c = packNew(wd);
+}
+
+/** Registro do bloco 9 do .alm (o leitor 0x534ad4, caso 9: new 0x2e + 0x536ea3; versão ≥ 0x3de): +0 o 1.º u32 do arquivo, +8 x, +0xc y,
+ *  +0x10 modo (u16), +0x12 alvo (u32), +0x16 p1, +0x18 p2 (u16), +0x1a CArray das entradas (u16 tipo, i32 valor). O +4 o leitor do bloco 8
+ *  escreve (0x535ff9): o saco que cita o registro por um item (e +0 = o item); um registro de magia de item citado tem +4 ≠ 0. */
+export interface MapEffectRec { x: number; y: number; mode?: number; target?: number; p1: number; p2: number; entries?: readonly (readonly number[])[] }
+/** Item de um saco do bloco 8: id (+0x40 do exe), "vestido" (u16; o CArray +0x28 do saco) e a magia (1-based no bloco 9; 0 = nenhuma). */
+export interface MapBagItem { item: number; wielded?: number; magic?: number }
+
+/** 0x564072, a parte dos sacos (só no jogo de um jogador, [0x6044c4]+0x74 = 0): para o saco do bloco 8, sem dono (+0x3c = 0) uma mochila
+ *  nova (new 0x24 + 0x5299b3); cada item pelo id (0x4fbf01; sem fábrica: nada). Com magia: o registro do bloco 9 de x ou y ≠ 0 (ou +4 = 0)
+ *  larga o item (vivo, sem dono: fica em `wd.items` como no exe); senão, na ordem, cada efeito é uma carga "Effect" (new 0x48 + 0x51ca4d)
+ *  no fim da lista +0x20 do item seguida do preço (vtable+0x4c): modo ≠ 0 → +0x3c = modo + 0x2b, +0x40/+0x41 = os bytes 0 e 2 do alvo;
+ *  p1 ≠ 0 → +0x3c = 0x2a (item de classe +0x44 = 5) ou 0x29, +0x40 = p1, +0x42 = p2; cada entrada → +0x3c = 0x31 (tipo 0x29) ou o byte
+ *  baixo do tipo, +0x40 = o valor. O item vai para a mochila nova, para a da unidade dona (Pack_AddItem em [+0x7c]) ou, vestido (u16 ≠ 0),
+ *  pela vtable+0x44 da dona (NotPorted: nenhum dos 46 itens dos sacos dos mapas). No fim, o saco sem dono com mochila: Sack_Add na célula
+ *  (+0x40 >> 8, +0x44 >> 8) com o dinheiro +0x48 (o do saco com dono não é lido). */
+export function mapBagLoad(wd: WorldRec, owner: UnitRec | null, x: number, y: number, money: number, items: readonly MapBagItem[],
+  effects: readonly MapEffectRec[], h: SackHooks = {}): void {
+  let local_28: PackRec | null = null;
+  if (owner === null) local_28 = packNew(wd);
+  for (const b of items) {
+    const local_54 = itemById(wd, b.item & 0xffff);
+    if (local_54 === null) continue;
+    const mg = (b.magic ?? 0) | 0;
+    if (mg !== 0) {
+      const local_24 = effects[mg - 1];
+      if (local_24 === undefined) throw new Error(`saco do mapa: magia ${b.magic} fora do bloco 9`);
+      if ((local_24.x | 0) !== 0 || (local_24.y | 0) !== 0) continue;   // +4 ≠ 0 (o saco que o cita: 0x535ff9)
+      const mode = (local_24.mode ?? 0) & 0xffff, target = (local_24.target ?? 0) >>> 0;
+      if (mode !== 0) {
+        const e = spellWallObject(wd);
+        e.f3c = (mode + 0x2b) & 0xff;
+        e.f40 = (((target & 0xff) | (((target >>> 16) & 0xff) << 8)) << 16) >> 16;   // bytes +0x40/+0x41
+        local_54.magic.push(e);   // 0x53bf70 AddTail
+        itemPrice(wd, local_54);
+      }
+      if ((local_24.p1 & 0xffff) !== 0) {
+        const e = spellWallObject(wd);
+        e.f3c = (local_54.f44 & 0xff) === 5 ? 0x2a : 0x29;
+        e.f40 = (local_24.p1 << 16) >> 16;
+        e.f42 = local_24.p2 & 0xffff;
+        local_54.magic.push(e);
+        itemPrice(wd, local_54);
+      }
+      for (const en of local_24.entries ?? []) {
+        const e = spellWallObject(wd);
+        const t = en[0]! & 0xffff;
+        e.f3c = t === 0x29 ? 0x31 : t & 0xff;
+        setI40(e, en[1]! | 0);
+        local_54.magic.push(e);
+        itemPrice(wd, local_54);
+      }
+    }
+    if (owner === null) packAddItem(wd, local_28!, local_54);
+    else if (((b.wielded ?? 0) & 0xffff) === 0) packAddItem(wd, owner.f7c!, local_54);
+    else throw new NotPorted("0x564072 item vestido (vtable+0x44)");
+  }
+  if (owner === null && local_28 !== null) {
+    const mo = new MapObjRec();
+    mapObjInit(mo, x & 0xff, y & 0xff, wd.map.addr);   // 0x54f971
+    sackAdd(wd, mo, local_28, money | 0, 0, h);
+  }
 }

@@ -1652,3 +1652,22 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
 - Testes: formulas.ts (o saco de dois mortos na mesma célula com ouro 0 — a bolsa não cai — e o valor = Σ preço do exe dos itens),
   missions_90s 80 (a vista é refeita a cada leitura: o saco se compara pelo endereço). golden 80.95 %, loadcmp 46/46, tickcmp
   960/960 e as junções sem mudança (m30 2037, m96 117).
+
+## Item 9: a magia do bloco 9 nos sacos do mapa (0x564072) (2026-12-03)
+
+- O registro do bloco 9 do .alm em memória (leitor 0x534ad4, caso 9: new 0x2e + 0x536ea3; desmontado em 0x5360ba..): com versão
+  ≥ 0x3de o 1.º u32 do arquivo vai para +0, depois +8 x, +0xc y, 6 bytes em +0x10 (modo u16 e alvo u32 em +0x12), 4 em +0x16 (p1, p2),
+  a contagem e as entradas (6 bytes: u16 tipo, i32 valor) no CArray +0x1a. O +4 NÃO vem do arquivo: o leitor do bloco 8 (0x535ff9)
+  escreve nele o saco que cita o registro por um item (e no +0 o item). Por isso o teste "+4 = 0 → larga o item" do 0x564072 não pega
+  nenhum item citado: o que larga o item (vivo, sem dono) é o registro de armadilha (x ou y ≠ 0).
+- A carga (`mapBagLoad` em exe/sack.ts, `World.exeMapBag`): por saco, na ordem do bloco 8 — sem dono, mochila nova; cada item pelo id
+  (0x4fbf01); a magia em cargas "Effect" (0x51ca4d) no fim da lista +0x20 com o preço refeito a cada uma (vtable+0x4c): modo ≠ 0 →
+  +0x3c = modo + 0x2b e os bytes 0 e 2 do alvo em +0x40/+0x41; p1 ≠ 0 → +0x3c = 0x2a (classe +0x44 = 5, livro) ou 0x29, +0x40 = p1,
+  +0x42 = p2; cada entrada → +0x3c = 0x31 (tipo 0x29) ou o tipo, +0x40 = o valor. O item vai para a mochila nova ou para a da dona
+  (vestido: vtable+0x44, NotPorted — nenhum dos 46 itens tem); o saco sem dono entra pela Sack_Add com o dinheiro.
+- O preço do livro (0x52340f: definição[0x15] da magia do 1.º efeito) precisa da tabela Spells já na carga: o exe a tem desde o
+  começo do servidor; `World.spellTable` passa a vir no setup (antes vinha só no installMissionAi, depois da carga: os livros da
+  93..96 saíam com preço 0).
+- Prova: tools/re/oracle/load_bags.py (refs/oracle/load/bags.json: as mochilas das unidades do mapa e os sacos do tique 0 do carregador
+  do exe no Unicorn, nas 25 missões com sacos) em exe_mapbags.ts: tudo igual (id, contagem, preço e efeitos de cada item; célula,
+  ouro, valor e itens de cada saco).
