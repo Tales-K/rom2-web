@@ -1644,7 +1644,7 @@ addr	name	size	file	line	status	ts	note
 0x56ea24	FUN_0056ea24	46	game/g_560000.c	9105	ported	fn_0x56ea24	exe/action.ts; pares sintéticos synth_m10_pickcell (tools/re/oracle/synth_pickcell.py) 100% (o replay difere só no EDX de saída do ramo curto: a sonda não grava o EDX de entrada)
 0x56ea52	FUN_0056ea52	99	game/g_560000.c	9120	ported	action.ts:fn_0x56ea52	pares 3 episódios 100% (628; exe_walkaction.ts): tarefa 4 / ramo de perseguir de 0x56eab5/0x56ebc0
 0x56eab5	FUN_0056eab5	120	game/g_560000.c	9140	ported	fn_0x56eab5	exe/action.ts; tarefa 5 atacar; pares 100%
-0x56eb2d	FUN_0056eb2d	147	game/g_560000.c	9164	pending		
+0x56eb2d	FUN_0056eb2d	147	game/g_560000.c	9164	ported	fn_0x56eb2d	exe/action.ts; pares sintéticos synth_m10_pickcell (a tecla P) 100%
 0x56ebc0	FUN_0056ebc0	127	game/g_560000.c	9191	ported	fn_0x56ebc0	exe/action.ts; tarefa 8 magia na unidade; pares 100%
 0x56ec3f	FUN_0056ec3f	125	game/g_560000.c	9215	ported	fn_0x56ec3f	exe/action.ts (tarefa 9: magia no chão); test/exe_walkaction.ts: pares do m10_hydun_x1 6/6
 0x56ecbc	FUN_0056ecbc	146	game/g_560000.c	9236	pending		

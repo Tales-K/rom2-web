@@ -16,8 +16,8 @@
  * GetHead) e 0x56ed4e (demais tarefas: candidatos ao alcance na lista de unidades vivas → AI_EnemyFilter 0x567a16 (diplomacia
  * 0x57994d, invisíveis) → caídos à parte (0x567ddf) → o de menor desvio angular (0x55aa21 AI_AngleTiebreak) vira alvo da tarefa 6,
  * senão 0xb (jogador de IA) ou 0). Também 0x54fb7f (distância de Chebyshev entre objetos de mapa).
- * Tarefa 7: 0x56ea24 (pegar o saco da célula; pares sintéticos synth_m10_pickcell).
- * Chamados não portados (tarefas 9, 0xc, 0xf: exec 0 no corpus): lançam NotPorted, salvo quando o chamador passa um adaptador em
+ * Tarefas 7: 0x56ea24 (pegar o saco da célula) e 0xc: 0x56eb2d (catar os sacos, a tecla P); pares sintéticos synth_m10_pickcell.
+ * Chamados não portados (tarefas 9, 0xf: exec 0 no corpus): lançam NotPorted, salvo quando o chamador passa um adaptador em
  * `DispatchHooks` (World: comportamento do motor antigo para esses pedaços, ver o cabeçalho de sim/world.ts).
  */
 import { gridChebyshevDist, mapObjCellOf, mapObjSubCellCenter } from "./walk";
@@ -312,6 +312,24 @@ export function fn_0x56ea24(wd: WorldRec, u: UnitRec): void {
   else u.act = 2;
 }
 
+/** 0x56eb2d (thiscall; tarefa 0xc, catar sacos: 0x56a909 a põe com IA+0xa = a célula do saco): na célula e no centro da subcélula
+ *  (Unit_SubCellCenter 0x551383) → com a ação 2 já posta (o saco recolhido pela máquina), ação 0 e IA+8 = 0 (o pensamento procura o
+ *  seguinte); senão ação 2; fora dela Unit_WalkNear até a célula (parada 0) e ação 1 (pares sintéticos synth_m10_pickcell). */
+export function fn_0x56eb2d(wd: WorldRec, u: UnitRec): void {
+  const sVar1 = (mapObjCellOf(u.mapObj) << 16) >> 16;
+  if (sVar1 === ((u.ai.f0a << 16) >> 16) && mapObjSubCellCenter(u.mapObj) !== 0) {
+    if ((u.act | 0) === 2) {
+      u.act = 0;
+      u.ai.task = 0;
+    } else {
+      u.act = 2;
+    }
+  } else {
+    unitWalkNear(wd, u, u.ai.f0a & 0xffff, 0);
+    u.act = 1;
+  }
+}
+
 /** 0x56e906 (thiscall; `this` = mundo): começa a magia na unidade: IA+9 = 2, IA+0x15 = 0, ação 0xd, +0x5c = alvo IA+0x28, +0x64 =
  *  magia IA+0x30, IA+0x5c = 1 (alvo é unidade); com IA+0x60 == 0, para e fica em Stand ground (0x56dbc6: a tarefa IA+8 vira 0 — a
  *  magia seguinte é decisão do pensamento). */
@@ -453,7 +471,7 @@ export function unitActionDispatcher(wd: WorldRec, u: UnitRec, hooks: DispatchHo
       case 9: fn_0x56ec3f(wd, u); break;
       case 10: unitTurn(u, u.walk.dirTarget & 0xff); break;
       case 0xb: unitLookAround(wd, u); break;
-      case 0xc: if (!hooks.task?.(u)) throw new NotPorted("0x56eb2d"); break;
+      case 0xc: fn_0x56eb2d(wd, u); break;
       case 0xf: if (!hooks.task?.(u)) throw new NotPorted("0x56ecbc"); break;
     }
   } else {

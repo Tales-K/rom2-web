@@ -197,8 +197,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       e 0x56da98 (classe 2: 0x56c8da anda até a célula e põe IA+8 = 7; 0x56ea24 a ação 2; o caso 2 da máquina recolhe; 0x56dbc6). A
       ordem "pickup" saiu do `legacyOrder`; sai o `autoPickup` do motor antigo (o herói recolhia ao pisar no saco; o original não: pares
       synth_m10_pickcell, o herói parado na célula do saco de t120 a t130). Pares sintéticos synth_m10_pickcell (replay igual, salvo o
-      EDX de saída do ramo curto de 0x56ea24). Restam a tecla P (0x56eb2d, a fila `PickupAllQueue` da cena), usar (0x56d22b, 0x56ecbc)
-      e os pergaminhos (0x13/0x14).
+      EDX de saída do ramo curto de 0x56ea24). **Tecla P feita (2026-12-04)**: a ordem "pickupAll" (pacote 0x13 → 0x56dafe, classe 0x1a:
+      0x56a909 escolhe o saco a cada pensamento, a tarefa 0xc 0x56eb2d anda e pega; sem saco à vista Stand ground); sai a fila
+      `PickupAllQueue` da cena (vizinho mais próximo [est]). Pares synth_m10_pickcell (0x56eb2d 24/24). Restam usar (0x56d22b,
+      0x56ecbc) e os pergaminhos (0x13/0x14).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
   14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,

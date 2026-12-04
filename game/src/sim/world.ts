@@ -1286,6 +1286,7 @@ export class World {
     const walking = (r.task & 0xff) === 1 && (task === 6 || ((task === 0 || task === 0xb) && r.ai.sub === 3));
     // classe 2 (pegar o saco da célula IA+0xa: 0x56da98 → 0x56c8da; AI_MoveTo até ela reescreve IA+0xa com a mesma célula): "pickup"
     if ((r.task & 0xff) === 2) o = { type: "pickup", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
+    else if ((r.task & 0xff) === 0x1a) o = { type: "pickupAll" };
     else if (task === 1 || walking) o = { type: "move", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
     else if (task === 5 || task === 6) { const t = this.unitByAddr(r.ai.f0c); if (!t) return; o = { type: "attack", target: t.id }; }
     // tarefa de magia 8/9: só a nascida neste pensamento (gancho `castTask`); a que ficou de um pensamento anterior já virou ordem
@@ -1674,6 +1675,8 @@ export class World {
         // o +0xe do pacote (o índice de inserção na mochila) é o +0xe4 da unidade do cliente, que só o construtor 0x45fa00 escreve (0)
         // [est: nenhum outro escritor achado no cliente]
         else if (o.type === "pickup") g = clientOrder(wd, [r], ClientOrder.PickupAt, o.x, o.y, null, 0, 0);
+        // a tecla P (0x419f2a: um pacote 0x13 por herói da seleção → 0x56dafe, a classe 0x1a)
+        else if (o.type === "pickupAll") g = clientOrder(wd, [r], ClientOrder.Pickup, 0, 0, null, 0);
       }
       if (g) this.exeGroups.set(-u.id, g);
       else { r.walk.chaseTarget = 0; r.ai.f50 = 0; }
@@ -2402,13 +2405,13 @@ export class World {
         if ((u.cx === u.fleeX && u.cy === u.fleeY) || !this.walkTo(u, u.fleeX, u.fleeY, 0)) { this.command(u, { type: "none" }); this.stop(u); }
         return;
       }
-      case "pickup": {
+      case "pickup": case "pickupAll": {
         // pelo porte a tarefa é a do exe (0x56da98: classe 2; 0x56c8da anda até a célula e põe IA+8 = 7, 0x56ea24 a ação 2, o caso 2 da
         // máquina recolhe, 0x56dbc6 → Stand ground); a ordem apresentada acaba quando a classe deixa de ser 2 (também sem saco na célula:
         // o `case` 0xf não muda nada)
         if (!u.exeTask) { this.command(u, { type: "none" }); return; }
         if (!this.machineUB(u)) { u.order = { type: "none" }; this.stop(u); return; }
-        if ((r.task & 0xff) !== 2) u.order = { type: "none" };
+        if ((r.task & 0xff) !== (o.type === "pickup" ? 2 : 0x1a)) u.order = { type: "none" };
         return;
       }
       case "follow": {

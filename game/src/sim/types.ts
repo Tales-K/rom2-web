@@ -117,7 +117,9 @@ export type Order =
   | { type: "follow"; unit: number; range: number }
   | { type: "patrol"; ax: number; ay: number; bx: number; by: number; toB: boolean }
   | { type: "roam"; cx: number; cy: number; range: number }
-  | { type: "pickup"; x: number; y: number };
+  | { type: "pickup"; x: number; y: number }
+  /** a tecla P (0x419f2a: pacote 0x13 → 0x56dafe, a classe 0x1a: 0x56a909 cata os sacos à vista, um a um, pela tarefa 0xc 0x56eb2d) */
+  | { type: "pickupAll" };
 
 export type UnitState = "idle" | "move" | "attack" | "cast" | "dying" | "dead";
 

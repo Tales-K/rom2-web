@@ -27,7 +27,7 @@ import type { MissionHost } from "../mission/host";
 import { Hud, PANEL_X, VIEW_H, VIEW_W, buildDoll, dollLayers, type CommandName, type DollLayer, type InfoText } from "../mission/hud";
 import { pickLines } from "../mission/messages";
 import { PartyControl, isOwn, partyMembers } from "../mission/party";
-import { PickupAllQueue, pickupText, sackAtCell } from "../mission/pickup";
+import { pickupText, sackAtCell } from "../mission/pickup";
 import { GroupBook, SelectionSet, centroid } from "../mission/selection";
 import { OPTION_MSG_MS, applyOptionKey, type OptionKey } from "../mission/optionkeys";
 import { SPEED_MSG_BASE, SPEED_NORMAL, SPEED_TEXT, migrateSpeedFactor, speedFactor, speedLevel, stepSpeed } from "../mission/gamespeed";
@@ -126,7 +126,6 @@ export default class MissionScene extends Scene {
   private readonly groups = new GroupBook();
   private readonly extra = new SelectionSet();
   /** tecla P: o herói recolhe os sacos próximos, um depois do outro */
-  private readonly pickupAll = new PickupAllQueue();
   /** clique numa alavanca: anda até ela e aciona (mission/interact.ts); `switchShown` = estado já desenhado de cada alavanca */
   private useQ = new WalkThenUse();
   private switchShown = new Map<number, boolean>();
@@ -604,12 +603,13 @@ export default class MissionScene extends Scene {
     this.note(text, r.changed ? undefined : 5000);
   }
 
-  /** P: o herói selecionado recolhe os sacos próximos, um depois do outro (mission/pickup.ts PickupAllQueue; exe 0x419f2a: só unidades de herói). */
+  /** P: o herói selecionado cata os sacos à vista (exe 0x419f2a: o pacote 0x13 de cada herói da seleção → 0x56dafe, a classe 0x1a; o
+   *  servidor escolhe os sacos, 0x56a909, e anda até cada um, 0x56eb2d: a ordem "pickupAll" da World). */
   private pickupAllSacks(): void {
     const h = this.hero;
     if (!h.alive || !h.active || !this.selectedOwn().includes(h)) return;
-    const n = this.pickupAll.start(this.world, h, o => this.partyCtl.order(this.world, h, o));
-    if (n) this.voice(h, "pickup");
+    this.partyCtl.order(this.world, h, { type: "pickupAll" });
+    this.voice(h, "pickup");
   }
 
   /** Ctrl+F4..F12 (magia sob o ponteiro no livro aberto) e Shift+F4..F12 (item sob o ponteiro na mochila aberta): grava o atalho no personagem. */
@@ -781,7 +781,6 @@ export default class MissionScene extends Scene {
 
   /** Ordem do jogador à unidade `u` ou, sem `u`, a toda a seleção (aliados também trocam o modo de IA, ver mission/party.ts). */
   private giveOrder(o: Order, u?: Unit): void {
-    this.pickupAll.cancel();   // qualquer outra ordem do jogador interrompe o "pegar tudo" (P); a fila só chama giveOrder pelo próprio passo
     if (u) { this.partyCtl.order(this.world, u, o); return; }
     for (const x of this.orderUnits()) this.partyCtl.order(this.world, x, o);
   }
@@ -996,7 +995,7 @@ export default class MissionScene extends Scene {
     // resolve é o andar do servidor (0x56d032)
     const x = Math.max(0, Math.min(g.w - 1, cx)), y = Math.max(0, Math.min(g.h - 1, cy));
     if (units.length === 1) this.giveOrder({ type: "move", x, y, attackMove }, u);
-    else { this.pickupAll.cancel(); this.partyCtl.orderMany(this.world, units, { type: "move", x, y, attackMove }); }
+    else this.partyCtl.orderMany(this.world, units, { type: "move", x, y, attackMove });
     this.voice(u, "move");   // original: só a voz da unidade (0x418caa), sem clique
   }
 
@@ -1558,7 +1557,6 @@ export default class MissionScene extends Scene {
     this.hud.tick();
     this.consoleLog.tick(now);
     this.partyCtl.step(this.world);
-    this.pickupAll.step(this.world, o => this.partyCtl.order(this.world, this.hero, o));
     this.scrollCamera(dtMs);
 
     // simulação em passo fixo; pausa durante mensagens, menus e no fim
@@ -1719,7 +1717,7 @@ export default class MissionScene extends Scene {
       mode: this.mode, spell: this.spell, speed: this.gameSpeed, zoom: this.zoom, cam: { ...this.cam },
       heroId: h.id, activeId: this.active.id, selectedId: this.selected?.id ?? 0, selectedIds: this.selectedOwn().map(u => u.id),
       groups: this.groups.snapshot(), infoMode: this.hud.infoPictureOnly ? "picture" : "stats", quick: JSON.stringify(this.heroState.quickKeys ?? []),
-      pickupAll: this.pickupAll.active, speedLevel: speedLevel(this.gameSpeed), consoleMsgs: this.consoleLog.messages.length,
+      pickupAll: this.hero.order.type === "pickupAll", speedLevel: speedLevel(this.gameSpeed), consoleMsgs: this.consoleLog.messages.length,
       hero: unit(h), own: own.map(unit), near: near.map(unit), clickable, nonFinite, outOfMap,
       counts: { units: w.units.length, alive: w.units.filter(u => u.alive).length, loot: w.loot.length },
       windows: {

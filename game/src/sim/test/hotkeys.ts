@@ -13,7 +13,6 @@ import { GroupBook, SelectionSet, centroid } from "../../mission/selection";
 import { OPTION_MSG, applyOptionKey, COLORS_TEXT, type OptionSettings } from "../../mission/optionkeys";
 import { SPEED_FACTORS, SPEED_INTERVAL_MS, SPEED_LEVELS, SPEED_MSG_BASE, SPEED_NORMAL, SPEED_TEXT, SPEED_TPS, migrateSpeedFactor, speedFactor, speedLevel, stepSpeed } from "../../mission/gamespeed";
 import { normalizeQuick, setQuick } from "../../mission/quickkeys";
-import { PickupAllQueue } from "../../mission/pickup";
 
 type NodeProc = { getBuiltinModule(m: string): unknown; exitCode?: number };
 const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -216,33 +215,37 @@ console.log("\n[L] Stand still: não ataca ninguém (tarefa 0x17); T/ocioso atac
   check(still === 0, `Stand still não golpeia (${still})`);
 }
 
-console.log("\n[P] Pegar todos os sacos: o herói visita cada saco, o mais próximo primeiro");
+console.log("\n[P] Pegar todos os sacos: a ordem \"pickupAll\" do exe (0x419f2a: pacote 0x13 → 0x56dafe, classe 0x1a)");
 {
+  // [exe] o servidor escolhe: 0x56a909 toma a cabeça da lista de 0x559eed (a célula da unidade e os anéis 1..visão +0xa5 em volta dela,
+  // só os sacos que ela alcança) a cada pensamento, e 0x56eb2d anda até ele e o pega (pares synth_m10_follow e synth_m10_pickcell);
+  // sem saco à vista, Stand ground (a fila do vizinho mais próximo da cena, PickupAllQueue, era [est] e saiu)
   const w = makeWorld();
   const h = hero(w, 10, 10);
   w.addLoot(14, 10, 50, []); w.addLoot(10, 16, 30, []); w.addLoot(30, 30, 99, []); w.addLoot(12, 10, 20, []);
-  const q = new PickupAllQueue();
-  const give = (o: { type: "pickup"; x: number; y: number }) => w.command(h, o);
-  const n = q.start(w, h, give);
-  check(n === 3 && q.active, `3 sacos ao alcance (o de longe fica) -> ${n}`);
+  w.command(h, { type: "pickupAll" }, true);
   const order: string[] = [];
-  for (let i = 0; i < 600 && q.active; i++) {
+  let i = 0;
+  for (; i < 900 && (i < 2 || h.order.type === "pickupAll"); i++) {
     w.step();
     for (const ev of w.events) if (ev.type === "pickup") order.push(String(ev.gold));
     w.events.length = 0;
-    q.step(w, give);
   }
-  check(order.join() === "20,50,30", `ordem do vizinho mais próximo: ${order.join(",")}`);
-  check(!q.active && h.gold === 100 && w.loot.length === 1, `ouro 100, sobra o saco distante (${w.loot.length})`);
-  // outra ordem do jogador cancela
+  console.log(`  info: ordem ${order.join(",")} em ${i} tiques; ordem final ${h.order.type}, classe ${h.rec.task}`);
+  check(order.length === 3 && h.gold === 100 && w.loot.length === 1, `os 3 sacos à vista, ouro 100, sobra o distante (${order.join(",")}; ${w.loot.length})`);
+  check(h.order.type === "none" && (h.rec.task & 0xff) !== 0x1a, `sem mais sacos à vista a ordem acaba (Stand ground: classe ${h.rec.task})`);
+  // outra ordem do jogador a substitui
   const w2 = makeWorld(); const h2 = hero(w2, 10, 10);
   w2.addLoot(20, 10, 5, []); w2.addLoot(22, 10, 5, []);
-  const q2 = new PickupAllQueue();
-  q2.start(w2, h2, o => w2.command(h2, o));
-  w2.command(h2, { type: "move", x: 10, y: 20 });
-  q2.step(w2, o => w2.command(h2, o));
-  check(!q2.active, "uma ordem de mover do jogador cancela a fila");
-  check(new PickupAllQueue().start(makeWorld(), hero(makeWorld(), 5, 5), () => {}) === 0, "sem sacos: nada");
+  w2.command(h2, { type: "pickupAll" }, true);
+  for (let k = 0; k < 10; k++) w2.step();
+  w2.command(h2, { type: "move", x: 10, y: 20 }, true);
+  for (let k = 0; k < 5; k++) w2.step();
+  check(h2.order.type === "move" && (h2.rec.task & 0xff) !== 0x1a, `uma ordem de mover do jogador substitui o "pegar tudo" (${h2.order.type}, classe ${h2.rec.task})`);
+  const w3 = makeWorld(); const h3 = hero(w3, 5, 5);
+  w3.command(h3, { type: "pickupAll" }, true);
+  for (let k = 0; k < 40; k++) w3.step();
+  check(h3.order.type === "none", `sem sacos: nada (${h3.order.type}, classe ${h3.rec.task})`);
 }
 
 console.log(`\n${passes} ok, ${failures} falhas`);

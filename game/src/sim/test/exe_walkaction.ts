@@ -30,7 +30,7 @@ import { fn_0x55b978, fn_0x55ba36 } from "../exe/wave";
 import {
   aiAngleTiebreak, aiEnemyFilter, aiStandGroundAt, fn_0x53a5a0, fn_0x54fb7f, fn_0x558b75, fn_0x567ddf, fn_0x56d969, fn_0x56dba1,
   fn_0x56dbc6, fn_0x56dbfb, fn_0x56dc24, fn_0x56e8c3, fn_0x56e906, fn_0x56ea52, fn_0x56eab5, fn_0x56ebc0, fn_0x56ed4e, fn_0x56eff3,
-  fn_0x55539a, fn_0x56e986, fn_0x56ec3f, fn_0x56ea24,
+  fn_0x55539a, fn_0x56e986, fn_0x56ec3f, fn_0x56ea24, fn_0x56eb2d,
   fn_0x56f0bb, fn_0x57994d, unitActionDispatcher, unitLookAround,
 } from "../exe/action";
 import { CListEvent, CListEventNode, type CListPtr } from "../exe/mfc";
@@ -80,6 +80,8 @@ const CHECKS: Record<string, Check> = {
   "0x56dbc6": run((c, d) => { const w = W(c, d.this); fn_0x56dbc6(w, U(c, A(d, 0))); return null; }),
   // tarefa 7 (pegar o saco da célula; o clique 0x419d8e): exec 0 no corpus, pares sintéticos synth_m10_pickcell
   "0x56ea24": run((c, d) => { const w = W(c, d.this); fn_0x56ea24(w, U(c, A(d, 0))); return null; }),
+  // tarefa 0xc (catar sacos: a tecla P, 0x419f2a → 0x56dafe → 0x56a909): idem
+  "0x56eb2d": run((c, d) => { const w = W(c, d.this); fn_0x56eb2d(w, U(c, A(d, 0))); return null; }),
   "0x56e906": run((c, d) => { const w = W(c, d.this); fn_0x56e906(w, U(c, A(d, 0))); return null; }),
   "0x56ebc0": run((c, d) => { const w = W(c, d.this); fn_0x56ebc0(w, U(c, A(d, 0))); return null; }),
   // magia no chão (tarefa 9): pares do m10_hydun_x1 (o Darkness do morcego 24619)
