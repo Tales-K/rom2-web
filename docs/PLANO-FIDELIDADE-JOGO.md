@@ -207,6 +207,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       classe 0xa). Resta vagar (`roam`) e usar (parte D: plano D0–D3).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
+      Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém
+      (a reação ao agressor é a do exe, IA+0x68 e os pensamentos portados) e `cone()` não tinha caminho, porque só as magias 9 (Acid
+      Stream: área progressiva, 0x51806c) e 11 (Prismatic Spray: 0x519c04) são "cone" em sim/spells.ts. Golden e junções iguais aos
+      da HEAD.
   14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,
       0x56d572, 0x56c8da, 0x56af23, 0x569857, 0x569638, 0x553ab3, 0x53ddf0, 0x52c129, 0x52b321, 0x5201b2, 0x51c29e (fora da
       fantasma), 0x516ea0, 0x5131ef, 0x513128, 0x510534 e os `case` restantes do 0x4f515d. Sem par no corpus: cada uma pede um

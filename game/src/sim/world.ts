@@ -468,9 +468,6 @@ export class Unit {
   /** destino da fuga/recuo em andamento */
   fleeX = -1;
   fleeY = -1;
-  /** alerta do grupo: inimigo que atacou um companheiro (tique) */
-  alertTarget = 0;
-  alertTick = -9999;
   /** ordem a retomar quando o alvo atual morrer (patrulha/guarda interrompidas por um ataque automático) */
   resume: Order | null = null;
   /** criada durante a missão (invocação): o snapshot guarda os dados estáticos dela */
@@ -2675,7 +2672,7 @@ export class World {
       this.events.push({ type: "summon", unit: u.id, by: c?.id ?? 0 });
     },
     summonFailed: r => { this.pendingSummon.delete(r.addr); },
-    // Drain Life portada (Spell_Apply 0x1a): o brilho no alvo, o golpe (HUD, agressor, alerta) e a cura de quem lançou
+    // Drain Life portada (Spell_Apply 0x1a): o brilho no alvo, o golpe (HUD, agressor) e a cura de quem lançou
     clientDrain: (a, t, dmg) => {
       const u = this.unitByAddr(a.addr), v = this.unitByAddr(t.addr);
       if (v) this.events.push({ type: "blast", spell: String(SPELL.DrainLife), x: v.x, y: v.y, radius: 0.5, unit: u?.id ?? 0 });
@@ -2877,7 +2874,7 @@ export class World {
     if (!spell) return;
     this.releaseSpell(u, spell, t, t ? t.cx : x, t ? t.cy : y);
   }
-  /** 0x504b1d ('s' ao cliente) depois do golpe de `a` em `t` (a vida já caiu na porta): evento de HUD, flecha só de desenho, alerta. */
+  /** 0x504b1d ('s' ao cliente) depois do golpe de `a` em `t` (a vida já caiu na porta): evento de HUD, flecha só de desenho. */
   private hookHit(ar: UnitRec, tr: UnitRec, dmg: number): void {
     const a = this.unitByAddr(ar.addr), t = this.unitByAddr(tr.addr);
     if (!a || !t) return;
@@ -2887,9 +2884,8 @@ export class World {
     t.lastAttacker = a.id;
     this.events.push({ type: "hit", unit: a.id, target: t.id, amount: dmg, element: undefined });
     if (t.hp <= 0) t.felledBy = a.id;
-    else if (a.player !== t.player && t.alive) this.alertGroup(t, a);
   }
-  /** 0x504b1d 's' ao cliente depois do dano da magia (0x51e65b portado; a vida já caiu): evento de HUD, agressor, alerta do grupo. */
+  /** 0x504b1d 's' ao cliente depois do dano da magia (0x51e65b portado; a vida já caiu): evento de HUD, agressor. */
   private hookSpellHit(ar: UnitRec | null, tr: UnitRec, dmg: number, id: number): void {
     const a = ar ? this.unitByAddr(ar.addr) : undefined, t = this.unitByAddr(tr.addr);
     if (!t) return;
@@ -2898,7 +2894,6 @@ export class World {
     const element = String(this.spellTable?.[String(id)]?.school ?? "").toLowerCase() || undefined;
     this.events.push({ type: "hit", unit: a?.id ?? 0, target: t.id, amount: dmg, element });
     if (t.hp <= 0) { if (a) t.felledBy = a.id; }
-    else if (a && a.player !== t.player && t.alive) this.alertGroup(t, a);
   }
   /** o projétil da magia portada (0x518d1e na lista do mundo): só o desenho, com o voo do exe (`ticks` de 16/s). */
   /** 0x5045a5 (a área ao cliente): a apresentação da SpellArea do exe `o` (`world.areas` com `exe`) são as células do quadrado do raio em
@@ -3145,10 +3140,10 @@ export class World {
         else this.launchAt(u, x, y, s);
         return;
       case "cone":
-        // Prismatic Spray: n alvos com dano cheio [exe 0x519c04]; Acid Stream: área progressiva a partir do alvo [exe 0x51806c]
+        // Prismatic Spray: n alvos com dano cheio [exe 0x519c04]; Acid Stream: área progressiva a partir do alvo [exe 0x51806c] (só as
+        // duas são "cone", spells.ts; o leque de ±30° do motor antigo [est] saiu)
         if (id === SPELL.PrismaticSpray) this.prismatic(u, t, s);
-        else if (id === SPELL.AcidStream) this.createArea(u, s, t ? t.cx : x, t ? t.cy : y);
-        else this.cone(u, s, t ? t.x : x + 0.5, t ? t.y : y + 0.5);
+        else this.createArea(u, s, t ? t.cx : x, t ? t.cy : y);
         return;
       case "field":
       case "wall":
@@ -3298,19 +3293,6 @@ export class World {
       const cells: [number, number][] = [];
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) cells.push([cx + dx, cy + dy]);
       this.onAreaCells(cells, spellKey(s));
-    }
-  }
-
-  /** Jato/leque (Acid Stream, Prismatic Spray): todos os não aliados num cone de ±30° até o alcance [est]. */
-  private cone(src: Unit, s: SpellDef, x: number, y: number): void {
-    const dx = x - src.x, dy = y - src.y, len = Math.hypot(dx, dy) || 1;
-    const reach = Math.max(s.range, s.radius ?? 0) + 0.5;
-    const half = Number(spellKey(s)) === SPELL.PrismaticSpray ? Math.PI / 4 : Math.PI / 6;
-    this.events.push({ type: "blast", spell: s.id, x, y, radius: reach, unit: src.id });
-    for (const v of this.unitsInRadius(src.x, src.y, reach, v => v !== src && !this.isFriend(src, v))) {
-      const vx = v.x - src.x, vy = v.y - src.y, vl = Math.hypot(vx, vy) || 1;
-      const ang = Math.acos(Math.max(-1, Math.min(1, (vx * dx + vy * dy) / (vl * len))));
-      if (ang <= half || vl < 1.2) { this.splash++; this.resolveHit(src, v, s); this.splash--; }
     }
   }
 
@@ -3514,16 +3496,6 @@ export class World {
     this.events.push({ type: "hit", unit: a?.id ?? 0, target: t.id, amount: dmg, element });
     // vida ≤ 0: a queda é decidida pela máquina de ação da própria unidade (0x50f12c, próximo tique dela) — gancho `fell`
     if (t.hp <= 0) { if (a) t.felledBy = a.id; }
-    else if (a && !quiet && a.player !== t.player) this.alertGroup(t, a);
-  }
-
-  /** Alerta: companheiros do mesmo jogador num raio de 6 células que estejam parados/vigiando passam a atacar o agressor [est]. */
-  private alertGroup(t: Unit, a: Unit): void {
-    for (const v of this.units) {
-      if (v === t || !v.active || v.player !== t.player || v.isHero) continue;
-      if (Math.abs(v.cx - t.cx) > 6 || Math.abs(v.cy - t.cy) > 6) continue;
-      v.alertTarget = a.id; v.alertTick = this.tick;
-    }
   }
 
   /** Atacar uma unidade em paz deixa o dono dela hostil ao agressor (é assim que se "irrita" Skrakan ou o ogro). */
