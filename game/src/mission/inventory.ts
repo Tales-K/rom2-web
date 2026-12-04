@@ -39,6 +39,8 @@ export interface InventoryExe {
   pack(): Array<{ id: string; count: number }>;
   /** o corpo (posição do pacote, chave) */
   body(): Array<{ pos: number; key: string }>;
+  /** a magia está no livro +0x140 do registro (Unit_GetBookSpell 0x51c391) */
+  knows?(spell: number): boolean;
 }
 
 type Bag = Map<string, number>;
@@ -195,6 +197,30 @@ export class HeroInventory {
     this.exe.move(2, i, 1, 1, 1);
     this.pull();
     return true;
+  }
+
+  /** livro: item de classe 5, a chave "id#magia" (sim/itemkey.ts; o efeito 0x2a com a magia em +0x40) */
+  isBook(id: string): boolean { return this.kind(id) === "book"; }
+  bookSpell(id: string): number { const m = /#(-?\d+)$/.exec(id); return this.isBook(id) && m ? Number(m[1]) : 0; }
+
+  /** Ler o livro da posição i como o cliente original: o duplo clique na mochila (0x4a37f3: 1 da pilha e a boneca, vtable+0x7c, com a
+   *  classe do item − 1 = 0xd) → 0x4b028d. Recusado em silêncio (vtable+0xa4: volta à mochila) para quem não é mago (0x46a9c2: o bit 4
+   *  do item só serve ao +0x1b8 & 2) e para a magia que o livro do cliente já tem (0x4b10b0: o efeito '*' = 0x2a do item, +0x1c & 1 <<
+   *  magia); aceito, é o ramo do usável (+8 & 1 sem 0x10, como a poção): pacote 0x22 2 → 1 na posição 0xe com 1 — o servidor (0x512573 →
+   *  0x523613 → 0x51d436 0x2a) põe a magia no livro +0x140 e destrói o item. Medido no original (m10_mage, "#create 2 Book Fire
+   *  {teachSpell=Haste}", 04/12): o duplo clique ensina Haste e tira 1 da pilha de 2; o 2.º, com Haste no livro, não faz nada; o clique
+   *  direito não lê. `known` = as magias do herói agora (o livro); devolve a magia ensinada (já em `hero.spells`) ou 0. */
+  readBook(i: number, known: readonly number[]): number {
+    const e = this.hero.inventory[i];
+    if (!e || !this.exe || !this.isBook(e.id)) return 0;
+    const spell = this.bookSpell(e.id);
+    if (!this.usableByHero(e.id)) return 0;   // 0x46a9c2
+    if (spell > 0 && (this.hero.heroClass !== "mage" || known.includes(spell))) return 0;   // 0x4b10b0
+    this.exe.move(2, i, 1, 0xe, 1);
+    this.pull();
+    if (spell <= 0 || !this.exe.knows?.(spell)) return 0;
+    this.hero.spells = [...known, spell].map(String);
+    return spell;
   }
 
   /** a mochila e o equipamento do estado do jogo lidos do registro (a mochila na ordem do exe; o corpo pelo slot do items.json) */

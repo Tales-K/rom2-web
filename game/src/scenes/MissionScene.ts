@@ -19,6 +19,7 @@ import type { Unit, World } from "../sim/world";
 import type { ScriptRuntime } from "../script";
 import { restoreMission, snapshotMission, type MissionUiState } from "../sim/snapshot";
 import { itemDefOf, packEntries, unitBody } from "../sim/itemkey";
+import { unitGetBookSpell } from "../sim/exe/wave";
 import { openGameMenu, type MissionMenuContext } from "../ui/gamemenu";
 import { installGameHotkeys, setMissionMenuContext } from "../ui/hotkeys";
 import { modalOpen } from "../ui/modal";
@@ -219,6 +220,7 @@ export default class MissionScene extends Scene {
         move: (src, sp, dst, dp, n) => w.clientItemMove(h, src, sp, dst, dp, n),
         pack: () => packEntries(w.exeWorld, h.rec.f7c),
         body: () => unitBody(h.rec),
+        knows: id => h.rec.hasBook && unitGetBookSpell(h.rec.book, id) !== null,
       };
       this.inv.pull();
     }
@@ -299,6 +301,7 @@ export default class MissionScene extends Scene {
       gold: () => this.totalGold(),
       changed: (eq, exe) => this.inventoryChanged(eq, exe),
       use: i => this.useItem(i),
+      read: i => this.readBook(i),
       dropItems: ids => this.dropOnGround(ids, 0),
       cellAt: (px, py) => this.dropCell(px, py),
       dropGold: n => this.dropGold(n),
@@ -1187,6 +1190,18 @@ export default class MissionScene extends Scene {
     this.audio.ui("potion");
     this.inventoryChanged(false, true);
   }
+
+  /** Lê o livro da posição i (cliente 0x4b028d → pacote 0x22 2 → 1; o servidor ensina, 0x51d436 0x2a, e destrói o livro): a magia nova
+   *  entra na ficha (`heroState.spells`) e na vista; recusado (não mago, magia já sabida) não faz nada, como o original. */
+  private readBook(i: number): void {
+    if (!this.hero.alive || !this.inv.exe) return;
+    const known = this.hero.spells.filter(s => !s.id.startsWith("scroll:")).map(s => Number(s.base ?? s.id)).filter(n => n > 0);
+    const n = this.inventoryCount();
+    const spell = this.inv.readBook(i, known);
+    if (!spell && this.inventoryCount() === n) return;
+    this.inventoryChanged(false, true);
+  }
+  private inventoryCount(): number { return this.heroState.inventory.reduce((a, e) => a + Math.max(1, e.count ?? 1), 0); }
 
   /** Pergaminho escolhido (cliente 0x4c7143): a magia temporária `scroll:<item>` com o poder do item até a ordem; o servidor a lança pela
    *  instância do item (pacote 0x25/0x26), sem gastar mana. */

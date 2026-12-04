@@ -217,6 +217,37 @@ console.log("inventário pelo servidor portado (pacote 0x22: corpo, mochila, ch�
   check(u.rec.f84 === body0 + 1 && !h.inventory.some(e => e.id === "3649"), `a poção de Body: +0x84 ${body0} → ${u.rec.f84}`);
 }
 
+console.log("livro pelo cliente 0x4b028d (pacote 0x22 2 → 1, 0x523613 → 0x51d436 0x2a; medido no original m10_mage 04/12):");
+for (const cls of ["mage", "fighter"] as const) {
+  const h: HeroState = { ...fighter(), heroClass: cls, equipment: cls === "mage" ? { weapon: "33037" } : { weapon: "260" },
+    inventory: [{ id: "3587#21", count: 2 }, { id: "3587#24" }] };
+  const b = buildMission(data, h, noop);
+  const inv = new HeroInventory(h, data);
+  const w = b.world, u = b.hero;
+  inv.exe = { move: (s, sp, d, dp, n) => w.clientItemMove(u, s, sp, d, dp, n), pack: () => packEntries(w.exeWorld, u.rec.f7c), body: () => unitBody(u.rec),
+    knows: id => u.rec.hasBook && u.rec.book.spells[id] != null };
+  inv.pull();
+  w.step();   // o livro +0x140 espelhado no pensamento (exeSyncGroups)
+  const known = () => u.spells.filter(s => !s.id.startsWith("scroll:")).map(s => Number(s.base ?? s.id));
+  // a mochila da ficha põe cada livro como um item (a pilha do "#create 2" do original é um item com +0x42 = 2): conta por chave
+  const books = () => ["3587#21", "3587#24"].map(k => `${k}×${h.inventory.filter(e => e.id === k).reduce((a, e) => a + (e.count ?? 1), 0)}`).join();
+  const k0 = known();
+  if (cls === "fighter") {
+    check(inv.readBook(0, k0) === 0 && books() === "3587#21×2,3587#24×1", `guerreiro: recusado em silêncio (0x46a9c2), os livros ficam (${books()})`);
+    continue;
+  }
+  check(k0.includes(24) && !k0.includes(21) && u.rec.book.spells[21] == null, `maga: o livro do registro tem ${k0.join()} (sem Haste)`);
+  const t = inv.readBook(0, k0);
+  check(t === 21 && u.rec.book.spells[21] != null && books() === "3587#21×1,3587#24×1" && h.spells?.map(Number).includes(21),
+    `ler Haste: a magia no livro +0x140 (0x51c29e), 1 sai da pilha de 2 (${books()}), a ficha ${h.spells?.join()}`);
+  refreshHero(u, h, data, w, false);
+  w.syncCombat(u);
+  w.step();
+  check(known().includes(21) && known().includes(24) && u.rec.book.spells[21] != null, `a vista: ${known().join()} e o livro do registro depois do passo`);
+  check(inv.readBook(0, known()) === 0 && books() === "3587#21×1,3587#24×1", "Haste já sabida: recusado, a pilha fica (0x4b10b0)");
+  check(inv.readBook(1, known()) === 0 && books() === "3587#21×1,3587#24×1", "Heal já sabida: recusado");
+}
+
 console.log("pergaminho pelos pacotes 0x25/0x26 (a instância do item, fora do livro):");
 for (const gnd of [false, true]) {
   const h = fighter();

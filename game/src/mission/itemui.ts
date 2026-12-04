@@ -43,6 +43,8 @@ export interface ItemUiHost {
   changed(equipment: boolean, exe?: boolean): void;
   /** usa a poção/pergaminho da posição i (a cena aplica o efeito e consome) */
   use(i: number): void;
+  /** lê o livro da posição i (o duplo clique ou a boneca: 0x4b028d; a cena manda o pacote 0x22 e põe a magia na vista) */
+  read(i: number): void;
   /** larga itens no chão sob o herói */
   dropItems(ids: string[]): void;
   /** a célula do pacote 0x22 para o chão (x | y << 8): a do herói ou a de um humano a < 3 sob o cursor (o cliente 0x40c5d1) */
@@ -261,7 +263,8 @@ export class ItemUi {
     if (p.x >= ARROW_R_X && p.x < ARROW_R_X + 32) { this.held = { dir: 1, next: performance.now() + 250 }; this.scrollBy(1); return; }
     const c = this.cellAt(p.x, p.y);
     if (!c) return;
-    if (e.button === 2) { if (!c.gold) this.activate(c.index); return; }
+    // o clique direito não lê o livro (medido no original, m10_mage 04/12)
+    if (e.button === 2) { if (!c.gold && !this.host.inv.isBook(c.id)) this.activate(c.index); return; }
     if (e.button !== 0) return;
     const key = c.gold ? "gold" : `p${c.index}`;
     const now = performance.now();
@@ -363,6 +366,8 @@ export class ItemUi {
       this.host.use(i);
       return;
     }
+    // o livro: o mesmo 0x4b028d, o ramo do usável (+8 & 1 sem 0x10) com os portões do mago e da magia já sabida (inventory.ts `readBook`)
+    if (inv.isBook(e.id)) { this.host.read(i); return; }
     const err = inv.equipFromPack(i);
     if (err) { if (inv.exe) this.host.changed(true, true); this.host.say(err); this.host.sfx("error"); return; }
     this.host.sfx("putOn");

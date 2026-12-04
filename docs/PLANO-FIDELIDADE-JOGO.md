@@ -477,6 +477,21 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       compara com sinal: o exe lê antes do começo do CArray (UB), fica um NotPorted de guarda. Ainda não alcançável no jogo: a UI da
       missão recusa vestir o livro ("This item cannot be worn"); falta o caminho do cliente (0x4b028d com o +8 & 1 = 0 manda o 0x22 ao
       corpo) e conferir no original o que acontece com o livro no corpo.
+   15. **O livro na missão (feito 2026-12-04)**. Medido no original (harness, m10_mage, "##Coward" e "#create 2 Book Fire
+      {teachSpell=Haste}"; o livro +0x140 lido na memória): o duplo clique no livro da mochila ensina Haste (posição 21) e tira 1 da
+      pilha de 2; o 2.º duplo clique, com Haste já no livro, não faz nada (o livro fica); o clique direito não lê; soltar na boneca
+      não funcionou no harness nem com a poção (o alvo do arraste não foi achado), então o caminho medido é o duplo clique. No cliente:
+      0x4a37f3 tira 1 da pilha e chama a boneca (vtable+0x7c = 0x4b028d, vtable em 0x5cef00) com a classe do item − 1 (0xd); 0x4b028d
+      recusa em silêncio (vtable+0xa4: volta à mochila) quem não é mago (0x46a9c2: bits 2/4 do item × +0x1b8 & 2) e a magia que o
+      livro do cliente já tem (0x4b10b0 = 0x438e8a(item, '*'): o efeito 0x2a do item; +0x1c & 1 << magia). O livro vai pelo ramo do
+      usável (+8 & 1 sem 0x10, como a poção; não o +8 & 1 = 0 que se supunha: só 1 da pilha sai): pacote 0x22 2 → 1 na posição 0xe
+      com 1; o servidor (0x512573 → 0x523613 → 0x51d436 0x2a) ensina e destrói o item. Na porta: mission/inventory.ts `readBook`
+      (os portões e o pacote; a magia nova entra na ficha `hero.spells`, de onde a vista e o livro espelhado se refazem) e a cena
+      (`readBook`: só com o herói da criação portada); o clique direito não lê o livro. O console aceita a magia entre chaves como
+      0x4fa6c6 ("#create 2 Book Fire {teachSpell=Haste}" → a chave "3587#21"; o nome pela tabela 0x5f9018, minúsculo com "_"; outra
+      magia no texto: o item sem ela [est]). Testes: inventory_test (maga aprende e tira 1, já sabida e guerreiro recusados), cheats.
+      Resta [est]: o +0x140 de quem nasce pelo exe é posto no 1.º pensamento pela ponte (`exeSyncGroups`: tem livro = tem magia), não
+      pelo 0 < +0x9c de 0x5145d1; o som ao ler não foi medido.
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
   reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.

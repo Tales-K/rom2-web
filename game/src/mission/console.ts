@@ -10,6 +10,7 @@
  *    7 "has succesfully entered a cheat code!" (main.txt 221..226, formato "%s %s %s").
  */
 import type { Unit, World } from "../sim/world";
+import { fn_0x51f1c3 } from "../sim/exe/effects";
 
 export const CHEAT_PASSWORD = "##Coward";
 /** o original casa a entrada 1 da tabela (7 bytes) com o prefixo do texto */
@@ -172,8 +173,19 @@ export function execConsoleLine(h: ConsoleHost, raw: string): ConsoleResult {
       if (h.addGold) h.addGold(n); else { hero.gold += n; w.money[me] = (w.money[me] ?? 0) + n; }
       return { kind: "command", command: "create", code: say(7) };
     }
-    const id = findItemByName(h.items, what);
+    // 0x4fa6c6: o nome até '{' (TrimRight) e a magia entre '{' e '}' (0x523913 → o texto do efeito). Só o livro ensina por aqui:
+    // "Book Fire {teachSpell=Haste}" → a chave "3587#21" (sim/itemkey.ts); a magia pelo nome minúsculo (0x51f1c3, "fire_arrow"). Outra
+    // magia no texto: o item sem ela [est]
+    const brace = what.indexOf("{");
+    const base = brace < 0 ? what : what.slice(0, brace).replace(/\s+$/, "");
+    let id = findItemByName(h.items, base);
     if (!id) return { kind: "command", command: "create", code: say(6) };
+    if (brace >= 0 && String((h.items?.[id] as { kind?: unknown } | undefined)?.kind ?? "") === "book") {
+      const close = what.indexOf("}", brace);
+      const m = /^\s*teachspell\s*=\s*([^:,]*)/.exec(what.slice(brace + 1, close < 0 ? undefined : close).toLowerCase());
+      const spell = m ? fn_0x51f1c3(m[1]!.trim()) : -1;
+      if (spell > 0) id = `${id}#${spell}`;
+    }
     if (h.addItem) h.addItem(id, n); else hero.items = [...hero.items, ...new Array<string>(n).fill(id)];
     return { kind: "command", command: "create", code: say(7) };
   }

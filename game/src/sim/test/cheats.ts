@@ -28,6 +28,9 @@ console.log("== senha e mensagens");
   execConsoleLine(h, "#create Gold");
   check(r.b.hero.gold === g0 + 251, "#create Gold sem número = 1");
   check(execConsoleLine(h, "#create 2 Iron Dagger").code === 7 && r.b.hero.items.filter(i => i === findItemByName(h.items, "iron dagger")).length >= 2, "#create 2 Iron Dagger: 2 adagas na mochila");
+  // 0x4fa6c6: o nome até '{' e a magia entre as chaves (medido no original: "#create 2 Book Fire {teachSpell=Haste}", m10_mage 04/12)
+  check(execConsoleLine(h, "#create 2 Book Fire {teachSpell=Haste}").code === 7 && r.b.hero.items.filter(i => i === "3587#21").length === 2, "#create 2 Book Fire {teachSpell=Haste}: 2 livros de Haste (3587#21)");
+  check(execConsoleLine(h, "#create Book Fire {teachSpell=Fire Arrow}").code === 7 && r.b.hero.items.includes("3587"), "o nome com espaço não é o da tabela 0x5f9018 (fire_arrow): o livro sem magia");
   check(execConsoleLine(h, "#create Excalibur").code === 6 && log.at(-1) === "Player Aldor is grasping at straws! This is not a code...try again.", "item desconhecido: código 6");
   check(execConsoleLine(h, "#CREATE 5 Gold").kind === "ignored", "prefixo sensível a maiúsculas");
   check(execConsoleLine(h, "olá a todos").kind === "chat", "linha sem # é chat");
