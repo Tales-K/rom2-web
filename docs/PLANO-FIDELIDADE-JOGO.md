@@ -157,10 +157,15 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      0x5785cb (sem o ouro), provadas em synth_m10_scriptitems (exe_sacks.ts). A criação nos lugares do corpo feita (2026-12-03): os
      itens pelo nome (0x528808/0x527e23/0x5273f0, 432/432 textos em exe_itemnames.ts) vestidos pela vtable+0x44 (0x510883, 0x512638 →
      0x5290cc/0x52846b/0x527a13), iguais ao tique 0 do original em arma, escudo, lugares do corpo e mochila nas 46 missões
-     (exe_mapequip.ts); o herói veste os itens do perfil (o cajado inicial do mago pelo texto do 0x514f59). Falta: o gancho
-     `effectsOnDie`.
-  10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
-      modelo, 0x511959: NotPorted) que as criaria pelo exe.
+     (exe_mapequip.ts); o herói veste os itens do perfil (o cajado inicial do mago pelo texto do 0x514f59). O gancho
+     `effectsOnDie` (não é do exe) só limpa os `buffs` do motor antigo, que na partida real nascem apenas do buff de absorção da
+     poção (a cena; a ordem "usar" 0x24 é do item 12), dos saves antigos e dos testes do motor antigo: sai com eles no item 12.
+  10. ~~A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
+      modelo, 0x511959: NotPorted) que as criaria pelo exe.~~ **feito (2026-12-03)**: na carga, todas as unidades das 46 missões já
+      nascem pela criação portada (`exeBase`); na partida faltavam os mercenários da taverna (Server_InnNpcTemplate 0x4f36c0:
+      Monster_/Human_CreateByName pelo modelo, +0x14c = o id do NPC) e o "#summon" do console (Cheat_SummonUnits 0x4f89d1, a mesma
+      criação), que passam a nascer pelo exe. Summon/Animate Dead já eram portados (item 5). A ponte fica só para as unidades postas
+      direto por `World.spawn` (testes do motor antigo) e os caminhos do motor antigo que a partida real não alcança (`necro.ts`).
   11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),
       `heroLegacy` (guarda do herói), `pickOffensive` (AI_CasterOffensiveSpell 0x57a769) e `exeFlee` (0x56cb8c/0x56cef3); os
       adaptadores da tarefa 9 (0x56ec3f) e do pós-despacho (0x56b059/0x56acc8).

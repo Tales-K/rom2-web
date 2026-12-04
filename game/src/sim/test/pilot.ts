@@ -196,7 +196,8 @@ export function cheatHost(r: Run): ConsoleHost & { log: string[]; mapShown: bool
     summon: (name, n) => {
       const tid = findTemplate(r.data.templates as Record<string, unknown> | undefined, name);
       let made = 0;
-      for (let i = 0; tid && i < n; i++) { const u = spawnFromTemplate(r.b, r.data, Number(tid)); if (!u) break; u.dynamic = true; made++; }
+      // como a MissionScene: a criação pelo modelo (Cheat_SummonUnits 0x4f89d1)
+      for (let i = 0; tid && i < n; i++) { const u = spawnFromTemplate(r.b, r.data, Number(tid), { exe: true }); if (!u) break; u.dynamic = true; made++; }
       return made;
     },
     showMap: v => { host.mapShown = v; },

@@ -441,7 +441,9 @@ export default class MissionScene extends Scene {
     for (const m of party.mercs) {
       // nome = npcnames.txt[n-1] ("Mercenary"), como no painel da taverna: a unidade do mercenário nasce com id n e as mesmas
       // flags das da taverna (exe 0x4f3916; painel 0x494ec1: flags & 0x11 -> npcnames[id-1]) — notes/inn-npcs.md [est]
-      const u = spawnFromTemplate(this.built, this.data, m.template, { name: cdata.npcs[String(m.merc)]?.innTitle?.[0] || "Mercenary" });
+      // Server_InnNpcTemplate 0x4f36c0: Monster_/Human_CreateByName pelo modelo (a criação portada, `exe`) e +0x14c = o id do NPC
+      const u = spawnFromTemplate(this.built, this.data, m.template, { name: cdata.npcs[String(m.merc)]?.innTitle?.[0] || "Mercenary", exe: true });
+      if (u?.exeBase) u.rec.f14c = m.merc & 0xffff;
       if (u) out.push(u); else console.warn(`[missão] sem template ${m.template} para merc ${m.merc}`);
     }
     return out;
@@ -679,7 +681,8 @@ export default class MissionScene extends Scene {
         const tid = findTemplate(this.data.templates as Record<string, unknown> | undefined, name);
         let made = 0;
         for (let i = 0; tid && i < n; i++) {
-          const u = spawnFromTemplate(this.built, this.data, Number(tid));
+          // Cheat_SummonUnits 0x4f89d1: Monster_/Human_CreateByName pelo modelo (a criação portada, `exe`)
+          const u = spawnFromTemplate(this.built, this.data, Number(tid), { exe: true });
           if (!u) break;
           u.dynamic = true;   // criada no meio da missão: o snapshot guarda os dados estáticos
           this.world.syncCombat(u);   // +0x1a0 no registro
