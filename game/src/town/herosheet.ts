@@ -6,7 +6,9 @@ import type { SpellInfo } from "../mission/hud";
 
 /**
  * Dados do herói fora da missão (loja): ficha completa (`ui/herosheet.ts`, o mesmo painel do HUD da missão) e lista de magias conhecidas
- * (livro de `ui/spellgrid.ts`). Usa as MESMAS funções da missão (mission/setup.ts: heroStats/heroSpells), carregadas sob demanda.
+ * (livro de `ui/spellgrid.ts`). Usa as MESMAS funções da missão (mission/setup.ts: heroSpells e o herói da criação portada
+ * `createHeroRec` → `recStats`, com os vestidos e os encantados pelas cargas; sem o modelo cru ou as tabelas de itens, `heroStats`),
+ * carregadas sob demanda.
  */
 interface Loaded {
   setup: typeof import("../mission/setup");
@@ -23,6 +25,22 @@ async function loadData(game: Game): Promise<Loaded> {
   return { setup, data: { items, spells, classes } as unknown as import("../mission/setup").MissionData };
 }
 
+/** Os atributos da ficha: os do registro do herói da criação portada (0x4ea6ab: `createHeroRec` num mundo só com as tabelas, como a
+ *  loja; `recStats`), ou `heroStats` sem o modelo cru/as tabelas. */
+async function sheetStats(game: Game, hero: HeroState, { setup, data }: Loaded): Promise<import("../sim/types").UnitStats> {
+  const [templates, itemTables, shops] = await Promise.all([
+    game.data.tryJson<Record<string, unknown>>("data/unit-templates.json"),
+    game.data.tryJson<import("../campaign/shops").ExeShopTables["items"]>("data/item-tables.json"),
+    import("../campaign/shops"),
+  ]);
+  if (templates && itemTables && data.spells) {
+    const wd = shops.townWorld({ items: itemTables, spells: data.spells as import("../campaign/shops").ExeShopTables["spells"] }, 1);
+    const c = setup.createHeroRec(wd, hero, { ...data, templates } as import("../mission/setup").MissionData);
+    if (c) return c.stats;
+  }
+  return setup.heroStats(hero, data);
+}
+
 /** Magias conhecidas do herói (mago novo: as iniciais da classe, Heal e Shield); guerreiro: nenhuma. */
 export async function loadHeroSpells(game: Game, hero: HeroState): Promise<SpellInfo[]> {
   const { setup, data } = await loadData(game);
@@ -31,8 +49,9 @@ export async function loadHeroSpells(game: Game, hero: HeroState): Promise<Spell
 
 /** Ficha do herói na cidade (vida e mana cheias); rótulos de main.txt (15..46), tudo em maiúsculas pelo desenho. */
 export async function loadHeroSheet(game: Game, hero: HeroState, texts: Texts): Promise<HeroSheet> {
-  const { setup, data } = await loadData(game);
-  const st = setup.heroStats(hero, data);
+  const loaded = await loadData(game);
+  const { setup, data } = loaded;
+  const st = await sheetStats(game, hero, loaded);
   const mage = hero.heroClass === "mage";
   const L = (i: number, fb: string) => texts.label(i, fb);
   const sx = setup.heroSkillExp(hero, data);

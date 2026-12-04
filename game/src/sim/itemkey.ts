@@ -9,7 +9,8 @@
 import { getI40, setI40 } from "./exe/effects";
 import { VT_ARMOR, VT_SHIELD, VT_WEAPON, itemById, itemPrice } from "./exe/items";
 import { spellWallObject } from "./exe/spells";
-import type { ItemRec, WorldRec } from "./exe/types";
+import type { ItemRec, PackRec, UnitRec, WorldRec } from "./exe/types";
+import { CListPtrIter } from "./exe/mfc";
 
 /** o id base de uma chave ("33037#m…" → "33037", "3585#10" → "3585") */
 export const baseItemId = (key: string): string => key.split("#")[0]!;
@@ -76,4 +77,22 @@ export function itemFromKey(wd: WorldRec, key: string): ItemRec | null {
     itemPrice(wd, it);
   }
   return it;
+}
+
+/** a mochila na ordem do exe: a chave e a contagem +0x42 de cada item (a posição na lista = a posição do pacote 0x22) */
+export function packEntries(wd: WorldRec, p: PackRec | null): Array<{ id: string; count: number }> {
+  const out: Array<{ id: string; count: number }> = [];
+  if (p === null) return out;
+  const iter = new CListPtrIter();
+  for (let a = iter.first(p.items); a !== 0; a = iter.next()) { const it = wd.itemAt(a); out.push({ id: itemKey(it), count: Math.max(1, it.f42 & 0xffff) }); }
+  return out;
+}
+
+/** o corpo: a posição do pacote 0x22 (0 arma +0x74, 1 escudo +0x78, lugar − 1 dos lugares +0x208 + 4 × 3..12) e a chave do item */
+export function unitBody(u: UnitRec): Array<{ pos: number; key: string }> {
+  const out: Array<{ pos: number; key: string }> = [];
+  if (u.f74 !== null) out.push({ pos: 0, key: itemKey(u.f74) });
+  if (u.f78 !== null) out.push({ pos: 1, key: itemKey(u.f78) });
+  for (let k = 3; k < 0xd; k++) { const it = u.slots[k] ?? null; if (it !== null) out.push({ pos: k - 1, key: itemKey(it) }); }
+  return out;
 }

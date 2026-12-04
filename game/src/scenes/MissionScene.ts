@@ -18,7 +18,7 @@ import { TICK_MS, TICKS_PER_SEC, type Order, type SimEvent } from "../sim/types"
 import type { Unit, World } from "../sim/world";
 import type { ScriptRuntime } from "../script";
 import { restoreMission, snapshotMission, type MissionUiState } from "../sim/snapshot";
-import { itemDefOf } from "../sim/itemkey";
+import { itemDefOf, packEntries, unitBody } from "../sim/itemkey";
 import { openGameMenu, type MissionMenuContext } from "../ui/gamemenu";
 import { installGameHotkeys, setMissionMenuContext } from "../ui/hotkeys";
 import { modalOpen } from "../ui/modal";
@@ -216,6 +216,17 @@ export default class MissionScene extends Scene {
     this.collectSubNames();
     // inventário: game.state.hero é a verdade; Unit.items do herói é o espelho que o script/saques usam
     this.inv = new HeroInventory(this.heroState, this.data);
+    if (this.hero.exeBase) {
+      // o herói da criação portada: o inventário da cena pelo pacote 0x22 no registro (corpo, mochila, chão) e lido de volta dele (o
+      // vestido que não serve já está na mochila, 0x512573)
+      const w = this.world, h = this.hero;
+      this.inv.exe = {
+        move: (src, sp, dst, dp, n) => w.clientItemMove(h, src, sp, dst, dp, n),
+        pack: () => packEntries(w.exeWorld, h.rec.f7c),
+        body: () => unitBody(h.rec),
+      };
+      this.inv.pull();
+    }
     this.hero.items = this.inv.mirror();
     this.inv.markSynced(this.hero.items);
     // variáveis de cenário da campanha (data/campaign.json: "Get Scenario Variable" = vars[n]), se o estado de campanha existir
@@ -291,9 +302,10 @@ export default class MissionScene extends Scene {
     this.itemUi = new ItemUi(this.game, {
       inv: this.inv,
       gold: () => this.totalGold(),
-      changed: eq => this.inventoryChanged(eq),
+      changed: (eq, exe) => this.inventoryChanged(eq, exe),
       use: i => this.useItem(i),
       dropItems: ids => this.dropOnGround(ids, 0),
+      cellAt: (px, py) => { const c = this.groundCell(this.worldPoint(px, py)); return (c.cx & 0xff) | ((c.cy & 0xff) << 8); },
       dropGold: n => this.dropGold(n),
       dollSlotAt: (x, y) => this.dollSlotAt(x, y),
       dollShown: () => this.infoUnit === this.hero,
@@ -1110,8 +1122,8 @@ export default class MissionScene extends Scene {
   }
 
   /** Mochila/equipamento mudaram pela interface: recalcula o herói (peso, atributos, magias), o espelho da sim e a boneca. */
-  private inventoryChanged(equipment: boolean): void {
-    refreshHero(this.hero, this.heroState, this.data, this.world);
+  private inventoryChanged(equipment: boolean, exe = false): void {
+    refreshHero(this.hero, this.heroState, this.data, this.world, !exe);
     reapplyGod(this.hero);
     this.world.syncCombat(this.hero);   // o passo não reescreve o registro (F2 etapa 2)
     this.hero.items = this.inv.mirror();

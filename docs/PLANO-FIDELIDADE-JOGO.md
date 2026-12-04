@@ -312,6 +312,19 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       ("exe2"). Encantados no herói: `createHeroRec` cria o vestido encantado pela chave (as cargas pela vtable+0x40), `heroSpells`
       tira a magia da arma do "castSpell" da chave (+0x40 magia, +0x42 poder) e `heroStats` (a ficha fora da missão) soma os efeitos da
       chave pelos nomes da tabela 0x5f8f50 [est]; o sprite, a boneca e o peso usam o id base.
+      **D3d (2026-12-04)**: o inventário da missão pelo pacote 0x22. Com o herói do exe (`exeBase`), mission/inventory.ts manda os
+      movimentos ao servidor portado (`World.clientItemMove` → `packetItemMove`): mochila → mochila (2 → 2), vestir (2 → 1, o lugar
+      pelo vtable+0x40; o que não serve fica na mochila e a barra avisa), tirar (1 → 2 na posição largada, 0x7fff sem posição), largar
+      da mochila ou do corpo no mapa (2 → 3 e 1 → 3, a célula do cursor; a ≤ 2 da unidade o saco nasce lá, senão na célula dela). A
+      mochila e o vestido da cena saem do registro (`pull`: sim/itemkey.ts `packEntries` pela lista +0x7c, `unitBody` por +0x74/+0x78/
+      +0x208) e a ficha é recalculada no lugar (setup.ts `refreshHero(..., rebuild = false)` → `recomputeHero`/`heroSpells`, sem
+      recriar o registro). Pegar continua a ordem de clique no saco (Sack_PickupAll, já portada). A ficha do herói na cidade
+      (town/herosheet.ts) usa `createHeroRec(...).stats` no mundo da loja (com os efeitos dos vestidos do exe); sem
+      unit-templates.json/item-tables.json fica o `heroStats`. No jogo (m10, guerreiro): o elmo arrastado à boneca veste (defesa 24 →
+      30), a poção largada a 1 célula cria o saco na célula do cursor, o elmo arrastado da boneca ao chão perto cai na célula do herói
+      (defesa 24, peso 14,4 → 12,2), e os dois sacos voltam à mochila no clique (poção ×2 de novo). inventory_test: 33 ok. [est] a
+      célula enviada é a do cursor (o cliente original não foi conferido); beber poção segue no TS (`inv.take`) com o registro recriado,
+      e `syncItems` (itens dados pelo script) também recria; a ordem de pegar do pacote 0x22 (de 3) não tem janela na cena.
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

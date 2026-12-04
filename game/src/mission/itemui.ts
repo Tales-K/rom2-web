@@ -39,12 +39,14 @@ export interface ItemUiHost {
   inv: HeroInventory;
   /** ouro total que o herói carrega (cidade + recolhido na missão) */
   gold(): number;
-  /** equipamento/mochila mudaram: recalcular atributos, espelho da sim e boneca */
-  changed(equipment: boolean): void;
+  /** equipamento/mochila mudaram: recalcular atributos, espelho da sim e boneca (`exe`: a mudança veio do pacote 0x22 no registro) */
+  changed(equipment: boolean, exe?: boolean): void;
   /** usa a poção/pergaminho da posição i (a cena aplica o efeito e consome) */
   use(i: number): void;
   /** larga itens no chão sob o herói */
   dropItems(ids: string[]): void;
+  /** a célula do mapa sob o ponto da tela (x | y << 8), para o pacote 0x22 para o chão */
+  cellAt(px: number, py: number): number;
   /** larga ouro no chão */
   dropGold(amount: number): void;
   /** slot do item vestido sob o ponto (coordenadas locais da boneca 160×240) ou undefined */
@@ -326,9 +328,10 @@ export class ItemUi {
     if (d.src.kind === "pack") {
       const i = d.src.index;
       if (onDoll) { this.activate(i, true); return; }
-      if (onBar) { inv.move(i, Math.min(target, inv.hero.inventory.length - 1)); this.host.changed(false); return; }
+      if (onBar) { inv.move(i, Math.min(target, inv.hero.inventory.length - 1)); this.host.changed(false, !!inv.exe); return; }
       if (onMap) {
         if (inv.isQuest(d.id)) { this.host.say("You cannot drop this item"); this.host.sfx("error"); return; }
+        if (inv.dropFromPack(i, d.count, this.host.cellAt(px, py))) { this.host.sfx("drop"); this.host.changed(false, true); return; }
         const ids: string[] = [];
         for (let k = 0; k < d.count; k++) { const id = inv.take(i); if (id) ids.push(id); }
         this.host.dropItems(ids);
@@ -338,8 +341,11 @@ export class ItemUi {
     }
     if (d.src.kind === "body") {
       const slot = d.src.slot;
-      if (onBar) { inv.unequip(slot, true, Math.min(target, inv.hero.inventory.length)); this.host.changed(true); this.host.sfx("putOff"); return; }
-      if (onMap) { const id = inv.unequip(slot, false); if (id) { this.host.dropItems([id]); this.host.changed(true); } }
+      if (onBar) { inv.unequip(slot, true, Math.min(target, inv.hero.inventory.length)); this.host.changed(true, !!inv.exe); this.host.sfx("putOff"); return; }
+      if (onMap) {
+        if (inv.dropFromBody(slot, this.host.cellAt(px, py))) { this.host.sfx("drop"); this.host.changed(true, true); return; }
+        const id = inv.unequip(slot, false); if (id) { this.host.dropItems([id]); this.host.changed(true); }
+      }
       return;
     }
     // ouro: arrastar para o mapa não faz nada no original (m10: soltar no chão, na boneca ou em outra célula); o "Drop money" abre com o
@@ -353,15 +359,15 @@ export class ItemUi {
     if (!e) return;
     if (inv.consumable(e.id)) { if (!fromDrag) this.host.use(i); else this.host.say("Right-click the item to use it"); return; }
     const err = inv.equipFromPack(i);
-    if (err) { this.host.say(err); this.host.sfx("error"); return; }
+    if (err) { if (inv.exe) this.host.changed(true, true); this.host.say(err); this.host.sfx("error"); return; }
     this.host.sfx("putOn");
-    this.host.changed(true);
+    this.host.changed(true, !!inv.exe);
   }
 
   private unequip(slot: string): void {
     this.host.inv.unequip(slot, true);
     this.host.sfx("putOff");
-    this.host.changed(true);
+    this.host.changed(true, !!this.host.inv.exe);
   }
 
   // ------------------------------------------------------------------ "Drop money"

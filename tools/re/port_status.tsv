@@ -218,7 +218,7 @@ addr	name	size	file	line	status	ts	note
 0x4f3d14	FUN_004f3d14	84	game/g_4f0000.c	2170	pending		
 0x4f3d68	Cheat_CommandParser	4891	game/g_4f0000.c	2197	pending		
 0x4f5083	Cheat_LeadingCount	218	game/g_4f0000.c	2794	pending		
-0x4f515d	Server_PacketDispatcher	12585	game/g_4f0000.c	2842	review	orders.ts:clientOrder; shopsession.ts:packetItemMove/packetShop*	pacote 3: só os case executados (4/6/7/0xa/0xc), provados pelos tratadores; pacotes 0x24 (D1) e 0x32..0x36 (loja, D3b) pelos tratadores; o case 0x22 inteiro (corpo/mochila/chão/mesa/prateleiras) com pares diretos synth_m10_townsess 39/39; demais NotPorted/out
+0x4f515d	Server_PacketDispatcher	12585	game/g_4f0000.c	2842	review	orders.ts:clientOrder; shopsession.ts:packetItemMove/packetShop*	pacote 3: só os case executados (4/6/7/0xa/0xc), provados pelos tratadores; pacotes 0x24 (D1) e 0x32..0x36 (loja, D3b) pelos tratadores; o case 0x22 inteiro (corpo/mochila/chão/mesa/prateleiras) com pares diretos synth_m10_townsess 39/39 (usado pela loja e pelo inventário da missão, D3d); demais NotPorted/out
 0x4f84c6	Server_ClientMessages	50	game/g_4f0000.c	4174	pending		World.command(u, o, client=true): no passo com pensamento a mensagem espera em World.clientQueue; tratador 0x4f515d em exe/orders.ts (clientOrder); reenvio da mesma ordem também é tratado
 0x4f8521	Server_ClockTick	73	game/g_4f0000.c	4202	pending		World.step: relógio++, Server_ClientMessages (World.clientQueue esvaziada depois do pensamento), objetos de magia 0x52c279, unidades 0x52b459
 0x4f856a	FUN_004f856a	952	game/g_4f0000.c	4218	pending		

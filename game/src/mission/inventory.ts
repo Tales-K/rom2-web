@@ -6,6 +6,10 @@
  * script ("unit has item", "Item to point") e o "Give All"/saques da sim mexem em `Unit.items`. `absorb()` traz para a mochila o que
  * a sim acrescentou (saco recolhido, Give All de Skrakan) e tira o que o script removeu; depois a cena regrava o espelho.
  *
+ * Com o herói da criação portada (`exe`, a cena liga): vestir, tirar, largar no chão e reordenar a barra são o pacote 0x22 do cliente no
+ * servidor portado (sim/world.ts `clientItemMove` → exe/shopsession.ts `packetItemMove`: vtable+0x40/+0x48, 0x529fb6/0x529ae2,
+ * Sack_Create) e a mochila/o equipamento do estado do jogo são lidos de volta do registro (`pull`: a mochila +0x7c na ordem, o corpo
+ * +0x74/+0x78/+0x208); o que a sim pôs ou tirou da mochila (sacos, script) também vem do registro. Sem ele, as regras abaixo.
  * Regras (docs/GAPS.md): slots = os de items.json (weapon, shield, helm, cuirass, mail, bracers, gauntlets, boots, amulet, ring);
  * arma de duas mãos tira o escudo; `usableBy` filtra por classe; itens idênticos empilham; carga = peso/2 contra Body×10+1
  * (a fórmula de velocidade de `heroDerived`, allods2.exe 0x51366b).
@@ -27,12 +31,24 @@ export interface UseEffect {
   scroll?: { spell: number; power: number };
 }
 
+/** O registro do herói no servidor portado (a cena liga quando o herói é o da criação portada). */
+export interface InventoryExe {
+  /** pacote 0x22: de/para 1 corpo, 2 mochila, 3 chão (posição = x | y << 8) */
+  move(src: number, srcPos: number, dst: number, dstPos: number, count: number): void;
+  /** a mochila +0x7c na ordem (chave, contagem) */
+  pack(): Array<{ id: string; count: number }>;
+  /** o corpo (posição do pacote, chave) */
+  body(): Array<{ pos: number; key: string }>;
+}
+
 type Bag = Map<string, number>;
 const bagOf = (ids: readonly string[]): Bag => { const m: Bag = new Map(); for (const i of ids) m.set(i, (m.get(i) ?? 0) + 1); return m; };
 
 export class HeroInventory {
   /** espelho da última sincronização com `Unit.items` */
   private last: string[] = [];
+  /** o herói da criação portada (ligado pela cena) */
+  exe?: InventoryExe;
 
   constructor(public hero: HeroState, private readonly data: MissionData) {
     hero.inventory ??= [];
@@ -86,10 +102,11 @@ export class HeroInventory {
     return e.id;
   }
 
-  /** move a pilha `from` para a posição `to` (reordenar na barra) */
+  /** move a pilha `from` para a posição `to` (reordenar na barra; exe: pacote 0x22 de 2 para 2) */
   move(from: number, to: number): void {
     const inv = this.hero.inventory;
     if (from === to || !inv[from]) return;
+    if (this.exe) { this.exe.move(2, from, 2, to, this.count(from)); this.pull(); return; }
     const [e] = inv.splice(from, 1);
     inv.splice(Math.max(0, Math.min(inv.length, to)), 0, e!);
   }
@@ -101,6 +118,14 @@ export class HeroInventory {
     if (!e) return "";
     const err = this.canEquip(e.id);
     if (err) return err;
+    if (this.exe) {
+      // pacote 0x22 da mochila para o corpo (vtable+0x40 0x512573: o que não serve e o tirado voltam para a mochila na posição i)
+      const slot = this.slotOf(e.id);
+      if (!slot) return "";
+      this.exe.move(2, i, 1, 0, 1);
+      this.pull();
+      return this.hero.equipment[slot] === e.id ? "" : "This item cannot be worn";
+    }
     const id = this.take(i)!;
     this.equip(id, i);
     return "";
@@ -134,9 +159,43 @@ export class HeroInventory {
   unequip(slot: string, toPack = true, at?: number): string | undefined {
     const id = this.hero.equipment[slot];
     if (!id) return undefined;
+    if (this.exe && toPack) {   // pacote 0x22 do corpo para a mochila (vtable+0x48; 0x7fff = o fim)
+      const b = this.exe.body().find(x => x.key === id);
+      if (!b) return undefined;
+      this.exe.move(1, b.pos, 2, at ?? 0x7fff, 1);
+      this.pull();
+      return id;
+    }
     delete this.hero.equipment[slot];
     if (toPack) this.add(id, 1, at);
     return id;
+  }
+
+  /** Larga no chão (pacote 0x22 para 3, na célula `cell` = x | y << 8: o servidor põe o saco nela se está a ≤ 2 do herói, senão na dele)
+   *  `n` da posição `i` da mochila ou o vestido de `slot`. Só com o herói da criação portada; devolve se mandou. */
+  dropFromPack(i: number, n: number, cell: number): boolean {
+    if (!this.exe || !this.hero.inventory[i]) return false;
+    this.exe.move(2, i, 3, cell, n);
+    this.pull();
+    return true;
+  }
+  dropFromBody(slot: string, cell: number): boolean {
+    const id = this.hero.equipment[slot];
+    const b = id && this.exe ? this.exe.body().find(x => x.key === id) : undefined;
+    if (!b) return false;
+    this.exe!.move(1, b.pos, 3, cell, 1);
+    this.pull();
+    return true;
+  }
+
+  /** a mochila e o equipamento do estado do jogo lidos do registro (a mochila na ordem do exe; o corpo pelo slot do items.json) */
+  pull(): void {
+    if (!this.exe) return;
+    this.hero.inventory = this.exe.pack().map(e => (e.count > 1 ? { id: e.id, count: e.count } : { id: e.id }));
+    const eq: Record<string, string | undefined> = {};
+    for (const b of this.exe.body()) eq[String(this.def(b.key)?.slot ?? `body${b.pos}`)] = b.key;
+    this.hero.equipment = eq;
+    this.last = this.mirror();
   }
 
   // ------------------------------------------------------------------ uso
@@ -189,6 +248,7 @@ export class HeroInventory {
     const added: string[] = [], removed: string[] = [];
     for (const [id, n] of cur) for (let k = prev.get(id) ?? 0; k < n; k++) added.push(id);
     for (const [id, n] of prev) for (let k = cur.get(id) ?? 0; k < n; k++) removed.push(id);
+    if (this.exe) { this.pull(); return { mirror: this.mirror(), added, removed }; }   // o registro já tem a mochila (e o corpo)
     for (const id of added) this.add(id);
     for (const id of removed) {
       const i = this.hero.inventory.findIndex(e => e.id === id);

@@ -17,7 +17,7 @@ import { packNew } from "../sim/exe/sack";
 import { EXE_GLOBALS, PlayerRec, UnitRec, type ItemRec, type WorldRec } from "../sim/exe/types";
 import { VT_HERO } from "../sim/exe/vtables";
 import { CListPtrIter } from "../sim/exe/mfc";
-import { itemFromKey, itemKey } from "../sim/itemkey";
+import { itemFromKey, itemKey, unitBody } from "../sim/itemkey";
 import { packIds, packSetIds } from "../sim/world";
 import { stockItemOf, townWorld, type ExeShopTables } from "./shops";
 import type { StockItem, TownStock } from "./types";
@@ -144,15 +144,8 @@ export class TownShop {
   equip(idx: number): void { this.move(2, idx, 1, 0, 1); }
   /** tira o vestido da posição `pos` do corpo (0 arma, 1 escudo, lugar − 1 da armadura) para o fim da mochila (1 → 2) */
   unequip(pos: number): void { this.move(1, pos, 2, 0x7fff, 1); }
-  /** o corpo: posição do pacote (0 arma +0x74, 1 escudo +0x78, lugar − 1 dos lugares +0x208 + 4 × 1..12) e a chave do item */
-  body(): Array<{ pos: number; key: string }> {
-    const out: Array<{ pos: number; key: string }> = [];
-    const u = this.hero;
-    if (u.f74 !== null) out.push({ pos: 0, key: itemKey(u.f74) });
-    if (u.f78 !== null) out.push({ pos: 1, key: itemKey(u.f78) });
-    for (let k = 3; k < 0xd; k++) { const it = u.slots[k] ?? null; if (it !== null) out.push({ pos: k - 1, key: itemKey(it) }); }
-    return out;
-  }
+  /** o corpo (sim/itemkey.ts `unitBody`) */
+  body(): Array<{ pos: number; key: string }> { return unitBody(this.hero); }
   buy(): void { this.exe(() => packetShopBuy(this.wd, this.cs, this.hero, this.hooks)); }
   sell(): void { this.exe(() => packetShopSell(this.wd, this.cs, this.hero, this.hooks)); }
   /** devolve a mesa (pacote 0x35) */

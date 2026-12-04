@@ -11,7 +11,7 @@ import type { HeroState } from "../core/state";
 import { buildMission, heroStats, refreshHero, type MissionData } from "./setup";
 import { HeroInventory } from "./inventory";
 import { restoreMission, snapshotMission, type MissionSnapshot } from "../sim/snapshot";
-import { hasItemId } from "../sim/itemkey";
+import { hasItemId, packEntries, unitBody } from "../sim/itemkey";
 
 interface NodeProc { exitCode?: number; getBuiltinModule(name: string): unknown; }
 const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -164,6 +164,43 @@ console.log("save no meio da missão com troca de arma:");
   check(ok, "restore aceita o herói com outra arma");
   check(JSON.stringify(c.hero.stats) === JSON.stringify(b.hero.stats) && c.hero.hp === b.hero.hp && c.hero.items.join() === b.hero.items.join(),
     "herói remontado = herói salvo (atributos, vida, itens)");
+}
+
+console.log("inventário pelo servidor portado (pacote 0x22: corpo, mochila, chão):");
+{
+  const h = fighter();
+  h.inventory = [{ id: "3654", count: 2 }, { id: "33037" }];
+  const b = buildMission(data, h, noop);
+  const inv = new HeroInventory(h, data);
+  const w = b.world, u = b.hero;
+  inv.exe = { move: (s, sp, d, dp, n) => w.clientItemMove(u, s, sp, d, dp, n), pack: () => packEntries(w.exeWorld, u.rec.f7c), body: () => unitBody(u.rec) };
+  inv.pull();
+  u.items = inv.mirror();
+  inv.markSynced(u.items);
+  check(h.equipment.weapon === "260" && h.equipment.cuirass === "2067" && h.inventory.map(e => e.id).join() === "3654,33037", `lido do registro: corpo ${JSON.stringify(h.equipment)}, mochila ${h.inventory.map(e => e.id).join()}`);
+  const hp0 = u.maxHp, def0 = u.rec.fbe;
+  // tirar a couraça para a barra (1 → 2) e vestir de novo (2 → 1)
+  inv.unequip("cuirass", true);
+  refreshHero(u, h, data, w, false);
+  check(!h.equipment.cuirass && h.inventory.at(-1)?.id === "2067" && u.rec.fbe < def0, `tirar (1 → 2): no fim da mochila, defesa ${def0} → ${u.rec.fbe}`);
+  check(inv.equipFromPack(h.inventory.findIndex(e => e.id === "2067")) === "" && h.equipment.cuirass === "2067" && u.rec.fbe === def0 && u.maxHp === hp0,
+    "vestir (2 → 1): defesa e vida máxima de volta");
+  check(inv.equipFromPack(h.inventory.findIndex(e => e.id === "33037")) !== "" && h.inventory.some(e => e.id === "33037") && h.equipment.weapon === "260",
+    "o cajado não serve no guerreiro (0x512573 o devolve à mochila)");
+  // largar: a poção (2 → 3) na célula do herói e a arma vestida (1 → 3) a 2 células; longe = na célula do herói
+  const cell = (x: number, y: number) => (x & 0xff) | ((y & 0xff) << 8);
+  const sackItems = (x: number, y: number) => w.loot.filter(l => l.x === x && l.y === y).flatMap(l => l.items);
+  inv.dropFromPack(h.inventory.findIndex(e => e.id === "3654"), 1, cell(u.cx, u.cy));
+  check(h.inventory.find(e => e.id === "3654")?.count === undefined && sackItems(u.cx, u.cy).includes("3654"), "largar 1 poção (2 → 3): sai da pilha, saco na célula do herói");
+  inv.dropFromBody("weapon", cell(u.cx + 2, u.cy));
+  check(!h.equipment.weapon && sackItems(u.cx + 2, u.cy).includes("260"), "largar a arma vestida (1 → 3) a 2 células: o saco na célula do pacote");
+  inv.dropFromPack(h.inventory.findIndex(e => e.id === "33037"), 1, cell(u.cx + 9, u.cy));
+  check(sackItems(u.cx, u.cy).includes("33037") && !sackItems(u.cx + 9, u.cy).length, "largar longe (> 2): no saco da célula do herói");
+  // pegar de volta (a sim: Sack_PickupAll) → o registro → o inventário
+  (w as unknown as { pickupAt(x: unknown): void }).pickupAt(u);
+  const r = inv.absorb(u.items); u.items = r.mirror;
+  check(r.added.sort().join() === "33037,3654" && h.inventory.some(e => e.id === "33037") && h.inventory.find(e => e.id === "3654")?.count === 2,
+    `pegar de volta: ${r.added.join()} na mochila`);
 }
 
 console.log(`\n${passes} ok, ${failures} falhas`);

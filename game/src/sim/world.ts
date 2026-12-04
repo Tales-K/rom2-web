@@ -74,6 +74,7 @@ import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
 import { itemById, itemDelete } from "./exe/items";
 import { itemFromKey, itemKey } from "./itemkey";
+import { packetItemMove } from "./exe/shopsession";
 import {
   fn_0x529fb6, fn_0x553ab3, mapBagLoad, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptAddItem, scriptDropAll,
   scriptGiveAll, scriptGiveItem, scriptRemoveItem, scriptRemoveItemEverybody, type MapBagItem, type MapEffectRec,
@@ -631,6 +632,12 @@ export class World {
   private nextId = 1;
   /** Saco no chão da célula (carga dos sacos do mapa 0x564072, a cena, o console): uma mochila nova (0x5299b3) com os itens pelo id
    *  (0x4fbf01 + Pack_AddItem) e Sack_Add (0x52ab07: junta com o saco que já houver na célula; 4.º argumento 0). */
+  /** O pacote 0x22 do cliente (mover item: 1 corpo, 2 mochila, 3 chão; exe/shopsession.ts `packetItemMove`) na unidade, fora da loja
+   *  (no jogo de um jogador sem a loja aberta, 0x4f3cad não dá loja). Corpo/mochila/chão pelo servidor portado: vtable+0x40/+0x48,
+   *  0x529fb6/0x529ae2, Sack_Create. */
+  clientItemMove(u: Unit, src: number, srcPos: number, dst: number, dstPos: number, count: number): void {
+    packetItemMove(this.exeWorld, null, u.rec, src, srcPos, dst, dstPos, count, this.exeHooks);
+  }
   addLoot(x: number, y: number, gold: number, items: readonly string[]): void {
     const w = this.exeWorld, pack = packNew(w);
     packSetIds(w, pack, items);

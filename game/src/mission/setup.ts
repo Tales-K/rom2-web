@@ -605,7 +605,16 @@ export function recomputeHero(u: Unit, hero: HeroState, data: MissionData, world
  * Como `stats/spells` são estáticos no snapshot (sim/snapshot.ts UNIT_STATIC) e o save guarda o herói atualizado junto, o
  * `buildMission` de um save carregado chega aos mesmos valores.
  */
-export function refreshHero(u: Unit, hero: HeroState, data: MissionData, world?: World): void {
+export function refreshHero(u: Unit, hero: HeroState, data: MissionData, world?: World, rebuild = true): void {
+  // o pacote 0x22 já mexeu no registro (inventário da missão pelo servidor portado: vtable+0x40/+0x48, 0x50f065 e a vtable+0x58): a
+  // vida, a mana e as máximas são as dele; só a vista (`stats`, `recomputeHero`) e as magias (a da arma pelo equipamento lido do corpo)
+  if (!rebuild && u.exeBase && world) {
+    recomputeHero(u, hero, data, world);
+    const sp = heroSpells(hero, data);
+    u.spells = [...sp.spells, ...u.spells.filter(s => s.id.startsWith("scroll:"))];
+    u.weaponSpell = sp.weaponSpell;
+    return;
+  }
   // o herói da criação portada (`exeBase`): o registro refeito pela ficha nova (0x4ea6ab: os vestidos pela vtable+0x44 e a mochila), com
   // a experiência de agora; a vida, a mana, a posição e os efeitos (+0x20) ficam
   const c = u.exeBase && world ? createHeroRec(world.exeWorld, { ...hero, skillExp: { ...(u.heroInfo?.skillExp ?? {}) } } as HeroState, data) : null;
