@@ -14,12 +14,11 @@ import { listenerPlace } from "../core/sounds";
 import type { SimEvent } from "../sim/types";
 import type { Projectile, Unit, World } from "../sim/world";
 import { ANIM_UNIT_MS, dir16, type AnimTable } from "./animTiming";
-import { auraVisible, projectileSpriteId, spellSpriteId } from "./fxrules";
+import { projectileSpriteId, spellSpriteId } from "./fxrules";
+import { FX_DRAIN, FX_HEAL, crtRand, fxAttach, fxDetach, unitFxTick, type Particle, type UnitFxEntry } from "./unitfx";
 import { GridAtlas, WORLD_BASE, loadWorldJson, type PrDef, type WorldJson } from "./worldanim";
 
 const TILE = 32;
-/** aura do Shield: puffs, ciclo de cada puff (5 quadros, ms) e semieixos da elipse (px) */
-const AURA_PUFFS = 70, AURA_CYCLE_MS = 800, AURA_RX = 14, AURA_RY = 28;
 /** altura de voo dos projéteis (px acima do chão) */
 const FLY_H = 20;
 
@@ -41,8 +40,8 @@ const IMPACT: Record<number, string> = { 2: "13", 9: "27", 11: "30", 23: "54" };
 
 interface FlyFx { sprite: Sprite; def: PrDef; atlas: GridAtlas; born: number; lastX: number; lastY: number; spell?: string; g?: Graphics; }
 interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; frameMs: number; loops: number; }
-/** Aura persistente de uma magia sobre a unidade (Shield): nuvem de puffs do projétil 62 numa elipse em volta do corpo. */
-interface AuraFx { puffs: { s: Sprite; ang: number; r: number; off: number }[]; atlas: GridAtlas; def: PrDef; }
+/** Partículas presas à unidade (mission/unitfx.ts): a lista +0x130, as partículas +0x11c do último tique e os sprites atrás/na frente do corpo. */
+interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
 interface AreaFx { sprites: { s: Sprite; off: number; cx: number; cy: number }[]; atlas: GridAtlas; def: PrDef; }
 
 export class Effects {
@@ -53,14 +52,22 @@ export class Effects {
   private flying = new Map<number, FlyFx>();
   private shots: OneShot[] = [];
   private areas = new Map<number, AreaFx>();
-  private auras = new Map<number, AuraFx>();
+  private unitFx = new Map<number, UnitFx>();
+  /** tique da simulação até onde as partículas presas às unidades já andaram (0x4676de roda uma vez por tique de 16/s) */
+  private fxTick = -1;
+  private rand = crtRand();
+  /** quem lançou o Drain Life neste tique (o "heal" que vem depois é a cura dele, não o efeito do Heal) */
+  private drainCaster?: { unit: number; tick: number };
   private stone = (() => { const f = new ColorMatrixFilter(); f.desaturate(); return f; })();
   /** posição da câmera (centro, px do mundo) para o volume dos sons */
   listener = { x: 0, y: 0 };
   /** altura do chão (px) no ponto em células — relevo (mission/relief.ts); 0 = plano */
   heightAt: (x: number, y: number) => number = () => 0;
-  /** unidade visível para o jogador (névoa de guerra; MapView.isVisible): auras só de quem se vê */
+  /** unidade visível para o jogador (névoa de guerra; MapView.isVisible) */
   isVisible: (u: Unit) => boolean = () => true;
+  /** contêiner da unidade na vista (posição = centro da unidade menos o relevo) e o sprite do corpo: as partículas presas a ela entram
+   *  atrás (z > 0) e na frente (z ≤ 0) do corpo, como no desenho da unidade 0x4632a1 */
+  unitRoot: (id: number) => { root: Container; sprite: Sprite } | undefined = () => undefined;
   /** célula (coordenadas em células) visível para o jogador: projéteis, impactos e áreas na névoa não se desenham */
   isCellVisible: (x: number, y: number) => boolean = () => true;
 
@@ -70,7 +77,7 @@ export class Effects {
     this.wj = await loadWorldJson(this.game);
     if (!this.wj) return;
     // pré-carrega os que quase toda missão usa (flechas e as magias do herói)
-    await Promise.all(["1", "2", "3", "4", "10", "12", "13", "18", "28", "40", "54", "56", "62", "smallxpl"].map(id => this.ensure(id)));
+    await Promise.all(["1", "2", "3", "4", "10", "12", "13", "18", "28", "40", "54", "56", "62", "smallxpl", "16", "20", "24", "34", "46", "48", "60", "64"].map(id => this.ensure(id)));
   }
 
   private ensure(id: string): GridAtlas | undefined {
@@ -132,8 +139,28 @@ export class Effects {
         const imp = IMPACT[Number(e.spell)];
         if (imp) this.spawn(imp, e.x, e.y, { lift: Number(e.spell) === 2 ? 0 : 8 });
         if (Number(e.spell) === 2) this.play(513, e.x, e.y);
+        // Drain Life (clientDrain da simulação: o brilho no alvo, depois a cura de quem lançou): o efeito 0x3c chega ao alvo (0x46c1d0);
+        // a cura de quem lançou não é o efeito 0x38 do Heal (o cliente só o põe pelo pacote 0x86 da magia 24)
+        if (Number(e.spell) === 26) {
+          const t = this.world.units.find(u => u.alive && u.x === e.x && u.y === e.y);
+          if (t) this.drainHit(t.id);
+          this.drainCaster = { unit: e.unit, tick: this.world.tick };
+        }
         break;
       }
+      // pacotes 0x88/0x89 (0x5044ba/0x504498: efeito com duração começou/acabou): a entrada `id × 2 + 8` da lista +0x130 da unidade
+      case "effect": {
+        const id = Number(e.spell);
+        if (!(id > 0)) break;
+        const fx = this.fxOf(e.unit);
+        if (e.on) fxAttach(fx.list, id * 2 + 8); else fxDetach(fx.list, id * 2 + 8);
+        break;
+      }
+      // o efeito 0x38 do Heal chega ao alvo (0x46c1d0): `0x38 | 0x20`
+      case "heal":
+        if (this.drainCaster?.unit === e.unit && this.drainCaster.tick === this.world.tick) break;
+        fxAttach(this.fxOf(e.unit).list, FX_HEAL, 0x20);
+        break;
       case "teleport":
         this.spawn("54", e.fromX + 0.5, e.fromY + 0.5);
         this.spawn("54", e.x + 0.5, e.y + 0.5);
@@ -207,7 +234,7 @@ export class Effects {
       s.sprite.texture = s.atlas.frame(k % (s.def.phases * Math.max(1, s.def.dirs)));
     }
     this.updateAreas(now);
-    this.updateAuras(now);
+    this.updateUnitFx();
   }
 
   /** Áreas persistentes (Wall of Fire, Poison Cloud, Blizzard, Wall of Earth): sprite animado por célula coberta. */
@@ -254,45 +281,59 @@ export class Effects {
     }
   }
 
+  private fxOf(id: number): UnitFx {
+    let fx = this.unitFx.get(id);
+    if (!fx) { fx = { list: [], parts: [] }; this.unitFx.set(id, fx); }
+    return fx;
+  }
+
+  /** O efeito do Drain Life (0x3c) que chega ao alvo (0x46c1d0): `0x3c | 0x20` na lista do alvo. */
+  drainHit(target: number): void { fxAttach(this.fxOf(target).list, FX_DRAIN, 0x20); }
+
   /**
-   * Shield (magia 27): enquanto dura o buff, uma nuvem translúcida de puffs (pr_62.webp, 5 quadros crescentes) em elipse de ~35×63 px ao redor
-   * do corpo, centrada ~22 px acima dos pés (m10m_shield_cast / m10_mage do original). Cada puff percorre os 5 quadros e reaparece em outro
-   * ponto da elipse [est: o ritmo exato do emissor não foi medido].
+   * Partículas presas às unidades (proteções, Poison, Bless, Curse, Heal, Drain Life, Shield; mission/unitfx.ts): um passo de 0x4676de por
+   * tique da simulação e o desenho no contêiner da unidade, atrás (z > 0) ou na frente (z ≤ 0) do corpo — some com a unidade (névoa).
    */
-  private updateAuras(now: number): void {
-    const live = new Set<number>();
-    for (const u of this.world.units) {
-      if (!auraVisible(u, this.isVisible)) continue;   // mission/fxrules.ts: viva, ativa, com Shield e VISÍVEL (nada sobre a névoa)
-      live.add(u.id);
-      let fx = this.auras.get(u.id);
-      if (!fx) {
-        const def = this.wj?.projectiles["62"];
-        const atlas = this.ensure("62");
-        if (!def || !atlas) continue;
-        fx = { puffs: [], atlas, def };
-        for (let i = 0; i < AURA_PUFFS; i++) {
-          const s = new Sprite(atlas.frame(0));
-          s.anchor.set(0.5);
-          s.alpha = 0.75;
-          this.layer.addChild(s);
-          fx.puffs.push({ s, ang: Math.random() * Math.PI * 2, r: 0.5 + 0.6 * Math.sqrt(Math.random()), off: Math.random() * AURA_CYCLE_MS });
-        }
-        this.auras.set(u.id, fx);
-      }
-      for (const p of fx.puffs) {
-        const t = (now + p.off) % AURA_CYCLE_MS;
-        const k = Math.min(fx.def.count - 1, Math.floor(t / (AURA_CYCLE_MS / fx.def.count)));
-        const cycle = Math.floor((now + p.off) / AURA_CYCLE_MS);
-        if (cycle !== (p as { cyc?: number }).cyc) { (p as { cyc?: number }).cyc = cycle; p.ang = Math.random() * Math.PI * 2; p.r = 0.5 + 0.6 * Math.sqrt(Math.random()); }
-        p.s.texture = fx.atlas.frame(k);
-        p.s.scale.set(1.1);
-        p.s.position.set(u.x * TILE + Math.cos(p.ang) * AURA_RX * p.r, u.y * TILE - 22 - this.heightAt(u.x, u.y) + Math.sin(p.ang) * AURA_RY * p.r);
-      }
+  private updateUnitFx(): void {
+    const tick = this.world.tick;
+    if (this.fxTick < 0) this.fxTick = tick - 1;
+    const steps = Math.min(64, tick - this.fxTick);
+    this.fxTick = tick;
+    for (const [id, fx] of this.unitFx) {
+      const u = this.world.get(id);
+      if (!u || !u.alive) { this.dropUnitFx(id, fx); continue; }
+      for (let k = 0; k < steps; k++) fx.parts = unitFxTick(fx.list, fx.parts, u.stats.size ?? 1, this.rand);
+      if (!fx.list.length && !fx.parts.length) { this.dropUnitFx(id, fx); continue; }
+      this.drawUnitFx(id, fx);
     }
-    for (const [id, fx] of this.auras) {
-      if (live.has(id)) continue;
-      for (const p of fx.puffs) p.s.destroy();
-      this.auras.delete(id);
+  }
+
+  private dropUnitFx(id: number, fx: UnitFx): void {
+    fx.back?.destroy({ children: true }); fx.front?.destroy({ children: true });
+    this.unitFx.delete(id);
+  }
+
+  private drawUnitFx(id: number, fx: UnitFx): void {
+    const v = this.unitRoot(id);
+    if (!v) return;
+    if (!fx.back || fx.back.destroyed || fx.back.parent !== v.root) {
+      fx.back = new Container(); fx.front = new Container();
+      v.root.addChildAt(fx.back, 0);
+      v.root.addChild(fx.front);
+    } else if (v.root.getChildIndex(fx.front!) < v.root.getChildIndex(v.sprite)) v.root.addChild(fx.front!);
+    let nb = 0, nf = 0;
+    for (const p of fx.parts) {
+      const key = String(p.sprite), def = this.wj?.projectiles[key], atlas = this.ensure(key);
+      if (!def || !atlas) continue;
+      const c = p.z > 0 ? fx.back : fx.front!;
+      const i = p.z > 0 ? nb++ : nf++;
+      let s = c.children[i] as Sprite | undefined;
+      if (!s) { s = new Sprite(); s.anchor.set(0.5); c.addChild(s); }
+      s.texture = atlas.frame(Math.min(p.frame, def.count - 1));
+      s.position.set(p.x, p.y - p.z);
+      s.visible = true;
     }
+    for (let i = nb; i < fx.back.children.length; i++) fx.back.children[i]!.visible = false;
+    for (let i = nf; i < fx.front!.children.length; i++) fx.front!.children[i]!.visible = false;
   }
 }
