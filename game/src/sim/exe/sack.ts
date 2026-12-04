@@ -243,6 +243,8 @@ export interface SackHooks {
   clientSack?(s: SackRec): void;
   /** 0x505347 (mensagem 0x67 ao cliente: o dinheiro do jogador mudou), depois do +0x3c somado (Cheat_CreateGold) */
   clientGold?(p: PlayerRec, gold: number): void;
+  /** não é do exe: o saco que Sack_PickupAll 0x5108fa vai recolher (a apresentação: o aviso "Picked up" e o ouro do motor antigo) */
+  pickedUp?(u: UnitRec, s: SackRec): void;
 }
 
 /** 0x553ab3 (thiscall; mapa, objeto de mapa): o saco da célula do objeto (Obj_CellOf + 0x553ad1), ou 0. */
@@ -372,6 +374,7 @@ function serverEventPackSent(wd: WorldRec, u: UnitRec): void {
  *  itens da mochila que ele faz no 0x5241bf: `serverEventPackSent`). */
 export function sackPickupAll(wd: WorldRec, u: UnitRec, param_1: SackRec | null, h: SackHooks & CombatHooks = {}): void {
   if (param_1 === null) return;
+  h.pickedUp?.(u, param_1);
   if (0 < (param_1.f3c | 0)) cheatCreateGold(u.owner, param_1.f3c | 0, h);
   if (param_1.pack !== null) {
     for (const a of param_1.pack.items.values()) wd.itemAt(a).f08 = 1;

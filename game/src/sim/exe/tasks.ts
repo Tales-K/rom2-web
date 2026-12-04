@@ -7,7 +7,8 @@
  *    0x56dbc6; 0 → ação +0x54 = 0; 1 → AI_MoveTo(IA+0xa); 3 → AI_Task_Attack(IA+0xc); 0xa → AI_Task_Patrol; 0xb → 0x569cc9 → AI_Task_Guard;
  *    0xc → AI_Task_StandGround; 0xd → AI_CastAtTarget(IA+0x28, IA+0x30); 0xe → AI_TeleportCast(IA+0x3c, IA+0x30); 0x16 → AI_FleeAction;
  *    0x1b → ação 0x1b; qualquer outra → ação 0 e AI_Idle 0 (Stand ground; a 0x17 da tecla L, 0x56d572); 8 0x5696e8; 0x11 0x569857
- *    (seguir) e 0x1a 0x56a909 (catar sacos) pelos pares sintéticos synth_m10_follow; 2 0x56c8da, 4 0x569638, 0xf 0x56af23, 0x18
+ *    (seguir) e 0x1a 0x56a909 (catar sacos) pelos pares sintéticos synth_m10_follow; 2 0x56c8da (pegar o saco da célula) pelos de
+ *    synth_m10_pickcell; 4 0x569638, 0xf 0x56af23, 0x18
  *    0x56f492, 0x19 0x56f71a: exec 0 no corpus, NotPorted.
  *  - 0x569857 (tarefa 0x11, seguir o líder IA+0x10): Chebyshev entre as células > alcance IA+0x70 → perseguir (0x56c960); < 2 → anda
  *    para o ponto fino de Grid_FineCoordCentroid em volta do líder (AI_MoveTo); senão AI_Idle 0.
@@ -77,7 +78,7 @@ export function aiTaskDispatcher(wd: WorldRec, param_1: UnitRec, h: ThinkHooks):
   switch (param_1.task >>> 0) {
     case 0: param_1.act = 0; break;
     case 1: aiMoveTo(param_1, ai.f0a & 0xffff); break;
-    case 2: throw new NotPorted("0x56c8da");
+    case 2: fn_0x56c8da(param_1, ai.f0a & 0xffff); break;
     case 3: aiTaskAttack(wd, param_1, wd.map.unitAt(ai.f0c), h); break;
     case 4: throw new NotPorted("0x569638");
     case 8: fn_0x5696e8(wd, param_1, wd.map.unitAt(ai.f10), h); break;
@@ -404,6 +405,18 @@ export function fn_0x56a909(wd: WorldRec, param_1: UnitRec): void {
   } else {
     param_1.ai.f0a = wd.map.pickupCells.getHead() & 0xffff;
     param_1.ai.task = 0xc;
+  }
+}
+
+/** 0x56c8da (cdecl; unidade, célula): a classe 2 (pegar o saco da célula, 0x56da98): na célula → IA+8 = 7 (0x56ea24: a ação 2) e
+ *  IA+0xa = célula; senão AI_MoveTo até ela (pares sintéticos synth_m10_pickcell). */
+export function fn_0x56c8da(param_1: UnitRec, param_2: number): void {
+  const sVar1 = i16(mapObjCellOf(param_1.mapObj));
+  if (i16(param_2) === sVar1) {
+    param_1.ai.task = 7;
+    param_1.ai.f0a = param_2 & 0xffff;
+  } else {
+    aiMoveTo(param_1, param_2 & 0xffff);
   }
 }
 

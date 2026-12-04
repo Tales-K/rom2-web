@@ -1337,7 +1337,7 @@ addr	name	size	file	line	status	ts	note
 0x553891	Unit_RemoveFromCells	54	game/g_550000.c	2104	ported	walk_action.ts:unitRemoveFromCells	pares 3 episódios 100% (exe_walkaction.ts)
 0x5538c7	FUN_005538c7	286	game/g_550000.c	2119	ported	fn_0x5538c7	exec 0 (carga); prova: loadcmp tique 0, 46 despejos (refs/oracle/load): máscara/contagem do CMap com os sacos do mapa
 0x5539e5	FUN_005539e5	162	game/g_550000.c	2174	ported	fn_0x5539e5	pares sintéticos synth_m10_pickup 4/4 (a porta recebe a célula do objeto de mapa +0x10 do saco)
-0x553a87	FUN_00553a87	44	game/g_550000.c	2211	pending		
+0x553a87	FUN_00553a87	44	game/g_550000.c	2211	ported	fn_0x553a87	exe/wave.ts; pares sintéticos synth_m10_pickcell (tools/re/oracle/synth_pickcell.py) 100%
 0x553ab3	FUN_00553ab3	30	game/g_550000.c	2221	ported	fn_0x553ab3	pares sintéticos synth_m10_pickup 11/11
 0x553ad1	FUN_00553ad1	95	game/g_550000.c	2234	ported	fn_0x553ad1	trivial; sem pares (exec 0)
 0x553b30	FUN_00553b30	545	game/g_550000.c	2260	pending		
@@ -1605,7 +1605,7 @@ addr	name	size	file	line	status	ts	note
 0x56c72b	AI_CastAtTarget	277	game/g_560000.c	7762	ported	think.ts:aiCastAtTarget	pares m10_mage 5/5 (exe_think.ts; etapa 9 lote 2): tarefa 8; o lançamento é o despachante + máquina
 0x56c840	FUN_0056c840	111	game/g_560000.c	7809	review	tasks.ts:fn_0x56c840	sem pares gravados (exec 0 nos pares); tradução direta
 0x56c8af	AI_MoveTo	43	game/g_560000.c	7831	ported	think.ts:aiMoveTo	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
-0x56c8da	FUN_0056c8da	93	game/g_560000.c	7844	pending		
+0x56c8da	FUN_0056c8da	93	game/g_560000.c	7844	ported	fn_0x56c8da	exe/tasks.ts; pares sintéticos synth_m10_pickcell (tools/re/oracle/synth_pickcell.py) 100%
 0x56c960	FUN_0056c960	92	game/g_560000.c	7874	ported	tasks.ts:fn_0x56c960	pares 100% (exe_tasks.ts, cenário sintético m60_defend: join_pairs.py 60 1 400 ... --extra defend; exec 0 no corpus)
 0x56c9bc	AI_FleeAction	336	game/g_560000.c	7891	ported	think.ts:aiFleeAction	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2) (0x56cb8c Teleport: gancho fleeTeleport, exec 0)
 0x56cb0c	AI_Wimpy	128	game/g_560000.c	7951	ported	think.ts:aiWimpy	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
@@ -1627,7 +1627,7 @@ addr	name	size	file	line	status	ts	note
 0x56d6b7	FUN_0056d6b7	254	game/g_560000.c	8431	ported	orders.ts:fn_0x56d6b7	pares sintéticos synth_m10_groupcmds (tools/re/oracle/synth_groupcmds.py; replay idêntico) em exe_orders.ts
 0x56d969	FUN_0056d969	230	game/g_560000.c	8515	ported	fn_0x56d969	exe/action.ts; parar; pares 100%
 0x56da4f	FUN_0056da4f	48	game/g_560000.c	8547	ported	orders.ts:fn_0x56da4f	pares sintéticos synth_m10_groupcmds (tools/re/oracle/synth_groupcmds.py; replay idêntico) em exe_orders.ts
-0x56da98	FUN_0056da98	102	game/g_560000.c	8569	pending		
+0x56da98	FUN_0056da98	102	game/g_560000.c	8569	ported	fn_0x56da98	exe/orders.ts; pares sintéticos synth_m10_pickcell (tools/re/oracle/synth_pickcell.py) 100%
 0x56dafe	FUN_0056dafe	67	game/g_560000.c	8583	ported	orders.ts:fn_0x56dafe	pares sintéticos synth_m10_follow (tools/re/oracle/synth_follow.py; replay idêntico) em exe_tasks.ts
 0x56dba1	Vision_UpdateManager	37	game/g_560000.c	8620	ported	fn_0x56dba1	exe/action.ts; nome Vision_UpdateManager da nota é errado: parar + Stand ground; provada aninhada em 0x56dbc6
 0x56dbc6	FUN_0056dbc6	53	game/g_560000.c	8636	ported	fn_0x56dbc6	exe/action.ts; pares 100% (cobre 0x56dba1/0x56dbfb/0x56d52b aninhadas)
@@ -1641,7 +1641,7 @@ addr	name	size	file	line	status	ts	note
 0x56e8c3	FUN_0056e8c3	67	game/g_560000.c	9054	ported	fn_0x56e8c3	exe/action.ts; começo do golpe (sub-ação 1); pares 3 ep. 100%
 0x56e906	FUN_0056e906	128	game/g_560000.c	9067	ported	fn_0x56e906	exe/action.ts; começo da magia (sub-ação 2); pares 100%
 0x56e986	FUN_0056e986	158	game/g_560000.c	9085	review	fn_0x56e986	exe/action.ts; sem par: no corpus a magia na célula da IA não chega a começar (m10_hydun_x1 só anda); a forma é a do 0x56e906 (provado)
-0x56ea24	FUN_0056ea24	46	game/g_560000.c	9105	pending		
+0x56ea24	FUN_0056ea24	46	game/g_560000.c	9105	ported	fn_0x56ea24	exe/action.ts; pares sintéticos synth_m10_pickcell (tools/re/oracle/synth_pickcell.py) 100% (o replay difere só no EDX de saída do ramo curto: a sonda não grava o EDX de entrada)
 0x56ea52	FUN_0056ea52	99	game/g_560000.c	9120	ported	action.ts:fn_0x56ea52	pares 3 episódios 100% (628; exe_walkaction.ts): tarefa 4 / ramo de perseguir de 0x56eab5/0x56ebc0
 0x56eab5	FUN_0056eab5	120	game/g_560000.c	9140	ported	fn_0x56eab5	exe/action.ts; tarefa 5 atacar; pares 100%
 0x56eb2d	FUN_0056eb2d	147	game/g_560000.c	9164	pending		

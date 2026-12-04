@@ -16,7 +16,8 @@
  * GetHead) e 0x56ed4e (demais tarefas: candidatos ao alcance na lista de unidades vivas → AI_EnemyFilter 0x567a16 (diplomacia
  * 0x57994d, invisíveis) → caídos à parte (0x567ddf) → o de menor desvio angular (0x55aa21 AI_AngleTiebreak) vira alvo da tarefa 6,
  * senão 0xb (jogador de IA) ou 0). Também 0x54fb7f (distância de Chebyshev entre objetos de mapa).
- * Chamados não portados (tarefas 7, 9, 0xc, 0xf: exec 0 no corpus): lançam NotPorted, salvo quando o chamador passa um adaptador em
+ * Tarefa 7: 0x56ea24 (pegar o saco da célula; pares sintéticos synth_m10_pickcell).
+ * Chamados não portados (tarefas 9, 0xc, 0xf: exec 0 no corpus): lançam NotPorted, salvo quando o chamador passa um adaptador em
  * `DispatchHooks` (World: comportamento do motor antigo para esses pedaços, ver o cabeçalho de sim/world.ts).
  */
 import { gridChebyshevDist, mapObjCellOf, mapObjSubCellCenter } from "./walk";
@@ -33,7 +34,7 @@ import { mapObjFineX, mapObjFineY } from "./path";
 import { randInclusive } from "./rand";
 import { vt30, vt74 } from "./vtables";
 import { unitDie, type DieHooks } from "./death";
-import { unitPickupHere } from "./sack";
+import { unitPickupHere, type SackHooks } from "./sack";
 import { spellApply, spellRelease, spellSpendMana, type SpellHooks } from "./spells";
 import { unitEffectsTick } from "./effects";
 import {
@@ -304,6 +305,13 @@ export function fn_0x56dbc6(wd: WorldRec, u: UnitRec): void {
   u.ai.f50 = 1;
 }
 
+/** 0x56ea24 (thiscall; tarefa 7, pegar o saco da célula: 0x56c8da): com a ação 2 já posta (a máquina 0x50f12c recolheu o saco no seu
+ *  caso 2) → 0x56dbc6; senão ação 2 (pares sintéticos synth_m10_pickcell). */
+export function fn_0x56ea24(wd: WorldRec, u: UnitRec): void {
+  if ((u.act | 0) === 2) fn_0x56dbc6(wd, u);
+  else u.act = 2;
+}
+
 /** 0x56e906 (thiscall; `this` = mundo): começa a magia na unidade: IA+9 = 2, IA+0x15 = 0, ação 0xd, +0x5c = alvo IA+0x28, +0x64 =
  *  magia IA+0x30, IA+0x5c = 1 (alvo é unidade); com IA+0x60 == 0, para e fica em Stand ground (0x56dbc6: a tarefa IA+8 vira 0 — a
  *  magia seguinte é decisão do pensamento). */
@@ -440,7 +448,7 @@ export function unitActionDispatcher(wd: WorldRec, u: UnitRec, hooks: DispatchHo
       case 4: fn_0x56ea52(wd, u, ai.target >>> 0); break;
       case 5: fn_0x56eab5(wd, u); break;
       case 6: fn_0x56eff3(wd, u); break;
-      case 7: if (!hooks.task?.(u)) throw new NotPorted("0x56ea24"); break;
+      case 7: fn_0x56ea24(wd, u); break;
       case 8: fn_0x56ebc0(wd, u); break;
       case 9: fn_0x56ec3f(wd, u); break;
       case 10: unitTurn(u, u.walk.dirTarget & 0xff); break;
@@ -539,7 +547,7 @@ export function unitActionDispatcher(wd: WorldRec, u: UnitRec, hooks: DispatchHo
 
 /** Ganchos da máquina de ação para o que não é portado (magia: motor antigo; cliente/HUD: pontos dos envios ao cliente do exe) e os
  *  adaptadores do pensamento. Sem gancho de magia → NotPorted. */
-export interface MachineHooks extends DispatchHooks, CombatHooks, DieHooks, SpellHooks {
+export interface MachineHooks extends DispatchHooks, CombatHooks, DieHooks, SpellHooks, SackHooks {
   /** depois do laço portado dos efeitos +0x20 (exe/effects.ts): os `buffs` do motor antigo (efeitos de magias ainda não portadas) expiram. */
   effectsTick?(u: UnitRec): void;
   /** Server_Event 0x4001 (stub de cliente): a unidade caiu (vida < 1: +0x13c = 1, defesa ÷ 2, contador = duração da queda − 1). */

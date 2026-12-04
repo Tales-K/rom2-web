@@ -772,11 +772,11 @@ export class World {
     }
     return r;
   }
-  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — pegar/andar perto (0x22), patrulha
-   *  (0xb), vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5), o recuar (2) e a magia no chão (0xd) são a porta
-   *  (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
+  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — andar perto (usar), patrulha
+   *  (0xb), vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5), o recuar (2), a magia no chão (0xd) e o pegar o saco da
+   *  célula (0xf) são a porta (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
   private static legacyOrder(o: Order): boolean {
-    return o.type === "pickup" || o.type === "patrol"
+    return o.type === "patrol"
       || o.type === "roam" || (o.type === "move" && !!o.near);
   }
   legacyMode(u: Unit): boolean { return !this.isAiPlayerUnit(u) && World.legacyOrder(u.order); }
@@ -1284,7 +1284,9 @@ export class World {
     // sem perseguir): a unidade segue andando até o fim do passo (medido: herói da m10_start_s16 T=36, classe 1 e IA+8 = 0; m10_mage_s120
     // T=548, classe 1 e IA+8 = 6). Parada no centro (0x573198 → Stand ground ao lado do destino ocupado: classe 1 e IA+8 = 0) = "none"
     const walking = (r.task & 0xff) === 1 && (task === 6 || ((task === 0 || task === 0xb) && r.ai.sub === 3));
-    if (task === 1 || walking) o = { type: "move", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
+    // classe 2 (pegar o saco da célula IA+0xa: 0x56da98 → 0x56c8da; AI_MoveTo até ela reescreve IA+0xa com a mesma célula): "pickup"
+    if ((r.task & 0xff) === 2) o = { type: "pickup", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
+    else if (task === 1 || walking) o = { type: "move", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
     else if (task === 5 || task === 6) { const t = this.unitByAddr(r.ai.f0c); if (!t) return; o = { type: "attack", target: t.id }; }
     // tarefa de magia 8/9: só a nascida neste pensamento (gancho `castTask`); a que ficou de um pensamento anterior já virou ordem
     else if (task === 8) { const t = this.unitByAddr(r.ai.f28), s = SPELL_BY_ADDR.get(r.ai.f30 >>> 0); if (!cast || !t || !s) return; o = { type: "cast", spell: s.id, target: t.id, exe: true }; }
@@ -1292,7 +1294,7 @@ export class World {
     else if (task === 0xb || task === 0) o = { type: "none" };
     else return;
     const p = u.order;
-    const same = p.type === o.type && (o.type !== "move" || (p.type === "move" && p.x === o.x && p.y === o.y)) && (o.type !== "attack" || (p.type === "attack" && p.target === o.target))
+    const same = p.type === o.type && ((o.type !== "move" && o.type !== "pickup") || ((p.type === "move" || p.type === "pickup") && p.x === o.x && p.y === o.y)) && (o.type !== "attack" || (p.type === "attack" && p.target === o.target))
       && (o.type !== "cast" || (p.type === "cast" && p.spell === o.spell && p.target === o.target && p.x === o.x && p.y === o.y));
     if (same) return;
     u.order = o; u.resume = null; u.orderArmed = true; u.orderTick = -1e9; u.waitTicks = 0;
@@ -1668,6 +1670,10 @@ export class World {
         else if (o.type === "guard") g = clientOrder(wd, [r], ClientOrder.Guard, 0, 0, null, 0);
         else if (o.type === "retreat") g = clientOrder(wd, [r], ClientOrder.Retreat, 0, 0, null, 0);
         else if (o.type === "defend") { const t = this.get(o.unit); if (t) g = clientOrder(wd, [r], ClientOrder.Defend, 0, 0, t.rec, 0); }
+        // o clique no saco (0x419d8e: pacote 0x21 → 0x553a87 e 0x56da98, a classe 2: 0x56c8da / tarefa 7 0x56ea24 e o caso 2 da máquina);
+        // o +0xe do pacote (o índice de inserção na mochila) é o +0xe4 da unidade do cliente, que só o construtor 0x45fa00 escreve (0)
+        // [est: nenhum outro escritor achado no cliente]
+        else if (o.type === "pickup") g = clientOrder(wd, [r], ClientOrder.PickupAt, o.x, o.y, null, 0, 0);
       }
       if (g) this.exeGroups.set(-u.id, g);
       else { r.walk.chaseTarget = 0; r.ai.f50 = 0; }
@@ -2397,8 +2403,12 @@ export class World {
         return;
       }
       case "pickup": {
-        if (u.cx === o.x && u.cy === o.y) { this.pickupAt(u); this.command(u, { type: "none" }); this.stop(u); return; }
-        if (!this.walkTo(u, o.x, o.y, 0)) { this.pickupAt(u); this.command(u, { type: "none" }); this.stop(u); }
+        // pelo porte a tarefa é a do exe (0x56da98: classe 2; 0x56c8da anda até a célula e põe IA+8 = 7, 0x56ea24 a ação 2, o caso 2 da
+        // máquina recolhe, 0x56dbc6 → Stand ground); a ordem apresentada acaba quando a classe deixa de ser 2 (também sem saco na célula:
+        // o `case` 0xf não muda nada)
+        if (!u.exeTask) { this.command(u, { type: "none" }); return; }
+        if (!this.machineUB(u)) { u.order = { type: "none" }; this.stop(u); return; }
+        if ((r.task & 0xff) !== 2) u.order = { type: "none" };
         return;
       }
       case "follow": {
@@ -2594,6 +2604,14 @@ export class World {
     // vtable+0x70 / +0x6c dos humanos (exe/xp.ts: 0x5131ef, 0x513128 → 0x5128cb); no herói, a experiência volta à `heroInfo`
     xpOnCast: (r, t, id) => this.exeXp(r, () => fn_0x5131ef(this.exeWorld, r, t, id, this.exeHooks)),
     revive: r => { const u = this.unitByAddr(r.addr); if (u && !u.alive) this.revive(u, u.hp); },
+    // Sack_PickupAll 0x5108fa (o caso 2 da máquina, o "#pickup all", `pickupAt`): o aviso da apresentação e o ouro do motor antigo
+    pickedUp: (r, s) => {
+      const u = this.unitByAddr(r.addr);
+      if (!u) return;
+      const gold = s.f3c | 0, items = packIds(this.exeWorld, s.pack);
+      if (gold > 0) { u.gold += gold; this.money[u.player] = (this.money[u.player] ?? 0) + gold; }
+      this.events.push({ type: "pickup", unit: u.id, gold, items });
+    },
     clientHeal: (t, amount) => { const u = this.unitByAddr(t.addr); if (u) this.events.push({ type: "heal", unit: u.id, amount, spell: String(SPELL.Heal) }); },
     clientSpellHit: (a, t, dmg, id) => this.hookSpellHit(a, t, dmg, id),
     // Teleport portado (Spell_Apply 0x17): o salto na apresentação (de onde saiu; o registro já está no destino)
@@ -2774,7 +2792,9 @@ export class World {
     else if (r.act === 3) { if (u.state !== "attack") this.setState(u, "attack"); u.target = this.unitByAddr(r.f5c)?.id ?? 0; }
     else if (r.act === 0xd || r.act === 0xe) { if (u.state !== "cast") this.setState(u, "cast"); if (r.act === 0xd) u.target = this.unitByAddr(r.f5c)?.id ?? 0; }
     else if (u.state === "move" || u.state === "attack" || u.state === "cast") this.setState(u, "idle");
-    if (moved && mapObjSubCellCenter(r.mapObj) !== 0) { this.autoPickup(u); u.arriveTick = this.tick; }
+    // o original não recolhe o saco ao pisar na célula (pares synth_m10_pickcell: o herói fica na célula do saco "a" de t120 a t130 e só o
+    // pega pelo pacote 0x21); o pegar é a classe 2 / tarefa 7 (0x56c8da, 0x56ea24) e o caso 2 da máquina
+    if (moved && mapObjSubCellCenter(r.mapObj) !== 0) u.arriveTick = this.tick;
   }
 
   // ------------------------------------------------------------------------------- ganchos da máquina de ação (magia, HUD, pensamento)
@@ -3589,11 +3609,9 @@ export class World {
     }
   }
 
-  private autoPickup(u: Unit): void { if (u.isHero) this.pickupAt(u); }
-
   /** Pegar o saco da célula da unidade: o caso 2 da máquina de ação (0x553ab3, 0x5539e5, o contentor, Sack_PickupAll 0x5108fa;
-   *  exe/sack.ts). [est] o gatilho é o do motor antigo (o herói pisa na célula; a ordem de pegar 0x22 do exe é o item 12). O ouro vai
-   *  para o dono (+0x3c) e, no motor antigo, para o `money` do jogador e a bolsa da unidade (`gold`). */
+   *  exe/sack.ts), direto, fora da máquina (testes); no jogo o pegar é a ordem "pickup" (o pacote 0x21, `clientOrder`). O ouro vai para o
+   *  dono (+0x3c) e, no motor antigo, para o `money` do jogador e a bolsa da unidade (`gold`; gancho `pickedUp`). */
   pickupAt(u: Unit): void {
     const a = fn_0x553ab3(this.exeWorld, u.rec.mapObj) >>> 0;
     if (a !== 0) this.pickupSack(u, a);
@@ -3602,12 +3620,9 @@ export class World {
   pickupSack(u: Unit, a: number): void {
     const w = this.exeWorld, s = w.sackObjs.get(a >>> 0);
     if (!s) return;
-    const gold = s.f3c | 0, items = packIds(w, s.pack);
     fn_0x5539e5(this.exe, s.mapObj.cell & 0xffff);
     w.sacks.remove(a >>> 0);
     sackPickupAll(w, u.rec, s, this.exeHooks);
-    if (gold > 0) { u.gold += gold; this.money[u.player] = (this.money[u.player] ?? 0) + gold; }
-    this.events.push({ type: "pickup", unit: u.id, gold, items });
   }
   /** Ação "Drop all" do script (0x578330): a mochila inteira num saco na célula da unidade (sempre, mesmo vazia; ouro 0). */
   scriptDropAll(u: Unit): void { scriptDropAll(this.exeWorld, u.rec, this.exeHooks); }

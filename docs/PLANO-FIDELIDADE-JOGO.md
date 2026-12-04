@@ -192,7 +192,13 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       **Parte B, magia no chão feita (2026-12-04)**: `ClientOrder.CastGround` (0xd) com 0x51941a (coluna 4 da definição == 2) sobre a
       última magia achada na seleção, 0x57033d e 0x56d446 (classe 0xe: AI_TeleportCast no pensamento); a ordem "cast" sem alvo saiu do
       `legacyOrder`. A ordem apresentada acaba no começo da magia (como a na unidade). Pares sintéticos synth_m10_groundcast (replay
-      idêntico). Restam pegar na célula (0x56da98 → 0x56c8da → 0x56ea24), usar (0x56d22b, 0x56ecbc) e os pergaminhos (0x13/0x14).
+      idêntico). **Parte C, pegar na célula feita (2026-12-04)**: `ClientOrder.PickupAt` (0xf): 0x553a87 o saco da célula; com ele, a
+      mochila +0x1c (índice de inserção) = o +0xe do pacote (o +0xe4 da unidade do cliente: só o construtor 0x45fa00 o escreve, 0 [est])
+      e 0x56da98 (classe 2: 0x56c8da anda até a célula e põe IA+8 = 7; 0x56ea24 a ação 2; o caso 2 da máquina recolhe; 0x56dbc6). A
+      ordem "pickup" saiu do `legacyOrder`; sai o `autoPickup` do motor antigo (o herói recolhia ao pisar no saco; o original não: pares
+      synth_m10_pickcell, o herói parado na célula do saco de t120 a t130). Pares sintéticos synth_m10_pickcell (replay igual, salvo o
+      EDX de saída do ramo curto de 0x56ea24). Restam a tecla P (0x56eb2d, a fila `PickupAllQueue` da cena), usar (0x56d22b, 0x56ecbc)
+      e os pergaminhos (0x13/0x14).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
   14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,

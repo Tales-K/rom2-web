@@ -7,7 +7,7 @@
  * 1 célula), 0x55c6f0 0x55c910 0x55cb30 0x55cdf0 (ondas de unidade grande), 0x54e886 Path_BacktraceDynamic, 0x54e58c
  * Path_BacktraceStatic, 0x55c440 Path_TargetFree, 0x55cd50, 0x55c5a0 Unit_FootprintCheck, 0x5563ca, 0x55be86 (pegada),
  * 0x55c1fe 0x55c2ce (tira/põe a unidade na célula), 0x550a96 0x550a53 0x550966 0x5508a0 (registro de ocupação → grades),
- * 0x5538c7 0x5539e5 0x553ad1 (saco na célula),
+ * 0x5538c7 0x5539e5 0x553ad1 (saco na célula), 0x553a87,
  * 0x550e12 0x550ed5 0x55f350, 0x551edb 0x559bc9 (unidade/estrutura na célula), 0x558fe9 AI_TeleportTargetDist, 0x556f56,
  * 0x56ac5b AI_AttackRange, 0x51c391 Unit_GetBookSpell.
  *
@@ -443,6 +443,11 @@ export function fn_0x553ad1(m: MapRec, param_1: number): number {
   if ((m.mem[c + MAP_MASK_OFF]! & 0x20) === 0) return 0;
   if (!m.occ.lookup(c, m.occCur)) return 0;
   return m.occCur.u32(OCC_BAG);
+}
+
+/** 0x553a87 (thiscall; mapa, x, y): 0x553ad1 na célula y·256 + (x & 0xff) — o saco da célula do clique de pegar (`case` 0xf de 0x4f515d). */
+export function fn_0x553a87(m: MapRec, param_1: number, param_2: number): number {
+  return fn_0x553ad1(m, ((((param_2 << 16) >> 16) * 0x100) + (param_1 & 0xff)) & 0xffff);
 }
 
 /** Ponteiro de unidade em MapRec+off (u32 do registro corrente) é `u`? */

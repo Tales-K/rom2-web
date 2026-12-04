@@ -34,7 +34,7 @@ import { CListPtrIter } from "./mfc";
 import { mapObjCellX, mapObjCellY } from "./path";
 import { fn_0x570c84 } from "./tasks";
 import { aiGroupMaxScanRange, aiTargetCost } from "./think";
-import { aiAttackRange, aiTeleportTargetDist, unitGetBookSpell } from "./wave";
+import { aiAttackRange, aiTeleportTargetDist, fn_0x553a87, unitGetBookSpell } from "./wave";
 import { mapObjCellOf, mapObjSubCellCenter } from "./walk";
 import { NotPorted } from "./walk_action";
 import { visionCompute } from "./vision";
@@ -222,6 +222,17 @@ export function fn_0x56d6b7(wd: WorldRec, param_1: UnitRec, param_2: number, par
 export function fn_0x56dafe(wd: WorldRec, param_1: UnitRec): void {
   fn_0x56dbfb(wd, param_1);
   param_1.task = 0x1a;
+  param_1.walk.f90 = 0;
+  param_1.ai.task = 0;
+}
+
+/** 0x56da98 (thiscall; unidade, x, y): 0x56dbfb, +0x50 = 2, IA+0xa = y·256 + x, andar+0x90 = 0, IA+8 = 0 — pegar o saco da célula (o
+ *  clique 0x419d8e do cliente: pacote 0x21, `case` 0xf de 0x4f515d; a classe 2 é 0x56c8da no despachante 0x569321; pares sintéticos
+ *  synth_m10_pickcell). */
+export function fn_0x56da98(wd: WorldRec, param_1: UnitRec, param_2: number, param_3: number): void {
+  fn_0x56dbfb(wd, param_1);
+  param_1.task = 2;
+  param_1.ai.f0a = ((((param_3 << 16) >> 16) * 0x100) + (param_2 & 0xff)) & 0xffff;
   param_1.walk.f90 = 0;
   param_1.ai.task = 0;
 }
@@ -498,7 +509,7 @@ export function clientFormation(param_1: PlayerRec, value: number): void {
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */
-export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc, CastGround: 0xd } as const;
+export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc, CastGround: 0xd, PickupAt: 0xf } as const;
 
 /** O `case` 3 de Server_PacketDispatcher 0x4f515d (thiscall; a ordem do cliente para uma seleção de unidades do mesmo dono): regrupa
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
@@ -506,7 +517,7 @@ export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5,
  *  8 0x5709b8 (enxame até a célula: o cliente 0x418d78, pacote 0x1a), 9 0x570c84 (alcance 0), 0xc 0x5702be, 0xd 0x57033d (se a
  *  última magia achada é de chão, 0x51941a); os demais têm exec 0 no corpus (NotPorted em 0x4f515d). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
  *  entram (0x4f3a52 as devolve nulas); seleção vazia → nada. */
-export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: number, y: number, target: UnitRec | null, spellId: number): UnitTypeRec | null {
+export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: number, y: number, target: UnitRec | null, spellId: number, p0e = 0): UnitTypeRec | null {
   const alive = units.filter(u => (u.act >>> 0) !== 0x10);
   const local_1c = alive[0];
   if (!local_1c) return null;
@@ -545,6 +556,17 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
     case ClientOrder.CastAtUnit: if (target) fn_0x5702be(wd, local_20, target); break;
     // local_28 = a última magia achada na seleção; sem nenhuma o exe lê +4 de nulo [est: não acontece, o cliente só manda com magia]
     case ClientOrder.CastGround: if (local_28 && fn_0x51941a(local_28)) fn_0x57033d(wd, local_20, x & 0xff, y & 0xff); break;
+    // o clique no saco (0x419d8e, pacote 0x21): 0x553a87 o saco da célula; sem ele, só o Server_Log; com ele, a mochila +0x1c (o índice de
+    // inserção de Pack_AddItem 0x529ac2) = o +0xe do pacote e 0x56da98 na ÚLTIMA unidade procurada da seleção (como na tecla P; morta =
+    // nula: o exe lê +0x7c de nulo [est: não acontece, o cliente só manda os vivos])
+    case ClientOrder.PickupAt: {
+      const last = units[units.length - 1]!;
+      if (fn_0x553a87(wd.map, x & 0xff, y & 0xff) !== 0 && (last.act >>> 0) !== 0x10) {
+        last.f7c!.f1c = p0e & 0xffff;
+        fn_0x56da98(wd, last, x & 0xff, y & 0xff);
+      }
+      break;
+    }
     default: throw new NotPorted("0x4f515d");
   }
   return local_20;
