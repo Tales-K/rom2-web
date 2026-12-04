@@ -10,15 +10,21 @@
  * (0x5210c9 → 0x522936: a sessão destruída, 0x521a12; os itens esgotados que ninguém mais vê saem das prateleiras, 0x52182c).
  * Os envios ao cliente (0x521f3a: a mesa pelo 0x50338e, as vistas pelo 0x5035e4/0x503493) só deixam no servidor o +8 = 0 dos itens
  * enviados (0x5241bf); Server_Event 0x282000 o da mochila (sack.ts `serverEventPackSent`). Multijogador (fase 0x5102a3/0x5103ae):
- * NotPorted.
+ * NotPorted. O mesmo pacote 0x22 fora da loja (corpo 1, mochila 2, chão 3: `packetItemMove`) também está aqui.
  * Provas: tools/re/oracle/synth_townshop.py --sessions (pares synth_m10_townsess) em game/src/sim/test/exe_shop.ts.
  */
 import { CListPtrIter } from "./mfc";
 import { CShopShelfRec, fn_0x522d70, shopGenerate, type CShopHooks, type CShopRec } from "./shop";
-import { EXE_GLOBALS, PackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
-import { cheatCreateGold, fn_0x529ae2, fn_0x529fb6, itemStackable, packAddItem, packDelete, serverEventPackSent, type SackHooks } from "./sack";
+import { EXE_GLOBALS, MapObjRec, PackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
+import {
+  cheatCreateGold, fn_0x529ae2, fn_0x529fb6, fn_0x553ab3, itemStackable, packAddItem, packDelete, packNew, sackCreate, serverEventPackSent,
+  type SackHooks,
+} from "./sack";
 import { fn_0x52350b, itemDelete, itemSplitOne } from "./items";
-import { fn_0x50f065 } from "./create";
+import { fn_0x50f065, unitVt40 } from "./create";
+import { unitVt48 } from "./equip";
+import { vt30 } from "./vtables";
+import { mapObjInit } from "./walk";
 import { fn_0x510745, type CombatHooks } from "./combat";
 import { mapObjCellX, mapObjCellY } from "./path";
 import { NotPorted } from "./walk_action";
@@ -491,29 +497,61 @@ export function packetShopLeave(wd: WorldRec, cs: CShopRec | null, u: UnitRec, h
   fn_0x5210c9(wd, cs, u, h);
 }
 
-/** Pacote 0x22 (mover item; +0xc de, +0xd para, +0xe posição de, +0x10 posição para, +0x12 quantos), a parte da loja: os dois lados em
- *  4..8 → 0x52112f; senão de 2 (a mochila, 0x529fb6; 0x282000) ou 4 (a mesa, 0x52110b) para 2 (0x529ae2 e 0x50f065; 0x282000) ou 4
- *  (+0x14 = o jogador e 0x5211d7; 0x82000); a unidade +0x150 = 0 antes, e Server_Event(unidade, 0, bits | +0x150): o envio é stub, o
- *  +8 = 0 da mochila com 0x200000 (`serverEventPackSent`). O corpo (1) e o chão (3) são do inventário da missão: NotPorted aqui. */
+/** Pacote 0x22 (mover item; +0xc de, +0xd para, +0xe posição de, +0x10 posição para, +0x12 quantos; o `case` 0x22 de 0x4f515d com a
+ *  unidade já achada pelo 0x4f3a19). Os dois lados em 4..8 (loja) → 0x52112f. De 3 (o chão): o saco da célula da unidade (0x553ab3; sem
+ *  ele só o registro "Invalid pickup order") → mochila +0x1c = a posição de destino e a tarefa +0x50 = 2. Senão +0x150 = 0 e o item sai
+ *  de 2 (a mochila, 0x529fb6; 0x282000), 4 (a mesa, 0x52110b) ou 1 (o corpo, posição + 1: 1 a arma +0x74, 2 o escudo +0x78, 3..12 o
+ *  lugar +0x208 se a vtable+0x30 deixa — senão o registro "Trying to takeoff armor" — pela vtable+0x48; 0x482000); e vai para 1 (o
+ *  corpo: mochila +0x1c = a posição de origem, vtable+0x40 e o que volta à mochila na posição de origem (0x529ae2), 0x50f065; 0x482000),
+ *  2 (0x529ae2 e 0x50f065; 0x282000), 4 (+0x14 = o jogador e 0x5211d7; 0x82000) ou 3 (o chão: uma mochila nova (0x5299b3) com o item
+ *  (Pack_AddItem 0x529ac2) e Sack_Create na célula do pacote (x = byte baixo, y = alto) se a ≤ 2 da unidade nos dois eixos, senão na
+ *  da unidade; 0x50f065; 0x82000). Server_Event(unidade, 0, bits | +0x150, ...): o envio é stub; o +8 = 0 da mochila com 0x200000
+ *  (`serverEventPackSent`); os outros argumentos (os lugares do corpo mexidos, a posição trocada: 0x53de20/0x53bff0) são do cliente. O
+ *  perfil em arquivo (0x4e9e97 a cada 15 s) só age no multijogador. */
 export function packetItemMove(wd: WorldRec, cs: CShopRec | null, u: UnitRec, src: number, srcPos: number, dst: number, dstPos: number,
   count: number, h: ShopSessionHooks = {}): void {
+  src &= 0xff; dst &= 0xff;
   if (3 < src && src < 9 && 3 < dst && dst < 9) {
     if (cs !== null) fn_0x52112f(wd, cs, u, src, s16(srcPos), dst, s16(dstPos), count & 0xffff, h);
     return;
   }
-  if (src !== 2 && src !== 4) throw new NotPorted(`0x4f515d pacote 0x22 de ${src}`);
+  let local_64: ItemRec | null = null;
+  if (src === 3) {
+    const local_6c = fn_0x553ab3(wd, u.mapObj);
+    if (local_6c === 0) {
+      h.log?.("Invalid pickup order - no sack there");   // Server_Log (stub: registro)
+    } else {
+      u.f7c!.f1c = s16(dstPos);
+      u.task = 2;
+    }
+    return;
+  }
   let local_54 = 0;
   u.f150 = 0;
-  let local_64: ItemRec | null = null;
   if (src === 2) {
     local_64 = fn_0x529fb6(wd, u.f7c!, s16(srcPos), count & 0xffff);
     if (local_64 !== null) local_54 |= 0x282000;
-  } else {
+  } else if (src === 4) {
     if (cs === null) return;
     local_64 = fn_0x52110b(wd, cs, u, s16(srcPos), count & 0xffff, h);
+  } else if (src === 1) {
+    const local_74 = s16(srcPos) + 1;
+    if (local_74 === 1) local_64 = unitVt48(wd, u, u.f74, h);
+    if (local_74 === 2) local_64 = unitVt48(wd, u, u.f78, h);
+    if (2 < local_74 && local_74 < 0xd) {
+      if (vt30(u) === 0) h.log?.("Error - Trying to takeoff armor from unit without equipment");   // Server_Log (stub: registro)
+      else local_64 = unitVt48(wd, u, u.slots[local_74] ?? null, h);
+    }
+    if (local_64 !== null) local_54 |= 0x482000;
   }
   if (local_64 === null) return;
-  if (dst === 2) {
+  if (dst === 1) {
+    u.f7c!.f1c = s16(srcPos);
+    local_64 = unitVt40(wd, u, local_64, h);
+    if (local_64 !== null) fn_0x529ae2(wd, u.f7c!, s16(srcPos), local_64);
+    fn_0x50f065(wd, u, 0, h);
+    local_54 |= 0x482000;
+  } else if (dst === 2) {
     fn_0x529ae2(wd, u.f7c!, s16(dstPos), local_64);
     fn_0x50f065(wd, u, 0, h);
     local_54 |= 0x282000;
@@ -522,6 +560,19 @@ export function packetItemMove(wd: WorldRec, cs: CShopRec | null, u: UnitRec, sr
     if (cs === null) return;
     fn_0x5211d7(wd, cs, u, s16(dstPos), local_64, h);
     local_54 |= 0x82000;
-  } else throw new NotPorted(`0x4f515d pacote 0x22 para ${dst}`);
+  } else if (dst === 3) {
+    const local_7c = packNew(wd);   // new 0x24 + 0x5299b3
+    packAddItem(wd, local_7c, local_64);
+    const x = dstPos & 0xff, y = (s16(dstPos) >> 8) & 0xff;
+    if (Math.abs((mapObjCellX(u.mapObj) & 0xff) - x) < 3 && Math.abs((mapObjCellY(u.mapObj) & 0xff) - y) < 3) {
+      const pos = new MapObjRec();
+      mapObjInit(pos, x, y, wd.map.addr);   // 0x54f971 (local)
+      sackCreate(wd, pos, local_7c, 0, 1, h);
+    } else {
+      sackCreate(wd, u.mapObj, local_7c, 0, 1, h);
+    }
+    fn_0x50f065(wd, u, 0, h);
+    local_54 |= 0x82000;
+  }
   if (((local_54 | u.f150) & 0x200000) !== 0) serverEventPackSent(wd, u);   // Server_Event (envio: stub de cliente)
 }

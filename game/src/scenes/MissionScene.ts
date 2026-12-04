@@ -1246,7 +1246,7 @@ export default class MissionScene extends Scene {
       const l = this.doll[i]!;
       if (!l.item) continue;
       if (alphaAt(l.texture, x - l.x, y - l.y) > 127) {
-        return Object.keys(this.heroState.equipment).find(s => Number(this.heroState.equipment[s]) === l.item);
+        return Object.keys(this.heroState.equipment).find(s => Number(String(this.heroState.equipment[s]).split("#")[0]) === l.item);
       }
     }
     return undefined;
@@ -1273,7 +1273,7 @@ export default class MissionScene extends Scene {
     const hs = this.heroState;
     const mage = hs.heroClass === "mage", female = hs.sex === "female";
     const cls = (this.data.classes as { classes?: Record<string, { face?: number }> } | undefined)?.classes?.[`${female ? "female" : "male"}_${mage ? "mage" : "fighter"}`];
-    const items = Object.values(hs.equipment ?? {}).map(v => Number(v)).filter(n => Number.isFinite(n) && n > 0);
+    const items = Object.values(hs.equipment ?? {}).map(v => Number(String(v).split("#")[0])).filter(n => Number.isFinite(n) && n > 0);
     const doll = await buildDoll(this.game, { female, mage, face: hs.face || cls?.face || 0, items, hero: true });
     if (!doll || ticket !== this.dollBuild || this.root.destroyed) { doll?.destroy({ children: true }); return; }
     const tex = this.renderDoll(doll);

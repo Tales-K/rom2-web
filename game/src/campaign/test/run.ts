@@ -17,7 +17,9 @@ import {
 } from "../engine";
 import { shopAssortment, shopStock, takeFromStock, townWorld, type ExeShopTables } from "../shops";
 import { TownShop, bagOf, inventoryOf } from "../townshop";
-import { itemFromKey, itemKey } from "../../sim/itemkey";
+import { enchantOf, itemFromKey, itemKey } from "../../sim/itemkey";
+import { createHeroRec, heroSpells, heroStats, type MissionData } from "../../mission/setup";
+import type { HeroState } from "../../core/state";
 import { DEFAULT_FAME, fameScore, hallStatsOf, hallXp, insertFame, recordHallStats } from "../hall";
 import { applyQueue, ensureCampaign, queueResult, type ProgressLike } from "../progress";
 import type { CampaignData, CampaignState, PoolItem, ShopsData } from "../types";
@@ -335,6 +337,56 @@ console.log("\n[5c. estoque pelo servidor portado (exe/shop.ts: 0x522289, Shop_G
     check(shop.session === null && shop.cs.f04 === 0, "sair (0x36): a sessão acaba, a loja sem clientes");
     const inv = inventoryOf(shop.bag());
     check(eq(bagOf(inv).sort(), shop.bag().sort()) && inv.find(e => e.id === "3654")?.count === 2 && inv.find(e => e.id === pot.key)?.count === 2, `inventário pela mochila: ${JSON.stringify(inv)}`);
+
+    console.log("\n[5e. o herói da criação portada na loja (corpo pelo pacote 0x22), o save antigo e os encantados no herói]");
+    const md = { templates: json<Record<string, unknown>>("data/unit-templates.json"), items, classes: json<unknown>("data/classes.json"), spells: tables.spells } as unknown as MissionData;
+    if (!md.templates) console.log("  (sem data/unit-templates.json: pulado)");
+    else {
+      const heroOf = (mage: boolean, equipment: Record<string, string>, inventory: Array<{ id: string; count?: number }>): HeroState => ({
+        name: "T", sex: "male", heroClass: mage ? "mage" : "fighter", face: 0, stats: { body: 40, mind: 25, agility: 36, spirit: 17 },
+        weaponSkill: "blade", elementSkill: "fire", gold: 3000, inventory, equipment, spells: [], difficulty: "normal",
+      } as HeroState);
+      // um save de antes de 75b51c4: só ids comuns (e o livro "id#magia", que já existia), estoque "exe1" com os encantados juntos
+      const old = heroOf(false, { weapon: "260", cuirass: "2067" }, [{ id: "3654", count: 2 }, { id: "33037" }, { id: "3585#10" }]);
+      const s6 = newCampaign(data, { mage: false, female: false }, 42);
+      const st6 = shopStock(s6, shops, 1, pool, tables);
+      s6.stock["1"] = { key: st6.key.replace(/^exe2\|/, "exe1|"), shelves: [st6.shelves[0]!, st6.shelves[1]!, [{ id: "33037", base: 33037, name: "Wood Staff", price: 300, count: 20 }], st6.shelves[3]!] };
+      const st6b = shopStock(s6, shops, 1, pool, tables);
+      check(st6b.key === st6.key && st6b.shelves[2]!.filter(i => i.id.includes("#m")).length === 20, "estoque \"exe1\" do save antigo: gerado de novo (20 encantados à parte)");
+      const sh6 = new TownShop(tables, 7, st6b, shopAssortment(s6, shops, 1), bagOf(old.inventory), old.gold, wd => createHeroRec(wd, old, md)?.rec ?? null);
+      check(sh6.realHero && eq(sh6.body().map(b => b.key), ["260", "2067"]) && eq(inventoryOf(sh6.bag()), old.inventory),
+        `save antigo na loja: o corpo ${sh6.body().map(b => b.key).join(",")} e a mochila iguais ao save`);
+      const k33 = sh6.bagIndex("33037");
+      sh6.equip(k33);
+      check(sh6.body().every(b => b.key !== "33037") && sh6.bagIndex("33037") === k33, "guerreiro não veste o cajado (0x512573 o devolve à mochila na mesma posição)");
+      sh6.unequip(0);
+      check(eq(sh6.body().map(b => b.key), ["2067"]) && sh6.bag().at(-1) === "260", "tirar a arma (1 → 2): no fim da mochila");
+      sh6.equip(sh6.bagIndex("260"));
+      check(eq(sh6.body().map(b => b.key), ["260", "2067"]) && !sh6.bag().includes("260"), "vestir de novo (2 → 1)");
+      sh6.leave();
+      check(eq(inventoryOf(sh6.bag()), old.inventory), "sair: o inventário do save antigo inteiro");
+      // o mago compra um cajado encantado e o veste pela loja; o de antes vai para a mochila
+      const mage = heroOf(true, { weapon: "33037" }, [{ id: "3654" }]);
+      const s7 = newCampaign(data, { mage: true, female: false }, 42);
+      const st7 = shopStock(s7, shops, 1, pool, tables);
+      const sh7 = new TownShop(tables, 7, st7, shopAssortment(s7, shops, 1), bagOf(mage.inventory), mage.gold, wd => createHeroRec(wd, mage, md)?.rec ?? null);
+      const start = sh7.body()[0]?.key ?? "";
+      const ench = sh7.shelf(2).find(c => c.key.startsWith("33037#m") && c.key !== start)!;
+      sh7.shelfToTable(2, ench.idx);
+      sh7.buy();
+      sh7.equip(sh7.bagIndex(ench.key));
+      check(sh7.body()[0]?.key === ench.key && sh7.bag().includes(start) && start.startsWith("33037#m41."),
+        `mago veste o cajado comprado ${ench.key}; o inicial (${start}) na mochila`);
+      const ws = heroSpells({ ...mage, equipment: { weapon: ench.key } } as HeroState, md).weaponSpell;
+      const [, v] = enchantOf(ench.key)!.effects.find(e => e[0] === 0x29)!;
+      check(ws !== null && Number(ws.id) === (v & 0xffff) && ws.power === v >>> 16, `a magia da arma encantada: ${ws?.id} poder ${ws?.power} (castSpell ${v & 0xffff}:${v >>> 16})`);
+      // encantado com vida máxima (tipo 7 "healthmax" = 25): a ficha (heroStats) e o herói da criação portada (a carga pela vtable+0x40)
+      const plain = heroOf(false, { weapon: "260" }, []), hp25 = heroOf(false, { weapon: "260#m7.25.0$999" }, []);
+      const tw = townWorld(tables, 1);
+      const r0 = createHeroRec(tw, plain, md)!, r1 = createHeroRec(tw, hp25, md)!;
+      check(heroStats(hp25, md).health === heroStats(plain, md).health + 25, `heroStats: +25 de vida do encantado (${heroStats(plain, md).health} → ${heroStats(hp25, md).health})`);
+      check(r1.stats.health === r0.stats.health + 25 && r1.rec.f74 !== null && r1.rec.f74.magic.length === 1, `createHeroRec: o encantado vestido com a carga (${r0.stats.health} → ${r1.stats.health})`);
+    }
   }
 }
 

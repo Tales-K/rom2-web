@@ -20,8 +20,8 @@ import { MissionHost, type HostCallbacks } from "./host";
 import { applyAlmHealth, applyCreatedRec, createHeroUnit, createMapUnit, heroItem, recStats } from "./unitcreate";
 import { NO_EXE_DATA, type ItemRec, type UnitRec, type WorldRec } from "../sim/exe/types";
 import { itemById, itemDelete, weaponByName } from "../sim/exe/items";
-import { itemDefOf, itemFromKey } from "../sim/itemkey";
-import { SPELL_NAMES } from "../sim/exe/effects";
+import { baseItemId, enchantOf, itemDefOf, itemFromKey } from "../sim/itemkey";
+import { EFFECT_NAMES, SPELL_NAMES } from "../sim/exe/effects";
 import { packDelete } from "../sim/exe/sack";
 
 export interface MissionMeta {
@@ -134,7 +134,7 @@ export function defaultHero(): HeroState {
 const WEAPON_SPRITE: Record<string, string> = { blade: "swordsman", axe: "axeman", bludgeon: "clubman", pike: "pikeman", shooting: "archer" };
 
 export function heroSpriteKey(h: HeroState, anim: AnimTable, items?: Record<string, ItemDef>): string {
-  const w = h.equipment?.weapon ? items?.[h.equipment.weapon] : undefined;
+  const w = h.equipment?.weapon ? itemDefOf(items, h.equipment.weapon) : undefined;
   const shield = !!h.equipment?.shield;
   let want: string;
   if (h.heroClass === "mage") want = w?.casterWeapon || !w ? "hero_mage_st" : "hero_mage";
@@ -180,8 +180,9 @@ export function heroStats(h: HeroState, data: MissionData): UnitStats {
   for (const [slot, id] of Object.entries(h.equipment ?? {})) {
     const it = id ? itemDefOf(data.items, id) : undefined;
     if (!it) continue;
-    // mods dos itens iniciais (classes.json startItems[].mods), ex.: cajado com castSpell
-    const mods = cls?.startItems?.find(si => String(si.id) === String(id))?.mods;
+    // mods dos itens iniciais (classes.json startItems[].mods), ex.: cajado com castSpell; o item encantado (a chave com os efeitos,
+    // sim/itemkey.ts): os efeitos da instância
+    const mods = enchantMods(id!) ?? cls?.startItems?.find(si => String(si.id) === String(id))?.mods;
     items.push({ ...it, slot: it.slot ?? slot, mods: mods ?? it.mods });
   }
   // peso da mochila: conta para a sobrecarga (o texto 165 de main.txt: "peso dos itens vestidos E carregados"); só o peso,
@@ -195,6 +196,32 @@ export function heroStats(h: HeroState, data: MissionData): UnitStats {
   return heroDerived(h.name, mage, h.sex === "female", heroAttrs(h, data), skills, expTotal, items);
 }
 
+/** Os efeitos de uma chave encantada como os `mods` de `heroDerived` (o nome da tabela 0x5f8f50 no nome do campo: "healthmax" →
+ *  "healthMax", "protectionfire" → "protectionFire", "skillblade" → "skillBlade"; "castspell"/"teachspell"/"price" ficam de fora: a magia da
+ *  arma é a de `heroSpells`). O valor é o +0x40 i32 do efeito. [est] Só a ficha fora da missão (herosheet) e a reserva sem o modelo cru
+ *  usam esta conta; na missão o herói é o da criação portada (`createHeroRec`, os efeitos pela vtable+0x40 de cada carga). */
+function enchantMods(key: string): Record<string, number> | undefined {
+  const en = enchantOf(key);
+  if (!en) return undefined;
+  const out: Record<string, number> = {};
+  for (const [t, v] of en.effects) {
+    const n = EFFECT_NAMES[t];
+    if (!n || n === "castspell" || n === "teachspell" || n === "price" || n.startsWith("unused")) continue;
+    const k = ENCHANT_KEY[n] ?? n;
+    out[k] = (out[k] ?? 0) + v;
+  }
+  return out;
+}
+const ENCHANT_KEY: Record<string, string> = {
+  healthmax: "healthMax", healthregeneration: "healthRegen", manamax: "manaMax", manaregeneration: "manaRegen", tohit: "toHit",
+  damagemin: "damageMin", damagemax: "damageMax", defence: "defense", absorbtion: "absorption", rotationspeed: "rotationSpeed",
+  scanrange: "scanRange", protectionfire: "protectionFire", protectionwater: "protectionWater", protectionair: "protectionAir",
+  protectionearth: "protectionEarth", protectionastral: "protectionAstral", skillblade: "skillBlade", skillaxe: "skillAxe",
+  skillbludgeon: "skillBludgeon", skillpike: "skillPike", skillshooting: "skillShooting", skillfire: "skillFire", skillwater: "skillWater",
+  skillair: "skillAir", skillearth: "skillEarth", skillastral: "skillAstral", itemlore: "itemLore", magiclore: "magicLore",
+  creaturelore: "creatureLore", damagebonus: "damageBonus",
+};
+
 /** O modelo da ficha do herói (0x4ea6ab pelo byte +0x2c & 0xc0 do cabeçalho): 0 "Start_MF", 0x40 "Start_MM", 0x80 "Start_FF", 0xc0 "Start_FM". */
 const HERO_START_TEMPLATE: Record<string, number> = { male_fighter: 10210, male_mage: 10212, female_fighter: 10211, female_mage: 10213 };
 
@@ -206,14 +233,16 @@ export function createHeroRec(wd: WorldRec, hero: HeroState, data: MissionData):
   const a = heroAttrs(hero, data), sx = heroSkillExp(hero, data), names: readonly string[] = mage ? HERO_SCHOOLS_MAGE : HERO_SCHOOLS_FIGHTER;
   // os vestidos pelo id com os efeitos (os modificadores do item inicial da classe, classes.json startItems[].mods, como o exe os guarda)
   const items = wd.data === NO_EXE_DATA ? [] : Object.entries(hero.equipment ?? {}).flatMap(([, id]) => {
-    const j = id ? (data.items as Record<string, { mods?: Record<string, number> }> | undefined)?.[id] : undefined;
+    // o item encantado (a chave com os efeitos e o preço, sim/itemkey.ts): o item pelo id com as cargas, como no perfil (0x4ea6ab)
+    if (id && enchantOf(id)) { const it = itemFromKey(wd, id); return it ? [it] : []; }
+    const j = id ? itemDefOf(data.items as Record<string, { mods?: Record<string, number> }> | undefined, id) : undefined;
     if (!j) return [];
     const start = cls?.startItems?.find(si => String(si.id) === String(id))?.mods;
     // o cajado inicial do mago (Hero_InitSkills 0x514f59, ramo do bit 0x10 de +0x4c): a arma pelo nome (0x528808) com a magia da escola
     // principal e poder 20; o herói mago é do tipo 0x22/0x24 (0x53a5c0 = 1): "Wood Staff", não "Uncommon Wood Staff" (0x5fe448/0x5fe468)
     if (mage && start?.castSpell) return [weaponByName(wd, `Wood Staff {castSpell=${HERO_STAFF_SPELLS[names.indexOf(heroAlignment(hero))] ?? HERO_STAFF_SPELLS[0]}:20}`)];
     const mods = start ?? j.mods;
-    const it = heroItem(wd, Number(id), mods ? Object.entries(mods).map(([k, v]) => `${k}=${v}`).join(",") : "");
+    const it = heroItem(wd, Number(baseItemId(id!)), mods ? Object.entries(mods).map(([k, v]) => `${k}=${v}`).join(",") : "");
     return it ? [it] : [];
   });
   const packWeight = (hero.inventory ?? []).reduce((s, e) => s + (Number(itemDefOf(data.items, e.id)?.weight) || 0) * Math.max(1, e.count ?? 1), 0);
@@ -264,9 +293,11 @@ export function heroSpells(h: HeroState, data: MissionData): { spells: SpellDef[
   const mods = start?.mods ?? (w?.mods as Record<string, number> | undefined);
   // o cajado inicial: a magia da escola principal (0x514f59, `HERO_STAFF_SPELLS`; id = o índice da tabela de nomes 0x5f9018)
   const school = h.heroClass === "mage" && start?.mods?.castSpell ? SPELL_NAMES.indexOf(HERO_STAFF_SPELLS[HERO_SCHOOLS_MAGE.indexOf(heroAlignment(h) as typeof HERO_SCHOOLS_MAGE[number])]?.toLowerCase() ?? "") : -1;
-  const castSpell = 0 < school ? school : mods?.castSpell ?? (w?.casterWeapon ? cls?.weaponSpell ?? 1 : undefined);
+  // a arma encantada (a chave com os efeitos): o "castSpell" (0x29) dela, +0x40 a magia e +0x42 o poder (0x529986 → 0x51906d)
+  const cast41 = wid ? enchantOf(wid)?.effects.find(e => e[0] === 0x29) : undefined;
+  const castSpell = cast41 ? cast41[1] & 0xffff : 0 < school ? school : mods?.castSpell ?? (w?.casterWeapon ? cls?.weaponSpell ?? 1 : undefined);
   if (castSpell) {
-    const power = start?.mods?.castSpell ? 20 : mods?.spellPower ?? 1;
+    const power = cast41 ? (cast41[1] >>> 16) & 0xffff : start?.mods?.castSpell ? 20 : mods?.spellPower ?? 1;
     weaponSpell = { ...spellDef(castSpell, data.spells?.[String(castSpell)], power), mana: 0 };
   }
   return { spells, weaponSpell };
@@ -464,8 +495,8 @@ export function templateSpriteKey(tpl: TemplateJson & { typeId?: number }, data:
   if (tpl.kind !== "hero") return kind;
   const eq = (tpl.equipment as { id: number }[] | undefined) ?? [];
   const items = data.items as Record<string, ItemDef> | undefined;
-  const weapon = eq.map(e => String(e.id)).find(id => items?.[id]?.slot === "weapon");
-  const shield = eq.map(e => String(e.id)).find(id => items?.[id]?.slot === "shield");
+  const weapon = eq.map(e => String(e.id)).find(id => itemDefOf(items, id)?.slot === "weapon");
+  const shield = eq.map(e => String(e.id)).find(id => itemDefOf(items, id)?.slot === "shield");
   const pseudo = { heroClass: tpl.mage ? "mage" : "fighter", sex: tpl.female ? "female" : "male", equipment: { ...(weapon ? { weapon } : {}), ...(shield ? { shield } : {}) } } as unknown as HeroState;
   const key = heroSpriteKey(pseudo, data.anim, items);
   return data.anim[key] ? key : kind;

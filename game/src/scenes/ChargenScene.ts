@@ -544,7 +544,7 @@ export default class ChargenScene extends Scene implements HitProbe {
     if (key === this.portraitKey) return;
     this.portraitKey = key;
     const hero = buildHero(c, this.draft, this.name.trim() || "-", LEVELS[this.level], this.items);
-    const items = Object.values(hero.equipment ?? {}).map(v => Number(v)).filter(n => Number.isFinite(n) && n > 0);
+    const items = Object.values(hero.equipment ?? {}).map(v => Number(String(v).split("#")[0])).filter(n => Number.isFinite(n) && n > 0);
     try {
       const { buildDoll } = await import("../mission/hud");
       const doll = await buildDoll(this.game, { female: c.female, mage: c.mage, face: c.face, items, hero: true });
@@ -582,7 +582,7 @@ export default class ChargenScene extends Scene implements HitProbe {
     this.game.audio.playSfx("chrgen/ok");
     if (this.multi) {
       // Multiplayer: grava o personagem na lista local e volta à tela "New Character" (o jogo em rede não existe nesta versão)
-      const items = Object.values(hero.equipment ?? {}).map(v => Number(v)).filter(n => Number.isFinite(n) && n > 0);
+      const items = Object.values(hero.equipment ?? {}).map(v => Number(String(v).split("#")[0])).filter(n => Number.isFinite(n) && n > 0);
       saveMpChars([...loadMpChars(), {
         name: this.name.trim(), clan: this.clan.trim(), cls: c.id, gold: 1000, monsters: 0, players: 0, died: 0,
         sheet: this.buildSheet(), doll: { female: !!c.female, mage: !!c.mage, face: c.face ?? 0, items },

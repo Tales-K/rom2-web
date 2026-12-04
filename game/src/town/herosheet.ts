@@ -38,7 +38,8 @@ export async function loadHeroSheet(game: Game, hero: HeroState, texts: Texts): 
   const sx = setup.heroSkillExp(hero, data);
   const { skillFromExp } = await import("../sim/stats");
   const keys = mage ? ["fire", "water", "air", "earth", "astral"] : ["blade", "axe", "bludgeon", "pike", "shooting"];
-  const weightOf = (id: string | undefined) => (id ? Number((data.items as Record<string, { weight?: number }> | undefined)?.[id]?.weight) || 0 : 0);
+  const { itemDefOf } = await import("../sim/itemkey");
+  const weightOf = (id: string | undefined) => (id ? Number(itemDefOf(data.items as Record<string, { weight?: number }> | undefined, id)?.weight) || 0 : 0);
   const w = Object.values(hero.equipment ?? {}).reduce((a, id) => a + weightOf(id), 0)
     + (hero.inventory ?? []).reduce((a, e) => a + weightOf(e.id) * Math.max(1, e.count ?? 1), 0);
   return {

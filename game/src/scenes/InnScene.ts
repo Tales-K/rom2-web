@@ -310,7 +310,7 @@ export default class InnScene extends Scene implements HitProbe {
     const hero = ensureHero(this.game);
     try {
       const { buildDoll } = await import("../mission/hud");
-      const items = Object.values(hero.equipment ?? {}).map(v => Number(v)).filter(v => Number.isFinite(v) && v > 0);
+      const items = Object.values(hero.equipment ?? {}).map(v => Number(String(v).split("#")[0])).filter(v => Number.isFinite(v) && v > 0);
       const doll = await buildDoll(this.game, { female: hero.sex === "female", mage: hero.heroClass === "mage", face: hero.face, items, hero: true });
       if (!doll || this.root.destroyed) { doll?.destroy({ children: true }); return; }
       doll.position.set(480, 240);
@@ -443,7 +443,7 @@ export default class InnScene extends Scene implements HitProbe {
     let opts: { female: boolean; mage: boolean; face: number; items: number[]; hero: boolean } | undefined;
     if (npc === 21) {
       opts = { female: hero.sex === "female", mage: hero.heroClass === "mage", face: hero.face, hero: true,
-        items: Object.values(hero.equipment ?? {}).map(v => Number(v)).filter(v => Number.isFinite(v) && v > 0) };
+        items: Object.values(hero.equipment ?? {}).map(v => Number(String(v).split("#")[0])).filter(v => Number.isFinite(v) && v > 0) };
     } else {
       const p = this.patrons.find(q => q.npc === npc) ?? this.patron;
       const t = this.tpls[String(this.ctx.data.npcs[String(npc)]?.serverId ?? npc)] ?? (p ? this.tplOf(p) : undefined);

@@ -435,6 +435,16 @@ function fn_0x512573(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): Ite
   return it;
 }
 
+/** vtable+0x40 da unidade pelo registro: 0x512573 (humano/herói); a do monstro (0x510854) não está portada (o pacote 0x22 do cliente só
+ *  move itens das unidades dele: o herói). */
+export function unitVt40(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): ItemRec | null {
+  if (u.vtbl === VT_HUMAN || u.vtbl === VT_HERO) return fn_0x512573(wd, u, it, h);
+  throw new NotPortedVt(u.vtbl, 0x40);
+}
+class NotPortedVt extends Error {
+  constructor(vt: number, slot: number) { super(`vtable 0x${(vt >>> 0).toString(16)} sem slot +0x${slot.toString(16)} espelhado`); }
+}
+
 /** 0x512638 (thiscall; vtable+0x44 do humano/herói): vtable+0x40 (0x512573) e o que volta vai para a mochila. */
 function fn_0x512638(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): void {
   const piVar1 = fn_0x512573(wd, u, it, h);

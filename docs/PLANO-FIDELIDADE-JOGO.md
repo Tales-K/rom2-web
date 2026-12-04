@@ -295,6 +295,23 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       espada entra na pilha da prateleira 2 e tudo persiste ao sair e entrar). [est] a cola do pacote 0x22 dentro do despachante
       (de/para mochila e mesa) não tem par próprio (as funções que ela chama têm); o herói substituto não tem os campos de carga do
       herói (+0x92 = 0x7fff); vestir/tirar na loja segue fora do exe (pacote 0x22 com o corpo, 1); o cliente não mostra o esgotado.
+      **D3c (2026-12-04)**: o corpo e o chão do pacote 0x22. Na ShopScene nenhum NotPorted era alcançável (a cena só mandava 5..8 → 4,
+      2 → 4, 4 → 2 e 4 → 5; vestir era fora do exe). Portado o `case` 0x22 inteiro de 0x4f515d (shopsession.ts `packetItemMove`):
+      de 3 (a ordem de pegar: o saco da célula da unidade 0x553ab3, mochila +0x1c = a posição de destino, tarefa +0x50 = 2; sem saco só
+      o registro), de 1 (o corpo: posição + 1 = 1 arma +0x74, 2 escudo +0x78, 3..12 o lugar +0x208 com a vtable+0x30; vtable+0x48), para
+      1 (mochila +0x1c = a posição de origem, vtable+0x40 = 0x512573 `unitVt40`, o que volta à mochila na posição de origem, 0x50f065)
+      e para 3 (mochila nova 0x5299b3 + Pack_AddItem, Sack_Create na célula do pacote se a ≤ 2 da unidade nos dois eixos, senão na
+      dela); o perfil 0x4e9e97 só age no multijogador. Pares diretos do despachante (synth_townsess.py: o herói de m10 tira e veste a
+      arma e as armaduras, corpo → corpo, veste o que comprou, larga na célula, a 2 e longe, a arma vestida para o chão, a ordem de
+      pegar com e sem saco): 0x4f515d (pacote 0x22) 39/39 — também a cola de/para mochila e mesa da D3b. A loja usa o herói da
+      criação portada (mission/setup.ts `createHeroRec` no mundo da loja, com os vestidos e os campos de carga): vestir e tirar na
+      ShopScene são o pacote 0x22 com o corpo e o equipamento sai do corpo do exe (o que não serve volta à mochila; no jogo: o mago
+      compra o cajado encantado 33037#m41.131077.0$806, veste, o inicial vai para a mochila; a adaga é recusada; na m10 o herói tem a
+      Ice Missile 2 do cajado). Sem unit-templates.json o substituto [est] da D3b continua. Save antigo (ids comuns): o inventário e
+      o vestido entram e saem da loja iguais (campaign run.ts §5e); o estoque "exe1" (b730565, encantados juntos) é gerado de novo
+      ("exe2"). Encantados no herói: `createHeroRec` cria o vestido encantado pela chave (as cargas pela vtable+0x40), `heroSpells`
+      tira a magia da arma do "castSpell" da chave (+0x40 magia, +0x42 poder) e `heroStats` (a ficha fora da missão) soma os efeitos da
+      chave pelos nomes da tabela 0x5f8f50 [est]; o sprite, a boneca e o peso usam o id base.
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

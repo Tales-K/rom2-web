@@ -1,11 +1,12 @@
 /**
  * A loja da cidade pelo servidor portado (F2 item 12 D3b): o objeto da loja estática do jogo de um jogador (0x68ff30, exe/shop.ts) com
- * as prateleiras do estoque salvo, o herói como cliente (uma unidade do exe só com o jogador, o ouro +0x3c e a mochila +0x7c) e a sessão
- * dele (exe/shopsession.ts). A ShopScene não mexe mais no estoque nem no ouro: manda os pacotes do cliente (0x32 entrar, 0x22 mover,
- * 0x33 comprar, 0x34 vender, 0x35 devolver a mesa, 0x36 sair) e lê de volta as vistas das prateleiras, a mesa, a mochila e o ouro.
- * [est] O herói do exe é um substituto: na cidade não há mapa nem unidade no nosso jogo; os campos de carga (+0x8e/+0x90/+0x92) não
- * são os do herói (+0x92 = 0x7fff: a vtable+0x58 da faixa de carga nunca roda) e o equipamento fica fora (o que está vestido não entra
- * na mochila, como no exe).
+ * as prateleiras do estoque salvo, o herói como cliente e a sessão dele (exe/shopsession.ts). A ShopScene não mexe mais no estoque nem no
+ * ouro: manda os pacotes do cliente (0x32 entrar, 0x22 mover, 0x33 comprar, 0x34 vender, 0x35 devolver a mesa, 0x36 sair) e lê de volta
+ * as vistas das prateleiras, a mesa, a mochila, o corpo e o ouro.
+ * O herói é o registro da criação portada (mission/setup.ts `createHeroRec`: 0x4ea6ab com a ficha, os vestidos pela vtable+0x44 e a
+ * mochila), passado pela cena (`heroRec`); vestir e tirar são o pacote 0x22 com o corpo (1). Sem o modelo cru (unit-templates.json) o
+ * herói é um substituto [est] (só o jogador, o ouro +0x3c e a mochila +0x7c; +0x92 = 0x7fff: a faixa de carga nunca muda) e o corpo fica
+ * fora do exe.
  */
 import { fn_0x522289, type CShopRec } from "../sim/exe/shop";
 import {
@@ -30,13 +31,16 @@ export interface ShopCell { key: string; count: number; price: number; idx: numb
 export class TownShop {
   readonly wd: WorldRec;
   readonly cs: CShopRec;
-  readonly hero = new UnitRec();
+  readonly hero: UnitRec;
   readonly player = new PlayerRec();
+  /** o herói é o registro da criação portada (vestir/tirar pelo exe) */
+  readonly realHero: boolean;
   private readonly hooks: ShopSessionHooks;
 
   /** `stock` = as prateleiras salvas; `cfg` = a configuração do DLL (shops.ts `shopAssortment`); `bag` = as chaves da mochila do herói
-   *  (uma por unidade, na ordem do inventário). */
-  constructor(exe: ExeShopTables, seed: number, stock: TownStock, cfg: readonly number[], bag: readonly string[], gold: number) {
+   *  (uma por unidade, na ordem do inventário); `heroRec` = o registro do herói criado no mundo da loja (com os vestidos), ou null. */
+  constructor(exe: ExeShopTables, seed: number, stock: TownStock, cfg: readonly number[], bag: readonly string[], gold: number,
+    heroRec?: (wd: WorldRec) => UnitRec | null) {
     this.wd = townWorld(exe, seed);
     this.hooks = { shopAssortment: () => cfg };
     this.cs = fn_0x522289(null);
@@ -53,11 +57,16 @@ export class TownShop {
     });
     this.player.addr = PLAYER_ADDR;
     this.player.f3c = gold | 0;
+    const rec = heroRec?.(this.wd) ?? null;
+    this.realHero = rec !== null;
+    this.hero = rec ?? new UnitRec();
     this.hero.addr = HERO_ADDR;
-    this.hero.vtbl = VT_HERO;
     this.hero.owner = this.player;
-    this.hero.f92 = 0x7fff;   // [est] substituto: a faixa de carga nunca muda (0x50f065)
-    this.hero.f7c = packNew(this.wd);
+    if (rec === null) {
+      this.hero.vtbl = VT_HERO;
+      this.hero.f92 = 0x7fff;   // [est] substituto: a faixa de carga nunca muda (0x50f065)
+    }
+    this.hero.f7c ??= packNew(this.wd);
     packSetIds(this.wd, this.hero.f7c, bag);
     this.exe(() => packetShopEnter(this.wd, this.cs, this.hero, this.hooks));
   }
@@ -130,6 +139,19 @@ export class TownShop {
     if (!c) return;
     if (c.mine) this.move(4, idx, 2, 0x7fff, c.count);
     else this.move(4, idx, 5, 0, c.count);
+  }
+  /** veste o item da posição `idx` da mochila (pacote 0x22: 2 → 1; o que não serve, e o tirado, voltam para a mochila nessa posição) */
+  equip(idx: number): void { this.move(2, idx, 1, 0, 1); }
+  /** tira o vestido da posição `pos` do corpo (0 arma, 1 escudo, lugar − 1 da armadura) para o fim da mochila (1 → 2) */
+  unequip(pos: number): void { this.move(1, pos, 2, 0x7fff, 1); }
+  /** o corpo: posição do pacote (0 arma +0x74, 1 escudo +0x78, lugar − 1 dos lugares +0x208 + 4 × 1..12) e a chave do item */
+  body(): Array<{ pos: number; key: string }> {
+    const out: Array<{ pos: number; key: string }> = [];
+    const u = this.hero;
+    if (u.f74 !== null) out.push({ pos: 0, key: itemKey(u.f74) });
+    if (u.f78 !== null) out.push({ pos: 1, key: itemKey(u.f78) });
+    for (let k = 3; k < 0xd; k++) { const it = u.slots[k] ?? null; if (it !== null) out.push({ pos: k - 1, key: itemKey(it) }); }
+    return out;
   }
   buy(): void { this.exe(() => packetShopBuy(this.wd, this.cs, this.hero, this.hooks)); }
   sell(): void { this.exe(() => packetShopSell(this.wd, this.cs, this.hero, this.hooks)); }

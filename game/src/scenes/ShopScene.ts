@@ -10,6 +10,7 @@ import { ELVEN_BIT, putInStock, shelfAccepts, shopAssortment, shopStock, takeFro
 import { TownShop, bagOf, inventoryOf } from "../campaign/townshop";
 import { hashSeed } from "../campaign/engine";
 import type { TownStock } from "../campaign/types";
+import type { UnitRec, WorldRec } from "../sim/exe/types";
 import { frame640, type Frame640 } from "../ui/frame640";
 import { openGameMenuIn } from "../ui/gamemenu";
 import { showTipWindow, tipsEnabled, type TipWindow } from "../ui/tipwin";
@@ -214,9 +215,16 @@ export default class ShopScene extends Scene implements HitProbe {
     for (const sh of this.stockData.shelves) for (const it of sh) this.cat.registerStock(it);
     this.itemNames = new Map(pool.map(p => [p.id, p.name] as const));
     if (exeTables) {
-      // o herói entra na loja (pacote 0x32): a sessão dele com as vistas das prateleiras; a mochila = o inventário (o vestido fica fora)
+      // o herói entra na loja (pacote 0x32): a sessão dele com as vistas das prateleiras; a mochila = o inventário; o herói é o registro
+      // da criação portada (mission/setup.ts `createHeroRec`, com os vestidos) quando o modelo cru existe
+      const [setup, templates, items, classes] = await Promise.all([
+        import("../mission/setup"), game.data.tryJson<Record<string, unknown>>("data/unit-templates.json"),
+        game.data.tryJson<Record<string, unknown>>("data/items.json"), game.data.tryJson<unknown>("data/classes.json"),
+      ]);
+      const heroData = { templates, items, classes, spells: exeTables.spells } as unknown as import("../mission/setup").MissionData;
+      const heroRec = templates ? (wd: WorldRec): UnitRec | null => setup.createHeroRec(wd, this.hero, heroData)?.rec ?? null : undefined;
       this.shop = new TownShop(exeTables, hashSeed(this.ctx.st.seed, this.townId, "shop-session") >>> 0, this.stockData,
-        shopAssortment(this.ctx.st, shops, this.townId), bagOf(this.hero.inventory), this.hero.gold);
+        shopAssortment(this.ctx.st, shops, this.townId), bagOf(this.hero.inventory), this.hero.gold, heroRec);
       this.syncFromShop();
     }
     const cfg = this.ctx.st.shops[String(this.townId)] ?? [];
@@ -430,6 +438,11 @@ export default class ShopScene extends Scene implements HitProbe {
     for (const c of table) if (c.mine) for (let k = 0; k < c.count; k++) mineOnTable.push(c.key);
     this.hero.inventory = inventoryOf([...shop.bag(), ...mineOnTable]);
     this.hero.gold = shop.gold;
+    if (shop.realHero) {   // o corpo do herói do exe (o que não serve volta à mochila já na criação, 0x512573)
+      const eq: Record<string, string | undefined> = {};
+      for (const b of shop.body()) eq[this.cat.get(b.key).slot] = b.key;
+      this.hero.equipment = eq;
+    }
     this.stockData = shop.stock(this.stockData.key, this.itemNames);
     this.ctx.st.stock[String(this.townId)] = this.stockData;
   }
@@ -559,8 +572,15 @@ export default class ShopScene extends Scene implements HitProbe {
     const it = this.cat.get(id);
     if (it.slot === "none") { this.note("Cannot be worn"); return; }
     const old = this.hero.equipment[it.slot];
-    if (this.shop) {
-      // vestir é fora da loja do exe (pacote 0x22 para o corpo, 1: não portado aqui): a mochila da sessão refeita sem o item e com o tirado
+    if (this.shop?.realHero) {
+      // pacote 0x22 da mochila para o corpo (vtable+0x40 0x512573: o que não serve e o tirado voltam para a mochila)
+      const k = this.shop.bagIndex(id);
+      if (k < 0) return;
+      this.shop.equip(k);
+      this.syncFromShop();
+      if (this.hero.equipment[it.slot] !== id) { this.note("Cannot be worn"); this.renderAll(); return; }
+    } else if (this.shop) {
+      // herói substituto (sem o modelo cru): vestir fora do exe; a mochila da sessão refeita sem o item e com o tirado
       const bag = this.shop.bag(), k = bag.indexOf(id);
       if (k < 0) return;
       bag.splice(k, 1);
@@ -583,8 +603,15 @@ export default class ShopScene extends Scene implements HitProbe {
   private unequip(slot: string): void {
     const id = this.hero.equipment[slot];
     if (!id) return;
-    this.hero.equipment[slot] = undefined;
-    if (this.shop) { this.shop.setBag([...this.shop.bag(), id]); this.syncFromShop(); } else this.addInv(id);
+    if (this.shop?.realHero) {   // pacote 0x22 do corpo para o fim da mochila (vtable+0x48)
+      const b = this.shop.body().find(x => x.key === id && this.cat.get(x.key).slot === slot);
+      if (!b) return;
+      this.shop.unequip(b.pos);
+      this.syncFromShop();
+    } else {
+      this.hero.equipment[slot] = undefined;
+      if (this.shop) { this.shop.setBag([...this.shop.bag(), id]); this.syncFromShop(); } else this.addInv(id);
+    }
     playSound(this.game.audio, "putOff", this.tk);
     this.game.state.save();
     this.renderAll();
@@ -806,7 +833,7 @@ export default class ShopScene extends Scene implements HitProbe {
     const hero = ensureHero(this.game);
     try {
       const { buildDoll } = await import("../mission/hud");
-      const items = Object.values(hero.equipment ?? {}).map(v => Number(v)).filter(v => Number.isFinite(v) && v > 0);
+      const items = Object.values(hero.equipment ?? {}).map(v => Number(String(v).split("#")[0])).filter(v => Number.isFinite(v) && v > 0);
       const doll = await buildDoll(this.game, { female: hero.sex === "female", mage: hero.heroClass === "mage", face: hero.face, items, hero: true });
       if (!doll || this.root.destroyed || ticket !== this.dollTicket) { doll?.destroy({ children: true }); return; }
       this.doll?.destroy({ children: true });
@@ -828,7 +855,7 @@ export default class ShopScene extends Scene implements HitProbe {
       const l = layers[i];
       if (!l.item) continue;
       if (alphaAt(l.texture, x - this.doll.x - l.x, y - this.doll.y - l.y) > 127) {
-        return Object.keys(this.hero.equipment).find(s => Number(this.hero.equipment[s]) === l.item);
+        return Object.keys(this.hero.equipment).find(s => Number(String(this.hero.equipment[s]).split("#")[0]) === l.item);
       }
     }
     return undefined;

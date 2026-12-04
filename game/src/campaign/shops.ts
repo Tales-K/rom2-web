@@ -260,8 +260,10 @@ export function shopStock(st: CampaignState, shops: ShopsData, town: number, poo
   st.stock[String(town)] = fresh;
   return fresh;
 }
-/** versão da geração pela porta (chave do estoque guardado) */
-const EXE_GEN_VERSION = "exe1";
+/** versão da geração pela porta (chave do estoque guardado). "exe1" (b730565) juntava os encantados de mesmo id numa pilha de itens
+ *  comuns: o estoque guardado com ela é gerado de novo na entrada (o inventário e o vestido do save não mudam: ids comuns são chaves
+ *  válidas, sim/itemkey.ts). */
+const EXE_GEN_VERSION = "exe2";
 
 export function takeFromStock(st: CampaignState, town: number, shelf: number, id: string, n = 1): boolean {
   const s = st.stock[String(town)]?.shelves[shelf];

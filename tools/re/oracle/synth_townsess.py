@@ -30,7 +30,8 @@ T0 = 200
 DISPATCH = 0x4F515D
 FNS = [0x521099, 0x5210C9, 0x52110B, 0x52112F, 0x52115F, 0x52117B, 0x5211BB, 0x5211D7,
        0x5228C1, 0x5224E7, 0x522936, 0x522A71, 0x522AB2, 0x522AF3, 0x522B50, 0x522BAF, 0x522C75,
-       0x521C29, 0x521AE3, 0x521FD1, 0x5220D9, 0x521D4C, 0x52151C, 0x5217A2, 0x529C96, 0x521F3A, 0x522470, 0x52269B, 0x5226F5]
+       0x521C29, 0x521AE3, 0x521FD1, 0x5220D9, 0x521D4C, 0x52151C, 0x5217A2, 0x529C96, 0x521F3A, 0x522470, 0x52269B, 0x5226F5, DISPATCH]
+VT_ARMOR, VT_SHIELD, VT_WEAPON = 0x5D13F8, 0x5D1450, 0x5D14A8
 
 
 def main() -> None:
@@ -82,7 +83,18 @@ def main() -> None:
     def send(typ, body=b""):
         o.write(pkt, bytes(0x40))
         o.write(pkt + 5, struct.pack("<HHB", pid, 0, typ) + struct.pack("<H", uid) + body)
+        n0 = len(pr.out.get(DISPATCH, []))
         call(o, pr, DISPATCH, server, [pkt])
+        for r in pr.out.get(DISPATCH, [])[n0:]:
+            r["pkt"] = typ                       # só os do pacote 0x22 ficam (o despachante: a cola do `case` 0x22)
+
+    def pack_items():
+        p = o.u32(hero + 0x7C)
+        out, n = [], o.u32(p + 4)
+        while n:
+            out.append(o.u32(n + 8))
+            n = o.u32(n)
+        return out
 
     def move(src, spos, dst, dpos, n=1):
         send(0x22, struct.pack("<BBhhH", src, dst, spos, dpos, n))
@@ -140,6 +152,32 @@ def main() -> None:
     send(0x33)                                   # sem sessão: nada
     move(5, 0, 4, 0, 1)                          # sem sessão: o log
     step()
+    # fora da loja (F2 item 12 D3c): corpo (1) ↔ mochila (2), corpo ↔ corpo, mochila/corpo → chão (3), a ordem de pegar (3 → 2)
+    mo = o.u32(hero + 0x10)
+    cx, cy = o.read(mo, 1)[0], o.read(mo + 1, 1)[0]
+    move(3, 0, 2, 4)                             # pegar sem saco na célula: só o registro
+    move(1, 0, 2, 0)                             # tira a arma para o começo da mochila
+    move(2, 0, 1, 0)                             # e a veste de novo (vtable+0x40)
+    move(1, 0, 1, 0)                             # corpo → corpo
+    move(1, 1, 2, 0)                             # o escudo (talvez nenhum: nada)
+    for pos in range(2, 12):                     # os lugares de armadura 3..12 (os vazios: nada)
+        move(1, pos, 2, 99)
+    log.append(("despiu", [hex(a) for a in pack_items()]))
+    step()
+    for k, a in list(enumerate(pack_items()))[:12]:   # veste o que for arma/escudo/armadura (serve ou volta à mochila)
+        if o.u32(a) in (VT_ARMOR, VT_SHIELD, VT_WEAPON):
+            idx = pack_items().index(a) if a in pack_items() else -1
+            if idx >= 0:
+                move(2, idx, 1, 0)
+    log.append(("vestiu", [hex(a) for a in pack_items()]))
+    step()
+    move(2, 0, 3, cx | (cy << 8))                # à célula da unidade
+    move(2, 0, 3, (cx + 2) | ((cy + 1) << 8))    # a 2: na célula do pacote
+    move(2, 0, 3, (cx + 9) | (cy << 8))          # longe: na da unidade
+    move(1, 0, 3, cx | ((cy - 2) << 8))          # a arma vestida para o chão
+    move(3, 0, 2, 7)                             # pegar: mochila +0x1c = 7, tarefa 2
+    log.append(("chão", hex(o.u32(hero + 0x50)), [hex(a) for a in pack_items()]))
+    step(3)
     o.write(server + 0x1A4, struct.pack("<I", old_1a4))
     o.write(DLL_SHOPS, struct.pack("<I", old_dll))
     for row in log:
@@ -148,6 +186,7 @@ def main() -> None:
     out_dir = os.path.join(F.PAIRS, OUT)
     os.makedirs(out_dir, exist_ok=True)
     per = {}
+    pr.out[DISPATCH] = [r for r in pr.out.get(DISPATCH, []) if r.get("pkt") == 0x22]
     for a, recs in pr.out.items():
         path = os.path.join(out_dir, "0x%x.jsonl" % a)
         if not recs:
@@ -159,7 +198,7 @@ def main() -> None:
                 fh.write(json.dumps(r, separators=(",", ":")) + "\n")
         per["0x%x" % a] = len(recs)
     with open(os.path.join(out_dir, "dll_cfg.json"), "w", encoding="utf-8") as fh:
-        json.dump({"cfg": cfg, "stub": stub}, fh)
+        json.dump({"cfg": cfg, "stub": stub, "hero": hero}, fh)
     with open(os.path.join(out_dir, "qsort_stack.jsonl"), "w", encoding="utf-8") as fh:
         for r in slots:
             fh.write(json.dumps(r, separators=(",", ":")) + "\n")

@@ -218,7 +218,7 @@ addr	name	size	file	line	status	ts	note
 0x4f3d14	FUN_004f3d14	84	game/g_4f0000.c	2170	pending		
 0x4f3d68	Cheat_CommandParser	4891	game/g_4f0000.c	2197	pending		
 0x4f5083	Cheat_LeadingCount	218	game/g_4f0000.c	2794	pending		
-0x4f515d	Server_PacketDispatcher	12585	game/g_4f0000.c	2842	review	orders.ts:clientOrder	só os case executados do pacote 3 (4/6/7/0xa/0xc) portados; demais NotPorted/out; sem pares diretos (provado pelos tratadores)
+0x4f515d	Server_PacketDispatcher	12585	game/g_4f0000.c	2842	review	orders.ts:clientOrder; shopsession.ts:packetItemMove/packetShop*	pacote 3: só os case executados (4/6/7/0xa/0xc), provados pelos tratadores; pacotes 0x24 (D1) e 0x32..0x36 (loja, D3b) pelos tratadores; o case 0x22 inteiro (corpo/mochila/chão/mesa/prateleiras) com pares diretos synth_m10_townsess 39/39; demais NotPorted/out
 0x4f84c6	Server_ClientMessages	50	game/g_4f0000.c	4174	pending		World.command(u, o, client=true): no passo com pensamento a mensagem espera em World.clientQueue; tratador 0x4f515d em exe/orders.ts (clientOrder); reenvio da mesma ordem também é tratado
 0x4f8521	Server_ClockTick	73	game/g_4f0000.c	4202	pending		World.step: relógio++, Server_ClientMessages (World.clientQueue esvaziada depois do pensamento), objetos de magia 0x52c279, unidades 0x52b459
 0x4f856a	FUN_004f856a	952	game/g_4f0000.c	4218	pending		
@@ -521,12 +521,12 @@ addr	name	size	file	line	status	ts	note
 0x521083	Shop_RegenerateMsg3f	22	game/g_520000.c	806	ported	shop.ts:shopRegenerateMsg3f	F2 item 12 D3: mensagem 0x3f (jogo de um jogador) na loja estática 0x68ff30: a loja da cidade (campaign/shops.ts generateStockExe → ShopScene); pares synth_m10_townshop (synth_townshop.py; exe_shop.ts) 1/1
 0x521099	FUN_00521099	48	game/g_520000.c	818	ported	shopsession.ts:fn_0x521099	F2 item 12 D3b: entrar (pacote 0x32); multijogador 0x5102a3 NotPorted; synth_m10_townsess 2/2
 0x5210c9	FUN_005210c9	66	game/g_520000.c	831	ported	shopsession.ts:fn_0x5210c9	F2 item 12 D3b: sair (pacote 0x36); multijogador 0x5103ae NotPorted; synth_m10_townsess 2/2
-0x52110b	Statistics	36	game/g_520000.c	845	ported	shopsession.ts:fn_0x52110b	F2 item 12 D3b: "Statistics" do Ghidra → 0x522b50; synth_m10_townsess 1/1
+0x52110b	Statistics	36	game/g_520000.c	845	ported	shopsession.ts:fn_0x52110b	F2 item 12 D3b: Statistics do Ghidra → 0x522b50; synth_m10_townsess 1/1
 0x52112f	FUN_0052112f	48	game/g_520000.c	864	ported	shopsession.ts:fn_0x52112f	F2 item 12 D3b: → 0x522baf; synth_m10_townsess 11/11
 0x52115f	FUN_0052115f	28	game/g_520000.c	875	ported	shopsession.ts:fn_0x52115f	F2 item 12 D3b: → 0x522a71; synth_m10_townsess 3/3
 0x52117b	FUN_0052117b	28	game/g_520000.c	885	ported	shopsession.ts:fn_0x52117b	F2 item 12 D3b: → 0x522ab2; synth_m10_townsess 1/1
 0x5211bb	FUN_005211bb	28	game/g_520000.c	914	ported	shopsession.ts:fn_0x5211bb	F2 item 12 D3b: → 0x522c75; synth_m10_townsess 3/3
-0x5211d7	Statistics	36	game/g_520000.c	924	ported	shopsession.ts:fn_0x5211d7	F2 item 12 D3b: "Statistics" → 0x522af3; synth_m10_townsess 3/3
+0x5211d7	Statistics	36	game/g_520000.c	924	ported	shopsession.ts:fn_0x5211d7	F2 item 12 D3b: Statistics → 0x522af3; synth_m10_townsess 3/3
 0x52151c	FUN_0052151c	346	game/g_520000.c	1237	ported	shopsession.ts:fn_0x52151c	F2 item 12 D3b: o item na prateleira/vista (+0x4d; junta 0x52350b); synth_m10_townsess 5/5
 0x5217a2	FUN_005217a2	138	game/g_520000.c	1324	ported	shopsession.ts:fn_0x5217a2	F2 item 12 D3b: a cópia tirada da vista (vtable+0x40); synth_m10_townsess 8/8
 0x52182c	FUN_0052182c	52	game/g_520000.c	1350	ported	shopsession.ts:fn_0x52182c	F2 item 12 D3b: RemoveAt da prateleira (sem destruir); via 0x522936

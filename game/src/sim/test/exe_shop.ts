@@ -20,10 +20,11 @@ import { CellStructRec, type ItemRec, type SpellPayloadRec, type UnitRec, type W
 import {
   CShopSessionRec, fn_0x521099, fn_0x5210c9, fn_0x52110b, fn_0x52112f, fn_0x52115f, fn_0x52117b, fn_0x5211bb, fn_0x5211d7, fn_0x52151c,
   fn_0x5217a2, fn_0x521ae3, fn_0x521c29, fn_0x521f3a, fn_0x521fd1, fn_0x5220d9, fn_0x5224e7, fn_0x52269b, fn_0x5226f5, fn_0x5228c1,
-  fn_0x522470, fn_0x522936, fn_0x522a71, fn_0x522ab2, fn_0x522af3, fn_0x522b50, fn_0x522baf, fn_0x522c75, fn_0x529c96, shopSellToShopkeeper,
+  fn_0x522470, fn_0x522936, fn_0x522a71, fn_0x522ab2, fn_0x522af3, fn_0x522b50, fn_0x522baf, fn_0x522c75, fn_0x529c96, packetItemMove,
+  shopSellToShopkeeper,
 } from "../exe/shopsession";
 import {
-  A, AL, EAX, PAIRS, PAYLOAD_FIELDS, RUN, U, WR, checkFields, checkPack, ctx, done, eq, existsSync, finView, join, packFrom, readFileSync, runPairs, type Check, type Ctx,
+  A, AL, EAX, M, PAIRS, PAYLOAD_FIELDS, RUN, U, WR, checkFields, worldRec, checkPack, ctx, done, eq, existsSync, finView, join, packFrom, readFileSync, runPairs, type Check, type Ctx,
   type Pair, type Rec,
 } from "./exe_recon";
 
@@ -122,10 +123,11 @@ const slotsFor = (d: Pair, fn: string): QsortStack => {
 
 // ------------------------------------------------------------------------- o objeto da loja (CShop; synth_m10_townshop, F2 item 12 D3)
 /** a configuração que o esboço do DLL devolveu (tools/re/oracle/synth_townshop.py: dll_cfg.json) */
-const dllCfg = (): number => {
+const dllMeta = (): { cfg: number; hero?: number } => {
   const f = join(PAIRS, RUN.ep, "dll_cfg.json");
-  return existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as { cfg: number }).cfg : 0;
+  return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) as { cfg: number; hero?: number } : { cfg: 0 };
 };
+const dllCfg = (): number => dllMeta().cfg;
 /** o dono (estrutura da loja): +0x70..+0xc0 (as prateleiras de 0x520d21/0x561422 e o +0xc0) */
 const ownerFrom = (c: Ctx, a: number): CellStructRec | null => {
   if (a === 0) return null;
@@ -365,6 +367,19 @@ const CHECKS: Record<string, Check> = {
   "0x52117b": onStatic((c, d, w, cs) => { fn_0x52117b(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)); return null; }),
   "0x5211bb": onStatic((c, d, w, cs) => { fn_0x5211bb(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)); return null; }),
   "0x5211d7": onStatic((c, d, w, cs) => { fn_0x5211d7(w, cs, unitArg(c, w, A(d, 0)), A(d, 1) | 0, A(d, 2) === 0 ? null : w.itemAt(A(d, 2)), HOOKS_DLL(c)); return null; }),
+  // o `case` 0x22 do despachante (só os pacotes 0x22 gravados): a unidade do cliente é o herói do synth (0x4f3a19 a acha pelo pacote); a
+  // loja estática (0x4f3cad com +0x1a4 = 1) remontada só quando um lado é 4..8; o mapa e o mundo para o chão (Sack_Create)
+  "0x4f515d": (d, cm) => {
+    const c = ctx(d, cm), pkt = A(d, 0);
+    const src = cm.u8(pkt + 0xc), dst = cm.u8(pkt + 0xd), sp = cm.u16(pkt + 0xe), dp = cm.u16(pkt + 0x10), n = cm.u16(pkt + 0x12);
+    const w = worldRec(c, cm.u32(0x66832c), M(c, cm.u32(MAP_PTR)));
+    const shopSide = (k: number) => 3 < k && k < 9;
+    const hero = dllMeta().hero ?? 0;
+    if (hero === 0) throw new Error("dll_cfg.json sem o herói (rode tools/re/oracle/synth_townsess.py)");
+    const cs = shopSide(src) || shopSide(dst) ? cshopFrom(c, w, cm.u32(0x68ff30 + 0x6c)) : null;
+    packetItemMove(w, cs, unitArg(c, w, hero), src, sp, dst, dp, n, HOOKS_DLL(c));
+    return done(c, null) ?? (cs ? checkCShop(c, cs) : null);
+  },
   // os efeitos
   "0x526ec4": payloadRet((_c, d, w) => fn_0x526ec4(w, A(d, 0) | 0, A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0, A(d, 4) | 0, A(d, 5) | 0, A(d, 6) | 0)),
   "0x52714f": payloadRet((_c, d, w) => fn_0x52714f(w, A(d, 0) | 0, A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0)),
