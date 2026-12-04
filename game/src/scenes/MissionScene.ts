@@ -305,7 +305,7 @@ export default class MissionScene extends Scene {
       changed: (eq, exe) => this.inventoryChanged(eq, exe),
       use: i => this.useItem(i),
       dropItems: ids => this.dropOnGround(ids, 0),
-      cellAt: (px, py) => { const c = this.groundCell(this.worldPoint(px, py)); return (c.cx & 0xff) | ((c.cy & 0xff) << 8); },
+      cellAt: (px, py) => this.dropCell(px, py),
       dropGold: n => this.dropGold(n),
       dollSlotAt: (x, y) => this.dollSlotAt(x, y),
       dollShown: () => this.infoUnit === this.hero,
@@ -805,6 +805,22 @@ export default class MissionScene extends Scene {
     return { cx: Math.floor(g.x / TILE), cy: Math.floor(g.y / TILE) };
   }
 
+  /** A célula do pacote 0x22 para o chão (x | y << 8), como o cliente original ao soltar no mapa (0x40c5d1, vtable da vista): a do herói
+   *  (+0x138, a unidade da mochila: +0x38/+0x3c), ou a da unidade sob o cursor (+0x994) se ela é CUnit (0x5cd410) com o bit 1 de +0x1b8
+   *  (os modelos humanos 0x20..0x3f, 0x46a0cd) e está a < 3 do herói nos dois eixos; nunca a célula do chão sob o cursor. */
+  private dropCell(px: number, py: number): number {
+    const h = this.hero;
+    let x = Math.floor(h.x), y = Math.floor(h.y);
+    const w = this.worldPoint(px, py);
+    // o bit 1 de +0x1b8 = modelo humano: aqui o registro humano/herói (vtable 0x5d0fb8/0x5d0f40, não 0x5d0eb0) [est]
+    const o = this.view.pick(w.x, w.y, u => u.rec.vtbl !== 0x5d0eb0, "all");
+    if (o) {
+      const ox = Math.floor(o.x), oy = Math.floor(o.y);
+      if (Math.abs(ox - x) < 3 && Math.abs(oy - y) < 3) { x = ox; y = oy; }
+    }
+    return (x & 0xff) | ((y & 0xff) << 8);
+  }
+
   private onPointerDown(e: FederatedPointerEvent): void {
     if (this.ended || this.hud.overlayOpen || modalOpen()) return;
     if (e.button === 2) { this.rdrag = { x: this.pointer.x, y: this.pointer.y, cx: this.cam.x, cy: this.cam.y, moved: false }; return; }
@@ -1135,13 +1151,20 @@ export default class MissionScene extends Scene {
 
   /** Traz para a mochila o que a sim/script deu ao herói (sacos, Give All) e tira o que o script removeu. */
   private syncItems(): void {
+    const eq0 = JSON.stringify(this.heroState.equipment);
     const r = this.inv.absorb(this.hero.items);
     // sempre regrava o espelho: mudanças feitas direto no herói (game.state.hero) também valem para o script
     this.hero.items = r.mirror;
     if (!r.added.length && !r.removed.length) return;
-    refreshHero(this.hero, this.heroState, this.data, this.world);
+    // com o herói do exe a mochila já é a do registro (Pack_AddItem 0x529ac2 dos sacos, do script e do console; 0x529fb6 do que sai): a
+    // vista é recalculada dele, sem recriar o registro
+    refreshHero(this.hero, this.heroState, this.data, this.world, !this.inv.exe);
     reapplyGod(this.hero);
     this.world.syncCombat(this.hero);
+    if (this.inv.exe) {
+      this.refreshSpellUi();
+      if (JSON.stringify(this.heroState.equipment) !== eq0) void this.buildHeroDoll();
+    }
     if (r.added.length) {
       const names = [...new Set(r.added)].map(id => { const n = r.added.filter(x => x === id).length; return `${n > 1 ? `${n} ` : ""}${this.inv.name(id)}`; });
       this.hud.say(`Picked up ${names.join(", ")}`, 3500);
@@ -1155,6 +1178,17 @@ export default class MissionScene extends Scene {
     const fx = this.inv.useEffect(e.id);
     if (!fx) { this.hud.say("This item cannot be used here"); this.audio.ui("error"); return; }
     if (fx.scroll) { this.useScroll(e.id, fx.scroll.spell, fx.scroll.power); return; }
+    if (this.inv.exe) {
+      // a poção pelo servidor portado (pacote 0x22 2 → 1; 0x523613): vida, mana, os atributos (+0x84..+0x8a) e os efeitos com duração
+      // ficam no registro; o cliente original não tem espera entre poções (nenhum texto "cannot drink" no exe)
+      const r = this.hero.rec;
+      this.inv.drinkFromPack(i);
+      const st = this.heroState.stats;
+      st.body = (r.f84 << 16) >> 16; st.agility = (r.f86 << 16) >> 16; st.mind = (r.f88 << 16) >> 16; st.spirit = (r.f8a << 16) >> 16;
+      this.audio.ui("potion");
+      this.inventoryChanged(false, true);
+      return;
+    }
     if (this.world.tick < this.potionReady) { this.hud.say("You cannot drink another potion yet"); this.audio.ui("error"); return; }
     const h = this.hero;
     let eqChanged = false;

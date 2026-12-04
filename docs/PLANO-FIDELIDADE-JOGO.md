@@ -325,6 +325,25 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       (defesa 24, peso 14,4 → 12,2), e os dois sacos voltam à mochila no clique (poção ×2 de novo). inventory_test: 33 ok. [est] a
       célula enviada é a do cursor (o cliente original não foi conferido); beber poção segue no TS (`inv.take`) com o registro recriado,
       e `syncItems` (itens dados pelo script) também recria; a ordem de pegar do pacote 0x22 (de 3) não tem janela na cena.
+      **D3e (2026-12-04)**: o cliente conferido no exe. (a) A célula: o pacote 0x22 do cliente é 0x41a20c (de, posição, para, posição,
+      quantos; +0x9cc/+0x138), e o soltar no mapa é 0x40c5d1 (vtable da vista): para 3 vai a célula da unidade da mochila (+0x138: +0x38/
+      +0x3c), ou a da unidade sob o cursor (+0x994) se ela é CUnit (0x5cd410) com o bit 1 de +0x1b8 (os modelos humanos 0x20..0x3f,
+      0x46a0cd) e está a < 3 nos dois eixos; nunca a célula do chão sob o cursor (o item com id −1, o ouro, vai pelo pacote 0x23 0x41a6cd).
+      A cena manda isso (`dropCell`; o humano = registro que não é 0x5d0eb0 [est]). No jogo (m10, maga): a poção solta em (12,39) cai no
+      saco da célula do herói (11,41). (b) Não há janela do saco no chão: as listas de itens do cliente (base 0x5ce8c8, vtable+0xa8 =
+      o tipo: −1, 2 a mochila 0x4a42d0/0x4b6770, 5.. as prateleiras 0x4b66e0) não têm o tipo 3, e o único que manda 0x22 de 3 seria
+      o arrasto de uma lista de tipo 3; pegar é a ordem do pacote 3 (Pickup/PickupAt, já portadas) — nada a ligar. (c) Beber: o soltar
+      na boneca 0x4b028d manda o item usável sem 0x10 (+8 & 0x11 = 1: a poção) ao corpo com 1 da pilha (o pergaminho, 0x11, abre o
+      lançamento 0x4c7143; o que se veste, +8 & 1 = 0, vai ao lugar); o servidor (0x512573 → vtable+0x38 0x523613) aplica os efeitos
+      (`payloadApply`: cura, mana, +1 nos atributos +0x84..+0x8a, as regenerações e a proteção da lista +0x20) e destrói o item. A cena
+      bebe assim (`drinkFromPack`, o clique direito, o duplo, a tecla H e a poção solta na boneca, que antes só avisava "Right-click the
+      item to use it", texto que não está no exe); os atributos voltam do registro para a ficha; sai a espera de 1,5 s entre poções
+      ("You cannot drink another potion yet" também não está no exe). As 13 poções bebidas pelo pacote sem NotPorted em 70 s de jogo.
+      No jogo: a poção solta na boneca leva a vida de 5 a 30/30 e a pilha de 2 a 1. (d) `syncItems`: com o herói do exe a mochila já é
+      a do registro (Pack_AddItem dos sacos, do script e do console): a vista é recalculada dele (`refreshHero` sem recriar; no jogo o
+      saco recolhido mantém o mesmo registro). inventory_test: 36 ok. [est] o bit 1 de +0x1b8 lido como "registro humano"; os bits +8
+      do item no cliente vêm do pacote e de uma tabela (0x4387b2), lidos como "usável"/"pergaminho" pelo tipo da poção; a cena não
+      mostra mais o número sobre o herói ao beber (o motor antigo mostrava; o original não foi conferido).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

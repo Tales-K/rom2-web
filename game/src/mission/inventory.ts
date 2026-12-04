@@ -187,6 +187,15 @@ export class HeroInventory {
     this.pull();
     return true;
   }
+  /** Beber a poção da posição i como o cliente original (0x4b028d, a poção solta na boneca: o item usável que não é pergaminho, +8 & 1
+   *  sem 0x10, sai 1 da pilha e vai ao corpo): pacote 0x22 2 → 1 com 1; o servidor (0x512573 → vtable+0x38 0x523613) aplica os efeitos
+   *  e destrói o item (com a unidade a 0 de vida ele volta à mochila). A posição do corpo não é lida para 1 (o slot da boneca + 1) [est]. */
+  drinkFromPack(i: number): boolean {
+    if (!this.exe || !this.hero.inventory[i]) return false;
+    this.exe.move(2, i, 1, 1, 1);
+    this.pull();
+    return true;
+  }
 
   /** a mochila e o equipamento do estado do jogo lidos do registro (a mochila na ordem do exe; o corpo pelo slot do items.json) */
   pull(): void {

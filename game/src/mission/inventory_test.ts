@@ -201,6 +201,20 @@ console.log("inventário pelo servidor portado (pacote 0x22: corpo, mochila, ch�
   const r = inv.absorb(u.items); u.items = r.mirror;
   check(r.added.sort().join() === "33037,3654" && h.inventory.some(e => e.id === "33037") && h.inventory.find(e => e.id === "3654")?.count === 2,
     `pegar de volta: ${r.added.join()} na mochila`);
+  // beber (2 → 1 com 1: 0x512573 → vtable+0x38 0x523613): a cura da poção no registro, 1 sai da pilha
+  u.rec.f94 = 50;
+  inv.drinkFromPack(h.inventory.findIndex(e => e.id === "3654"));
+  check(u.rec.f94 === 80 && h.inventory.find(e => e.id === "3654")?.count === undefined && h.inventory.some(e => e.id === "3654"),
+    `beber a poção (0x523613): vida 50 → ${u.rec.f94}, sobra 1`);
+  // a poção de Body (+0x84 + 1) e a mochila do script pelo registro (Pack_AddItem), sem recriar o registro
+  const rec0 = u.rec;
+  w.scriptAddItem(u, 3649);
+  const r2 = inv.absorb(u.items); u.items = r2.mirror;
+  refreshHero(u, h, data, w, false);
+  check(u.rec === rec0 && r2.added.join() === "3649" && h.inventory.some(e => e.id === "3649"), "o item do script entra pela mochila do registro (o mesmo registro)");
+  const body0 = u.rec.f84;
+  inv.drinkFromPack(h.inventory.findIndex(e => e.id === "3649"));
+  check(u.rec.f84 === body0 + 1 && !h.inventory.some(e => e.id === "3649"), `a poção de Body: +0x84 ${body0} → ${u.rec.f84}`);
 }
 
 console.log(`\n${passes} ok, ${failures} falhas`);

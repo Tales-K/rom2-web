@@ -45,7 +45,7 @@ export interface ItemUiHost {
   use(i: number): void;
   /** larga itens no chão sob o herói */
   dropItems(ids: string[]): void;
-  /** a célula do mapa sob o ponto da tela (x | y << 8), para o pacote 0x22 para o chão */
+  /** a célula do pacote 0x22 para o chão (x | y << 8): a do herói ou a de um humano a < 3 sob o cursor (o cliente 0x40c5d1) */
   cellAt(px: number, py: number): number;
   /** larga ouro no chão */
   dropGold(amount: number): void;
@@ -357,7 +357,12 @@ export class ItemUi {
     const inv = this.host.inv;
     const e = inv.hero.inventory[i];
     if (!e) return;
-    if (inv.consumable(e.id)) { if (!fromDrag) this.host.use(i); else this.host.say("Right-click the item to use it"); return; }
+    // a poção solta na boneca é bebida no cliente original (0x4b028d: o item com +8 & 1 sem 0x10 vai ao corpo, 1 da pilha); o pergaminho
+    // (+8 & 0x11) abre o lançamento lá, aqui segue pelo clique direito
+    if (inv.consumable(e.id)) {
+      if (!fromDrag || (inv.exe && !inv.useEffect(e.id)?.scroll)) this.host.use(i); else this.host.say("Right-click the item to use it");
+      return;
+    }
     const err = inv.equipFromPack(i);
     if (err) { if (inv.exe) this.host.changed(true, true); this.host.say(err); this.host.sfx("error"); return; }
     this.host.sfx("putOn");
