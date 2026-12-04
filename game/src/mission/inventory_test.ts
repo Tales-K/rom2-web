@@ -239,18 +239,31 @@ for (const gnd of [false, true]) {
     `lançado (vida ${hp0} → ${t.hp}); fim da magia: o item e a instância destruídos (0x50f12c), sobra 1`);
 }
 
-console.log("ouro pelo pacote 0x23 (0x4f515d `case` 0x23, Sack_Add):");
+console.log("ouro pelo pacote 0x23 (0x4f515d `case` 0x23, Sack_Add) e o dinheiro do jogador (+0x3c = World.money):");
 {
   const h = fighter();
   const b = buildMission(data, h, noop);
   const w = b.world, u = b.hero;
   const cell = (x: number, y: number) => (x & 0xff) | ((y & 0xff) << 8);
   const goldAt = (x: number, y: number) => w.loot.filter(l => l.x === x && l.y === y).reduce((s, l) => s + l.gold, 0);
-  check(w.clientDropGold(u, 30, cell(u.cx, u.cy), 100) === 30 && u.rec.owner!.f3c === 70 && goldAt(u.cx, u.cy) === 30, "30 de 100: o saco na célula do herói");
-  check(w.clientDropGold(u, 5, cell(u.cx + 2, u.cy), 70) === 5 && goldAt(u.cx + 2, u.cy) === 5, "a 2 células: o saco na célula do pacote");
-  check(w.clientDropGold(u, 5, cell(u.cx + 3, u.cy), 65) === 5 && goldAt(u.cx, u.cy) === 35, "a 3 células: o saco na célula do herói (junta)");
-  check(w.clientDropGold(u, 61, cell(u.cx, u.cy), 60) === 0 && w.clientDropGold(u, 0, cell(u.cx, u.cy), 60) === 0 && goldAt(u.cx, u.cy) === 35,
-    "mais que o ouro do jogador ou < 1: nada");
+  const money = () => w.money[u.player];
+  check(money() === 100 && u.rec.owner!.f3c === 100, `na entrada o +0x3c do jogador é o ouro da ficha (${money()})`);
+  w.clientDropGold(u, 30, cell(u.cx, u.cy));
+  check(money() === 70 && u.rec.owner!.f3c === 70 && goldAt(u.cx, u.cy) === 30, "30 de 100: o saco na célula do herói");
+  w.clientDropGold(u, 5, cell(u.cx + 2, u.cy));
+  check(money() === 65 && goldAt(u.cx + 2, u.cy) === 5, "a 2 células: o saco na célula do pacote");
+  w.clientDropGold(u, 5, cell(u.cx + 3, u.cy));
+  check(money() === 60 && goldAt(u.cx, u.cy) === 35, "a 3 células: o saco na célula do herói (junta)");
+  w.clientDropGold(u, 61, cell(u.cx, u.cy)); w.clientDropGold(u, 0, cell(u.cx, u.cy));
+  check(money() === 60 && goldAt(u.cx, u.cy) === 35, "mais que o ouro do jogador ou < 1: nada");
+  (w as unknown as { pickupAt(x: unknown): void }).pickupAt(u);
+  check(money() === 95 && u.gold === 35, `recolher (Sack_PickupAll → Cheat_CreateGold): +0x3c ${money()}`);
+  b.host.giveMoney(1, 7);
+  check(money() === 102, `"Give money" do script (0x57830f → Cheat_CreateGold): ${money()}`);
+  const snap = snapshotMission(ID, b, { objectives: [], messages: [], elapsedMs: 0, cam: { x: 0, y: 0 }, zoom: 1 });
+  const c = buildMission(data, fighter(), noop);
+  restoreMission(c, JSON.parse(JSON.stringify(snap)) as MissionSnapshot);
+  check(c.world.money[c.hero.player] === 102 && c.hero.rec.owner!.f3c === 102, "o save leva o +0x3c (money)");
 }
 
 console.log(`\n${passes} ok, ${failures} falhas`);

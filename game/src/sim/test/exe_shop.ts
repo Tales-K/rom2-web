@@ -10,6 +10,7 @@ import {
   weaponNew,
 } from "../exe/items";
 import { itemStackable } from "../exe/sack";
+import { ClientOrder, clientOrder } from "../exe/orders";
 import {
   CShopRec, ShopRec, fn_0x5218c0, fn_0x522289, fn_0x522d70, shopClearShelves, shopGenerate, shopMultiplayerRegen, shopRegenerateMsg3f,
   fn_0x51f6af, fn_0x51f7d3, fn_0x52397e, fn_0x52545e, fn_0x525844, fn_0x5259af, fn_0x526ec4, fn_0x52714f, fn_0x527273,
@@ -20,11 +21,11 @@ import { CellStructRec, type ItemRec, type SpellPayloadRec, type UnitRec, type W
 import {
   CShopSessionRec, fn_0x521099, fn_0x5210c9, fn_0x52110b, fn_0x52112f, fn_0x52115f, fn_0x52117b, fn_0x5211bb, fn_0x5211d7, fn_0x52151c,
   fn_0x5217a2, fn_0x521ae3, fn_0x521c29, fn_0x521f3a, fn_0x521fd1, fn_0x5220d9, fn_0x5224e7, fn_0x52269b, fn_0x5226f5, fn_0x5228c1,
-  fn_0x522470, fn_0x522936, fn_0x522a71, fn_0x522ab2, fn_0x522af3, fn_0x522b50, fn_0x522baf, fn_0x522c75, fn_0x529c96, packetItemMove,
+  fn_0x522470, fn_0x522936, fn_0x522a71, fn_0x522ab2, fn_0x522af3, fn_0x522b50, fn_0x522baf, fn_0x522c75, fn_0x529c96, packetDropGold, packetItemMove,
   shopSellToShopkeeper,
 } from "../exe/shopsession";
 import {
-  A, AL, EAX, M, PAIRS, PAYLOAD_FIELDS, RUN, U, WR, checkFields, worldRec, checkPack, ctx, done, eq, existsSync, finView, join, packFrom, readFileSync, runPairs, type Check, type Ctx,
+  A, AL, EAX, GROUP_FIELDS, M, PAIRS, PAYLOAD_FIELDS, RUN, U, WR, checkFields, worldRec, checkPack, ctx, done, eq, existsSync, finView, join, packFrom, readFileSync, runPairs, type Check, type Ctx,
   type Pair, type Rec,
 } from "./exe_recon";
 
@@ -371,8 +372,28 @@ const CHECKS: Record<string, Check> = {
   // loja estática (0x4f3cad com +0x1a4 = 1) remontada só quando um lado é 4..8; o mapa e o mundo para o chão (Sack_Create)
   "0x4f515d": (d, cm) => {
     const c = ctx(d, cm), pkt = A(d, 0);
-    const src = cm.u8(pkt + 0xc), dst = cm.u8(pkt + 0xd), sp = cm.u16(pkt + 0xe), dp = cm.u16(pkt + 0x10), n = cm.u16(pkt + 0x12);
     const w = worldRec(c, cm.u32(0x66832c), M(c, cm.u32(MAP_PTR)));
+    const ex = d as unknown as { pkt?: number; unit?: number; target?: number };
+    // os pergaminhos (synth_m10_scroll: pacote 0x25 `case` 0x13 em unidade, 0x26 `case` 0x14 no chão; +0x10 = a posição na mochila) e o
+    // ouro largado (0x23): a unidade e o alvo que o cenário mandou (0x4f3a19/0x52b2bd não portados: o par os lê)
+    if (ex.pkt === 0x25 || ex.pkt === 0x26) {
+      // o grupo novo (0x52b06f: o objeto e as duas listas embutidas são os 3 primeiros `new` do par)
+      w.allocGroupAddr = () => { const a = w.allocObj(0x6c); w.allocObj(0x1c); w.allocObj(0x1c); return a; };
+      const sub = ex.pkt === 0x25 ? ClientOrder.ScrollAtUnit : ClientOrder.ScrollGround;
+      const g = clientOrder(w, [unitArg(c, w, ex.unit!)], sub, cm.u8(pkt + 0xa), cm.u8(pkt + 0xc), ex.pkt === 0x25 ? U(c, ex.target!) : null, 0, 0, cm.u16(pkt + 0x10));
+      // o grupo novo nasce em memória recém-alocada: os dados (+0x3c) pelo ponteiro FINAL, fora da conferência geral (como 0x52b06f)
+      if (g) {
+        const e = checkFields(c.cm, finView(c.cm).u32(g.addr + 0x3c), g.stats as unknown as Rec, GROUP_FIELDS, "grupo novo");
+        c.cm.groups.delete(g.addr);
+        if (e) return e;
+      }
+      return done(c, null);
+    }
+    if (ex.pkt === 0x23) {
+      packetDropGold(w, unitArg(c, w, ex.unit!), cm.u32(pkt + 0xa) | 0, cm.u32(pkt + 0xe), {});
+      return done(c, null);
+    }
+    const src = cm.u8(pkt + 0xc), dst = cm.u8(pkt + 0xd), sp = cm.u16(pkt + 0xe), dp = cm.u16(pkt + 0x10), n = cm.u16(pkt + 0x12);
     const shopSide = (k: number) => 3 < k && k < 9;
     const hero = dllMeta().hero ?? 0;
     if (hero === 0) throw new Error("dll_cfg.json sem o herói (rode tools/re/oracle/synth_townsess.py)");

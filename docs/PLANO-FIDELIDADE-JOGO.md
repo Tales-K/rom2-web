@@ -366,6 +366,25 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       o poder no +0x42), não mais com a `scroll:*` sem item. [est] o +0x3c do jogador é posto no ouro da cena
       (trazido + recolhido) antes do pacote 0x23; a 1.ª unidade do jogador é o herói; os `case` 0x13/0x14/0x23
       e o ramo do item de 0x510745 e de 0x50f12c sem par próprio; o som de largar o ouro.
+      **D3g (2026-12-04)**: (1) Pares sintéticos pelo despachante (tools/re/oracle/synth_scroll.py → synth_m10_scroll, m10_mage_s102
+      no tique 200: a maga com pergaminhos Heal ×3, Fire Ball e Fire Arrow, +0x3c = 100 e a lista de efeitos vazia; os pacotes pelo
+      envio do cliente 0x50164f): 0x4f515d 9/9 (0x25 Heal na própria maga, 0x26 Fire Arrow no chão (não é de chão: o item volta) e
+      Fire Ball a 3 células, 0x23 com 30 na célula, 5 a 2, 5 a 5, 500 e 0), 0x510745 5/5 (com o ramo do item: a ordem de andar no
+      início do lançamento devolve o item e apaga a magia), 0x50f12c 154/154 (o fim do lançamento com o item da classe 0xe);
+      `--verify 10` refaz as chamadas idênticas. O registro do despachante leva "pkt"/"unit"/"target" e o teste (exe_shop.ts) passa
+      por ele antes do dll_cfg.json: o par roda sozinho num checkout limpo com refs/. Nenhum erro do porte; no arnês: o grupo novo
+      (0x52b06f: 3 `new`) e a magia do item achada por `itemSpells`. Achado: o original cai se a ordem muda no tique em que o lançamento
+      do pergaminho começa (+0x68 e +0x64 postos, ação 0): 0x510745 apaga a magia e, no mesmo tique, Spell_SpendMana 0x519998 lê a
+      magia nula (EIP 0x5199ba); o cenário termina aí (o que o porte faz nesse tique não foi conferido) [est]. (2) O número voando é a regra do 0x73: a cena
+      tira o "+N" do evento "heal" (Heal/Drain), o "miss" e o número do evento "hit"; `MissionScene.flyingHp` mostra a queda da vida
+      (antiga − nova) só quando a vida nova é menor que a vista antes (+0x104 do cliente), e a vista é sempre posta na nova. [est] a
+      soma por tique (o cliente recebe um 0x73 por mudança), a cor única (o original usa 3 cores pela fração da vida: ≥ ½, < ½, < ¼) e
+      o lado do deslocamento (unidade do cliente ou não); a opção +0xabc é tida como ligada. (3) O +0x3c do jogador é o ouro da missão:
+      `World.money[p]` lê e escreve o `f3c` do registro do jogador do exe (quando existe; senão a lista), a missão entra com o ouro da
+      ficha (no original o +0x3c é 1000 no tique 0 de m10_mage_s102, m10_start_s1 e m20_start_s203, o ouro da criação), recolher
+      (Sack_PickupAll → Cheat_CreateGold), "Give money" do script (0x57830f) e o console somam nele, largar é o pacote 0x23 direto
+      (sai a sincronia da cena), a HUD mostra ele e ao sair ele volta à ficha; o save leva-o em `world.money` (uiState.goldStore = 1;
+      saves antigos somam o ouro da ficha). inventory_test: 48 ok.
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

@@ -478,6 +478,9 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   h.exp = 0;
   h.heroInfo = { mage: hero.heroClass === "mage", alignment: heroAlignment(hero), skillExp: heroSkillExp(hero, data), female: hero.sex === "female" };
   if (created) { applyCreatedRec(h.rec, created.rec); h.rec.f7c = created.rec.f7c; h.exeBase = true; }
+  // o dinheiro do jogador do herói (+0x3c) é o da ficha: 1000 no começo do jogo, como nos despejos do original (m10_start, m10_mage,
+  // m20_start: +0x3c = 1000 no tique 0); recolher, o script e o console o aumentam, largar (0x23) o tira, e a ficha o recebe no fim
+  world.money[h.player] = (hero.gold ?? 0) | 0;
   world.heroRecompute = u => recomputeHero(u, hero, data, world);
   h.ai = { type: "hold" };
   host.bindUnit(h.scriptId, h);

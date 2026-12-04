@@ -195,7 +195,8 @@ export default class MissionScene extends Scene {
       complete: () => this.endMission(true, 0),
       fail: c => this.endMission(false, c),
       giveAll: (_from, to) => { if (to.isHero) { this.documents = true; this.hud.say("You received Skrakan's documents.", 4000); } },
-      money: (p, amount) => { if (p === 1) { this.hero.gold += amount; this.hud.say(`Picked up ${amount} gold`, 3000); } },   // sem som no original
+      // o "Give money" (0x57830f → Cheat_CreateGold) já pôs no dinheiro do jogador (`World.money`); sem som no original
+      money: (p, amount) => { if (p === 1) this.hud.say(`Picked up ${amount} gold`, 3000); },
       log: (level, msg) => { if (level === "warn") console.warn("[script]", msg); },
     });
     this.built = built;
@@ -360,6 +361,8 @@ export default class MissionScene extends Scene {
       cam: { ...this.cam }, zoom: this.zoom, gameSpeed: this.gameSpeed, selected: this.selected?.id, active: this.active.id,
       // extras desta cena: herói da entrada (para Restart/End Quest), névoa explorada (as poções com duração são do registro: lista +0x20)
       startHero: this.startHero, fog: encodeRuns(this.fog.explored),
+      // o dinheiro do jogador (+0x3c) é o todo (o da ficha + o recolhido): o save antigo só tinha o recolhido em `money`
+      goldStore: 1,
       // v2: falas pendentes, aliados em retirada (suspensos até a fuga acabar), pergaminho escolhido e não lançado (o "andar e usar" da
       // alavanca é a ordem "use" da simulação, salva com ela)
       groups: this.groups.snapshot(), extra: [...this.extra.list],
@@ -378,6 +381,7 @@ export default class MissionScene extends Scene {
     if (ui.gameSpeed) this.gameSpeed = migrateSpeedFactor(ui.gameSpeed);
     if (ui.startHero) this.startHero = ui.startHero as HeroState;
     if (typeof ui.fog === "string") decodeRuns(ui.fog, this.fog.explored);
+    if (ui.goldStore !== 1) this.world.money[this.hero.player] = (this.world.money[this.hero.player] ?? 0) + (this.heroState.gold ?? 0);
     this.selected = (ui.selected ? this.world.get(ui.selected) : undefined) ?? this.hero; this.view.selectedId = this.selected.id;
     const act = typeof ui.active === "number" ? this.world.get(ui.active) : undefined;
     this.active = act && act.alive && isOwn(this.hero, act) ? act : isOwn(this.hero, this.selected) && this.selected.alive ? this.selected : this.hero;
@@ -673,7 +677,7 @@ export default class MissionScene extends Scene {
       chat: t => this.consoleLog.push(`${this.heroState.name}: ${t}`, "chat"),
       items: this.data.items as ConsoleHost["items"],
       addGold: n => {
-        this.hero.gold += n; this.world.money[this.hero.player] = (this.world.money[this.hero.player] ?? 0) + n;
+        this.world.money[this.hero.player] = (this.world.money[this.hero.player] ?? 0) + n;   // Cheat_CreateGold (+0x3c)
         this.consoleLog.push(`Picked up ${n} gold`, "info");   // refs/original/console/c06_gold.png
       },
       godCap: u => (u === this.hero ? heroProtCap(this.heroState.stats?.spirit ?? 0) : 100),
@@ -1114,7 +1118,8 @@ export default class MissionScene extends Scene {
 
   // ------------------------------------------------------------------------------------------- itens
 
-  private totalGold(): number { return (this.heroState.gold ?? 0) + this.hero.gold; }
+  /** o dinheiro do jogador do herói (+0x3c: o da ficha na entrada, mais o recolhido, menos o largado) */
+  private totalGold(): number { return this.world.money[this.hero.player] ?? 0; }
 
   private toggleInventory(): void {
     const on = !this.itemUi.open;
@@ -1229,29 +1234,13 @@ export default class MissionScene extends Scene {
     this.audio.ui("drop");
   }
 
-  /** "Drop money": tira primeiro do ouro recolhido na missão, depois do ouro que o herói trouxe. */
+  /** "Drop money": o OK da janela (cliente 0x4411a2) manda o pacote 0x23 com a célula da unidade do cliente; o servidor (0x4f515d
+   *  `case` 0x23) tira do dinheiro do jogador (+0x3c = `World.money`) e põe o saco (Sack_Add). Sem texto na barra (o "Dropped … gold"
+   *  não está no jogo). */
   private dropGold(n: number): void {
-    n = Math.min(Math.floor(n), this.totalGold());
-    if (n <= 0) return;
-    if (this.inv.exe) {
-      // o OK da janela (cliente 0x4411a2): o pacote 0x23 com a célula da unidade do cliente; o servidor (0x4f515d `case` 0x23) tira do
-      // ouro do jogador e põe o saco (Sack_Add). Sem texto na barra (o "Dropped … gold" não está no jogo)
-      const h = this.hero;
-      n = this.world.clientDropGold(h, n, (h.cx & 0xff) | ((h.cy & 0xff) << 8), this.totalGold());
-      if (n <= 0) return;
-      const fromMission = Math.min(n, h.gold);
-      h.gold -= fromMission;
-      this.world.money[h.player] = Math.max(0, (this.world.money[h.player] ?? 0) - fromMission);
-      this.heroState.gold -= n - fromMission;
-      this.audio.ui("drop");
-      return;
-    }
-    const fromMission = Math.min(n, this.hero.gold);
-    this.hero.gold -= fromMission;
-    this.world.money[1] = Math.max(0, (this.world.money[1] ?? 0) - fromMission);
-    this.heroState.gold -= n - fromMission;
-    this.dropOnGround([], n);
-    this.hud.say(`Dropped ${fmtMoney(n)} gold`);
+    const h = this.hero;
+    this.world.clientDropGold(h, Math.floor(n), (h.cx & 0xff) | ((h.cy & 0xff) << 8));
+    this.audio.ui("drop");
   }
 
   /** slot do item vestido sob o ponto da boneca (teste de alfa por camada, de cima para baixo) */
@@ -1446,7 +1435,7 @@ export default class MissionScene extends Scene {
     const st = this.game.state;
     if (st.hero && r.outcome === "complete") {
       this.syncItems();
-      st.hero.gold += this.hero.gold;
+      st.hero.gold = this.world.money[this.hero.player] ?? st.hero.gold;   // o +0x3c do jogador
       st.hero.exp = (st.hero.exp ?? 0) + this.hero.exp;
       if (this.hero.heroInfo) st.hero.skillExp = { ...this.hero.heroInfo.skillExp };
       st.hero.inventory = st.hero.inventory.filter(e => !this.inv.isQuest(e.id));
@@ -1592,6 +1581,7 @@ export default class MissionScene extends Scene {
       while (this.acc >= TICK_MS && n < 12) {
         this.acc -= TICK_MS; n++;
         this.world.step();
+        this.flyingHp();
         this.runtime?.update(TICK_MS / 1000);
         if (this.hud.dialogOpen || this.pendingOutcome) break;
       }
@@ -1637,6 +1627,18 @@ export default class MissionScene extends Scene {
     this.updateCursor(now);
   }
 
+  /** O comando 0x73 do cliente ("Take damage", g_400000): a cada vida nova da unidade, o número voando (vida guardada +0x104 − vida
+   *  nova) só quando a opção +0xabc (Display damage points; `floatText` a confere) está ligada e a vida caiu; a guardada passa a ser a
+   *  nova sempre (a cura só a atualiza). Por tique da simulação [est: o servidor manda a vida a cada mudança; aqui a soma do tique]. */
+  private hpSeen = new Map<number, number>();
+  private flyingHp(): void {
+    for (const u of this.world.units) {
+      const hp = u.hp, was = this.hpSeen.get(u.id);
+      if (was !== undefined && hp < was) this.view.floatText(u, String(was - hp));
+      this.hpSeen.set(u.id, hp);
+    }
+  }
+
   private consumeEvents(): void {
     const ev = this.world.events;
     if (!ev.length) return;
@@ -1649,23 +1651,22 @@ export default class MissionScene extends Scene {
     switch (e.type) {
       case "hit": {
         const t = w.get(e.target);
-        if (t) this.view.floatText(t, String(e.amount), t.isHero ? 0xff6060 : 0xffe080);
+        // o número voando não vem do golpe: é a vida que caiu (o comando 0x73 do cliente, `flyingHp`)
         if (t) this.audio.hit(t, e.amount, this.cam);
         break;
       }
-      case "miss": { const t = w.get(e.target); if (t && (t.isHero || w.get(e.unit)?.isHero)) this.view.floatText(t, "miss", 0xc0c0c0); break; }
+      case "miss": break;   // o cliente não mostra nada quando a vida não cai (0x73)
       case "attack": { const u = w.get(e.unit); if (u) this.audio.attack(u, this.cam); break; }
       // queda = grito de morte e fim da seleção; morte consumada (≤ −10, saque/abate) = contagem do hall da fama [exe 0x510a70]
       case "fall": { const u = w.get(e.unit); if (u) this.audio.death(u, this.cam); if (this.selected === u) this.selected = this.actor; break; }
       case "death": { const u = w.get(e.unit); if (u && u.player !== this.hero.player && w.hostile(this.hero.player, u.player)) this.hallKills++; break; }
-      case "heal": { const u = w.get(e.unit); if (u) this.view.floatText(u, `+${e.amount}`, 0x80ff80); break; }
+      case "heal": break;   // a cura não mostra número (0x73 só mostra a vida que caiu)
       case "exp": break;
       case "levelup": { const u = w.get(e.unit); if (u) this.view.floatText(u, "Skill up!", 0xffd84a); break; }
       case "buff": { const u = w.get(e.unit); if (u) this.view.floatText(u, `Shield +${e.amount}`, 0x9fd0ff); break; }
       case "pickup": {
         const u = w.get(e.unit);
-        // ouro recolhido por um aliado vai para o herói (só ele conta no resultado e na mochila)
-        if (u && e.gold && u !== this.hero && isOwn(this.hero, u)) { u.gold = Math.max(0, u.gold - e.gold); this.hero.gold += e.gold; }
+        // o ouro recolhido (também por um aliado) já está no dinheiro do jogador (+0x3c, Cheat_CreateGold em Sack_PickupAll 0x5108fa)
         if (u && e.gold) this.view.floatText(u, `+${e.gold} gold`, 0xffd84a);   // o original não toca som ao recolher ouro
         // aviso do que foi recolhido (ouro e/ou itens, ex.: a coroa da missão 80) para o herói e os aliados
         if (u && isOwn(this.hero, u)) {

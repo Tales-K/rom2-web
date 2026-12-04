@@ -983,7 +983,8 @@ export function worldRec(c: Ctx, w: number, m: MapRec): WorldRec {
   wr.rng = c.rng;
   if (c.cm.has(w)) wr.divisor = c.cm.u32(w) | 0;
   wr.events = eventListFrom(c.cm, w + WORLD_EVENTS_OFF);
-  wr.spellAt = a => spellFrom(c.cm, a);   // BookSpellRec pelo ponteiro (unidade+0x44, IA+0x30)
+  // BookSpellRec pelo ponteiro (unidade+0x44, IA+0x30); a magia nova do pergaminho (pacotes 0x25/0x26) é a da porta
+  wr.spellAt = a => wr.itemSpells.get(a >>> 0) ?? spellFrom(c.cm, a);
   wr.evt.set(c.cm.bytes(w + WORLD_EVT_OFF, EVENT_SIZE));
   // listas do fim de caminho: unidades vivas ([mapa+0xa456c] = o mundo), candidatos e caídos; tabela de diplomacia (bytes lidos)
   const base = (m as { base?: number }).base;

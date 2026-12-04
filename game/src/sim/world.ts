@@ -638,14 +638,10 @@ export class World {
   clientItemMove(u: Unit, src: number, srcPos: number, dst: number, dstPos: number, count: number): void {
     packetItemMove(this.exeWorld, null, u.rec, src, srcPos, dst, dstPos, count, this.exeHooks);
   }
-  /** O pacote 0x23 do cliente (largar ouro: exe/shopsession.ts `packetDropGold`) com a célula `cell` (x | y << 8). O ouro da cena (o
-   *  trazido + o recolhido na missão) não vive no registro: o +0x3c do jogador é posto em `have` antes do pacote [est]. Devolve quanto saiu. */
-  clientDropGold(u: Unit, amount: number, cell: number, have: number): number {
-    const pl = u.rec.owner;
-    if (!pl) return 0;
-    pl.f3c = have | 0;
+  /** O pacote 0x23 do cliente (largar ouro: exe/shopsession.ts `packetDropGold`) com a célula `cell` (x | y << 8): sai do dinheiro do
+   *  jogador (+0x3c = `money`). */
+  clientDropGold(u: Unit, amount: number, cell: number): void {
     packetDropGold(this.exeWorld, u.rec, amount, cell, this.exeHooks);
-    return (have | 0) - (pl.f3c | 0);
   }
   addLoot(x: number, y: number, gold: number, items: readonly string[]): void {
     const w = this.exeWorld, pack = packNew(w);
@@ -727,7 +723,19 @@ export class World {
     this.rng = new Rng(seed);
     this.exeWorld.rng = this.rng;   // os sorteios das funções portadas (0x57afc0) saem do mesmo gerador, nos mesmos sítios
     this.dip = Array.from({ length: players + 1 }, () => new Array(players + 1).fill(0));
-    this.money = new Array(players + 1).fill(0);
+    // o dinheiro do jogador é o +0x3c do registro dele (Cheat_CreateGold 0x516238: o saco recolhido 0x5108fa, o "Give money" do script
+    // 0x57830f, o console; o pacote 0x23 o tira): `money[p]` lê e escreve o do jogador espelhado, e só sem ele fica no vetor
+    const store = new Array<number>(players + 1).fill(0);
+    this.money = new Proxy(store, {
+      get: (t, k, r) => {
+        if (typeof k === "string" && /^\d+$/.test(k)) { const pr = this.exePlayers.get(Number(k)); return pr ? pr.f3c | 0 : t[Number(k)]; }
+        return Reflect.get(t, k, r);
+      },
+      set: (t, k, v, r) => {
+        if (typeof k === "string" && /^\d+$/.test(k)) { const pr = this.exePlayers.get(Number(k)); if (pr) pr.f3c = Number(v) | 0; }
+        return Reflect.set(t, k, v, r);
+      },
+    });
     this.playerAi = Array.from({ length: players + 1 }, () => ({ retreat: 0, autocast: 0x18 | 1 }));
   }
 
@@ -793,6 +801,7 @@ export class World {
     if (!r) {
       r = new PlayerRec();
       r.addr = (0x30000000 + p * 0x1000) >>> 0; r.f04 = p; r.f08 = p; r.f32 = (1 << p) & 0xffff; r.f2c = p === this.humanPlayer ? 0 : 1;
+      r.f3c = (this.money?.[p] ?? 0) | 0;   // o dinheiro dado antes do registro existir
       this.exePlayers.set(p, r);
       this.exeWorld.playersByAddr.set(r.addr, r);
       // lista de jogadores na ordem do número (o exe: ordem de criação = a do mapa)
@@ -2687,7 +2696,7 @@ export class World {
       const u = this.unitByAddr(r.addr);
       if (!u) return;
       const gold = s.f3c | 0, items = packIds(this.exeWorld, s.pack);
-      if (gold > 0) { u.gold += gold; this.money[u.player] = (this.money[u.player] ?? 0) + gold; }
+      if (gold > 0) u.gold += gold;   // o dinheiro do jogador (+0x3c = `money`) já cresceu em Cheat_CreateGold
       this.events.push({ type: "pickup", unit: u.id, gold, items });
     },
     clientHeal: (t, amount) => { const u = this.unitByAddr(t.addr); if (u) this.events.push({ type: "heal", unit: u.id, amount, spell: String(SPELL.Heal) }); },
