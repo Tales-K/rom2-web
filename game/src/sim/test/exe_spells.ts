@@ -214,7 +214,7 @@ const CHECKS: Record<string, Check> = {
   "0x510089": runS((c, d) => fn_0x510089(world(c), U(c, d.this), A(d, 0) & 0xff, A(d, 1) & 0xff, A(d, 2) & 0xff), EAX),
   "0x543130": runS((c, d) => fn_0x543130(U(c, d.this)), AL),
   "0x5195b1": runSp((_c, d, s) => { spellInstance(s, d.args[0]! & 0xff); return null; }),
-  "0x510484": runS((c, d) => { unitAddHeal(U(c, d.this), (A(d, 0) << 16) >> 16, H); return null; }),
+  "0x510484": runS((c, d) => { unitAddHeal(world(c), U(c, d.this), (A(d, 0) << 16) >> 16, H); return null; }),
   "0x5238c5": (d, cm) => {
     const c = ctx(d, cm), e = fn_0x5238c5(itemFrom(cm, d.this)!);
     return done(c, null) ?? eq("achou", e ? 1 : 0, d.eax ? 1 : 0) ?? (e ? eq("+0x42", e.f42, (cm.u16(d.eax + 0x42) << 16) >> 16) : null);

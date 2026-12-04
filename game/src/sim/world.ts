@@ -90,7 +90,7 @@ import { vt30 } from "./exe/vtables";
 import { NotPorted, dirFromDelta16, unitPlaceOnCells, unitRemoveFromCells, unitTurnStep, unitWalkNear } from "./exe/walk_action";
 import { mapObjInit, mapObjSetFine, mapObjSubCellCenter } from "./exe/walk";
 import { mapObjCellX, mapObjCellY } from "./exe/path";
-import { fn_0x510089 } from "./exe/spells";
+import { fn_0x510089, unitRevive } from "./exe/spells";
 import { BACKTRACE_UB, fn_0x5538c7, fn_0x5539e5, fn_0x55ba36, fn_0x55be86 } from "./exe/wave";
 import { EXE_GLOBALS } from "./exe/types";
 import { VIS_COST, VIS_PARENT } from "./vision_tables";
@@ -2135,20 +2135,30 @@ export class World {
   /** Unidades sem `exeBase` que passaram pela vtable+0x58 (gancho `recompute`) neste passo. */
   private readonly recomputeLater = new Set<Unit>();
 
-  /** Levanta quem estava morrendo (Heal que passa a vida de 0) [exe 0x510534]: volta ao estado normal com `hp`. */
+  /** Levanta quem estava caído com a vida `hp` (o script: acordar o "vida 0", "Set health" sobre o caído — mission/host.ts [est: o caminho
+   *  do script no exe não conferido]; o Heal do motor antigo, sim/necro.ts): a vida no +0x94 e Unit_Revive 0x510534 (exe/spells.ts), que
+   *  volta pelo gancho `revive` à apresentação (`revived`). */
   revive(u: Unit, hp: number, quiet = false): void {
     if (u.alive) return;
-    const r = u.rec;
-    // 0x510534: estado do corpo 0, defesa × 2 de volta, vida ≥ 1; ação/fase zeradas
-    r.f13c = 0; r.fbe = ((((r.fbe << 16) >> 16) * 2) << 16) >> 16; r.act = 0; r.f58 = 0; r.f6c = 0;
     u.hp = Math.max(1, Math.min(u.maxHp, Math.round(hp)));
+    this.reviveQuiet = quiet;
+    unitRevive(this.exeWorld, u.rec, this.exeHooks);
+    this.reviveQuiet = false;
+  }
+  private reviveQuiet = false;
+  /** O gancho `revive` de Unit_Revive 0x510534 (o registro já de pé, parado em Stand ground): a apresentação e a ocupação do motor
+   *  antigo. A unidade caída nunca saiu das células do exe (0x50f12c não a tira; só a morte consumada, 0x510a70) e 0x510534 não a move;
+   *  só o "vida 0" do `knockOut` a tira das células — ela volta à célula livre mais perto [est]. */
+  private revived(u: Unit): void {
     u.bodyDead = false; u.felledBy = 0; u.silentFall = false;
-    this.walkAbort(u); u.order = { type: "none" }; u.target = 0; u.castSpell = null;
-    const c = this.grid.nearestFree(u.cx, u.cy, u.flying, 6, u.id) ?? { x: u.cx, y: u.cy };
-    u.x = c.x + 0.5; u.y = c.y + 0.5;
-    this.setState(u, "idle");
-    this.occupy(u);
-    if (!quiet) this.events.push({ type: "heal", unit: u.id, amount: u.hp });
+    u.order = { type: "none" }; u.target = 0; u.castSpell = null;
+    if (this.grid.occ[this.grid.idx(u.cx, u.cy)] !== u.id) {
+      const c = this.grid.nearestFree(u.cx, u.cy, u.flying, 6, u.id) ?? { x: u.cx, y: u.cy };
+      u.x = c.x + 0.5; u.y = c.y + 0.5;
+      this.setState(u, "idle");
+      this.occupy(u);
+    } else this.setState(u, "idle");
+    if (!this.reviveQuiet) this.events.push({ type: "heal", unit: u.id, amount: u.hp });
   }
 
   /** "Vida 0" do mapa/script (refém da 50, druida chefe da 101, ogro da 74): a unidade fica inconsciente — vida exatamente 0, deitada, estável
@@ -2534,7 +2544,8 @@ export class World {
     clientPrismatic: (sp, r, ts) => this.hookCastStart(sp, r, ts[0] ?? null, 0, 0),
     // vtable+0x70 / +0x6c dos humanos (exe/xp.ts: 0x5131ef, 0x513128 → 0x5128cb); no herói, a experiência volta à `heroInfo`
     xpOnCast: (r, t, id) => this.exeXp(r, () => fn_0x5131ef(this.exeWorld, r, t, id, this.exeHooks)),
-    revive: r => { const u = this.unitByAddr(r.addr); if (u && !u.alive) this.revive(u, u.hp); },
+    // 0x510534 Unit_Revive portado (exe/spells.ts): a apresentação
+    revive: r => { const u = this.unitByAddr(r.addr); if (u && !u.alive) this.revived(u); },
     // Sack_PickupAll 0x5108fa (o caso 2 da máquina, o "#pickup all", `pickupAt`): o aviso da apresentação e o ouro do motor antigo
     pickedUp: (r, s) => {
       const u = this.unitByAddr(r.addr);

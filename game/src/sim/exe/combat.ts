@@ -359,7 +359,8 @@ export function unitStrikeExtra(wd: WorldRec, a: UnitRec | null, t: UnitRec | nu
   }
 }
 
-/** 0x516ea0 (cdecl; exec 0): golpe à distância (0x5201b2). */
+/** 0x516ea0 (cdecl): o golpe numa estrutura (0x5201b2 na vida +0x42). `out` (F2 item 14): no solo nada põe estrutura em +0x5c — o cliente só
+ *  ataca CUnit (0x418cb3 com IsKindOf 0x5cd410), a IA ataca unidades e o script também [est]; o NotPorted fica de guarda. */
 export function fn_0x516ea0(_a: UnitRec, _t: UnitRec): never {
   throw new NotPorted("0x516ea0");
 }

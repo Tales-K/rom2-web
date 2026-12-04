@@ -441,6 +441,24 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       fantasma), 0x516ea0, 0x5131ef, 0x513128, 0x510534 e os `case` restantes do 0x4f515d. Sem par no corpus: cada uma pede um
       cenário de junção que a execute, ou fica justificada na nota. (0x529ac2, 0x5254e7, 0x512697, 0x5109f5 e 0x493480 saíram: portadas
       e provadas nos pares sintéticos do item 9.)
+      **Situação (2026-12-04)**: da lista, já estavam portadas com pares sintéticos 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f, 0x56d572,
+      0x56c8da, 0x56af23, 0x569857, 0x553ab3, 0x52c129, 0x5201b2, 0x51c29e, 0x5131ef e 0x513128; 0x52b321 é `out` (rede). Uma sonda
+      (contador em cada NotPorted e nos métodos do motor antigo das magias) na bateria inteira (test:sim, script, campanha, inventário,
+      tickcmp --all e --joins, golden --ci) não viu nenhum NotPorted fora do teste de exe_combat (0x50ee14, de propósito), viu o gancho
+      `revive` (Heal num caído: downed, necro, missions_90s) e o `releaseSpell`/`blast`/`resolveHit`/`drainLife`/`healUnit` só no
+      formulas.ts (chamadas diretas); a fantasma nunca caiu na ponte `castFromPoint`; `createArea` só pelo `castAtPoint` do saveroundtrip.
+      **Parte A feita**: (1) Unit_Revive 0x510534 portada (exe/spells.ts `unitRevive`, de Unit_AddHeal 0x510484): +0x150 |= 0x4011,
+      o fino no centro (0x5551d6), +0x13c = 0, +0x58 = 0, +0x136 = 1, +0xbe × 2, vtable+0x58, vida ≥ 1 e 0x56dba1 (parar + Stand
+      ground). O exe não move a unidade nem zera a ação/+0x6c: saem do motor antigo a ação/+0x6c zeradas, o `walkAbort` e a célula livre
+      mais perto (o caído nunca sai das células: 0x50f12c não o tira, só 0x510a70); o gancho `revive` é só a apresentação
+      (`World.revived`: estado, ordem, evento); só o "vida 0" do `knockOut`, que tira das células, volta à célula livre mais perto [est].
+      `World.revive` (o script em mission/host.ts e o Heal do motor antigo) põe a vida e chama a mesma `unitRevive` [est: o caminho do
+      script no exe não conferido]. downed.ts confere o registro no instante do gancho e a célula. (2) As classes 4/0x18/0x19 do
+      despachante (0x569638, 0x56f492, 0x56f71a, e 0x56d393) são `out`: mortas no exe (0x18/0x19 só por 0x56db41/0x56db71, sem
+      referência; a 4 só por 0x56d393, chamada só dentro de 0x56f71a). (3) 0x516ea0 (golpe em estrutura) é `out`: o cliente só manda o
+      ataque com CUnit sob o cursor (0x418cb3, IsKindOf 0x5cd410) ou unidade da seleção (0x40c046); a IA ataca unidades e o script
+      também [est]. (4) O pacote 3 de 0x4f515d está completo: os tipos sem `case` no exe (3, 0xe, 0x10, 0x11) caem no `default: break`
+      (sai o NotPorted). (5) 0x53ddf0 = a cabeça da lista de efeitos do item (`item.magic[0]`), já em uso inline.
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
   reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.

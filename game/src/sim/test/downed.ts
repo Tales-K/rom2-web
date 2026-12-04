@@ -233,7 +233,19 @@ console.log("\n[Heal] levanta quem tem vida > −10, sem guerra; inconsciente (0
   run(w, 14);
   const zero = mk(11, 0), neg = mk(13, -9), gone = mk(15, -12);
   const def = w.defenseOf(zero);
+  // Unit_Revive 0x510534 (exe/spells.ts): o registro no instante do gancho `revive` (a apresentação), antes de qualquer outro passo
+  const hooks = (w as unknown as { exeHooks: { revive?(r: Unit["rec"]): void } }).exeHooks, pres = hooks.revive!;
+  const seen: { addr: number; f150: number; fx: number; fy: number; f13c: number; f58: number; ready: number; hp: number; task: number; cx: number; cy: number }[] = [];
+  hooks.revive = r => { seen.push({ addr: r.addr, f150: r.f150, fx: r.mapObj.fx, fy: r.mapObj.fy, f13c: r.f13c, f58: r.f58, ready: r.ready, hp: (r.f94 << 16) >> 16, task: r.task, cx: r.mapObj.x, cy: r.mapObj.y }); pres(r); };
+  const negCell = [neg.cx, neg.cy];
   heal(neg); heal(zero); heal(gone);
+  hooks.revive = pres;
+  const sn = seen.find(e => e.addr === neg.rec.addr);
+  check(sn && (sn.f150 & 0x4011) === 0x4011 && sn.fx === 0x80 && sn.fy === 0x80 && sn.f13c === 0 && sn.f58 === 0 && sn.ready === 1
+    && sn.hp >= 1 && sn.task === 0xc,
+    `Unit_Revive 0x510534: +0x150 |= 0x4011, fino no centro, +0x13c/+0x58 = 0, +0x136 = 1, vida ≥ 1, Stand ground (tarefa ${sn?.task}; a defesa +0xbe × 2 e a vtable+0x58 abaixo)`);
+  check(sn && sn.cx === negCell[0] && sn.cy === negCell[1] && neg.cx === negCell[0] && neg.cy === negCell[1], "Unit_Revive não move: levanta na célula em que caiu");
+  check(seen.length === 2 && !seen.some(e => e.addr === gone.rec.addr), "o gancho só nos dois que levantam");
   check(zero.alive && zero.hp > 0 && zero.state === "idle" && !zero.downed, `inconsciente (0) levanta com Heal (vida ${zero.hp}, estado ${zero.state})`);
   check(w.defenseOf(zero) === def * 2 && def > 0, `defesa dobrada de volta (${def} → ${w.defenseOf(zero)}) [exe 0x510534]`);
   check(neg.alive && neg.hp >= 1, `vida −9 ainda levanta (vida ${neg.hp})`);

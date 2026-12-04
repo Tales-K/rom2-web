@@ -28,7 +28,7 @@
  *  - Spell_Instance 0x5195b1 (thiscall; poder em byte): alcance +9 = [6] + poder ÷ 30 (só se [6] ≠ 0; Teleport + poder ÷ 3); +0xe =
  *    ftol([0x10] × k), +0xf = ftol([0x11] × k − +0xe) com k = poder/30 + 1 (double); +0x10 = duração: [0xe] < 1 → [0xb] × 16 + poder ×
  *    16 ÷ 10 (ou 0), Invisibility poder × 16, Stone Curse poder × 0x1e0 ÷ 100, senão ftol(pow(1,025, poder) × [0xe] × 16) (assembly).
- *  - Unit_AddHeal 0x510484 (+0x150 |= 1, vida até a máxima; de < 1 a > 0 → Unit_Revive 0x510534, exec 0: gancho `revive`), 0x543130,
+ *  - Unit_AddHeal 0x510484 (+0x150 |= 1, vida até a máxima; de < 1 a > 0 → Unit_Revive 0x510534: `unitRevive`), 0x543130,
  *    0x5238c5, Spell_ProjectileDist 0x516aae (ftol(√(dx² + dy²)) dos finos 0x54ff5b/0x54ff7c), 0x54feae/0x54ff06 (cópia do objeto de mapa).
  *  - Construtores (registros `SpellPayloadRec`/`SpellObjRec`): 0x50d493/0x50d549 (base: +4/+0x14/+0x18/+0x1c = 0, objeto de mapa novo
  *    na célula 0 do mapa / cópia do dado), Spell_WallObject 0x51ca4d, Spell_DamageObject 0x51e505 (0x515825/0x51583b zeram o dano),
@@ -52,13 +52,13 @@
  */
 import { aiAngleTiebreak, fn_0x53a5a0, fn_0x56dba1 } from "./action";
 import { aiGroupCmdGuard, aiNewGroupStandGround, fn_0x52ae43, fn_0x52af8c, fn_0x53d690 } from "./orders";
-import { deletePayload as deleteFx, EFFECT_CASES, fn_0x51ce12, spellApplyEffect } from "./effects";
+import { deletePayload as deleteFx, EFFECT_CASES, fn_0x51ce12, spellApplyEffect, vt58 } from "./effects";
 import { fn_0x5106d2, fn_0x53b120fx, fn_0x542560, fn_0x56e6b8, unitPhysicalDamage, type CombatHooks } from "./combat";
 import { CListPtr, CListPtrIter } from "./mfc";
 import { crtFtol, mapObjCellX, mapObjCellY, mapObjFineX, mapObjFineY, unitCenterX, unitCenterY, vtGetSize } from "./path";
 import { randInclusive, randOne } from "./rand";
 import { aiGroupVisibleEnemies, fn_0x550d9f, fn_0x550db3, fn_0x55b507, fn_0x55b5f1 } from "./think";
-import { cellOff10000, crtAbs, fn_0x55f330, mapObjCellOf, mapObjInit, mapObjInitPacked16, mapObjSetFine, occRecIsEmpty } from "./walk";
+import { cellOff10000, crtAbs, fn_0x55f330, mapObjCellOf, mapObjCenterFraction, mapObjInit, mapObjInitPacked16, mapObjSetFine, occRecIsEmpty } from "./walk";
 import { aiUnitDistance, dirFromDelta16, fn_0x5568e4, NotPorted, unitPlaceOnCells, unitSetPosition, unitTeleportTo } from "./walk_action";
 import { fn_0x5508a0, fn_0x550966, fn_0x550a53, fn_0x551edb, fn_0x5563ca, fn_0x559bc9 } from "./wave";
 import { vt2c, vt34, vt6c, vt70 } from "./vtables";
@@ -73,7 +73,7 @@ export interface SpellHooks {
   spellApply?(spell: number, u: UnitRec, t: UnitRec | null, x: number, y: number): void;
   /** 0x5131ef (vtable+0x70 dos humanos): experiência pela magia lançada (motor antigo). */
   xpOnCast?(u: UnitRec, t: UnitRec | null, id: number): void;
-  /** 0x510534 Unit_Revive (exec 0 no corpus): a cura levantou quem estava caído (a apresentação e a ocupação vivem no motor antigo). */
+  /** não é do exe: o fim de Unit_Revive 0x510534 (portado, `unitRevive`): a apresentação de quem levantou. */
   revive?(u: UnitRec): void;
   /** não é do exe: Server_Event da cura (+0x150) ao cliente. */
   clientHeal?(t: UnitRec, amount: number): void;
@@ -301,16 +301,29 @@ export function spellInstance(s: BookSpellRec, param_1: number): void {
 }
 
 /** 0x510484 Unit_AddHeal (thiscall; unidade, short): +0x150 |= 1; vida += n até a máxima; de < 1 a > 0 → Unit_Revive 0x510534. */
-export function unitAddHeal(u: UnitRec, param_1: number, h: SpellHooks): void {
+export function unitAddHeal(wd: WorldRec, u: UnitRec, param_1: number, h: SpellHooks): void {
   u.f150 = (u.f150 | 1) >>> 0;
   const sVar1 = (u.f94 << 16) >> 16;
   u.f94 = ((sVar1 + param_1) << 16) >> 16;
   const local_e = ((u.f94 << 16) >> 16) < ((u.f96 << 16) >> 16) ? u.f94 : u.f96;
   u.f94 = (local_e << 16) >> 16;
-  if (sVar1 < 1 && 0 < ((u.f94 << 16) >> 16)) {
-    if (!h.revive) throw new NotPorted("0x510534");
-    h.revive(u);
-  }
+  if (sVar1 < 1 && 0 < ((u.f94 << 16) >> 16)) unitRevive(wd, u, h);
+}
+
+/** 0x510534 Unit_Revive (fastcall): quem estava caído levanta — +0x150 |= 0x4011, o fino do objeto de mapa no centro (0x5551d6),
+ *  +0x13c (corpo) = 0, a fase +0x58 = 0, +0x136 = 1, a defesa +0xbe × 2 (a queda a dividiu), vtable+0x58 (recálculo), vida ≥ 1 e parar +
+ *  Stand ground (0x56dba1, "Vision_UpdateManager" de nota antiga). `h.revive`: a apresentação (estado, eventos) e o motor antigo. */
+export function unitRevive(wd: WorldRec, u: UnitRec, h: SpellHooks): void {
+  u.f150 = (u.f150 | 0x4011) >>> 0;
+  mapObjCenterFraction(u.mapObj);
+  u.f13c = 0;
+  u.f58 = 0;
+  u.ready = 1;
+  u.fbe = ((u.fbe << 1) << 16) >> 16;
+  vt58(wd, u, h);
+  if (((u.f94 << 16) >> 16) < 1) u.f94 = 1;
+  fn_0x56dba1(wd, u);
+  h.revive?.(u);
 }
 
 /** 0x54feae (thiscall): cópia do objeto de mapa `p1` em `this` (x, y, célula, frações, +8); devolve `this`. */
@@ -559,7 +572,7 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
           const room = (((t.f96 << 16) >> 16) - ((t.f94 << 16) >> 16)) | 0;
           if (room <= local_1a8) local_1a8 = room;
           t.f150 = 0;
-          unitAddHeal(t, (local_1a8 << 16) >> 16, h);
+          unitAddHeal(wd, t, (local_1a8 << 16) >> 16, h);
           h.clientHeal?.(t, local_1a8);   // stub: cliente (Server_Event com +0x150)
         }
         return;
@@ -690,7 +703,7 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
             t.f94 = ((((t.f94 << 16) >> 16) - local_58) << 16) >> 16;
             t.f40 = param_1.addr >>> 0;
             t.f48 = s.id & 0xff;
-            unitAddHeal(param_1, (local_58 << 16) >> 16, h);
+            unitAddHeal(wd, param_1, (local_58 << 16) >> 16, h);
             h.clientDrain?.(param_1, t, local_58);
           }
         }

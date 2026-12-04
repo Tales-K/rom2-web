@@ -218,7 +218,7 @@ addr	name	size	file	line	status	ts	note
 0x4f3d14	FUN_004f3d14	84	game/g_4f0000.c	2170	pending		
 0x4f3d68	Cheat_CommandParser	4891	game/g_4f0000.c	2197	pending		
 0x4f5083	Cheat_LeadingCount	218	game/g_4f0000.c	2794	pending		
-0x4f515d	Server_PacketDispatcher	12585	game/g_4f0000.c	2842	review	orders.ts:clientOrder; shopsession.ts:packetItemMove/packetShop*	pacote 3: só os case executados (4/6/7/0xa/0xc), provados pelos tratadores; pacotes 0x24 (D1) e 0x32..0x36 (loja, D3b) pelos tratadores; o case 0x22 inteiro (corpo/mochila/chão/mesa/prateleiras) com pares diretos synth_m10_townsess 39/39 (usado pela loja e pelo inventário da missão, D3d; beber a poção 2 → 1 e a célula do cliente 0x40c5d1, D3e); pacote 3 case 0x13/0x14 (pergaminho em unidade/no chão, D3f: a instância do item 0x51906d + Spell_Instance com o poder +0x42 do efeito 0x29, fora do livro) e o case 0x23 (largar ouro, D3f: shopsession.ts packetDropGold) escritos do C, com pares diretos synth_m10_scroll 9/9 (D3g: 0x25 na unidade, 0x26 no chão com e sem 0x51941a, 0x23 na célula, a 2, a 5, acima do +0x3c e 0); demais NotPorted/out
+0x4f515d	Server_PacketDispatcher	12585	game/g_4f0000.c	2842	review	orders.ts:clientOrder; shopsession.ts:packetItemMove/packetShop*	pacote 3: só os case executados (4/6/7/0xa/0xc), provados pelos tratadores; pacotes 0x24 (D1) e 0x32..0x36 (loja, D3b) pelos tratadores; o case 0x22 inteiro (corpo/mochila/chão/mesa/prateleiras) com pares diretos synth_m10_townsess 39/39 (usado pela loja e pelo inventário da missão, D3d; beber a poção 2 → 1 e a célula do cliente 0x40c5d1, D3e); pacote 3 case 0x13/0x14 (pergaminho em unidade/no chão, D3f: a instância do item 0x51906d + Spell_Instance com o poder +0x42 do efeito 0x29, fora do livro) e o case 0x23 (largar ouro, D3f: shopsession.ts packetDropGold) escritos do C, com pares diretos synth_m10_scroll 9/9 (D3g: 0x25 na unidade, 0x26 no chão com e sem 0x51941a, 0x23 na célula, a 2, a 5, acima do +0x3c e 0); o pacote 3 completo (F2 item 14): todos os `case` do switch do exe (0/1/2/4..0xd/0xf/0x12/0x13/0x14) portados, 3/0xe/0x10/0x11 não existem (`default: break`, sem NotPorted); os outros pacotes: cliente/rede
 0x4f84c6	Server_ClientMessages	50	game/g_4f0000.c	4174	pending		World.command(u, o, client=true): no passo com pensamento a mensagem espera em World.clientQueue; tratador 0x4f515d em exe/orders.ts (clientOrder); reenvio da mesma ordem também é tratado
 0x4f8521	Server_ClockTick	73	game/g_4f0000.c	4202	pending		World.step: relógio++, Server_ClientMessages (World.clientQueue esvaziada depois do pensamento), objetos de magia 0x52c279, unidades 0x52b459
 0x4f856a	FUN_004f856a	952	game/g_4f0000.c	4218	pending		
@@ -381,7 +381,7 @@ addr	name	size	file	line	status	ts	note
 0x510318	FUN_00510318	150	game/g_510000.c	76	pending		
 0x5103ae	FUN_005103ae	214	game/g_510000.c	98	ported	world.ts:phaseIn	AddTail em [0x68d2dc]+4 e +0x4c&~8; a colocação 0x510089 com raio 0 e depois 3 (sem lugar: fica fora); portal.ts; oráculo m60_join (tarefa 5 só no pensamento seguinte)
 0x510484	Unit_AddHeal	176	game/g_510000.c	132	ported	unitAddHeal	exe_spells.ts: pares 100% (m10_mage) 3/3; Unit_Revive 0x510534 = gancho revive (exec 0)
-0x510534	Unit_Revive	178	game/g_510000.c	159	review		Unit_Revive: gancho SpellHooks.revive (exec 0)
+0x510534	Unit_Revive	178	game/g_510000.c	159	ported	spells.ts:unitRevive	F2 item 14: Unit_AddHeal 0x510484 → unitRevive (+0x150 |= 0x4011, 0x5551d6, +0x13c = 0, +0x58 = 0, +0x136 = 1, +0xbe × 2, vtable+0x58, vida ≥ 1, 0x56dba1); o gancho `revive` só a apresentação (World.revived); test/downed.ts confere o registro no gancho e a célula; sem par no corpus (exec 0)
 0x5105e6	FUN_005105e6	236	game/g_510000.c	188	ported	create.ts:fn_0x5105e6	pelo 0x4ea6ab (herói da ficha)
 0x5106d2	FUN_005106d2	34	game/g_510000.c	216	ported	combat.ts:fn_0x5106d2	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 1) (327)
 0x5106f4	FUN_005106f4	81	game/g_510000.c	225	ported	fn_0x5106f4	lote 5: anda na lista +0x20 da porta (gancho effectPower removido); exec 0, sem par próprio (lista: 0x51ce12/0x51cc9f provados)
@@ -443,7 +443,7 @@ addr	name	size	file	line	status	ts	note
 0x516b2f	Unit_StrikeExtra	240	game/g_510000.c	4095	ported	combat.ts:unitStrikeExtra	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2) (115): laço dos efeitos 0xc = gancho effectExpire
 0x516c1f	Unit_StrikeBegin	204	game/g_510000.c	4133	ported	combat.ts:unitStrikeBegin	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2) (112)
 0x516ceb	Unit_StrikeHit	437	game/g_510000.c	4181	ported	combat.ts:unitStrikeHit	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2) (112): vida −= dano (short); 0x504b1d = gancho clientHit; vtable+0x6c (0x513128) = gancho xpOnHit
-0x516ea0	FUN_00516ea0	207	game/g_510000.c	4242	review		golpe à distância (0x5201b2): exec 0 no corpus; NotPorted em combat.ts:fn_0x516ea0
+0x516ea0	FUN_00516ea0	207	game/g_510000.c	4242	out		F2 item 14: o golpe numa estrutura (vt2c = 0, vt34 ≠ 0). No solo nada põe estrutura em +0x5c: o cliente só manda o ataque (pacote 3 tipo 0x19, 0x418cb3) com o objeto sob o cursor CUnit (IsKindOf 0x5cd410, 0x4175c7) ou a unidade da seleção na célula (0x40c046, 0x4ad00e); a IA ataca unidades e o script também [est: o comando 9 de 0x577cee leva o +0x5c que a DLL dá, uma unidade nas missões]. O servidor aceita o id de estrutura (0x52b2bd senão 0x52bfa3) — só um cliente de rede alterado. NotPorted em combat.ts fica como guarda
 0x516f6f	Unit_PhysicalDamage	1482	game/g_510000.c	4268	ported	combat.ts:unitPhysicalDamage	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 1) (104 chamadas, sorteios 0x517057/0x5170b6/0x5170d3/0x5170f8/0x5171fd/0x5172b7); x87 = double (FPCW 0x27f); Bless/Curse pelo gancho effectPower
 0x5175fc	FUN_005175fc	105	game/g_510000.c	4483	pending		
 0x5176fd	FUN_005176fd	28	game/g_510000.c	4559	pending		
@@ -853,7 +853,7 @@ addr	name	size	file	line	status	ts	note
 0x53dd90	Cheat_IsCheater	30	game/g_530000.c	8935	pending		
 0x53ddb0	Cheat_SetCheater	25	game/g_530000.c	8946	pending		
 0x53ddd0	Cheat_IsOperator	20	game/g_530000.c	8958	out		MFC: CList/CArray/CMap (0x53a000-0x544fff)
-0x53ddf0	FUN_0053ddf0	37	game/g_530000.c	8969	pending		
+0x53ddf0	FUN_0053ddf0	37	game/g_530000.c	8969	ported	inline: item.magic[0] (orders.ts, combat.ts)	F2 item 14: a cabeça da lista de efeitos do item (+0x20; 0x53de80 IsEmpty, 0x53dea0) = item.magic[0] ?? null; pares synth_m10_scroll (0x4f515d case 0x13/0x14) e os da arma que lança magia
 0x53de20	FUN_0053de20	19	game/g_530000.c	8991	out		MFC: CList/CArray/CMap (0x53a000-0x544fff)
 0x53de40	FUN_0053de40	17	game/g_530000.c	9001	out		MFC: CList/CArray/CMap (0x53a000-0x544fff)
 0x53de60	FUN_0053de60	17	game/g_530000.c	9010	pending		
@@ -1608,7 +1608,7 @@ addr	name	size	file	line	status	ts	note
 0x5692d5	FUN_005692d5	51	game/g_560000.c	5862	ported	tasks.ts:fn_0x5692d5	pares 100% (exe_tasks.ts, 3 episódios)
 0x569308	FUN_00569308	25	game/g_560000.c	5877	ported	tasks.ts:fn_0x569308	pares 100% (exe_tasks.ts, 3 episódios)
 0x569321	AI_TaskDispatcher	679	game/g_560000.c	5887	ported	tasks.ts:aiTaskDispatcher	pares 100% (exe_tasks.ts, 3 episódios)
-0x569638	FUN_00569638	100	game/g_560000.c	5978	pending		
+0x569638	FUN_00569638	100	game/g_560000.c	5978	out		morta no exe (F2 item 14): a classe +0x50 = 0x18 só é posta por 0x56db41 e a 0x19 só por 0x56db71, e nenhuma das duas tem referência (nem call/jmp rel32 nem ponteiro absoluto na imagem); a classe 4 só por 0x56d393, chamada só em 0x56f75a, dentro de 0x56f71a (a classe 0x19); os tratadores só são chamados pelo despachante 0x569321 (0x56945b/0x569532/0x569543). NotPorted em tasks.ts fica como guarda
 0x56969c	AI_TeleportCast	76	game/g_560000.c	6003	ported	think.ts:aiTeleportCast	tradução direta (tarefa 9); exec 0 no corpus (etapa 9 lote 2)
 0x5696e8	FUN_005696e8	347	game/g_560000.c	6018	ported	tasks.ts:fn_0x5696e8	pares 100% (exe_tasks.ts, cenário sintético m60_defend: join_pairs.py 60 1 400 ... --extra defend; exec 0 no corpus)
 0x569857	FUN_00569857	273	game/g_560000.c	6078	ported	tasks.ts:fn_0x569857	pares sintéticos synth_m10_follow (tools/re/oracle/synth_follow.py; replay idêntico) em exe_tasks.ts
@@ -1648,7 +1648,7 @@ addr	name	size	file	line	status	ts	note
 0x56d032	FUN_0056d032	294	game/g_560000.c	8182	ported	orders.ts:fn_0x56d032	pares 100% (exe_orders.ts, 3 episódios)
 0x56d1be	FUN_0056d1be	109	game/g_560000.c	8222	ported	orders.ts:fn_0x56d1be	pares 100% (exe_orders.ts, 3 episódios)
 0x56d22b	FUN_0056d22b	344	game/g_560000.c	8244	ported	orders.ts:fn_0x56d22b	F2 item 12 D1: usar a estrutura (classe 0xf, IA+0x68/+0x14/+0xa pela largura); pares synth_m93..96_use 100% (exe_tasks.ts)
-0x56d393	FUN_0056d393	83	game/g_560000.c	8283	pending		
+0x56d393	FUN_0056d393	83	game/g_560000.c	8283	out		só chamada em 0x56f75a, dentro de 0x56f71a (classe 0x19, morta no exe: F2 item 14)
 0x56d3e6	FUN_0056d3e6	96	game/g_560000.c	8296	ported	orders.ts:fn_0x56d3e6	pares 100% (exe_orders.ts, 3 episódios)
 0x56d446	FUN_0056d446	116	game/g_560000.c	8311	ported	game/src/sim/exe/orders.ts:fn_0x56d446	magia no chão do cliente (pacote 0x1f, case 0xd de 0x4f515d); exec 0 no corpus, pares sintéticos synth_m10_groundcast (replay idêntico)
 0x56d4ba	FUN_0056d4ba	113	game/g_560000.c	8326	ported	orders.ts:fn_0x56d4ba	pares sintéticos synth_m10_groupcmds (tools/re/oracle/synth_groupcmds.py; replay idêntico) em exe_orders.ts
@@ -1683,8 +1683,8 @@ addr	name	size	file	line	status	ts	note
 0x56ed4e	FUN_0056ed4e	677	game/g_560000.c	9260	ported	fn_0x56ed4e	exe/action.ts; fim de caminho: alvo ao alcance; pares 12/12 (3 ep.)
 0x56eff3	FUN_0056eff3	200	game/g_560000.c	9369	ported	fn_0x56eff3	exe/action.ts; tarefa 6; pares 100% (m10_mage)
 0x56f0bb	FUN_0056f0bb	86	game/g_560000.c	9403	ported	fn_0x56f0bb	exe/action.ts; pares 100%
-0x56f492	FUN_0056f492	648	game/g_560000.c	9552	pending		
-0x56f71a	FUN_0056f71a	75	game/g_560000.c	9628	pending		
+0x56f492	FUN_0056f492	648	game/g_560000.c	9552	out		morta no exe (F2 item 14): a classe +0x50 = 0x18 só é posta por 0x56db41 e a 0x19 só por 0x56db71, e nenhuma das duas tem referência (nem call/jmp rel32 nem ponteiro absoluto na imagem); a classe 4 só por 0x56d393, chamada só em 0x56f75a, dentro de 0x56f71a (a classe 0x19); os tratadores só são chamados pelo despachante 0x569321 (0x56945b/0x569532/0x569543). NotPorted em tasks.ts fica como guarda; usa world+0xbded/+0xbdfc e células fixas (0x4f5b, (0x52,0x2f)): cenário morto
+0x56f71a	FUN_0056f71a	75	game/g_560000.c	9628	out		morta no exe (F2 item 14): a classe +0x50 = 0x18 só é posta por 0x56db41 e a 0x19 só por 0x56db71, e nenhuma das duas tem referência (nem call/jmp rel32 nem ponteiro absoluto na imagem); a classe 4 só por 0x56d393, chamada só em 0x56f75a, dentro de 0x56f71a (a classe 0x19); os tratadores só são chamados pelo despachante 0x569321 (0x56945b/0x569532/0x569543). NotPorted em tasks.ts fica como guarda
 0x56f765	AI_FleePoint	235	game/g_560000.c	9644	ported	think.ts:aiFleePoint	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
 0x56f850	AI_GroupMaxScanRange	531	game/g_560000.c	9690	ported	think.ts:aiGroupMaxScanRange	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
 0x56fa63	AI_GroupCentroid	518	game/g_560000.c	9765	ported	think.ts:aiGroupCentroid	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)

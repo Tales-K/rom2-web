@@ -78,6 +78,8 @@ export function aiTaskDispatcher(wd: WorldRec, param_1: UnitRec, h: ThinkHooks):
     case 1: aiMoveTo(param_1, ai.f0a & 0xffff); break;
     case 2: fn_0x56c8da(param_1, ai.f0a & 0xffff); break;
     case 3: aiTaskAttack(wd, param_1, wd.map.unitAt(ai.f0c), h); break;
+    // 4, 0x18 e 0x19: classes mortas no exe (0x18/0x19 só por 0x56db41/0x56db71, sem referência; a 4 só por 0x56d393 dentro de 0x56f71a):
+    // `out` em port_status (F2 item 14); o NotPorted fica de guarda
     case 4: throw new NotPorted("0x569638");
     case 8: fn_0x5696e8(wd, param_1, wd.map.unitAt(ai.f10), h); break;
     case 0xa: aiTaskPatrol(wd, param_1, h); break;

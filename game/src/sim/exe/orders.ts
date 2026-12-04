@@ -11,7 +11,7 @@
  *    0 → 3; exe/tasks.ts), 0xc 0x5702be (magia em unidade), 0xd 0x57033d (magia no chão, se 0x51941a: coluna 4 da definição == 2);
  *    0x12 (usar a estrutura, pacote 0x24: 0x52bfa3 → 0x56d22b; F2 item 12 D1);
  *    os demais (0 0x570bde, 1 0x56dafe, 2 0x570c31, 5 AI_GroupCmd_Guard, 8 0x5709b8, 0xb 0x570d26, 0xf,
- *    0x13/0x14) têm exec 0 no corpus: NotPorted quando o seu tratador por unidade não está portado. O resto do despachante (itens,
+ *    0x13/0x14) com pares sintéticos; 3, 0xe, 0x10 e 0x11 não existem no switch do exe (`default: break`). O resto do despachante (itens,
  *    loja, chat, carga, senha...) é cliente/rede: `out`.
  *  - Comandos de grupo: 0x570e83 (reinício: 0x56dbfb em cada membro, IA+0x38 = 0, comando 0), AI_GroupCmd_Move 0x5703c0 e
  *    AI_GroupCmd_Swarm2 0x57063e (formação do dono [+0x34]+0x1f: 2 → anda em formação se nenhum membro está a mais de mundo+0xa724 do
@@ -38,7 +38,6 @@ import { fn_0x570c84 } from "./tasks";
 import { aiGroupMaxScanRange, aiTargetCost } from "./think";
 import { aiAttackRange, aiTeleportTargetDist, fn_0x553a87, unitGetBookSpell } from "./wave";
 import { mapObjCellOf, mapObjSubCellCenter } from "./walk";
-import { NotPorted } from "./walk_action";
 import { visionCompute } from "./vision";
 import { fn_0x52bfa3 } from "./structs";
 import { fn_0x529ae2, fn_0x529fb6 } from "./sack";
@@ -547,7 +546,7 @@ export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5,
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
  *  id do livro (a tabela 0x5f8120 do cliente fica fora), e despacha pelo tipo − 0x12: 4/10 AI_GroupCmd_Move, 6 0x570b8b, 7 0x570946,
  *  8 0x5709b8 (enxame até a célula: o cliente 0x418d78, pacote 0x1a), 9 0x570c84 (alcance 0), 0xc 0x5702be, 0xd 0x57033d (se a
- *  última magia achada é de chão, 0x51941a); os demais têm exec 0 no corpus (NotPorted em 0x4f515d). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
+ *  última magia achada é de chão, 0x51941a), 0/1/2/5/0xb/0xf/0x12/0x13/0x14; os outros tipos não têm `case` no exe (nada). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
  *  entram (0x4f3a52 as devolve nulas); seleção vazia → nada. */
 export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: number, y: number, target: UnitRec | null, spellId: number, p0e = 0, p10 = 0): UnitTypeRec | null {
   const alive = units.filter(u => (u.act >>> 0) !== 0x10);
@@ -641,7 +640,8 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
       }
       break;
     }
-    default: throw new NotPorted("0x4f515d");
+    // o switch do exe (tipo − 0x12) não tem 3, 0xe, 0x10, 0x11 nem fora de 0..0x14: `default: break` — só o reagrupamento acima
+    default: break;
   }
   return local_20;
 }
