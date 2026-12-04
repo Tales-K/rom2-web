@@ -79,7 +79,17 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   quadro × 10 nas células dos pontos) e do chão queimado (+0xa94, valor pelo estado ÷ 2) por 0x40631e (círculo pela tabela 0x6218c0, só
   com a opção DAT_005f17f0); 0x404a2a faz a sombra por célula view+0xb0 (maior = mais escuro): o ambiente DAT_006226c4 >> 2 (0xe..0x20
   pela hora), Light (bit 0x8000) → 0, Darkness (0x4000) → 0xc, Wall of Fire (bit 8) pisca 0/0xc, e as células com luz ficam com
-  min(ambiente, Σ(cantos − 0x20) >> 4). **Não implementado** no nosso (decisão de escopo pedida ao coordenador).
+  min(ambiente, Σ(cantos − 0x20) >> 4). Transcrito (sem desenho) em `mission/lightmap.ts` com `lightmap_test.ts`:
+  - as luzes das estruturas (0x462386; só elas — a vtable+0x40 das unidades e dos outros objetos é vazia): LightRadius / LightPulse do
+    structures.reg (todas com raio 1: Tower 1 e 2 pulso 8, Well 2 sem pulso, Well 3 pulso 4, Campfire pulso 6), valor 0x20 ± pulso/2 em triângulo pelo
+    tique, nos vértices x1 − 1 + R … x2 + R;
+  - o círculo de 0x40631e: i² + j² < r·(r + 1) (tabela 0x6218c0 = i² + j², montada na partida, 0x470000+);
+  - o chão (0x405cf4, só com alguma luz e a opção): a luz do vértice = min(L do relevo, luz) — L menor = mais claro;
+  - os sprites (unidades, objetos, sombras; a unidade selecionada sempre com 0): a paleta do nível k de 16 (0x42339e caso 2) =
+    cor × 2·(16 − k)/16 — de dia (k = 3) × 1,625, de noite (k = 8) × 1, aceso (k = 0) × 2;
+  - Light/Darkness também gravam o L do relevo nos 4 cantos: 0 / 0x50 (0x404910, chamado por 0x41d3b9).
+  Falta trocar a noite da vista (`mission/view.ts`) por isso. O chão em brasa da explosão da Fireball (+0xa94: sprite 15 no passe do
+  chão com o quadro valor/2, e a luz pelo estado) também não existe no nosso.
 
 ## Correções feitas (nosso)
 
