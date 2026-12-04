@@ -18,6 +18,7 @@ import { TICK_MS, TICKS_PER_SEC, type Order, type SimEvent } from "../sim/types"
 import type { Unit, World } from "../sim/world";
 import type { ScriptRuntime } from "../script";
 import { restoreMission, snapshotMission, type MissionUiState } from "../sim/snapshot";
+import { itemDefOf } from "../sim/itemkey";
 import { openGameMenu, type MissionMenuContext } from "../ui/gamemenu";
 import { installGameHotkeys, setMissionMenuContext } from "../ui/hotkeys";
 import { modalOpen } from "../ui/modal";
@@ -1655,7 +1656,7 @@ export default class MissionScene extends Scene {
         if (u && e.gold) this.view.floatText(u, `+${e.gold} gold`, 0xffd84a);   // o original não toca som ao recolher ouro
         // aviso do que foi recolhido (ouro e/ou itens, ex.: a coroa da missão 80) para o herói e os aliados
         if (u && isOwn(this.hero, u)) {
-          const msg = pickupText(e, id => this.data.items?.[id]?.name ?? `item ${id}`);
+          const msg = pickupText(e, id => itemDefOf(this.data.items, id)?.name ?? `item ${id}`);
           if (msg) this.hud.say(msg, 3000);
         }
         break;

@@ -27,6 +27,7 @@ import { EXE_GLOBALS, MapRec, WorldRec, type ItemRec } from "../sim/exe/types";
 import { exeDataFromTables, type ItemTablesJson } from "../sim/exe/itemdata";
 import { spellDefColumns, type SpellJsonLike } from "../sim/spells";
 import { Rng } from "../sim/rng";
+import { bookSpellOf, isEnchanted, itemKey } from "../sim/itemkey";
 
 const MAT_BITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15];   // bit k -> material (Bone, 13, é pulado) [exe 0x524c77]
 const MATERIALS = ["Iron", "Bronze", "Steel", "Silver", "Gold", "Mithrill", "Adamantium", "Meteoric", "Wood", "Magic Wood", "Leather",
@@ -168,7 +169,7 @@ export interface ExeShopTables { items: ItemTablesJson; spells: Record<string, S
 
 /** A configuração do DLL (GetShopAssortment, ord 15): as 4 prateleiras da cidade no estado da campanha; sem elas, a do
  *  campaign-shops.json do estágio (como `generateStock`); prateleira sem nada = zeros. */
-function shopAssortment(st: CampaignState, shops: ShopsData, town: number): number[] {
+export function shopAssortment(st: CampaignState, shops: ShopsData, town: number): number[] {
   const cfg = st.shops[String(town)] ?? [];
   const byStage = shops.towns[String(town)] ?? {};
   const sk = stageKey(Object.keys(byStage), stageOf(st));
@@ -182,32 +183,38 @@ function shopAssortment(st: CampaignState, shops: ShopsData, town: number): numb
   return out;
 }
 
-/** O item do servidor como item da grade: id +0x40 (o livro com a magia do efeito 0x2a: "id#magia"), preço +0x1c, quantidade +0x42.
- *  O encantamento (os efeitos de 0x526b5d) não passa para o inventário da cidade, que só guarda ids [est]. */
-function stockItemOf(it: ItemRec, names: Map<number, string>): StockItem {
+/** O item do servidor como item da grade: a chave (sim/itemkey.ts: o id +0x40; o encantado com os efeitos e o preço; o livro com a
+ *  magia do efeito 0x2a: "id#magia"), preço +0x1c, quantidade +0x42. */
+export function stockItemOf(it: ItemRec, names: Map<number, string>): StockItem {
   const base = it.f40 & 0xffff;
-  const book = (it.f44 & 0xff) === 5 ? it.magic.find(e => (e.f3c & 0xff) === 0x2a) : undefined;
-  const spell = book ? (book.f40 << 16) >> 16 : undefined;
+  const spell = bookSpellOf(it);
   return {
-    id: spell !== undefined ? `${base}#${spell}` : String(base), base, name: names.get(base) ?? "", price: it.f1c | 0, count: Math.max(1, it.f42 & 0xffff),
+    id: itemKey(it), base, name: names.get(base) ?? "", price: it.f1c | 0, count: Math.max(1, it.f42 & 0xffff),
     ...(spell !== undefined ? { spell } : {}),
   };
 }
 
-/**
- * O estoque pela porta do servidor (exe/shop.ts): o objeto da loja da cidade (a loja estática 0x68ff30 do jogo de um jogador:
- * 0x522289) gerado pela mensagem 0x3f (0x521083 → Shop_Generate 0x522767) com a configuração do DLL. O rand() do servidor do original
- * é semeado pelo relógio; aqui a semente é a do save + cidade + chave (estável na mesma visita) [est]. Itens de mesmo id na mesma
- * prateleira se juntam (o inventário só guarda ids) e a grade segue a ordem do cliente (0x4b6790, `compareStock`).
- */
-export function generateStockExe(st: CampaignState, shops: ShopsData, town: number, exe: ExeShopTables, key: string, pool: PoolItem[] = []): TownStock {
-  const wd = new WorldRec(new MapRec());   // sem mapa: só as tabelas e o rand()
+/** Um mundo do exe sem mapa, só com as tabelas de itens/magias e o rand() (a loja da cidade; itemkey.ts). */
+export function townWorld(exe: ExeShopTables, seed: number): WorldRec {
+  const wd = new WorldRec(new MapRec());
   wd.data = exeDataFromTables(exe.items);
   wd.spellDefCol = (id, col) => { const row = exe.spells[String(id)]; return row ? spellDefColumns(row)[col] ?? 0 : 0; };
   let next = 0x1000000;
   wd.allocObj = () => { const a = next; next = (a + 0x100) >>> 0; return a; };
   wd.allocPack = () => { const a = next; next = (a + 0x40) >>> 0; return a; };
-  wd.rng = new Rng(hashSeed(st.seed, town, key) >>> 0);
+  wd.rng = new Rng(seed);
+  return wd;
+}
+
+/**
+ * O estoque pela porta do servidor (exe/shop.ts): o objeto da loja da cidade (a loja estática 0x68ff30 do jogo de um jogador:
+ * 0x522289) gerado pela mensagem 0x3f (0x521083 → Shop_Generate 0x522767) com a configuração do DLL. O rand() do servidor do original
+ * é semeado pelo relógio; aqui a semente é a do save + cidade + chave (estável na mesma visita) [est]. Itens comuns de mesmo id na mesma
+ * prateleira se juntam; cada encantado é um item à parte, com os efeitos e o preço na chave (sim/itemkey.ts); a grade segue a ordem do
+ * cliente (0x4b6790, `compareStock`).
+ */
+export function generateStockExe(st: CampaignState, shops: ShopsData, town: number, exe: ExeShopTables, key: string, pool: PoolItem[] = []): TownStock {
+  const wd = townWorld(exe, hashSeed(st.seed, town, key) >>> 0);
   const cs = fn_0x522289(null);
   const f74 = EXE_GLOBALS.f74;
   EXE_GLOBALS.f74 = 0;   // o jogo de um jogador ([0x6044c4]+0x74 = 0): a configuração vem do DLL
@@ -220,11 +227,14 @@ export function generateStockExe(st: CampaignState, shops: ShopsData, town: numb
   const names = new Map(pool.map(p => [p.id, p.name] as const));
   const shelves = cs.shelves.map(sh => {
     const by = new Map<string, StockItem>();
+    const one: StockItem[] = [];
     for (const it of sh.items) {
-      const s = stockItemOf(it, names), e = by.get(s.id);
+      const s = stockItemOf(it, names);
+      if (isEnchanted(it)) { one.push(s); continue; }   // cada instância encantada é um item à parte (como no exe)
+      const e = by.get(s.id);
       if (e) e.count += s.count; else by.set(s.id, s);
     }
-    return [...by.values()].sort(compareStock);
+    return [...by.values(), ...one].sort(compareStock);
   });
   return { key, shelves };
 }

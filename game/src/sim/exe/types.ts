@@ -211,6 +211,7 @@ export class PlayerRec {
   f3c = 0;        // +0x3c i32 dinheiro do jogador (Cheat_CreateGold 0x516238, do saco recolhido 0x5108fa)
   f40 = 0;        // +0x40 u8  (0x510a70: id do modelo − 0x13)
   fa54 = 0;       // +0xa54 i32 contagem de mortes do herói (0x510a70)
+  fa6c = 0;       // +0xa6c u16 célula (x | y << 8) da unidade ao entrar na loja/taverna (pacotes 0x32/0x38 de 0x4f515d)
   fa5c = 0;       // +0xa5c i32 % da mana máxima que vira +0xa0 da unidade (0x51366b)
 }
 

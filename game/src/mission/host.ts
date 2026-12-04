@@ -7,6 +7,7 @@ import { FAR_AWAY, HERO_UNIT_ID, type Cell, type GroupCommand, type ScriptHost, 
 import type { Unit, World } from "../sim/world";
 import { buildSpell, type SpellTable } from "../sim/spells";
 import { CORPSE, isUnconscious } from "../sim/necro";
+import { hasItemId } from "../sim/itemkey";
 
 export interface HostCallbacks {
   message(n: number): void;
@@ -161,11 +162,11 @@ export class MissionHost implements ScriptHost {
   private carrier(ref: number, id: string): Unit | undefined {
     const u = this.u(ref);
     if (!u) return undefined;
-    if (u.items.includes(id) || !this.heroItemsCountForCompanions || (ref !== 10002 && ref !== 10003)) return u;
+    if (hasItemId(u.items, id) || !this.heroItemsCountForCompanions || (ref !== 10002 && ref !== 10003)) return u;
     const h = this.hero;
-    return h && h.items.includes(id) ? h : u;
+    return h && hasItemId(h.items, id) ? h : u;
   }
-  unitHasItem(ref: number, item: number): boolean { const id = gameItem(item); return !!this.carrier(ref, id)?.items.includes(id); }
+  unitHasItem(ref: number, item: number): boolean { const id = gameItem(item); const c = this.carrier(ref, id); return !!c && hasItemId(c.items, id); }
   unitPlayer(ref: number): number { return this.u(ref)?.player ?? 0; }
   /** valores 1 e "unidades do jogador": a unidade sai do grupo e da lista do dono só na morte consumada (0x52b459: ação 0x10 → 0x51618e →
    *  0x52afd2 / 0x53afb0) — a caída (ação < 0x10, vida < 0) ainda conta */

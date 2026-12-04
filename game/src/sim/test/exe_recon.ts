@@ -459,7 +459,7 @@ const DMG_OFF = 0xa6, DMG_SIZE = 0x16, PROT_OFF = 0xc2, RESIST_OFF = 0xce;
  *  efeitos +0x20 (CList: cabeçalho 0x1c). */
 const BDMG_OFF = 0xe6, BDEF_OFF = 0xfe, BONUS_OFF = 0xd4, BONUS_SIZE = 0x40, FX_OFF = 0x20;
 /** Dono da unidade (+0x14): id, IA, herói, +0x40 e mortes. */
-export const PLAYER_FIELDS: Field[] = [[0x04, 2, "f04", true], [0x2c, 4, "f2c"], [0x32, 2, "f32"], [0x38, 4, "f38"], [0x3c, 4, "f3c"], [0x40, 1, "f40"], [0xa54, 4, "fa54"], [0xa5c, 4, "fa5c"]];
+export const PLAYER_FIELDS: Field[] = [[0x04, 2, "f04", true], [0x2c, 4, "f2c"], [0x32, 2, "f32"], [0x38, 4, "f38"], [0x3c, 4, "f3c"], [0x40, 1, "f40"], [0xa54, 4, "fa54"], [0xa5c, 4, "fa5c"], [0xa6c, 2, "fa6c"]];
 export const WALK_FIELDS: Field[] = [
   [0x00, 1, "dir"], [0x01, 1, "dirTarget"], [0x05, 1, "passMask"], [0x06, 2, "nextCell"], [0x08, 1, "f08"], [0x09, 1, "f09"], [0x0a, 1, "turnRate"],
   [0x6c, 4, "f6c"], [0x70, 2, "stepFrom"], [0x72, 2, "f72"], [0x74, 2, "dest"], [0x76, 2, "f76"], [0x78, 1, "f78"],
@@ -1162,7 +1162,7 @@ export function checkSpellWorld(c: Ctx): string | null {
 /** O mapa de bits dos ids [0x6c9628] (global do exe). */
 const ID_BITS = 0x6c9628;
 /** A mochila igual ao original: a lista (se a chamada a leu ou escreveu), +0x1c e o peso. */
-function checkPack(cm: CallMem, p: PackRec, what: string): string | null {
+export function checkPack(cm: CallMem, p: PackRec, what: string): string | null {
   return checkFields(cm, p.addr, p as unknown as Rec, PACK_FIELDS, what) ?? checkPtrList(cm, p.addr, p.items, `${what}.itens`);
 }
 /** exe/sack.ts: o mapa de bits dos ids, a mochila +0x7c das unidades tocadas, os sacos (campos, objeto de mapa, mochila) e os itens que

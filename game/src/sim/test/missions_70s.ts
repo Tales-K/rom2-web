@@ -27,6 +27,7 @@ import { availableMissions, availableTowns, enterLocation, innPatrons, isDone, n
 import type { CampaignData, CampaignState } from "../../campaign/types";
 
 import { TICKS_PER_SEC } from "../types";
+import { hasItemId } from "../itemkey";
 /** um ciclo do script a mais: os valores das condições são os do começo do ciclo (0x57485b → 0x574899), e cada gatilho que reage a
  *  outro (variável, fala) dispara no ciclo seguinte (m110_join, oráculo) */
 const CYC1 = TICKS_PER_SEC;
@@ -140,7 +141,7 @@ async function m70(): Promise<void> {
   const necro = group(r, 37);
   check(Math.abs(h.cx - 131) <= 3 && Math.abs(h.cy - 125) <= 3, `herói nasce no Drop Location (131,125): ${h.cx},${h.cy}`);
   check(elf.player === 3 && druid.player === 5 && necro.length === 1 && necro[0]!.player === 4, "elfo (54, jogador 3), druida (128, jogador 5) e 1 necromante (grupo 37)");
-  check(elf.items.includes("3664") && unit(r, 207).items.includes("18118"), "elfo carrega a coroa 12 (item 56 = 3664); o portador 207 a coroa inteira (18118)");
+  check(hasItemId(elf.items, "3664") && hasItemId(unit(r, 207).items, "18118"), "elfo carrega a coroa 12 (item 56 = 3664); o portador 207 a coroa inteira (18118)");
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && sub(r, 1) === 1 && !r.outcome, "msg 1 e sub 1 (achar o elfo) ativo");
   check(group(r, 11).every(u => !u.active), "dragão (grupo 11) fora de fase até o pacto com os druidas");
@@ -166,15 +167,15 @@ async function m70(): Promise<void> {
   { const e = unit(r, 54); at(r, unit(r, 10002), e.cx - 8, e.cy); at(r, unit(r, 10003), e.cx - 8, e.cy + 1); }
   killAll(r, group(r, 37)); settle(r, 40 + 4 * CYC1);
   check(sub(r, 2) === 2 && has(r, 6) && r.outcome?.ok === true, `necromante morto com o herói ao lado: sub 2 cumprido, msg 6 (coroa) e Mission Complete (${JSON.stringify(r.outcome)})`);
-  check(h.items.includes("3664") && !unit(r, 54).items.includes("3664"), `herói recebe a coroa 12 do elfo (item 3664) (${h.items.join(",")})`);
+  check(hasItemId(h.items, "3664") && !hasItemId(unit(r, 54).items, "3664"), `herói recebe a coroa 12 do elfo (item 3664) (${h.items.join(",")})`);
   check(noUnsupported(r), "script sem ações sem suporte");
   campaignContract(70, r);
 
   console.log("[70] variantes da coroa: Dina e Igles recebem; esteve na 80 (vars[778])");
   r = start(); settle(r, 5); beside(r, r.b.hero, 54); settle(r); killAll(r, group(r, 37)); beside(r, unit(r, 10003), 54); at(r, r.b.hero, 100, 100); settle(r, 40 + 4 * CYC1);
-  check(r.outcome?.ok === true && unit(r, 10003).items.includes("3664") && has(r, 6), `Dina perto do elfo na hora da coroa: ela a recebe (${unit(r, 10003).items.join(",")})`);
+  check(r.outcome?.ok === true && hasItemId(unit(r, 10003).items, "3664") && has(r, 6), `Dina perto do elfo na hora da coroa: ela a recebe (${unit(r, 10003).items.join(",")})`);
   r = start({ 778: 1 }); settle(r, 5); beside(r, r.b.hero, 54); settle(r); killAll(r, group(r, 37)); settle(r, 40 + 4 * CYC1);
-  check(r.outcome?.ok === true && has(r, 10) && r.b.hero.items.includes("18118") && !r.b.hero.items.includes("3664"), `com 778 = 1 o herói recebe a coroa inteira do portador 207 (18118) e a msg 10 (${r.b.hero.items.join(",")})`);
+  check(r.outcome?.ok === true && has(r, 10) && hasItemId(r.b.hero.items, "18118") && !hasItemId(r.b.hero.items, "3664"), `com 778 = 1 o herói recebe a coroa inteira do portador 207 (18118) e a msg 10 (${r.b.hero.items.join(",")})`);
   check(Object.keys(sceneVars(r, { 778: 1 })).every(k => Number(k) >= 752), "MissionResult não devolve a variável 778 semeada");
 
   console.log("[70] druidas e monstros aliados");
@@ -276,7 +277,7 @@ async function m72(): Promise<void> {
   let w = r.b.world, h = r.b.hero;
   let dina = unit(r, 10003);
   check(Math.abs(h.cx - 18) <= 3 && Math.abs(h.cy - 131) <= 3, `herói nasce no Drop Location (18,131): ${h.cx},${h.cy}`);
-  check(Object.values(RUNES).every(x => unit(r, x.unit).items.includes(x.item)), "as 4 runas (itens 68-71 = 3676-3679) estão nos bolsos de 4 orcs/monstros");
+  check(Object.values(RUNES).every(x => hasItemId(unit(r, x.unit).items, x.item)), "as 4 runas (itens 68-71 = 3676-3679) estão nos bolsos de 4 orcs/monstros");
   check([3, 4, 5, 6].every(p => w.diplomacyValue(p, 1) === 1 && w.diplomacyValue(1, p) === 1), "os 4 elementais (jogadores 3-6) começam hostis ao herói");
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
@@ -286,12 +287,12 @@ async function m72(): Promise<void> {
   // herói acha a runa do ar: msg 6, v74 = 1; passada para a Dina: msg 8, v74 = 2 -> subs 1/2 e depois 3/4
   const carry = (rune: keyof typeof RUNES): void => {
     const x = RUNES[rune], u = unit(r, x.unit);
-    const hasBag = u.items.includes(x.item);
+    const hasBag = hasItemId(u.items, x.item);
     if (u.alive) w.kill(u, h);
-    check(hasBag && w.loot.some(l => l.items.includes(x.item)), `${rune}: ${u.name} (${x.unit}) morre e larga a runa (${x.item}) no chão`);
-    const l = w.loot.find(q => q.items.includes(x.item))!;
+    check(hasBag && w.loot.some(l => hasItemId(l.items, x.item)), `${rune}: ${u.name} (${x.unit}) morre e larga a runa (${x.item}) no chão`);
+    const l = w.loot.find(q => hasItemId(q.items, x.item))!;
     at(r, h, l.x, l.y + 1); w.command(h, { type: "pickup", x: l.x, y: l.y }); settle(r, 60 + CYC1);
-    check(h.items.includes(x.item), `${rune}: herói pega a runa`);
+    check(hasItemId(h.items, x.item), `${rune}: herói pega a runa`);
   };
   const toDina = (rune: keyof typeof RUNES): void => {
     const x = RUNES[rune];

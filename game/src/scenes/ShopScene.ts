@@ -6,7 +6,9 @@ import type { Game } from "../core/game";
 import { warm, warmTextures } from "../ui/prefetch";
 import { ItemCatalog, type ItemDef, type Shelf } from "../town/items";
 import { campaignCtx, loadExeShopTables, loadItemPool, loadShopsData, townDef, type CampaignCtx } from "../campaign/runtime";
-import { ELVEN_BIT, putInStock, shelfAccepts, shopStock, takeFromStock } from "../campaign/shops";
+import { ELVEN_BIT, putInStock, shelfAccepts, shopAssortment, shopStock, takeFromStock } from "../campaign/shops";
+import { TownShop, bagOf, inventoryOf } from "../campaign/townshop";
+import { hashSeed } from "../campaign/engine";
 import type { TownStock } from "../campaign/types";
 import { frame640, type Frame640 } from "../ui/frame640";
 import { openGameMenuIn } from "../ui/gamemenu";
@@ -90,7 +92,8 @@ const NUM_GOLD = 0xbd9e4a;
 /** "1,000" */
 export function fmtMoney(n: number): string { return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
-interface Entry { src: "shop" | "mine"; id: string }
+/** `idx`/`count` só com a loja do exe (campaign/townshop.ts): a posição na vista da prateleira ou na mesa, e a contagem */
+interface Entry { src: "shop" | "mine"; id: string; idx?: number; count?: number }
 interface Spot extends Box { shelf: number; kind: string; hili?: Sprite }
 
 /**
@@ -150,6 +153,9 @@ export default class ShopScene extends Scene implements HitProbe {
   private ctx!: CampaignCtx;
   private townId = 1;
   private stockData!: TownStock;
+  /** a loja pelo servidor portado (sessão do herói: pacotes 0x22/0x32..0x36; campaign/townshop.ts); sem as tabelas do exe, o modelo antigo */
+  private shop?: TownShop;
+  private itemNames = new Map<number, string>();
   /** nome do realce/aba (weapon/armor/magic/potion/elven) de cada prateleira 0..3, pela máscara */
   private shelfKind: string[] = [];
   /** vozes do lojista (town/shopvoices.ts): fala o nome/descrição da classe do item ao selecioná-lo na grade [est: o momento no original não foi capturado] */
@@ -206,6 +212,13 @@ export default class ShopScene extends Scene implements HitProbe {
     // a loja pelo servidor portado (exe/shop.ts: Shop_Generate 0x522767 na entrada, 0x5228c1) quando as tabelas do exe existem
     this.stockData = shopStock(this.ctx.st, shops, this.townId, pool, exeTables);
     for (const sh of this.stockData.shelves) for (const it of sh) this.cat.registerStock(it);
+    this.itemNames = new Map(pool.map(p => [p.id, p.name] as const));
+    if (exeTables) {
+      // o herói entra na loja (pacote 0x32): a sessão dele com as vistas das prateleiras; a mochila = o inventário (o vestido fica fora)
+      this.shop = new TownShop(exeTables, hashSeed(this.ctx.st.seed, this.townId, "shop-session") >>> 0, this.stockData,
+        shopAssortment(this.ctx.st, shops, this.townId), bagOf(this.hero.inventory), this.hero.gold);
+      this.syncFromShop();
+    }
     const cfg = this.ctx.st.shops[String(this.townId)] ?? [];
     this.shelfKind = [0, 1, 2, 3].map(i => shelfKindOf(cfg[i]?.mask ?? 0));
     const meta: ShopMeta = VAR ? { anims: vmeta?.anims ?? {}, keeper: vmeta?.keeper } : baseMeta;
@@ -402,7 +415,23 @@ export default class ShopScene extends Scene implements HitProbe {
 
   /** Itens da prateleira i (estoque da campanha: campaign/shops.ts). */
   private shelfItems(i: number): ItemDef[] {
+    if (this.shop) return this.shop.shelf(i).map(c => this.cat.get(c.key));
     return (this.stockData.shelves[i] ?? []).filter(s => s.count > 0).map(s => this.cat.get(s.id));
+  }
+
+  /** depois de cada pacote: a mesa, o inventário (mochila + os do herói na mesa), o ouro e o estoque salvo vêm da loja do exe */
+  private syncFromShop(): void {
+    const shop = this.shop;
+    if (!shop) return;
+    const table = shop.table();
+    this.table = table.map(c => ({ src: c.mine ? "mine" : "shop", id: c.key, idx: c.idx, count: c.count }));
+    for (const c of table) this.cat.registerStock({ id: c.key, base: Number(c.key.split("#")[0]) || 0, name: "", price: c.price });
+    const mineOnTable: string[] = [];
+    for (const c of table) if (c.mine) for (let k = 0; k < c.count; k++) mineOnTable.push(c.key);
+    this.hero.inventory = inventoryOf([...shop.bag(), ...mineOnTable]);
+    this.hero.gold = shop.gold;
+    this.stockData = shop.stock(this.stockData.key, this.itemNames);
+    this.ctx.st.stock[String(this.townId)] = this.stockData;
   }
 
   private stockCount(id: string): number {
@@ -427,6 +456,16 @@ export default class ShopScene extends Scene implements HitProbe {
 
   private addToTable(e: Entry): void {
     if (this.table.length >= SLOTS) { this.note("The table is full"); return; }
+    if (this.shop) {
+      // pacote 0x22: prateleira (5..8) → mesa (4), ou mochila (2) → mesa
+      if (e.src === "shop") { if (e.idx === undefined) return; this.shop.shelfToTable(this.shelf, e.idx); }
+      else { const i = this.shop.bagIndex(e.id); if (i < 0) return; this.shop.bagToTable(i); }
+      this.syncFromShop();
+      playSound(this.game.audio, "putOn", this.tk);
+      this.commentOnEquip(e.id);
+      this.renderAll();
+      return;
+    }
     if (e.src === "mine" && this.held(e.id) - this.onTable("mine", e.id) <= 0) return;
     if (e.src === "shop" && this.onTable("shop", e.id) >= this.stockCount(e.id)) return;
     this.table.push(e);
@@ -435,10 +474,14 @@ export default class ShopScene extends Scene implements HitProbe {
     this.renderAll();
   }
 
-  private removeFromTable(i: number): void { this.table.splice(i, 1); playSound(this.game.audio, "putOff", this.tk); this.renderAll(); }
+  private removeFromTable(i: number): void {
+    if (this.shop) { this.shop.tableBack(i); this.syncFromShop(); } else this.table.splice(i, 1);   // pacote 0x22: mesa → prateleira/mochila
+    playSound(this.game.audio, "putOff", this.tk);
+    this.renderAll();
+  }
 
-  private buyTotal(): number { return this.table.filter(t => t.src === "shop").reduce((s, t) => s + this.cat.get(t.id).price, 0); }
-  private sellTotal(): number { return this.table.filter(t => t.src === "mine").reduce((s, t) => s + this.cat.sellPrice(this.cat.get(t.id)), 0); }
+  private buyTotal(): number { if (this.shop) return this.shop.totals().buy; return this.table.filter(t => t.src === "shop").reduce((s, t) => s + this.cat.get(t.id).price, 0); }
+  private sellTotal(): number { if (this.shop) return this.shop.totals().sell; return this.table.filter(t => t.src === "mine").reduce((s, t) => s + this.cat.sellPrice(this.cat.get(t.id)), 0); }
 
   private addInv(id: string): void {
     const e = this.hero.inventory.find(i => i.id === id);
@@ -454,6 +497,19 @@ export default class ShopScene extends Scene implements HitProbe {
   private buy(): void {
     const items = this.table.filter(t => t.src === "shop");
     if (!items.length) return;
+    if (this.shop) {
+      // pacote 0x33 (0x521c29): compra na ordem da mesa enquanto houver ouro; nada comprado = o "não" do lojista
+      const before = items.length;
+      this.shop.buy();
+      this.syncFromShop();
+      const bought = before - this.table.filter(t => t.src === "shop").length;
+      if (bought === 0) { this.note("Not enough money"); this.keeperDo("no"); playSound(this.game.audio, "shopNoMoney", this.tk); this.renderAll(); return; }
+      playSound(this.game.audio, "shopBuy", this.tk);
+      this.game.state.save();
+      this.keeperDo("yes");
+      this.renderAll();
+      return;
+    }
     const total = this.buyTotal();
     if (this.hero.gold < total) { this.note("Not enough money"); this.keeperDo("no"); playSound(this.game.audio, "shopNoMoney", this.tk); return; }
     playSound(this.game.audio, "shopBuy", this.tk);
@@ -472,6 +528,16 @@ export default class ShopScene extends Scene implements HitProbe {
   private sell(): void {
     const items = this.table.filter(t => t.src === "mine");
     if (!items.length) return;
+    if (this.shop) {
+      // pacote 0x34 (0x521ae3): os do herói com preço vão às prateleiras por ⌊preço × quantidade × 0,5 + 0,5⌋
+      playSound(this.game.audio, "shopSell", this.tk);
+      this.shop.sell();
+      this.syncFromShop();
+      this.game.state.save();
+      this.keeperDo("yes");
+      this.renderAll();
+      return;
+    }
     const total = this.sellTotal();
     playSound(this.game.audio, "shopSell", this.tk);
     for (const t of items) {
@@ -493,9 +559,20 @@ export default class ShopScene extends Scene implements HitProbe {
     const it = this.cat.get(id);
     if (it.slot === "none") { this.note("Cannot be worn"); return; }
     const old = this.hero.equipment[it.slot];
-    this.removeInv(id);
-    this.hero.equipment[it.slot] = id;
-    if (old) this.addInv(old);
+    if (this.shop) {
+      // vestir é fora da loja do exe (pacote 0x22 para o corpo, 1: não portado aqui): a mochila da sessão refeita sem o item e com o tirado
+      const bag = this.shop.bag(), k = bag.indexOf(id);
+      if (k < 0) return;
+      bag.splice(k, 1);
+      if (old) bag.push(old);
+      this.shop.setBag(bag);
+      this.hero.equipment[it.slot] = id;
+      this.syncFromShop();
+    } else {
+      this.removeInv(id);
+      this.hero.equipment[it.slot] = id;
+      if (old) this.addInv(old);
+    }
     this.commentOnEquip(id);
     playSound(this.game.audio, "putOn", this.tk);
     this.game.state.save();
@@ -507,7 +584,7 @@ export default class ShopScene extends Scene implements HitProbe {
     const id = this.hero.equipment[slot];
     if (!id) return;
     this.hero.equipment[slot] = undefined;
-    this.addInv(id);
+    if (this.shop) { this.shop.setBag([...this.shop.bag(), id]); this.syncFromShop(); } else this.addInv(id);
     playSound(this.game.audio, "putOff", this.tk);
     this.game.state.save();
     this.renderAll();
@@ -573,18 +650,21 @@ export default class ShopScene extends Scene implements HitProbe {
   private renderGrid(): void {
     this.clear(this.gridC);
     const stock = this.shelfItems(this.shelf);
+    const cells = this.shop?.shelf(this.shelf);
     const maxRow = Math.max(0, Math.ceil(stock.length / GRID_COLS) - GRID_ROWS);
     this.shopRow = Math.max(0, Math.min(this.shopRow, maxRow));
     const slice = stock.slice(this.shopRow * GRID_COLS, (this.shopRow + GRID_ROWS) * GRID_COLS);
     slice.forEach((it, i) => {
-      const n = this.stockCount(it.id) - this.onTable("shop", it.id);
+      const cell = cells?.[this.shopRow * GRID_COLS + i];
+      const n = cell ? cell.count : this.stockCount(it.id) - this.onTable("shop", it.id);
       const c = new Container();
       c.addChild(new Sprite(this.tex.backinvs), this.makeCell(it, false, String(Math.max(0, n))));
       c.position.set(GRID_X + (i % GRID_COLS) * 80, GRID_Y + Math.floor(i / GRID_COLS) * 80);
       c.label = `grid_${Math.floor(i / GRID_COLS)}_${i % GRID_COLS}`;
       if (n <= 0) c.alpha = 0.35;
       // escolher na grade não faz o lojista falar no original (a fala só sai ao vestir: commentOnEquip)
-      this.bindItem(c, { src: "shop", id: it.id }, false, () => this.addToTable({ src: "shop", id: it.id }), -1);
+      const ent: Entry = { src: "shop", id: it.id, idx: cell?.idx };
+      this.bindItem(c, ent, false, () => this.addToTable(ent), -1);
       this.gridC.addChild(c);
     });
     this.renderArrows();
@@ -607,6 +687,10 @@ export default class ShopScene extends Scene implements HitProbe {
   /** Faixa do inventário: 1ª célula = dinheiro, as outras 4 = itens do herói (as setas das pontas rolam). */
   private bagList(): Array<{ id: string; left: number }> {
     const merged = new Map<string, number>();
+    if (this.shop) {   // a mochila da sessão (o que está na mesa já saiu dela)
+      for (const k of this.shop.bag()) merged.set(k, (merged.get(k) ?? 0) + 1);
+      return [...merged].map(([id, left]) => ({ id, left }));
+    }
     for (const e of this.hero.inventory) merged.set(e.id, (merged.get(e.id) ?? 0) + (e.count ?? 1));
     return [...merged].map(([id, n]) => ({ id, left: n - this.onTable("mine", id) })).filter(e => e.left > 0);
   }
@@ -667,7 +751,7 @@ export default class ShopScene extends Scene implements HitProbe {
     this.clear(this.tableC);
     this.table.forEach((e, i) => {
       const it = this.cat.get(e.id);
-      const c = this.makeCell(it, e.src === "mine");
+      const c = this.makeCell(it, e.src === "mine", (e.count ?? 1) > 1 ? String(e.count) : undefined);
       c.position.set(SLOT0 + SLOT_W * i, TABLE_Y);
       c.label = `table_${i}`;
       this.bindItem(c, e, true, () => this.removeFromTable(i), 303 - TABLE_Y);
@@ -701,8 +785,19 @@ export default class ShopScene extends Scene implements HitProbe {
     vals.forEach((v, i) => { this.plaqueTxt[i][1].text = fmtMoney(v); });
   }
 
-  private undo(): void { playSound(this.game.audio, "shopUndo", this.tk); this.table = []; this.renderAll(); }
-  private leave(): void { playSound(this.game.audio, "shopOut", this.tk); if (this.table.length) playSound(this.game.audio, "putOff", this.tk); /* itens da mesa voltam: Put_Off [medido em Kaarg] */ this.game.audio.stopSpeech(); this.game.state.save(); this.nav.go("town", { town: this.townId }); }
+  private undo(): void {
+    playSound(this.game.audio, "shopUndo", this.tk);
+    if (this.shop) { this.shop.undo(); this.syncFromShop(); } else this.table = [];   // pacote 0x35: a mesa devolvida
+    this.renderAll();
+  }
+  private leave(): void {
+    playSound(this.game.audio, "shopOut", this.tk);
+    if (this.table.length) playSound(this.game.audio, "putOff", this.tk);   // itens da mesa voltam: Put_Off [medido em Kaarg]
+    if (this.shop) { this.shop.leave(); this.syncFromShop(); this.shop = undefined; }   // pacote 0x36: devolve a mesa e sai
+    this.game.audio.stopSpeech();
+    this.game.state.save();
+    this.nav.go("town", { town: this.townId });
+  }
 
   // ------------------------------------------------------------ boneca do herói
   /** Retrato do herói na moldura oval (a mesma boneca da taverna/missão: mission/hud buildDoll). */

@@ -20,6 +20,7 @@ import { MissionHost, type HostCallbacks } from "./host";
 import { applyAlmHealth, applyCreatedRec, createHeroUnit, createMapUnit, heroItem, recStats } from "./unitcreate";
 import { NO_EXE_DATA, type ItemRec, type UnitRec, type WorldRec } from "../sim/exe/types";
 import { itemById, itemDelete, weaponByName } from "../sim/exe/items";
+import { itemDefOf, itemFromKey } from "../sim/itemkey";
 import { SPELL_NAMES } from "../sim/exe/effects";
 import { packDelete } from "../sim/exe/sack";
 
@@ -177,7 +178,7 @@ export function heroStats(h: HeroState, data: MissionData): UnitStats {
   const cls = data.classes?.classes[classKey(h)];
   const items: HeroItem[] = [];
   for (const [slot, id] of Object.entries(h.equipment ?? {})) {
-    const it = id ? data.items?.[id] : undefined;
+    const it = id ? itemDefOf(data.items, id) : undefined;
     if (!it) continue;
     // mods dos itens iniciais (classes.json startItems[].mods), ex.: cajado com castSpell
     const mods = cls?.startItems?.find(si => String(si.id) === String(id))?.mods;
@@ -185,7 +186,7 @@ export function heroStats(h: HeroState, data: MissionData): UnitStats {
   }
   // peso da mochila: conta para a sobrecarga (o texto 165 de main.txt: "peso dos itens vestidos E carregados"); só o peso,
   // sem efeitos (poções/pergaminhos na mochila não dão bônus)
-  const packWeight = (h.inventory ?? []).reduce((s, e) => s + (Number(data.items?.[e.id]?.weight) || 0) * Math.max(1, e.count ?? 1), 0);
+  const packWeight = (h.inventory ?? []).reduce((s, e) => s + (Number(itemDefOf(data.items, e.id)?.weight) || 0) * Math.max(1, e.count ?? 1), 0);
   if (packWeight > 0) items.push({ weight: packWeight });
   const sx = heroSkillExp(h, data);
   const skills: Record<string, number> = {};
@@ -215,10 +216,10 @@ export function createHeroRec(wd: WorldRec, hero: HeroState, data: MissionData):
     const it = heroItem(wd, Number(id), mods ? Object.entries(mods).map(([k, v]) => `${k}=${v}`).join(",") : "");
     return it ? [it] : [];
   });
-  const packWeight = (hero.inventory ?? []).reduce((s, e) => s + (Number(data.items?.[e.id]?.weight) || 0) * Math.max(1, e.count ?? 1), 0);
+  const packWeight = (hero.inventory ?? []).reduce((s, e) => s + (Number(itemDefOf(data.items, e.id)?.weight) || 0) * Math.max(1, e.count ?? 1), 0);
   // a mochila do perfil: os itens carregados pelo id (0x4fbf01; com as tabelas do exe), um por unidade da contagem (Pack_AddItem empilha)
   const pack = wd.data !== NO_EXE_DATA
-    ? (hero.inventory ?? []).flatMap(e => new Array<string>(Math.max(1, e.count ?? 1)).fill(e.id)).map(id => itemById(wd, Number(id) & 0xffff))
+    ? (hero.inventory ?? []).flatMap(e => new Array<string>(Math.max(1, e.count ?? 1)).fill(e.id)).map(id => itemFromKey(wd, id))
       .filter((it): it is ItemRec => it !== null)
     : undefined;
   const base = heroStats(hero, data);
@@ -258,7 +259,7 @@ export function heroSpells(h: HeroState, data: MissionData): { spells: SpellDef[
   // no par de Spell_Apply 0x519db8 da m10_mage) — o ":1" dos nossos dados da classe não é o do exe
   let weaponSpell: SpellDef | null = null;
   const wid = h.equipment?.weapon;
-  const w = wid ? data.items?.[wid] : undefined;
+  const w = wid ? itemDefOf(data.items, wid) : undefined;
   const start = cls?.startItems?.find(si => String(si.id) === String(wid));
   const mods = start?.mods ?? (w?.mods as Record<string, number> | undefined);
   // o cajado inicial: a magia da escola principal (0x514f59, `HERO_STAFF_SPELLS`; id = o índice da tabela de nomes 0x5f9018)

@@ -12,6 +12,7 @@
  */
 import type { HeroState } from "../core/state";
 import type { ItemDef, MissionData } from "./setup";
+import { itemDefOf } from "../sim/itemkey";
 
 export const EQUIP_SLOTS = ["weapon", "shield", "helm", "cuirass", "mail", "bracers", "gauntlets", "boots", "amulet", "ring"] as const;
 export type EquipSlot = typeof EQUIP_SLOTS[number];
@@ -38,7 +39,7 @@ export class HeroInventory {
     hero.equipment ??= {};
   }
 
-  def(id: string): ItemDef | undefined { return this.data.items?.[id]; }
+  def(id: string): ItemDef | undefined { return itemDefOf(this.data.items, id); }
   name(id: string): string { return String(this.def(id)?.name ?? `Item ${id}`); }
   kind(id: string): string { return String(this.def(id)?.kind ?? ""); }
   isQuest(id: string): boolean { return this.kind(id) === "quest"; }

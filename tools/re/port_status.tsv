@@ -519,43 +519,43 @@ addr	name	size	file	line	status	ts	note
 0x5201b2	FUN_005201b2	234	game/g_520000.c	50	ported	spells.ts:fn_0x5201b2	pares synth_m10_bldg 19/19 (dano > 0 em todos; a vida +0x42 conferida em 0x51e65b 22/22); a lista [[0x6044c4]+0x7c]+0x10 não é espelhada (PONTE)
 0x520ee6	FUN_00520ee6	171	game/g_520000.c	711	ported	structs.ts:fn_0x520ee6	F2 item 12 D3: +0xc0 = 10000000 e o objeto da loja (0x522289, cshop); o ponteiro +0x6c cru fica 0 no espelho; nenhuma loja nas 46 missões
 0x521083	Shop_RegenerateMsg3f	22	game/g_520000.c	806	ported	shop.ts:shopRegenerateMsg3f	F2 item 12 D3: mensagem 0x3f (jogo de um jogador) na loja estática 0x68ff30: a loja da cidade (campaign/shops.ts generateStockExe → ShopScene); pares synth_m10_townshop (synth_townshop.py; exe_shop.ts) 1/1
-0x521099	FUN_00521099	48	game/g_520000.c	818	pending		
-0x5210c9	FUN_005210c9	66	game/g_520000.c	831	pending		
-0x52110b	Statistics	36	game/g_520000.c	845	pending		
-0x52112f	FUN_0052112f	48	game/g_520000.c	864	pending		
-0x52115f	FUN_0052115f	28	game/g_520000.c	875	pending		
-0x52117b	FUN_0052117b	28	game/g_520000.c	885	pending		
-0x5211bb	FUN_005211bb	28	game/g_520000.c	914	pending		
-0x5211d7	Statistics	36	game/g_520000.c	924	pending		
-0x52151c	FUN_0052151c	346	game/g_520000.c	1237	pending		
-0x5217a2	FUN_005217a2	138	game/g_520000.c	1324	pending		
-0x52182c	FUN_0052182c	52	game/g_520000.c	1350	pending		
+0x521099	FUN_00521099	48	game/g_520000.c	818	ported	shopsession.ts:fn_0x521099	F2 item 12 D3b: entrar (pacote 0x32); multijogador 0x5102a3 NotPorted; synth_m10_townsess 2/2
+0x5210c9	FUN_005210c9	66	game/g_520000.c	831	ported	shopsession.ts:fn_0x5210c9	F2 item 12 D3b: sair (pacote 0x36); multijogador 0x5103ae NotPorted; synth_m10_townsess 2/2
+0x52110b	Statistics	36	game/g_520000.c	845	ported	shopsession.ts:fn_0x52110b	F2 item 12 D3b: "Statistics" do Ghidra → 0x522b50; synth_m10_townsess 1/1
+0x52112f	FUN_0052112f	48	game/g_520000.c	864	ported	shopsession.ts:fn_0x52112f	F2 item 12 D3b: → 0x522baf; synth_m10_townsess 11/11
+0x52115f	FUN_0052115f	28	game/g_520000.c	875	ported	shopsession.ts:fn_0x52115f	F2 item 12 D3b: → 0x522a71; synth_m10_townsess 3/3
+0x52117b	FUN_0052117b	28	game/g_520000.c	885	ported	shopsession.ts:fn_0x52117b	F2 item 12 D3b: → 0x522ab2; synth_m10_townsess 1/1
+0x5211bb	FUN_005211bb	28	game/g_520000.c	914	ported	shopsession.ts:fn_0x5211bb	F2 item 12 D3b: → 0x522c75; synth_m10_townsess 3/3
+0x5211d7	Statistics	36	game/g_520000.c	924	ported	shopsession.ts:fn_0x5211d7	F2 item 12 D3b: "Statistics" → 0x522af3; synth_m10_townsess 3/3
+0x52151c	FUN_0052151c	346	game/g_520000.c	1237	ported	shopsession.ts:fn_0x52151c	F2 item 12 D3b: o item na prateleira/vista (+0x4d; junta 0x52350b); synth_m10_townsess 5/5
+0x5217a2	FUN_005217a2	138	game/g_520000.c	1324	ported	shopsession.ts:fn_0x5217a2	F2 item 12 D3b: a cópia tirada da vista (vtable+0x40); synth_m10_townsess 8/8
+0x52182c	FUN_0052182c	52	game/g_520000.c	1350	ported	shopsession.ts:fn_0x52182c	F2 item 12 D3b: RemoveAt da prateleira (sem destruir); via 0x522936
 0x5218c0	FUN_005218c0	158	game/g_520000.c	1387	ported	shop.ts:fn_0x5218c0	F2 item 12 D3: itens da prateleira destruídos e o CArray esvaziado; pares synth_m10_townshop (synth_townshop.py; exe_shop.ts) 32/32
-0x52195e	FUN_0052195e	180	game/g_520000.c	1413	pending		
-0x521ae3	FUN_00521ae3	326	game/g_520000.c	1477	pending		
-0x521c29	FUN_00521c29	291	game/g_520000.c	1519	pending		
-0x521d4c	Shop_SellToShopkeeper	494	game/g_520000.c	1552	pending		
-0x521f3a	FUN_00521f3a	87	game/g_520000.c	1619	pending		
-0x521f91	FUN_00521f91	32	game/g_520000.c	1643	pending		
-0x521fb1	FUN_00521fb1	32	game/g_520000.c	1653	pending		
-0x521fd1	FUN_00521fd1	264	game/g_520000.c	1663	pending		
-0x5220d9	FUN_005220d9	178	game/g_520000.c	1708	pending		
-0x52218b	FUN_0052218b	36	game/g_520000.c	1739	pending		
+0x52195e	FUN_0052195e	180	game/g_520000.c	1413	ported	shopsession.ts:fn_0x52195e	F2 item 12 D3b: a sessão do cliente (0xa0 B: 4 vistas 1..4, mesa +0x78, +0x74/+0x9c = 0); pares synth_m10_townsess via 0x5224e7
+0x521ae3	FUN_00521ae3	326	game/g_520000.c	1477	ported	shopsession.ts:fn_0x521ae3	F2 item 12 D3b: vender (⌊qtd × preço × 0,5 + 0,5⌋; à prateleira); synth_m10_townsess 1/1
+0x521c29	FUN_00521c29	291	game/g_520000.c	1519	ported	shopsession.ts:fn_0x521c29	F2 item 12 D3b: comprar (na ordem até faltar ouro; Pack_AddItem); synth_m10_townsess 2/2
+0x521d4c	Shop_SellToShopkeeper	494	game/g_520000.c	1552	ported	shopsession.ts:shopSellToShopkeeper	F2 item 12 D3b: a prateleira do item (+0x4d ou máscara) e 0x52151c; synth_m10_townsess 5/5
+0x521f3a	FUN_00521f3a	87	game/g_520000.c	1619	ported	shopsession.ts:fn_0x521f3a	F2 item 12 D3b: envio da mesa/vistas (stub; +8 = 0 dos itens enviados, 0x5241bf); synth_m10_townsess 12/12
+0x521f91	FUN_00521f91	32	game/g_520000.c	1643	ported	shopsession.ts:fn_0x522af3	F2 item 12 D3b: 0x529c96 na mesa; via 0x522af3
+0x521fb1	FUN_00521fb1	32	game/g_520000.c	1653	ported	shopsession.ts:fn_0x522b50	F2 item 12 D3b: 0x529fb6 da mesa; via 0x522b50
+0x521fd1	FUN_00521fd1	264	game/g_520000.c	1663	ported	shopsession.ts:fn_0x521fd1	F2 item 12 D3b: prateleira/mesa → mesa/prateleira; synth_m10_townsess 10/10
+0x5220d9	FUN_005220d9	178	game/g_520000.c	1708	ported	shopsession.ts:fn_0x5220d9	F2 item 12 D3b: devolver a mesa; synth_m10_townsess 3/3
+0x52218b	FUN_0052218b	36	game/g_520000.c	1739	ported	shopsession.ts:fn_0x52218b	F2 item 12 D3b: +0x74 = unidade; via os métodos da loja
 0x522289	FUN_00522289	219	game/g_520000.c	1787	ported	shop.ts:fn_0x522289	F2 item 12 D3: o objeto da loja (CShop 0x98 B): 4 prateleiras numeradas 1..4, +0x90 = dono+0xc0, +0x94 = dono; sessões +0x7c não portadas (vazias); pares synth_m10_townshop (synth_townshop.py; exe_shop.ts) 1/1
-0x522470	FUN_00522470	119	game/g_520000.c	1866	pending		
-0x5224e7	FUN_005224e7	436	game/g_520000.c	1895	pending		
-0x52269b	FUN_0052269b	90	game/g_520000.c	1958	pending		
-0x5226f5	FUN_005226f5	57	game/g_520000.c	1981	pending		
+0x522470	FUN_00522470	119	game/g_520000.c	1866	ported	shopsession.ts:fn_0x522470	F2 item 12 D3b: 0x521f3a nas outras sessões; synth_m10_townsess 10/10
+0x5224e7	FUN_005224e7	436	game/g_520000.c	1895	ported	shopsession.ts:fn_0x5224e7	F2 item 12 D3b: sessão nova com as vistas (não esgotados, +0x4c +1); synth_m10_townsess 2/2
+0x52269b	FUN_0052269b	90	game/g_520000.c	1958	ported	shopsession.ts:fn_0x52269b	F2 item 12 D3b: índice da sessão pelo jogador da unidade; synth_m10_townsess 24/24
+0x5226f5	FUN_005226f5	57	game/g_520000.c	1981	ported	shopsession.ts:fn_0x5226f5	F2 item 12 D3b: a sessão do jogador; synth_m10_townsess 22/22
 0x52272e	Shop_ClearShelves	57	game/g_520000.c	2002	ported	shop.ts:shopClearShelves	F2 item 12 D3: as 4 prateleiras (0x5218c0); pares synth_m10_townshop (synth_townshop.py; exe_shop.ts) 8/8
 0x522767	Shop_Generate	346	game/g_520000.c	2018	ported	shop.ts:shopGenerate	F2 item 12 D3: só sem clientes; configuração do DLL (ord 15 [0x627474], gancho shopAssortment; no jogo o estado da campanha) ou do dono +0x70 no multijogador; Shop_Init + Shop_Gen por prateleira e +0x4d = número da prateleira; pares synth_m10_townshop (synth_townshop.py; exe_shop.ts) 8/8 (+0xe e bytes não escritos de itens/efeitos novos = lixo do heap, ver exe_recon checkItem)
-0x5228c1	FUN_005228c1	117	game/g_520000.c	2078	pending		F2 item 12 D3: entrar na loja (pacote 0x32 → 0x521099): gera se a prateleira 0 está vazia (feito em campaign/shops.ts shopStock) e cria a sessão do cliente (0x5224e7/0x52195e, 0x52218b, 0x521f3a envio) — sessões e compra/venda pelos pacotes 0x22/0x33/0x34/0x35/0x36 (0x522a71, 0x522ab2, 0x522af3, 0x522b50, 0x522baf, 0x522c18, 0x522c75, 0x522936, 0x52151c, 0x521d4c) não portadas
-0x522936	FUN_00522936	315	game/g_520000.c	2106	pending		
-0x522a71	FUN_00522a71	65	game/g_520000.c	2145	pending		
-0x522ab2	FUN_00522ab2	65	game/g_520000.c	2161	pending		
-0x522af3	FUN_00522af3	93	game/g_520000.c	2177	pending		
-0x522b50	FUN_00522b50	95	game/g_520000.c	2197	pending		
-0x522baf	FUN_00522baf	105	game/g_520000.c	2219	pending		
-0x522c75	FUN_00522c75	85	game/g_520000.c	2260	pending		
+0x5228c1	FUN_005228c1	117	game/g_520000.c	2078	ported	shopsession.ts:fn_0x5228c1	F2 item 12 D3b: entrar (até 250 sessões; gera com a prateleira 1 vazia; a sessão e as vistas); synth_m10_townsess 2/2
+0x522936	FUN_00522936	315	game/g_520000.c	2106	ported	shopsession.ts:fn_0x522936	F2 item 12 D3b: sair (sessão destruída; esgotados sem vista saem, 0x52182c; 0x522d70); synth_m10_townsess 2/2
+0x522a71	FUN_00522a71	65	game/g_520000.c	2145	ported	shopsession.ts:fn_0x522a71	F2 item 12 D3b: comprar na sessão (pacote 0x33); synth_m10_townsess 3/3
+0x522ab2	FUN_00522ab2	65	game/g_520000.c	2161	ported	shopsession.ts:fn_0x522ab2	F2 item 12 D3b: vender na sessão (pacote 0x34); synth_m10_townsess 1/1
+0x522af3	FUN_00522af3	93	game/g_520000.c	2177	ported	shopsession.ts:fn_0x522af3	F2 item 12 D3b: o item na mesa (pacote 0x22 para 4); synth_m10_townsess 3/3
+0x522b50	FUN_00522b50	95	game/g_520000.c	2197	ported	shopsession.ts:fn_0x522b50	F2 item 12 D3b: o item da mesa (pacote 0x22 de 4); synth_m10_townsess 1/1
+0x522baf	FUN_00522baf	105	game/g_520000.c	2219	ported	shopsession.ts:fn_0x522baf	F2 item 12 D3b: mover entre prateleiras e mesa (pacote 0x22, 4..8); synth_m10_townsess 11/11
+0x522c75	FUN_00522c75	85	game/g_520000.c	2260	ported	shopsession.ts:fn_0x522c75	F2 item 12 D3b: devolver a mesa (pacotes 0x35/0x36); synth_m10_townsess 3/3
 0x522d70	FUN_00522d70	56	game/g_520000.c	2309	ported	shop.ts:fn_0x522d70	F2 item 12 D3: marca +8 e ninguém dentro → Shop_Generate; pares synth_m10_townshop (synth_townshop.py; exe_shop.ts) 3/3
 0x522e5c	FUN_00522e5c	132	game/g_520000.c	2399	ported	fn_0x522e5c	exe/items.ts; pares synth_m10_shop (exe_shop.ts) via construtores
 0x522ee0	FUN_00522ee0	203	game/g_520000.c	2422	ported	magicItemByClass	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
@@ -604,7 +604,7 @@ addr	name	size	file	line	status	ts	note
 0x5299dd	~CAtlWinModule	72	game/g_520000.c	6897	pending		
 0x529ac2	Pack_AddItem	32	game/g_520000.c	6957	ported	packAddItem	pares sintéticos synth_m10_sack (pela 0x529ae2 e pela 0x529e5b)
 0x529ae2	FUN_00529ae2	436	game/g_520000.c	6969	ported	fn_0x529ae2	pares sintéticos synth_m10_sack 43/43
-0x529c96	FUN_00529c96	453	game/g_520000.c	7029	pending		
+0x529c96	FUN_00529c96	453	game/g_520000.c	7029	ported	shopsession.ts:fn_0x529c96	F2 item 12 D3b: o item na mesa (junta por id, empilhável e +0x4d); synth_m10_townsess 10/10
 0x529e5b	FUN_00529e5b	138	game/g_520000.c	7089	ported	fn_0x529e5b	pares sintéticos synth_m10_sack 3/3
 0x529ee5	FUN_00529ee5	90	game/g_520000.c	7112	ported	fn_0x529ee5	exe/sack.ts; synth_m10_scriptitems 36/36
 0x529f3f	FUN_00529f3f	119	game/g_520000.c	7135	ported	fn_0x529f3f	exe/sack.ts; synth_m10_scriptitems 36/36

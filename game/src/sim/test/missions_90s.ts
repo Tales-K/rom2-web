@@ -32,6 +32,7 @@ import { availableMissions, getVar, isDone, nextAfterMission, takePendingVideos 
 import type { CampaignState } from "../../campaign/types";
 
 import { TICKS_PER_SEC } from "../types";
+import { hasItemId } from "../itemkey";
 /** um ciclo do script a mais: os valores das condições são os do começo do ciclo (0x57485b → 0x574899), e cada gatilho que reage a
  *  outro (variável, fala) dispara no ciclo seguinte (m110_join, oráculo) */
 const CYC1 = TICKS_PER_SEC;
@@ -150,7 +151,7 @@ async function m91(): Promise<void> {
   let w = r.b.world, h = r.b.hero;
   const orc = unit(r, 95), shaman = unit(r, 41);
   check(Math.abs(h.cx - 15) <= 3 && Math.abs(h.cy - 130) <= 3, `herói nasce no Drop Location (15,130): ${h.cx},${h.cy}`);
-  check(orc.player === 4 && shaman.player === 3 && shaman.items.includes(INGR), `orcólogo (95, jogador 4) e o xamã orc 41 (jogador 3) com o ingrediente ${INGR} (item 58)`);
+  check(orc.player === 4 && shaman.player === 3 && hasItemId(shaman.items, INGR), `orcólogo (95, jogador 4) e o xamã orc 41 (jogador 3) com o ingrediente ${INGR} (item 58)`);
   check(w.diplomacyValue(4, 1) === 0, "orcólogo em paz com o herói");
   const patrol = [...group(r, 4), ...group(r, 5)];
   settle(r, TICKS_PER_SEC * 3);
@@ -171,16 +172,16 @@ async function m91(): Promise<void> {
   const shamanR = unit(r, 41);   // o xamã DESTA corrida (o `shaman` acima é o da 1ª)
   const where = { x: shamanR.cx, y: shamanR.cy };
   w.kill(shamanR, h); settle(r, 10 + CYC1);
-  const sack = w.loot.find(l => l.items.includes(INGR));
+  const sack = w.loot.find(l => hasItemId(l.items, INGR));
   check(!!sack && sack.x === where.x && sack.y === where.y, `o xamã larga o ingrediente no chão em (${where.x},${where.y})`);
   at(r, h, sack!.x - 3, sack!.y + 1);
-  check(pickupAt(r, h, sack!.x, sack!.y) && h.items.includes(INGR), "o herói anda até o saco e pega o ingrediente (ordem pickup)");
+  check(pickupAt(r, h, sack!.x, sack!.y) && hasItemId(h.items, INGR), "o herói anda até o saco e pega o ingrediente (ordem pickup)");
   settle(r, CYC2);
   check(has(r, 8) && sub(r, 2) === 2 && sub(r, 3) === 1 && !r.outcome, "com o ingrediente: msg 8, sub 2 cumprido e sub 3 (entregar) ativo");
   const gold0 = r.gold;
   beside(r, h, 95); settle(r, CYC2);
   check(has(r, 5) && r.outcome?.ok === true && sub(r, 3) === 2, `entrega ao orcólogo: msg 5, sub 3 cumprido e Mission Complete (${JSON.stringify(r.outcome)})`);
-  check(!h.items.includes(INGR) && r.gold - gold0 === 1000000, `o ingrediente sai da mochila e o jogador recebe 1.000.000 de ouro (${r.gold - gold0})`);
+  check(!hasItemId(h.items, INGR) && r.gold - gold0 === 1000000, `o ingrediente sai da mochila e o jogador recebe 1.000.000 de ouro (${r.gold - gold0})`);
   check(noUnsupported(r) && messagesHaveText(r, hero0()), "script sem ações sem suporte e falas com texto");
   campaignContract(91, r);
 
@@ -192,7 +193,7 @@ async function m91(): Promise<void> {
     const q = start(hero); immortal(q); settle(q, 5);
     beside(q, unit(q, who), 95); settle(q);
     q.b.world.kill(unit(q, 41), q.b.hero); settle(q, 5);
-    const sk = q.b.world.loot.find(l => l.items.includes(INGR))!;
+    const sk = q.b.world.loot.find(l => hasItemId(l.items, INGR))!;
     at(q, unit(q, who), sk.x, sk.y); pickupAt(q, unit(q, who), sk.x, sk.y); settle(q, 25 + CYC1);
     beside(q, unit(q, who), 95); settle(q, 25 + CYC1);
     return q;
@@ -256,7 +257,7 @@ async function m92(): Promise<void> {
     "druidas armadilheiro 55 e falante 56 (jogador 3), fantasmas (grupo 1, jogador 4), dragão 57, 12 necromantes (jogador 2)");
   // o saco do .alm com dono (79) traz 10000 de dinheiro, mas a carga 0x564072 só lê o dinheiro (+0x48) do saco sem dono (Sack_Add): o
   // item vai para a mochila do marcador e o dinheiro se perde
-  check(item.items.includes("17762") && item.gold === 0, "unidade 79 (marcador do prêmio) leva o item 17762 (o dinheiro do saco com dono se perde)");
+  check(hasItemId(item.items, "17762") && item.gold === 0, "unidade 79 (marcador do prêmio) leva o item 17762 (o dinheiro do saco com dono se perde)");
   immortal(r);   // a guarda dos grupos (raio em volta do centroide, exe 0x57275f) alcança o grupo teletransportado pela cripta
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && item.phased && !r.outcome, "msg 1 e o marcador do prêmio (79) fora de fase");
@@ -306,13 +307,13 @@ async function m92(): Promise<void> {
   check(has(r, 10) && sub(r, 3) === 2, "fantasma a <= 4 do falante: msg 10 e sub 3 cumprido");
   check(group(r, 1).every(u => u.ai?.type === "move") && trapper.ai?.type === "move", "fantasmas voltam ao posto (85,42) e o armadilheiro volta (99,16)");
   settle(r, CYC2);
-  const prize = w.loot.find(l => l.items.includes("17762"));
+  const prize = w.loot.find(l => hasItemId(l.items, "17762"));
   check(!!prize, "Get Subobjective(3) >= 2: o prêmio é largado pelo marcador (79)");
   if (prize) {
     at(r, h, prize.x - 2, prize.y + 1);
     const g0 = h.gold;
     killAll(r, ofPlayer(r, 6).filter(u => Math.hypot(u.x - prize.x, u.y - prize.y) < 10)); // abelhas e lagartos em volta bloqueiam o caminho do herói
-    check(pickupAt(r, h, prize.x, prize.y) && h.items.includes("17762") && h.gold - g0 === 0, `o herói pega o prêmio em (${prize.x},${prize.y}): item 17762, sem ouro`);
+    check(pickupAt(r, h, prize.x, prize.y) && hasItemId(h.items, "17762") && h.gold - g0 === 0, `o herói pega o prêmio em (${prize.x},${prize.y}): item 17762, sem ouro`);
   }
   // vitória: todos os necromantes (jogador 2) mortos
   const necros = ofPlayer(r, 2);
@@ -635,9 +636,9 @@ async function shrine(s: Shrine): Promise<void> {
   const base = w.exeTrapCount(); // armadilhas do bloco 9 do mapa no MapRec (0x55ba36; o "Set trap" 0x57847e grava no mesmo registro)
   const necro = unit(r, s.necro), pyramid = unit(r, s.pyramid), dragon = unit(r, s.dragon);
   check(Math.abs(h.cx - 130) <= 3 && Math.abs(h.cy - 12) <= 3, `herói nasce no Drop Location (131,12): ${h.cx},${h.cy}`);
-  check(necro.player === 6 && dragon.player === 7 && pyramid.items.includes(s.prize) && base > 0, `necromante ${s.necro} com os livros, dragão ${s.dragon} (jogador 7), prêmio ${s.prize} no marcador ${s.pyramid}; ${base} armadilhas Teleport do mapa (bloco 9) no início`);
+  check(necro.player === 6 && dragon.player === 7 && hasItemId(pyramid.items, s.prize) && base > 0, `necromante ${s.necro} com os livros, dragão ${s.dragon} (jogador 7), prêmio ${s.prize} no marcador ${s.pyramid}; ${base} armadilhas Teleport do mapa (bloco 9) no início`);
   settle(r, TICKS_PER_SEC * 3);
-  check(has(r, 1) && s.books.every(b => h.items.includes(b)) && necro.items.length === 0, `msg 1: o necromante entrega os livros (${s.books.join(",")}) ao herói (Give All)`);
+  check(has(r, 1) && s.books.every(b => hasItemId(h.items, b)) && necro.items.length === 0, `msg 1: o necromante entrega os livros (${s.books.join(",")}) ao herói (Give All)`);
   run(r, TICKS_PER_SEC * 30, () => keep(r));
   // o ponto de sumiço fica na BORDA de 8 células (x ≥ 136 num mapa de 144), que o plano de passagem do exe bloqueia para todos
   // (0x553b99 = 0x1f): o necromante para na última célula útil, a 2–3 do ponto, e a condição "distância ≤ 1" do script não fecha
@@ -709,11 +710,11 @@ async function shrine(s: Shrine): Promise<void> {
   check(!has(r, 5) && !r.outcome, "junto da pirâmide com o dragão vivo: nada");
   w.kill(dragon2, h); settle(r, CYC2);
   check(has(r, 5) && !pyramid2.items.length, "dragão morto e o herói a <= 4 da pirâmide (marcador fora de fase): msg 5 e o marcador larga o prêmio");
-  const prize = w.loot.find(l => l.items.includes(s.prize));
+  const prize = w.loot.find(l => hasItemId(l.items, s.prize));
   check(!!prize && prize.x === pyramid2.cx && prize.y === pyramid2.cy, `o prêmio ${s.prize} fica no chão em (${pyramid2.cx},${pyramid2.cy})`);
   killAll(r, ofPlayer(r, 7)); unstone(r); // nada mais a bloquear o caminho
   const got = pickupAt(r, h, prize!.x, prize!.y);
-  check(got && h.items.includes(s.prize), "o herói pega o prêmio (ordem pickup)");
+  check(got && hasItemId(h.items, s.prize), "o herói pega o prêmio (ordem pickup)");
   check(!r.outcome, "pegar o prêmio longe do ponto final (10,135): sem desfecho ainda");
   gotoCell(r, [10, 135], 30);
   check(r.outcome?.ok === true, `o herói chega a (10,135) com o prêmio já largado (v != 0): Mission Complete (${JSON.stringify(r.outcome)})`);
@@ -737,7 +738,7 @@ async function shrine(s: Shrine): Promise<void> {
   check(Math.hypot(h.cx - arrival.x, h.cy - arrival.y) < 8 && Math.hypot(h.cx - 26, h.cy - 118) > 10, `chegando ao lado do teleporte de saída (${s.exit}) o herói não é devolvido na hora (${arrival.x},${arrival.y} -> ${h.cx},${h.cy})`);
   w.kill(unit(r, s.dragon), h); gotoCell(r, [unit(r, s.pyramid).cx + 1, unit(r, s.pyramid).cy], 25);
   killAll(r, ofPlayer(r, 7)); unstone(r);
-  const pz = w.loot.find(l => l.items.includes(s.prize))!;
+  const pz = w.loot.find(l => hasItemId(l.items, s.prize))!;
   pickupAt(r, h, pz.x, pz.y);
   w.command(h, { type: "move", x: s.exit[0], y: s.exit[1] });
   let walked = run(r, TICKS_PER_SEC * 120, () => { keep(r); return Math.hypot(h.cx - 26, h.cy - 118) <= 3; });
@@ -774,7 +775,7 @@ async function m102(): Promise<void> {
   const mage = unit(r, 217), elder = unit(r, 66), ghost = unit(r, 91), d1 = unit(r, 76), d2 = unit(r, 77);
   const zombies = (q: Run): Unit[] => group(q, 8);
   check(Math.abs(h.cx - 26) <= 3 && Math.abs(h.cy - 105) <= 3, `herói nasce no Drop Location (26,105): ${h.cx},${h.cy}`);
-  check(mage.player === 4 && mage.items.includes(AMULET) && elder.player === 2 && ghost.player === 6 && d1.player === 5 && d2.player === 5 && group(r, 9).length === 2 && group(r, 26).length === 1,
+  check(mage.player === 4 && hasItemId(mage.items, AMULET) && elder.player === 2 && ghost.player === 6 && d1.player === 5 && d2.player === 5 && group(r, 9).length === 2 && group(r, 26).length === 1,
     "mago 217 (jogador 4) com o amuleto (item 60 = 3668), ancião 66 (jogador 2), fantasma 91 (jogador 6), 2 dragões (grupo 9, jogador 5)");
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome && zombies(r).length === 7 && zombies(r).every(u => u.ai?.type === "swarm") && elder.ai?.type === "hold", "msg 1; 7 zumbis (grupo 8) marcham sobre a aldeia (swarm) e o ancião fica parado (stand ground)");
@@ -789,16 +790,16 @@ async function m102(): Promise<void> {
   r = start(); w = r.b.world; h = r.b.hero; settle(r, 5);
   const m2 = unit(r, 217);
   w.damage(h, m2, 1); w.kill(m2, h); settle(r, 10 + CYC1);
-  const sack = w.loot.find(l => l.items.includes(AMULET));
+  const sack = w.loot.find(l => hasItemId(l.items, AMULET));
   check(!!sack && sack.x === m2.cx && sack.y === m2.cy && w.diplomacyValue(4, 1) === 1 && !r.outcome, `o mago morto larga o amuleto em (${sack?.x},${sack?.y}); diplomacia do mago com o herói = guerra`);
   at(r, h, sack!.x - 2, sack!.y + 1);
-  check(pickupAt(r, h, sack!.x, sack!.y) && h.items.includes(AMULET), "o herói pega o amuleto (ordem pickup)");
+  check(pickupAt(r, h, sack!.x, sack!.y) && hasItemId(h.items, AMULET), "o herói pega o amuleto (ordem pickup)");
   settle(r, CYC2);
   check(!r.outcome, "com o amuleto longe do fantasma: sem desfecho");
   at(r, h, 125, 25); settle(r);
   check(!has(r, 10), "amuleto a 10 células do fantasma (125,15): ainda não");
   at(r, h, 125, 17); settle(r, CYC2);
-  check(has(r, 10) && r.outcome?.ok === true && !h.items.includes(AMULET) && unit(r, 91).phased, `herói com o amuleto a <= 4 do fantasma: msg 10, o amuleto some de todos, o fantasma some e Mission Complete (${JSON.stringify(r.outcome)})`);
+  check(has(r, 10) && r.outcome?.ok === true && !hasItemId(h.items, AMULET) && unit(r, 91).phased, `herói com o amuleto a <= 4 do fantasma: msg 10, o amuleto some de todos, o fantasma some e Mission Complete (${JSON.stringify(r.outcome)})`);
   check(noUnsupported(r) && messagesHaveText(r, hero0()), "script sem ações sem suporte e falas com texto");
   campaignContract(102, r);
 
@@ -806,7 +807,7 @@ async function m102(): Promise<void> {
   const carry = (hero: HeroState, who: number): Run => {
     const q = start(hero); settle(q, 5);
     const m = unit(q, 217); q.b.world.kill(m, q.b.hero); settle(q, 5);
-    const s = q.b.world.loot.find(l => l.items.includes(AMULET))!;
+    const s = q.b.world.loot.find(l => hasItemId(l.items, AMULET))!;
     const u = unit(q, who);
     at(q, u, s.x - 2, s.y + 1);
     pickupAt(q, u, s.x, s.y);
@@ -814,7 +815,7 @@ async function m102(): Promise<void> {
     return q;
   };
   let q = carry(hero0(), 10002);
-  check(q.outcome?.ok === true && has(q, 10) && !unit(q, 10002).items.includes(AMULET), "Igles com o amuleto a <= 4 do fantasma: msg 10 e Mission Complete");
+  check(q.outcome?.ok === true && has(q, 10) && !hasItemId(unit(q, 10002).items, AMULET), "Igles com o amuleto a <= 4 do fantasma: msg 10 e Mission Complete");
   q = carry(hero0(), 10003);
   check(q.outcome?.ok === true && has(q, 10), "Dina com o amuleto a <= 4 do fantasma: msg 10 e Mission Complete");
   for (const v of VARIANTS) {
@@ -875,9 +876,9 @@ async function m103(): Promise<void> {
   const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH }); immortal(q); return q; };
   let r = start();
   let w = r.b.world, h = r.b.hero, host = r.b.host;
-  const orc = unit(r, 30), witch = unit(r, 138), ogre = r.b.world.units.find(u => u.items.includes(HEAD))!;
+  const orc = unit(r, 30), witch = unit(r, 138), ogre = r.b.world.units.find(u => hasItemId(u.items, HEAD))!;
   check(Math.abs(h.cx - 72) <= 3 && Math.abs(h.cy - 12) <= 3, `herói nasce no Drop Location (72,12): ${h.cx},${h.cy}`);
-  check(orc.player === 5 && witch.player === 2 && !!ogre && ogre.player === 7 && host.switches.size === 16 && unit(r, 131).items.includes("37269") && unit(r, 132).items.includes("30608"),
+  check(orc.player === 5 && witch.player === 2 && !!ogre && ogre.player === 7 && host.switches.size === 16 && hasItemId(unit(r, 131).items, "37269") && hasItemId(unit(r, 132).items, "30608"),
     "xamã orc 30 (jogador 5), feiticeira da areia 138, ogro com a cabeça (item 62 = 3670), 16 alavancas e os marcadores 131/132 com o prêmio dos enigmas");
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && unit(r, 131).phased && unit(r, 132).phased && !r.outcome, "msg 1; os marcadores 131 e 132 fora de fase");
@@ -888,22 +889,22 @@ async function m103(): Promise<void> {
   check(has(r, 5), "xamã orc: msg 5");
   // casa (41,50): a pedra (item 63) vai para quem chegar a <= 4 primeiro, uma vez
   at(r, h, 41, 56); settle(r);
-  check(!has(r, 8) && !h.items.includes(STONE), "herói a 6 da casa (41,50): sem pedra");
+  check(!has(r, 8) && !hasItemId(h.items, STONE), "herói a 6 da casa (41,50): sem pedra");
   at(r, h, 41, 53); settle(r);
-  check(has(r, 8) && h.items.includes(STONE), "herói a <= 4 da casa (41,50): msg 8 e a pedra (item 63) entra na mochila");
+  check(has(r, 8) && hasItemId(h.items, STONE), "herói a <= 4 da casa (41,50): msg 8 e a pedra (item 63) entra na mochila");
   unstone(r); // as súcubos da casa (grupo 19) petrificam quem chega
   at(r, h, 41, 55); at(r, unit(r, 10002), 41, 52); settle(r);
   check(!has(r, 9) && unit(r, 10002).items.length === 0, "a pedra só é achada uma vez (v81)");
   // a cabeça: o ogro morto larga o saco; o herói pega
   w.kill(ogre, h); settle(r, 10 + CYC1);
-  const hs = w.loot.find(l => l.items.includes(HEAD));
+  const hs = w.loot.find(l => hasItemId(l.items, HEAD));
   check(!!hs, `o ogro morto larga a cabeça (item 62) em (${hs?.x},${hs?.y})`);
   at(r, h, hs!.x - 2, hs!.y + 1); unstone(r);   // a guarda do grupo das súcubos (raio em volta do centroide) volta a petrificar quem passa
-  check(pickupAt(r, h, hs!.x, hs!.y) && h.items.includes(HEAD), "o herói pega a cabeça (ordem pickup)");
+  check(pickupAt(r, h, hs!.x, hs!.y) && hasItemId(h.items, HEAD), "o herói pega a cabeça (ordem pickup)");
   // entrega ao xamã com as duas relíquias: msg 11, itens removidos, o grupo 1 (xamã) parte para (80,77) e depois (127,69)
   const orcStart = { x: orc.cx, y: orc.cy };
   beside(r, h, 30); settle(r, CYC2);
-  check(has(r, 11) && !h.items.includes(HEAD) && !h.items.includes(STONE), "herói com a pedra e a cabeça junto do xamã: msg 11 e as duas relíquias são entregues");
+  check(has(r, 11) && !hasItemId(h.items, HEAD) && !hasItemId(h.items, STONE), "herói com a pedra e a cabeça junto do xamã: msg 11 e as duas relíquias são entregues");
   check(orc.ai?.type === "move" && orc.ai.x === 80 && orc.ai.y === 77, `o xamã parte para o 1º ponto (80,77) (${JSON.stringify(orc.ai)})`);
   hold(r, unit(r, 10002)); hold(r, unit(r, 10003));
   // o grupo "imortal" na marcha do xamã (`makeImmortal`): a Dina (26 PV) fica parada longe e cai num golpe — o objeto aqui é a marcha
@@ -930,12 +931,12 @@ async function m103(): Promise<void> {
   sw(r, [1]); sw(r, [9]);
   check(!w.loot.length, "4, 6, 7, 9 e também a 1 ligadas (a 1 deveria estar desligada): nada");
   sw(r, [1]);
-  check(w.loot.some(l => l.items.includes("30608") && l.x === unit(r, 132).cx && l.y === unit(r, 132).cy) && !w.loot.some(l => l.items.includes("37269")),
+  check(w.loot.some(l => hasItemId(l.items, "30608") && l.x === unit(r, 132).cx && l.y === unit(r, 132).cy) && !w.loot.some(l => hasItemId(l.items, "37269")),
     "4, 6, 7, 9 ligadas e as outras 8 desligadas (\"Item2\"): o marcador 132 larga o prêmio (cota de malha 30608)");
   sw(r, [14, 16, 13]);
-  check(!w.loot.some(l => l.items.includes("37269")), "14, 16 e 13 ligadas (a 13 deveria estar desligada): o prêmio do enigma 2 não cai");
+  check(!w.loot.some(l => hasItemId(l.items, "37269")), "14, 16 e 13 ligadas (a 13 deveria estar desligada): o prêmio do enigma 2 não cai");
   sw(r, [13]);
-  check(w.loot.some(l => l.items.includes("37269") && l.x === unit(r, 131).cx && l.y === unit(r, 131).cy), "14 e 16 ligadas, 13 e 15 desligadas (\"Item1\"): o marcador 131 larga o prêmio (arco 37269)");
+  check(w.loot.some(l => hasItemId(l.items, "37269") && l.x === unit(r, 131).cx && l.y === unit(r, 131).cy), "14 e 16 ligadas, 13 e 15 desligadas (\"Item1\"): o marcador 131 larga o prêmio (arco 37269)");
   {
     // USAR como no original (ação 0xf de 0x50f12c → 0x52bfe7: 1ª estrutura da lista a Chebyshev ≤ 2 de (x−1, y−1)); tabela MEDIDA no original
     // (tools/refcap/diff/levers_probe.py, refs/trace/levers/m103.json `pick`; notes/group-levers.md)
@@ -973,9 +974,9 @@ async function m103(): Promise<void> {
     const q = start(hero); settle(q, 5);
     const stone = who === 10001 ? q.b.hero : unit(q, who);
     at(q, stone, 41, 53); settle(q); unstone(q);
-    const o = q.b.world.units.find(u => u.items.includes(HEAD))!;
+    const o = q.b.world.units.find(u => hasItemId(u.items, HEAD))!;
     q.b.world.kill(o, q.b.hero); settle(q, 5);
-    const s = q.b.world.loot.find(l => l.items.includes(HEAD))!;
+    const s = q.b.world.loot.find(l => hasItemId(l.items, HEAD))!;
     // uma súcubo pode ter começado Stone Curse no portador antes do teleporte: a magia pousa onde ele está (máquina 0x50f12c);
     // o cenário tira a pedra e manda de novo
     at(q, stone, s.x - 2, s.y + 1);
@@ -1123,7 +1124,7 @@ async function pickupUi(): Promise<void> {
   settle(r, 5);
   const shaman = unit(r, 38);
   w.kill(shaman, h); settle(r, 5);
-  const sack = w.loot.find(l => l.items.includes("3665"));
+  const sack = w.loot.find(l => hasItemId(l.items, "3665"));
   check(!!sack, "o xamã morto larga a coroa 13 (3665) no chão");
   const sx = sack!.x, sy = sack!.y;
   // `World.loot` é a vista dos SackRec do exe (WorldRec.sacks), refeita a cada leitura: o saco se compara pelo endereço (`id`)
@@ -1148,7 +1149,7 @@ async function pickupUi(): Promise<void> {
     for (const e of w.events) if (e.type === "pickup" && e.unit === h.id) seen = e.items;
     w.events.length = 0;
   }
-  check(!!seen && seen.includes("3665") && h.items.includes("3665") && !w.loot.some(l => l.x === sx && l.y === sy), `o herói anda até o saco e pega a coroa; evento pickup com ${JSON.stringify(seen)}`);
+  check(!!seen && seen.includes("3665") && hasItemId(h.items, "3665") && !w.loot.some(l => l.x === sx && l.y === sy), `o herói anda até o saco e pega a coroa; evento pickup com ${JSON.stringify(seen)}`);
   const nm = (id: string): string => data.items?.[id]?.name ?? `item ${id}`;
   check(pickupText({ gold: 0, items: ["3665"] }, nm) === `Picked up ${nm("3665")}`, `aviso do item: "${pickupText({ gold: 0, items: ["3665"] }, nm)}"`);
   check(pickupText({ gold: 120, items: ["3665", "3665"] }, id => "Crown") === "Picked up 120 gold, Crown x2" && pickupText({ gold: 0, items: [] }, nm) === undefined, "aviso com ouro e itens repetidos; saco vazio não avisa");

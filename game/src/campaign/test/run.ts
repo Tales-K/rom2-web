@@ -15,7 +15,9 @@ import {
   leaveTown, mercTemplate, newCampaign, nextAfterMission, onMissionResult, rng, sanitizeCampaign, setVar, stageOf, takePendingVideos, talkTo,
   toggleHire, partyForMission,
 } from "../engine";
-import { shopStock, takeFromStock, type ExeShopTables } from "../shops";
+import { shopAssortment, shopStock, takeFromStock, townWorld, type ExeShopTables } from "../shops";
+import { TownShop, bagOf, inventoryOf } from "../townshop";
+import { itemFromKey, itemKey } from "../../sim/itemkey";
 import { DEFAULT_FAME, fameScore, hallStatsOf, hallXp, insertFame, recordHallStats } from "../hall";
 import { applyQueue, ensureCampaign, queueResult, type ProgressLike } from "../progress";
 import type { CampaignData, CampaignState, PoolItem, ShopsData } from "../types";
@@ -271,6 +273,11 @@ console.log("\n[5c. estoque pelo servidor portado (exe/shop.ts: 0x522289, Shop_G
     check(p.shelves[0].every(i => ["armor", "shield"].includes(kindOf(i) ?? "") && i.price <= 1500), "prateleira 0 (0x1381cc03): armaduras e escudos ≤ 1500");
     check(p.shelves[1].every(i => kindOf(i) === "weapon" && slot(i) === 1), "prateleira 1 (0x10418103): armas");
     check(p.shelves[2].every(i => /Staff/.test(i.name)), "prateleira 2 (0x28018100): cajados");
+    const ench = p.shelves[2].filter(i => i.id.includes("#m"));
+    check(ench.length === 20 && ench.every(i => i.count === 1), `20 cajados encantados, cada um à parte (${ench.length})`);
+    const tw = townWorld(tables, 1);
+    const bad = ench.filter(i => { const it = itemFromKey(tw, i.id); return !it || itemKey(it) !== i.id || it.f1c !== i.price; });
+    check(bad.length === 0, `chave encantada → item (efeitos, preço) → a mesma chave (${bad.map(i => i.id).join(" ")})`);
     const books = p.shelves[3].filter(i => i.spell !== undefined), pots = p.shelves[3].filter(i => kindOf(i) === "potion");
     check(books.length === 5 && books.every(i => i.count === 1 && i.id.includes("#")), `livros com a magia no id: ${books.map(i => i.id).join(",")}`);
     check(pots.length === 6 && pots.every(i => i.count >= 51 && i.count <= 100), "6 poções com 51..100 unidades (1 + rand(49) + 50)");
@@ -282,6 +289,52 @@ console.log("\n[5c. estoque pelo servidor portado (exe/shop.ts: 0x522289, Shop_G
     setVar(z, 768, 60);
     z.shops["3"] = [0, 1, 2, 3].map(() => ({ min: 0, max: 0, count: 0, qty: 0, mask: 0 }));
     check(shopStock(z, shops, 3, pool, tables).shelves.every(x => x.length === 0), "configuração zerada = grade vazia");
+    // livro: a chave com a magia volta igual (itemkey.ts: o efeito 0x2a e o preço da coluna 0x15 da magia, como 0x524e31)
+    const bk = books.filter(i => { const it = itemFromKey(tw, i.id); return !it || itemKey(it) !== i.id || it.f1c !== i.price; });
+    check(bk.length === 0, `livro: chave → item → a mesma chave e o preço (${bk.map(i => i.id).join(" ")})`);
+
+    console.log("\n[5d. a sessão do herói na loja (exe/shopsession.ts: pacotes 0x22/0x32..0x36; campaign/townshop.ts)]");
+    const s5 = newCampaign(data, { mage: false, female: false }, 42);
+    const stock = shopStock(s5, shops, 1, pool, tables);
+    const cfg = shopAssortment(s5, shops, 1);
+    const shop = new TownShop(tables, 7, stock, cfg, ["3654", "3654", "33037"], 5000);
+    check(shop.session !== null && shop.shelf(0).length === stock.shelves[0].length, `entrou (0x32): a vista da prateleira 1 = o estoque (${shop.shelf(0).length})`);
+    const potIdx = shop.shelf(3).findIndex(c => items[c.key]?.kind === "potion");
+    const pot = shop.shelf(3)[potIdx]!;
+    shop.shelfToTable(3, pot.idx);
+    shop.shelfToTable(3, pot.idx);
+    const t1 = shop.table();
+    check(t1.length === 1 && t1[0]!.count === 2 && !t1[0]!.mine && shop.shelf(3)[potIdx]!.count === pot.count - 2,
+      `2 poções da prateleira 4 na mesa: um item com 2 (0x529c96 junta), a prateleira com ${pot.count} − 2`);
+    const staff = shop.shelf(2).find(c => c.key.includes("#m"))!;
+    shop.shelfToTable(2, staff.idx);
+    check(shop.shelf(2).every(c => c.idx !== staff.idx), "o cajado encantado (único) sai da vista: esgotado (+0x42 = 0) não aparece");
+    const cost = 2 * pot.price + staff.price;
+    check(shop.totals().buy === cost, `soma da compra ${shop.totals().buy} = 2 × ${pot.price} + ${staff.price}`);
+    shop.buy();
+    check(shop.gold === 5000 - cost && shop.table().length === 0 && shop.bag().filter(k => k === pot.key).length === 2 && shop.bag().includes(staff.key),
+      `compra (0x33): ouro ${shop.gold}, as poções e o cajado na mochila`);
+    const own = shop.bagIndex("33037");
+    shop.bagToTable(own);
+    const sold = shop.table()[0]!;
+    const expect = Math.trunc(sold.count * sold.price * 0.5 + 0.5);
+    check(sold.mine && shop.totals().sell === expect, `a espada do herói na mesa: venda ⌊${sold.price} × 0,5 + 0,5⌋ = ${expect}`);
+    const g0 = shop.gold;
+    shop.sell();
+    check(shop.gold === g0 + expect && !shop.bag().includes("33037") && shop.table().length === 0, `venda (0x34): +${expect} de ouro, a espada sai`);
+    check(shop.stock("k").shelves.some(sh => sh.some(i => i.id === "33037")), "a espada vendida entra numa prateleira (Shop_SellToShopkeeper 0x521d4c)");
+    shop.shelfToTable(3, pot.idx);
+    const k3 = shop.bagIndex(staff.key);
+    shop.bagToTable(k3);
+    check(shop.stock("k").shelves[3]!.filter(i => i.id === pot.key).reduce((n, i) => n + i.count, 0) === pot.count - 2,
+      "estoque salvo com a mesa aberta: a poção da loja na mesa conta na prateleira dela");
+    shop.undo();
+    check(shop.table().length === 0 && shop.bag().includes(staff.key) && shop.shelf(3)[potIdx]!.count === pot.count - 2,
+      "devolver (0x35): o da loja à prateleira, o do herói à mochila");
+    shop.leave();
+    check(shop.session === null && shop.cs.f04 === 0, "sair (0x36): a sessão acaba, a loja sem clientes");
+    const inv = inventoryOf(shop.bag());
+    check(eq(bagOf(inv).sort(), shop.bag().sort()) && inv.find(e => e.id === "3654")?.count === 2 && inv.find(e => e.id === pot.key)?.count === 2, `inventário pela mochila: ${JSON.stringify(inv)}`);
   }
 }
 

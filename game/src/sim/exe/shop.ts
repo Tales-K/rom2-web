@@ -37,6 +37,7 @@ import { spellWallObject } from "./spells";
 import { fn_0x53bff0 } from "./combat";
 import { EXE_GLOBALS, type CellStructRec, type ItemRec, type PackRec, type SpellPayloadRec, type WorldRec } from "./types";
 import { NotPorted } from "./walk_action";
+import type { CShopSessionRec } from "./shopsession";
 
 /** O objeto da loja (0x58 bytes, na pilha da Unit_Die). */
 export class ShopRec {
@@ -565,15 +566,15 @@ export class CShopShelfRec {
 }
 
 /** O objeto da loja (0x98 B, vtable 0x5d1358; 0x522289): a loja estática do jogo de um jogador ([0x68ff30+0x6c], 0x520d21) e a de
- *  cada estrutura de loja (0x520ee6). As sessões dos clientes (+0x7c: 0x52195e, 0xa0 B, uma por cliente dentro; 0x5224e7) não estão
- *  portadas: ninguém entra pelo servidor portado (pacote 0x32, 0x5228c1), a lista fica vazia. */
+ *  cada estrutura de loja (0x520ee6). As sessões dos clientes (+0x7c: 0x52195e, 0xa0 B, uma por cliente dentro; 0x5224e7) estão em
+ *  exe/shopsession.ts (pacotes 0x22/0x32..0x36). */
 export class CShopRec {
   addr = 0;
   f04 = 0;                  // +0x04 i32 clientes dentro (0x5224e7 ++; Shop_Generate só com 0)
   f08 = 0;                  // +0x08 i32 marca de reposição (0x522cca a cada 180 s; 0x522d70)
   /** +0x0c 4 prateleiras de 0x1c B (+0x10/+0x2c/+0x48/+0x64 = 1..4) */
   shelves: CShopShelfRec[] = [new CShopShelfRec(), new CShopShelfRec(), new CShopShelfRec(), new CShopShelfRec()];
-  sessions: number[] = [];  // +0x7c CArray das sessões (não portadas)
+  sessions: (CShopSessionRec | null)[] = [];  // +0x7c CArray das sessões (exe/shopsession.ts)
   f90 = 1000;               // +0x90 i32 (o +0xc0 do dono, 0x543e40)
   owner: CellStructRec | null = null;   // +0x94 a estrutura dona (0x543e40)
 }

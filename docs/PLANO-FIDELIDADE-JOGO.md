@@ -270,6 +270,31 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       heap (nenhum construtor os escreve; a cópia os leva). Não portado (próximo): as sessões dos clientes (0x5224e7/0x52195e,
       0x52218b, 0x521f3a) e comprar/vender/sair pelos pacotes 0x22/0x33/0x34/0x35/0x36 (0x522a71, 0x522ab2, 0x522af3, 0x522b50,
       0x522baf, 0x522c18, 0x522c75, 0x522936, 0x52151c, 0x521d4c) — a ShopScene ainda compra e vende pelo `takeFromStock`/`putInStock`.
+      **D3b, parte 1 (2026-12-04)**: o item encantado não se junta mais. A chave do item no inventário, no equipamento e no save
+      (sim/itemkey.ts) é o id +0x40 e, na arma/armadura/escudo com efeitos na lista +0x20, "id#m<tipo>.<valor>.<bits>_…$<preço>":
+      cada instância encantada da loja é um item à parte (os 20 cajados de Plagat são 20 itens, preços próprios), como no exe; a
+      mochila da missão a recria com os efeitos e o preço da vtable+0x4c (`packSetIds`/`packIds`, `itemFromKey`/`itemKey`; na
+      mochila o item com efeitos não empilha, 0x5234c2/0x529ae2) e as definições (items.json, catálogo da cidade) caem no id base. O
+      livro guarda a magia ("id#magia": o efeito 0x2a e o preço da coluna 0x15, como 0x524e31) e a condição "unit has item" do script
+      compara só o id (host.ts `hasItemId`). [est] os atributos do herói na missão (heroStats) ainda vêm do items.json do id base: o
+      efeito do encantamento do item vestido não entra.
+      **D3b, parte 2 (2026-12-04)**: as sessões dos clientes e a compra/venda pelo exe (sim/exe/shopsession.ts). Portados: a sessão
+      0x52195e (0xa0 B: 4 vistas, a mesa +0x78, o cliente +0x74, a loja +0x9c) e o destrutor 0x521a12, 0x5224e7 (as vistas com os
+      itens não esgotados, +0x4c +1), 0x52218b, 0x52269b/0x5226f5, 0x521f3a (envios: só o +8 = 0 dos itens), 0x522470, 0x5228c1
+      (entrar; gera com a prateleira 1 vazia), 0x522936 (sair: os esgotados sem vista saem, 0x52182c), 0x521fd1/0x5217a2/0x529c96
+      (prateleira ↔ mesa: o tirado é uma cópia, o da prateleira fica mesmo esgotado), 0x521c29 (comprar: na ordem da mesa até faltar
+      ouro), 0x521ae3 (vender: ⌊quantidade × preço × 0,5 + 0,5⌋, x87 com 0x5d0828), Shop_SellToShopkeeper 0x521d4c (a prateleira
+      pelo +0x4d ou pela máscara) e 0x52151c, 0x5220d9 (devolver a mesa), os métodos da loja 0x522a71/0x522ab2/0x522af3/0x522b50/
+      0x522baf/0x522c18/0x522c75 e os da estrutura 0x521099/0x5210c9/0x52110b/0x52112f/0x52115f/0x52117b/0x521197/0x5211bb/0x5211d7
+      (os três "Statistics" do Ghidra), e a parte da loja dos pacotes 0x22/0x32..0x36 de 0x4f515d. Pares synth_m10_townsess
+      (synth_townsess.py: o herói de m10 entra na loja estática pelo despachante, move, compra, vende, devolve e sai): 29 funções,
+      todas iguais (0x52269b 24/24, 0x5226f5 22/22, 0x521f3a 12/12, 0x522baf 11/11, 0x521fd1 10/10, 0x529c96 10/10, …). A ShopScene
+      não usa mais `takeFromStock`/`putInStock` com as tabelas do exe: campaign/townshop.ts abre a sessão do herói (unidade substituta
+      com o jogador, o ouro e a mochila = o inventário) e a cena manda os pacotes e lê as vistas, a mesa, a mochila e o ouro; o
+      estoque salvo é o das prateleiras do exe (no jogo: comprar o broquel por 3 e vender a espada por 13 = ⌊25 × 0,5 + 0,5⌋, a
+      espada entra na pilha da prateleira 2 e tudo persiste ao sair e entrar). [est] a cola do pacote 0x22 dentro do despachante
+      (de/para mochila e mesa) não tem par próprio (as funções que ela chama têm); o herói substituto não tem os campos de carga do
+      herói (+0x92 = 0x7fff); vestir/tirar na loja segue fora do exe (pacote 0x22 com o corpo, 1); o cliente não mostra o esgotado.
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

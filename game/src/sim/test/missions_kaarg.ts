@@ -20,6 +20,7 @@ import type { HeroState } from "../../core/state";
 import type { Unit } from "../world";
 import { defaultHero } from "../../mission/setup";
 import { loadData, proc, run, startRun, type Run } from "./loader";
+import { hasItemId } from "../itemkey";
 
 import { TICKS_PER_SEC } from "../types";
 let passes = 0, failures = 0;
@@ -121,7 +122,7 @@ async function m30(): Promise<void> {
   check(sub(r, 4) === 2, "esquadrão morto: subobjetivo 4 cumprido");
   beside(r, knight, 49); settle(r, 30);
   check(r.outcome?.ok === true, `ancião dá a coroa: Mission Complete (${JSON.stringify(r.outcome)})`);
-  check(has(r, 13) && knight.items.includes("3663"), `mensagem 13 e Igles leva a coroa (itens ${knight.items.join(",")})`);
+  check(has(r, 13) && hasItemId(knight.items, "3663"), `mensagem 13 e Igles leva a coroa (itens ${knight.items.join(",")})`);
   check(h.alive && noUnsupported(r), "herói vivo, script sem ações sem suporte");
 
   // falhas
@@ -217,7 +218,7 @@ async function m32(): Promise<void> {
   let r = start();
   let w = r.b.world, h = r.b.hero;
   const sword = unit(r, 8);
-  check(sword.items.includes("20806") && sword.player === 2, "espadachim (unit 8) carrega a espada 20806");
+  check(hasItemId(sword.items, "20806") && sword.player === 2, "espadachim (unit 8) carrega a espada 20806");
   settle(r, TICKS_PER_SEC * 20);
   check(!r.outcome && has(r, 1) && sword.cx === 50 && sword.cy === 49, "parado 20 s: sem desfecho, espadachim parado em (50,49)");
 
@@ -265,8 +266,8 @@ async function m40(): Promise<void> {
   let r = start();
   let w = r.b.world, h = r.b.hero;
   const bugor = unit(r, 57), dina = unit(r, 89), chief = unit(r, 50);
-  check(bugor.items.includes("3662"), "Bugor (57) carrega o estandarte 3662 (item 54 do script)");
-  check(chief.items.includes("3669"), "chefe dos gangsters (50) carrega o mapa estelar 3669 (item 61)");
+  check(hasItemId(bugor.items, "3662"), "Bugor (57) carrega o estandarte 3662 (item 54 do script)");
+  check(hasItemId(chief.items, "3669"), "chefe dos gangsters (50) carrega o mapa estelar 3669 (item 61)");
   settle(r, TICKS_PER_SEC * 10);
   check(!r.outcome && has(r, 1) && dina.alive, "parado 10 s: sem desfecho, mensagem 1, Dina viva");
   beside(r, h, 62); settle(r);
@@ -276,11 +277,11 @@ async function m40(): Promise<void> {
   check(has(r, 4) && w.diplomacyValue(6, 1) === 1, "Bugor: msg 4 e fica hostil");
   const bx = bugor.cx, by = bugor.cy;
   w.kill(bugor, h); settle(r, 5);
-  check(w.loot.some(l => l.x === bx && l.y === by && l.items.includes("3662")), "estandarte cai no chão");
+  check(w.loot.some(l => l.x === bx && l.y === by && hasItemId(l.items, "3662")), "estandarte cai no chão");
   at(r, h, bx, by - 1);
   w.command(h, { type: "pickup", x: bx, y: by });
   run(r, 60);
-  check(h.items.includes("3662"), `herói pega o estandarte (itens ${h.items.join(",")})`);
+  check(hasItemId(h.items, "3662"), `herói pega o estandarte (itens ${h.items.join(",")})`);
   settle(r);
   check(sub(r, 1) === 2, "subobjetivo 1 cumprido (herói tem o estandarte)");
   // necromante solitário (58): fala e fica hostil; subobjetivo 2
@@ -299,11 +300,11 @@ async function m40(): Promise<void> {
   // gangsters: recusam sem o estandarte, entregam o mapa com ele
   at(r, h, chief.cx + 1, chief.cy); settle(r, 30);
   check(has(r, 9), "chefe: msg 9 (troca o estandarte pelo mapa)");
-  check(h.items.includes("3669") && !h.items.includes("3662"), `herói recebe o mapa 3669 e perde o estandarte (itens ${h.items.join(",")})`);
+  check(hasItemId(h.items, "3669") && !hasItemId(h.items, "3662"), `herói recebe o mapa 3669 e perde o estandarte (itens ${h.items.join(",")})`);
   check(!r.outcome, "ainda falta mostrar o mapa a Dina");
   beside(r, h, 89); settle(r, 30);
   check(r.outcome?.ok === true, `mapa levado a Dina: Mission Complete (${JSON.stringify(r.outcome)})`);
-  check(has(r, 13) && !h.items.includes("3669"), "msg 13 e o mapa é retirado do herói");
+  check(has(r, 13) && !hasItemId(h.items, "3669"), "msg 13 e o mapa é retirado do herói");
   check(noUnsupported(r), "script sem ações sem suporte");
 
   console.log("[40] Igles e falhas");

@@ -33,6 +33,7 @@ import { TICKS_PER_SEC } from "../types";
  *  outro (variável, fala) dispara no ciclo seguinte (m110_join, oráculo) */
 const CYC1 = TICKS_PER_SEC;
 import { keep as keepImmortal, makeImmortal } from "./pilot";
+import { hasItemId } from "../itemkey";
 let passes = 0, failures = 0;
 function check(cond: unknown, msg: string): void {
   if (cond) { passes++; console.log(`  ok   ${msg}`); } else { failures++; console.log(`  FALHOU: ${msg}`); }
@@ -174,7 +175,7 @@ async function m80(): Promise<void> {
   let w = r.b.world, h = r.b.hero;
   const shaman = unit(r, 38), lich = unit(r, 160), dragon = group(r, 18)[0]!;
   check(Math.abs(h.cx - 13) <= 3 && Math.abs(h.cy - 65) <= 3, `herói nasce no Drop Location (13,65): ${h.cx},${h.cy}`);
-  check(shaman.player === 3 && shaman.items.includes(CROWN13) && lich.items.includes(CROWN_FULL), "xamã E'lo (38, orcs) carrega a coroa 13 (item 57 = 3665); o portador 160 (lich) a coroa inteira (18118)");
+  check(shaman.player === 3 && hasItemId(shaman.items, CROWN13) && hasItemId(lich.items, CROWN_FULL), "xamã E'lo (38, orcs) carrega a coroa 13 (item 57 = 3665); o portador 160 (lich) a coroa inteira (18118)");
   check(group(r, 9).length === 21 && group(r, 9).includes(shaman), `${group(r, 9).length} orcs do xamã (grupo 9)`);
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && sub(r, 1) === 1 && !r.outcome, "msg 1 e sub 1 (achar o xamã) ativo");
@@ -193,12 +194,12 @@ async function m80(): Promise<void> {
   settle(r, 5); w.kill(unit(r, 38), h); settle(r, 20 + CYC1);
   check(sub(r, 1) === 2 && sub(r, 2) === 1 && !r.outcome, "xamã morto: sub 1 cumprido, sub 2 (achar a coroa) ativo");
   check(w.diplomacyValue(4, 3) === 1, `trolls hostis aos orcs (Trolls become angry at orcs; assimétrico: orcs->trolls = ${w.diplomacyValue(3, 4)})`);
-  const sack = w.loot.find(l => l.items.includes(CROWN13));
+  const sack = w.loot.find(l => hasItemId(l.items, CROWN13));
   check(!!sack, `a coroa 13 cai no chão onde o xamã morreu (${sack?.x},${sack?.y})`);
   at(r, h, sack!.x, sack!.y + 1); w.command(h, { type: "pickup", x: sack!.x, y: sack!.y }); settle(r, 60 + CYC1);
-  check(h.items.includes(CROWN13), `herói pega a coroa 13 (${h.items.join(",")})`);
+  check(hasItemId(h.items, CROWN13), `herói pega a coroa 13 (${h.items.join(",")})`);
   check(has(r, 2) && !has(r, 3) && !has(r, 4) && !has(r, 5) && r.outcome?.ok === true && sub(r, 2) === 2, `sem ter ido à 70: msg 2 (coroa), sub 2 cumprido e Mission Complete (${JSON.stringify(r.outcome)})`);
-  check(h.items.includes(CROWN13) && !h.items.includes(CROWN_FULL), "o herói fica com a coroa 13 (só as peças 1 e 12 são removidas) e não ganha a coroa inteira");
+  check(hasItemId(h.items, CROWN13) && !hasItemId(h.items, CROWN_FULL), "o herói fica com a coroa 13 (só as peças 1 e 12 são removidas) e não ganha a coroa inteira");
   check(noUnsupported(r) && messagesHaveText(r, heroOf(false, false)), "script sem ações sem suporte e falas com texto");
   const st = campaignContract(80, r);
   check(getVar(st, 778) === 1, "campanha: a vitória grava vars[778] (esteve na 80)");
@@ -206,10 +207,10 @@ async function m80(): Promise<void> {
   console.log("[80] com vars[777] (esteve na 70): coroa inteira do portador 160");
   r = start({ 777: 1 }); w = r.b.world; h = r.b.hero;
   settle(r, 5); w.kill(unit(r, 38), h); settle(r, 10 + CYC1);
-  const l2 = w.loot.find(l => l.items.includes(CROWN13))!;
+  const l2 = w.loot.find(l => hasItemId(l.items, CROWN13))!;
   at(r, h, l2.x, l2.y + 1); w.command(h, { type: "pickup", x: l2.x, y: l2.y }); settle(r, 60 + CYC1);
   check(r.outcome?.ok === true && has(r, 5) && !has(r, 2), `com 777 = 1: msg 5 (coroa completa) e Mission Complete (${JSON.stringify(r.outcome)})`);
-  check(h.items.includes(CROWN_FULL) && !h.items.includes(CROWN13) && unit(r, 160).items.length === 0, `o herói recebe a coroa inteira (18118) do 160 e a 13 some (${h.items.join(",")})`);
+  check(hasItemId(h.items, CROWN_FULL) && !hasItemId(h.items, CROWN13) && unit(r, 160).items.length === 0, `o herói recebe a coroa inteira (18118) do 160 e a 13 some (${h.items.join(",")})`);
   check(w.diplomacyValue(4, 3) === 1 && sub(r, 2) === 2, "trolls hostis aos orcs; sub 2 cumprido");
   check(Object.keys(sceneVars(r, { 777: 1 })).every(k => Number(k) >= 752), "MissionResult não devolve a variável 777 semeada");
   // a campanha: 70 antes da 80 -> 777 = 1; a vitória na 80 grava 778 e dispara a cena da coroa (3)
@@ -231,9 +232,9 @@ async function m80(): Promise<void> {
   r = withCrown(undefined, 10003);
   check(r.outcome?.ok === true && has(r, 4) && !has(r, 2), "coroa com Dina: msg 4 e Mission Complete");
   r = withCrown({ 777: 1 }, 10002);
-  check(r.outcome?.ok === true && has(r, 6) && unit(r, 10002).items.includes(CROWN_FULL), "com 777 = 1, Igles com a coroa: msg 6 e a coroa inteira vai para ele");
+  check(r.outcome?.ok === true && has(r, 6) && hasItemId(unit(r, 10002).items, CROWN_FULL), "com 777 = 1, Igles com a coroa: msg 6 e a coroa inteira vai para ele");
   r = withCrown({ 777: 1 }, 10003);
-  check(r.outcome?.ok === true && has(r, 7) && unit(r, 10003).items.includes(CROWN_FULL), "com 777 = 1, Dina com a coroa: msg 7 e a coroa inteira vai para ela");
+  check(r.outcome?.ok === true && has(r, 7) && hasItemId(unit(r, 10003).items, CROWN_FULL), "com 777 = 1, Dina com a coroa: msg 7 e a coroa inteira vai para ela");
   for (const v of VARIANTS) {
     const hero = heroOf(v.mage, v.female);
     for (const seed of [undefined, { 777: 1 }]) {

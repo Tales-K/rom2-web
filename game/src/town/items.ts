@@ -1,6 +1,7 @@
 import type { Game } from "../core/game";
 import type { HeroState } from "../core/state";
 import { FALLBACK_ITEMS, type ItemDef, type Shelf, type SlotId } from "./items_fallback";
+import { baseItemId, enchantOf } from "../sim/itemkey";
 
 export type { ItemDef, Shelf, SlotId };
 
@@ -82,7 +83,12 @@ export class ItemCatalog {
   }
 
   get(id: string): ItemDef {
-    return this.byId.get(String(id)) ?? { id: String(id), name: String(id).replace(/_/g, " "), shelf: "magic", slot: "none", price: 10, icon: "0014001" };
+    const cur = this.byId.get(String(id));
+    if (cur) return cur;
+    // item encantado (sim/itemkey.ts: "id#m…$preço"): a definição do id base com o preço da instância
+    const en = enchantOf(String(id));
+    if (en) return this.registerStock({ id: String(id), base: Number(baseItemId(String(id))), name: this.get(baseItemId(String(id))).name, price: en.price });
+    return { id: String(id), name: String(id).replace(/_/g, " "), shelf: "magic", slot: "none", price: 10, icon: "0014001" };
   }
 
   has(id: string): boolean { return this.byId.has(String(id)); }

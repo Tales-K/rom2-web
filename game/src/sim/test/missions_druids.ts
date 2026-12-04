@@ -26,6 +26,7 @@ import { availableMissions, availableTowns, enterLocation, innPatrons, isDone, n
 import type { CampaignData, CampaignState } from "../../campaign/types";
 
 import { TICKS_PER_SEC } from "../types";
+import { hasItemId } from "../itemkey";
 /** um ciclo do script a mais: os valores das condições são os do começo do ciclo (0x57485b → 0x574899), e cada gatilho que reage a
  *  outro (variável, fala) dispara no ciclo seguinte (m110_join, oráculo) */
 const CYC1 = TICKS_PER_SEC;
@@ -613,7 +614,7 @@ async function m63(): Promise<void> {
   const monsters = group(r, 12), tower = group(r, 16);
   check(Math.abs(h.cx - 38) <= 3 && Math.abs(h.cy - 131) <= 3, `herói nasce no Drop Location (38,131): ${h.cx},${h.cy}`);
   check(xara.player === 2 && monsters.length === 6 && tower.length === 7 && monsters.concat(tower).every(u => u.player === 3), "Xara (40, humanos) e os bandos 12 (6) e 16 (7) de monstros");
-  const amulet = w.loot.find(l => l.items.includes("3668"));
+  const amulet = w.loot.find(l => hasItemId(l.items, "3668"));
   check(!!amulet && amulet.x === 104 && amulet.y === 124, `amuleto (item 60 = 3668) no monte de tesouro em (104,124): ${amulet?.x},${amulet?.y}`);
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
@@ -648,11 +649,11 @@ async function m63(): Promise<void> {
   check(has(r, 8) && !has(r, 9), "Xara na cidade em ruínas: msg 8");
   // tesouro: o herói pega o saco do amuleto (104,124)
   at(r, h, 104, 126); w.command(h, { type: "pickup", x: 104, y: 124 }); run(r, 60);
-  check(h.items.includes("3668"), `herói pega o amuleto (itens ${h.items.join(",")})`);
+  check(hasItemId(h.items, "3668"), `herói pega o amuleto (itens ${h.items.join(",")})`);
   check(!has(r, 9), "o amuleto ainda não está com Xara");
   at(r, xara, 50, 50); at(r, h, 51, 51); settle(r, 40 + CYC1);   // 2 ciclos do script (o que liga v73 e o que fala), 1×/s no pensamento: 2 × 16 tiques + folga
   check(has(r, 9) && sub(r, 1) === 2 && sub(r, 2) === 1, "amuleto devolvido a Xara: msg 9, sub 1 cumprido, sub 2 ativo");
-  check(!h.items.includes("3668") && !w.loot.some(l => l.items.includes("3668")), "amuleto retirado de todos (item 60)");
+  check(!hasItemId(h.items, "3668") && !w.loot.some(l => hasItemId(l.items, "3668")), "amuleto retirado de todos (item 60)");
   // torre (40,18): precisa do bando 16 morto
   at(r, xara, 40, 19); at(r, h, 41, 20); settle(r);
   check(xara.player === 1 && !r.outcome, "Xara na torre com o bando 16 vivo: continua com o jogador");

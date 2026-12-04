@@ -16,9 +16,14 @@ import {
   shopBookList, shopBuildCategoryList, shopClassMaterial, shopDelete, shopEnchantShelves, shopGen, shopInit, shopServerSortOrder,
   type QsortStack,
 } from "../exe/shop";
-import { CellStructRec, type ItemRec, type SpellPayloadRec, type WorldRec } from "../exe/types";
+import { CellStructRec, type ItemRec, type SpellPayloadRec, type UnitRec, type WorldRec } from "../exe/types";
 import {
-  A, EAX, PAIRS, PAYLOAD_FIELDS, RUN, WR, checkFields, ctx, done, existsSync, finView, join, readFileSync, runPairs, type Check, type Ctx,
+  CShopSessionRec, fn_0x521099, fn_0x5210c9, fn_0x52110b, fn_0x52112f, fn_0x52115f, fn_0x52117b, fn_0x5211bb, fn_0x5211d7, fn_0x52151c,
+  fn_0x5217a2, fn_0x521ae3, fn_0x521c29, fn_0x521f3a, fn_0x521fd1, fn_0x5220d9, fn_0x5224e7, fn_0x52269b, fn_0x5226f5, fn_0x5228c1,
+  fn_0x522470, fn_0x522936, fn_0x522a71, fn_0x522ab2, fn_0x522af3, fn_0x522b50, fn_0x522baf, fn_0x522c75, fn_0x529c96, shopSellToShopkeeper,
+} from "../exe/shopsession";
+import {
+  A, AL, EAX, PAIRS, PAYLOAD_FIELDS, RUN, U, WR, checkFields, checkPack, ctx, done, eq, existsSync, finView, join, packFrom, readFileSync, runPairs, type Check, type Ctx,
   type Pair, type Rec,
 } from "./exe_recon";
 
@@ -64,7 +69,7 @@ const arrFrom = (c: Ctx, w: WorldRec, a: number): ItemRec[] => {
   return r;
 };
 /** o CArray<item*> em `a` igual ao da porta, se o original o mudou (cabeçalho ou elementos escritos) */
-const checkArr = (c: Ctx, a: number, arr: ItemRec[], what: string): string | null => {
+const checkArr = (c: Ctx, a: number, arr: readonly ({ addr: number } | null | undefined)[], what: string): string | null => {
   const f = finView(c.cm), data = f.u32(a + 4), n = f.u32(a + 8) | 0;
   const wrote = [4, 5, 6, 7, 8, 9, 10, 11].some(i => c.cm.written.has(a + i)) || arr.some((_, i) => c.cm.written.has(data + 4 * i));
   if (!wrote) return arr.length === (c.cm.u32(a + 8) | 0) ? null : `${what}: porta mudou a contagem ${c.cm.u32(a + 8)}→${arr.length}, original não escreveu`;
@@ -134,9 +139,47 @@ const cshopFrom = (c: Ctx, w: WorldRec, a: number): CShopRec => {
   cs.addr = a >>> 0;
   cs.f04 = c.cm.u32(a + 4) | 0; cs.f08 = c.cm.u32(a + 8) | 0; cs.f90 = c.cm.u32(a + 0x90) | 0;
   for (let i = 0; i < 4; i++) { cs.shelves[i]!.f04 = c.cm.u32(a + 0x10 + i * 0x1c) | 0; cs.shelves[i]!.items = arrFrom(c, w, a + 0x14 + i * 0x1c); }
-  cs.sessions = new Array<number>(c.cm.u32(a + 0x7c + 8) | 0).fill(0);
   cs.owner = ownerFrom(c, c.cm.u32(a + 0x94));
+  // as sessões (+0x7c CArray<sessão*>): as lidas remontadas (exe/shopsession.ts), as outras vazias
+  const data = c.cm.u32(a + 0x7c + 4), n = c.cm.u32(a + 0x7c + 8) | 0;
+  cs.sessions = Array.from({ length: n }, (_, i) => c.cm.has(data + 4 * i) && c.cm.u32(data + 4 * i) !== 0 ? sessionFrom(c, w, c.cm.u32(data + 4 * i), cs) : null);
   return cs;
+};
+/** a unidade com os itens da mochila +0x7c no espelho */
+const unitArg = (c: Ctx, w: WorldRec, a: number): UnitRec => {
+  const u = U(c, a);
+  if (u.f7c) for (const x of u.f7c.items.values()) if (x !== 0) w.itemAt(x);
+  return u;
+};
+const sessMemo = new WeakMap<Ctx, Map<number, CShopSessionRec>>();
+/** a sessão em `a` (0xa0 B): as 4 vistas (+4 + k × 0x1c: +4 o número, +8 o CArray), +0x74 o cliente, +0x78 a mesa, +0x9c a loja */
+const sessionFrom = (c: Ctx, w: WorldRec, a: number, cs: CShopRec | null): CShopSessionRec => {
+  let m = sessMemo.get(c);
+  if (!m) sessMemo.set(c, m = new Map());
+  const was = m.get(a >>> 0);
+  if (was) return was;
+  const ss = new CShopSessionRec();
+  m.set(a >>> 0, ss);
+  ss.addr = a >>> 0;
+  for (let i = 0; i < 4; i++) { ss.views[i]!.f04 = c.cm.u32(a + 8 + i * 0x1c) | 0; ss.views[i]!.items = arrFrom(c, w, a + 0xc + i * 0x1c); }
+  const u = c.cm.u32(a + 0x74);
+  ss.f74 = u === 0 ? null : unitArg(c, w, u);
+  ss.table = packFrom(c.cm, a + 0x78);
+  for (const x of ss.table.items.values()) if (x !== 0) w.itemAt(x);
+  ss.f9c = cs ?? (c.cm.u32(a + 0x9c) === 0 ? null : cshopFrom(c, w, c.cm.u32(a + 0x9c)));
+  return ss;
+};
+/** a sessão viva contra a memória final: as vistas, o cliente, a loja e a mesa */
+const checkSession = (c: Ctx, ss: CShopSessionRec): string | null => {
+  const f = finView(c.cm), a = ss.addr, what = `sessão 0x${a.toString(16)}`;
+  for (let i = 0; i < 4; i++) {
+    if (c.cm.written.has(a + 8 + i * 0x1c) && (f.u32(a + 8 + i * 0x1c) | 0) !== ss.views[i]!.f04) return `${what}.vista ${i}.+4`;
+    const e = checkArr(c, a + 0xc + i * 0x1c, ss.views[i]!.items, `${what}.vista ${i}`);
+    if (e) return e;
+  }
+  return (f.has(a + 0x74) ? eq(`${what}.+0x74`, ss.f74?.addr ?? 0, f.u32(a + 0x74)) : null)
+    ?? (f.has(a + 0x9c) ? eq(`${what}.+0x9c`, ss.f9c?.addr ?? 0, f.u32(a + 0x9c)) : null)
+    ?? checkPack(c.cm, ss.table, `${what}.mesa`);
 };
 const CSHOP_FIELDS = [[4, 4, "f04"], [8, 4, "f08"], [0x90, 4, "f90"]] as const;
 const checkCShop = (c: Ctx, cs: CShopRec): string | null => {
@@ -150,6 +193,9 @@ const checkCShop = (c: Ctx, cs: CShopRec): string | null => {
     if (r) return r;
   }
   if ((cs.owner?.addr ?? 0) !== f.u32(cs.addr + 0x94)) return `+0x94: porta 0x${(cs.owner?.addr ?? 0).toString(16)} ≠ original 0x${f.u32(cs.addr + 0x94).toString(16)}`;
+  const es = checkArr(c, cs.addr + 0x7c, cs.sessions, "sessões");
+  if (es) return es;
+  for (const ss of cs.sessions) if (ss) { const e2 = checkSession(c, ss); if (e2) return e2; }
   return null;
 };
 /** método do objeto da loja: remontado do `this`, a configuração do DLL lida da memória, as palavras da pilha de cada qsort na ordem */
@@ -169,6 +215,17 @@ const cshop = (f: (c: Ctx, d: Pair, w: WorldRec, cs: CShopRec) => number | null,
   const r = f(c, d, w, cs);
   return done(c, r, ret) ?? checkCShop(c, cs);
 };
+/** método da sessão `this`: a loja dela (+0x9c) com as sessões remontadas */
+const sess = (f: (c: Ctx, d: Pair, w: WorldRec, ss: CShopSessionRec) => number | null, ret?: (v: number) => number): Check =>
+  cshop((c, d, w, cs) => {
+    const ss = sessionFrom(c, w, d.this, cs);
+    const r = f(c, d, w, ss);
+    if (!cs.sessions.includes(ss)) { const e = checkSession(c, ss); if (e) throw new Error(e); }
+    return r;
+  }, ret, (c, d) => c.cm.u32(d.this + 0x9c));
+/** a estrutura da loja: o CShop em +0x6c */
+const onStatic = (f: (c: Ctx, d: Pair, w: WorldRec, cs: CShopRec) => number | null, ret?: (v: number) => number): Check =>
+  cshop(f, ret, (c, d) => c.cm.u32(d.this + 0x6c));
 const HOOKS_DLL = (c: Ctx) => ({ shopAssortment: () => Array.from({ length: 20 }, (_, k) => c.cm.u32(dllCfg() + 4 * k)) });
 
 const CHECKS: Record<string, Check> = {
@@ -247,6 +304,67 @@ const CHECKS: Record<string, Check> = {
   "0x522cca": cshop((c, _d, w, cs) => { shopMultiplayerRegen(w, cs, HOOKS_DLL(c)); return null; }),
   // a estrutura da loja (this = 0x68ff30, a loja estática): o objeto em +0x6c
   "0x521083": cshop((c, _d, w, cs) => shopRegenerateMsg3f(w, cs, HOOKS_DLL(c)), EAX, (c, d) => c.cm.u32(d.this + 0x6c)),
+  // as sessões (synth_m10_townsess): a loja `this` com as sessões remontadas; a unidade do cliente com a mochila
+  "0x5228c1": cshop((c, d, w, cs) => fn_0x5228c1(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)), EAX),
+  "0x5224e7": cshop((c, d, w, cs) => {
+    const ss = fn_0x5224e7(w, cs, unitArg(c, w, A(d, 0)));
+    const e = checkSession(c, ss);
+    if (e) throw new Error(e);
+    return ss.addr;
+  }, EAX),
+  "0x522936": cshop((c, d, w, cs) => fn_0x522936(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)), EAX),
+  "0x522a71": cshop((c, d, w, cs) => fn_0x522a71(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)) ? 1 : 0, AL),
+  "0x522ab2": cshop((c, d, w, cs) => fn_0x522ab2(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)) ? 1 : 0, AL),
+  "0x522af3": cshop((c, d, w, cs) => { fn_0x522af3(w, cs, unitArg(c, w, A(d, 0)), A(d, 1) | 0, A(d, 2) === 0 ? null : w.itemAt(A(d, 2)), HOOKS_DLL(c)); return null; }),
+  "0x522b50": cshop((c, d, w, cs) => fn_0x522b50(w, cs, unitArg(c, w, A(d, 0)), A(d, 1) | 0, A(d, 2) | 0, HOOKS_DLL(c))?.addr ?? 0, EAX),
+  "0x522baf": cshop((c, d, w, cs) => {
+    fn_0x522baf(w, cs, unitArg(c, w, A(d, 0)), A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0, A(d, 4) | 0, A(d, 5) >>> 0, HOOKS_DLL(c));
+    return null;
+  }),
+  "0x522c75": cshop((c, d, w, cs) => { fn_0x522c75(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)); return null; }),
+  "0x52269b": cshop((c, d, w, cs) => fn_0x52269b(cs, unitArg(c, w, A(d, 0))), EAX),
+  "0x5226f5": cshop((c, d, w, cs) => fn_0x5226f5(cs, unitArg(c, w, A(d, 0)))?.addr ?? 0, EAX),
+  "0x522470": cshop((c, d, w, cs) => { fn_0x522470(w, cs, A(d, 0) === 0 ? null : sessionFrom(c, w, A(d, 0), cs), A(d, 1) | 0); return null; }),
+  // métodos da sessão (`this`): a loja dela (+0x9c) remontada com as sessões
+  "0x521c29": sess((c, _d, w, ss) => { fn_0x521c29(w, ss, HOOKS_DLL(c)); return null; }),
+  "0x521ae3": sess((c, _d, w, ss) => { fn_0x521ae3(w, ss, HOOKS_DLL(c)); return null; }),
+  "0x5220d9": sess((c, _d, w, ss) => { fn_0x5220d9(w, ss, HOOKS_DLL(c)); return null; }),
+  "0x521fd1": sess((c, d, w, ss) => { fn_0x521fd1(w, ss, A(d, 0) | 0, A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0, A(d, 4) >>> 0, HOOKS_DLL(c)); return null; }),
+  "0x521f3a": sess((_c, d, w, ss) => { fn_0x521f3a(w, ss, A(d, 0) | 0); return null; }),
+  "0x521d4c": sess((c, d, w, ss) => shopSellToShopkeeper(w, ss, w.itemAt(A(d, 0)), HOOKS_DLL(c)), EAX),
+  // 0x52151c (thiscall; prateleira ou vista; &item): a lista e o ponteiro devolvido
+  "0x52151c": run((c, d, w) => {
+    const sh = { f04: c.cm.u32(d.this + 4) | 0, items: arrFrom(c, w, d.this + 8) };
+    const ref = { it: w.itemAt(c.cm.u32(A(d, 0))) };
+    const r = fn_0x52151c(w, sh, ref);
+    const e = checkArr(c, d.this + 8, sh.items, "prateleira") ?? eq("*item", ref.it.addr, finView(c.cm).u32(A(d, 0)));
+    if (e) throw new Error(e);
+    return r;
+  }, EAX),
+  "0x5217a2": run((c, d, w) => {
+    const sh = { f04: c.cm.u32(d.this + 4) | 0, items: arrFrom(c, w, d.this + 8) };
+    return fn_0x5217a2(w, sh, A(d, 0) | 0, A(d, 1) >>> 0)?.addr ?? 0;
+  }, EAX),
+  "0x529c96": run((c, d, w) => {
+    const p = packFrom(c.cm, d.this);
+    for (const x of p.items.values()) if (x !== 0) w.itemAt(x);
+    fn_0x529c96(w, p, A(d, 0) | 0, A(d, 1) === 0 ? null : w.itemAt(A(d, 1)));
+    const e = checkPack(c.cm, p, "mochila");
+    if (e) throw new Error(e);
+    return null;
+  }),
+  // a estrutura da loja (this = 0x68ff30): o CShop em +0x6c
+  "0x521099": onStatic((c, d, w, cs) => { fn_0x521099(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)); return null; }),
+  "0x5210c9": onStatic((c, d, w, cs) => { fn_0x5210c9(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)); return null; }),
+  "0x52110b": onStatic((c, d, w, cs) => fn_0x52110b(w, cs, unitArg(c, w, A(d, 0)), A(d, 1) | 0, A(d, 2) | 0, HOOKS_DLL(c))?.addr ?? 0, EAX),
+  "0x52112f": onStatic((c, d, w, cs) => {
+    fn_0x52112f(w, cs, unitArg(c, w, A(d, 0)), A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0, A(d, 4) | 0, A(d, 5) >>> 0, HOOKS_DLL(c));
+    return null;
+  }),
+  "0x52115f": onStatic((c, d, w, cs) => { fn_0x52115f(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)); return null; }),
+  "0x52117b": onStatic((c, d, w, cs) => { fn_0x52117b(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)); return null; }),
+  "0x5211bb": onStatic((c, d, w, cs) => { fn_0x5211bb(w, cs, unitArg(c, w, A(d, 0)), HOOKS_DLL(c)); return null; }),
+  "0x5211d7": onStatic((c, d, w, cs) => { fn_0x5211d7(w, cs, unitArg(c, w, A(d, 0)), A(d, 1) | 0, A(d, 2) === 0 ? null : w.itemAt(A(d, 2)), HOOKS_DLL(c)); return null; }),
   // os efeitos
   "0x526ec4": payloadRet((_c, d, w) => fn_0x526ec4(w, A(d, 0) | 0, A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0, A(d, 4) | 0, A(d, 5) | 0, A(d, 6) | 0)),
   "0x52714f": payloadRet((_c, d, w) => fn_0x52714f(w, A(d, 0) | 0, A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0)),

@@ -73,6 +73,7 @@ import { unitActionMachine, type MachineHooks } from "./exe/action";
 import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
 import { itemById, itemDelete } from "./exe/items";
+import { itemFromKey, itemKey } from "./itemkey";
 import {
   fn_0x529fb6, fn_0x553ab3, mapBagLoad, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptAddItem, scriptDropAll,
   scriptGiveAll, scriptGiveItem, scriptRemoveItem, scriptRemoveItemEverybody, type MapBagItem, type MapEffectRec,
@@ -275,7 +276,7 @@ export function packIds(wd: WorldRec | undefined, p: PackRec | null): string[] {
   if (!wd || p === null) return out;
   for (const a of p.items.values()) {
     const it = wd.itemAt(a);
-    const id = String(it.f40 & 0xffff);
+    const id = itemKey(it);   // o id +0x40; encantado: com os efeitos e o preço (sim/itemkey.ts)
     for (let k = Math.max(1, it.f42 & 0xffff); k > 0; k--) out.push(id);
   }
   return out;
@@ -291,7 +292,7 @@ export function packSetIds(wd: WorldRec, p: PackRec, ids: readonly string[]): vo
     let extra = n - (want.get(id) ?? 0);
     while (extra > 0) {
       let idx = 0, it: ItemRec | null = null;
-      for (const a of p.items.values()) { const x = wd.itemAt(a); if (String(x.f40 & 0xffff) === id) { it = x; break; } idx++; }
+      for (const a of p.items.values()) { const x = wd.itemAt(a); if (itemKey(x) === id) { it = x; break; } idx++; }
       if (it === null) break;
       const take = Math.min(extra, Math.max(1, it.f42 & 0xffff));
       const out = fn_0x529fb6(wd, p, idx, take);
@@ -302,7 +303,7 @@ export function packSetIds(wd: WorldRec, p: PackRec, ids: readonly string[]): vo
   for (const id of ids) {
     const n = (have.get(id) ?? 0);
     if (n > 0) { have.set(id, n - 1); continue; }
-    const it = itemById(wd, Number(id) & 0xffff);
+    const it = itemFromKey(wd, id);
     if (it === null) continue;
     packAddItem(wd, p, it);
   }

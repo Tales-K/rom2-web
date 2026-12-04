@@ -362,7 +362,7 @@ export function scriptGiveAll(wd: WorldRec, from: UnitRec, to: UnitRec): void {
  *  0x5241bf: o item com +8 ≠ 0 vai com o bit 0x40 ("novo") e fica com +8 = 0. A máscara 0x800000db (vtable+0x30 = 0, id +4 < 0x6000 e
  *  +0x14c > 0x14) tira o 0x200000. [est] No multijogador ([0x6044c4]+0x74) a vez do dono com +0x1a4 & jogador+0x30 = 0 só acumula os
  *  bits (sem o 0x503236); o +0x18 |= jogador+0x30 do 0x50d947 fica de fora como nas outras chamadas do Server_Event (stub de cliente). */
-function serverEventPackSent(wd: WorldRec, u: UnitRec): void {
+export function serverEventPackSent(wd: WorldRec, u: UnitRec): void {
   if ((EXE_GLOBALS.f74 | 0) !== 0) return;   // [est] multijogador: não portado (acima)
   if (vt30(u) === 0 && (u.f04 & 0xffff) < 0x6000 && 0x14 < (u.f14c & 0xffff)) return;
   fn_0x503236(wd, u, u.owner, 0, 0);

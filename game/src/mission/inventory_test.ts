@@ -11,6 +11,7 @@ import type { HeroState } from "../core/state";
 import { buildMission, heroStats, refreshHero, type MissionData } from "./setup";
 import { HeroInventory } from "./inventory";
 import { restoreMission, snapshotMission, type MissionSnapshot } from "../sim/snapshot";
+import { hasItemId } from "../sim/itemkey";
 
 interface NodeProc { exitCode?: number; getBuiltinModule(name: string): unknown; }
 const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -117,7 +118,7 @@ console.log("espelho Unit.items ↔ mochila:");
   let r = inv.absorb(b.hero.items); b.hero.items = r.mirror;
   check(r.added.join() === "3657" && h.inventory.some(e => e.id === "3657") && b.hero.gold === 7, "saco recolhido vai para a mochila (ouro no herói da sim)");
   // Give All do script (Skrakan → herói)
-  const sk = b.world.units.find(u => u.items.includes("3661"));
+  const sk = b.world.units.find(u => hasItemId(u.items, "3661"));
   check(!!sk, "Skrakan carrega os documentos (bags do mapa)");
   if (sk) {
     b.host.giveAll(sk.scriptId, b.hero.scriptId);

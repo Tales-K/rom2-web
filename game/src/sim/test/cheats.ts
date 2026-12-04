@@ -6,6 +6,7 @@
 import { ConsoleInput, execConsoleLine, findItemByName, leadingCount, cheatMessage, isGod, heroProtCap, type ConsoleHost } from "../../mission/console";
 import { loadData, run, startRun, json, proc } from "./loader";
 import { check, summary, cheat, cheatHost, godMode, victory, showMap, giveGold, giveSpells, heroOf } from "./pilot";
+import { hasItemId } from "../itemkey";
 
 const main = json<{ lines: string[] }>("data/texts/main.json")!.lines;
 const d10 = await loadData(10);
@@ -67,7 +68,7 @@ console.log("== +god, magias, invocação, killall, sacos, mapa, vitória, event
 
   w.addLoot(hero.cx + 5, hero.cy + 5, 77, ["258"]);
   const g = hero.gold;
-  check(cheat(r, "#pickup all").code === 7 && w.loot.length === 0 && hero.gold === g + 77 && hero.items.includes("258"), "#pickup all: todos os sacos com o herói");
+  check(cheat(r, "#pickup all").code === 7 && w.loot.length === 0 && hero.gold === g + 77 && hasItemId(hero.items, "258"), "#pickup all: todos os sacos com o herói");
 
   const foes = () => w.units.filter(u => u.alive && !u.phased && w.hostile(u.player, hero.player));
   const nf = foes().length;
