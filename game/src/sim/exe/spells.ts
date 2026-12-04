@@ -96,8 +96,8 @@ export interface SpellHooks {
   /** não é do exe: a invocação não coube (0x510089 = 0): o objeto fica em [0x672f64] fora do mapa; o motor descarta a unidade dele. */
   summonFailed?(u: UnitRec): void;
   /** não é do exe: o cliente desenha o projétil/efeito que sai (o pacote do gasto 0x5041d6 já levou o tempo de voo) — `ticks` de 16/s
-   *  até chegar (0 = já no tique seguinte). */
-  clientMissile?(spell: number, u: UnitRec, t: UnitRec | null, ticks: number): void;
+   *  até chegar (0 = já no tique seguinte); sem alvo, o ponto (x, y) da magia (a célula do objeto de mapa local_24 de 0x519db8). */
+  clientMissile?(spell: number, u: UnitRec, t: UnitRec | null, ticks: number, x: number, y: number): void;
   /** não é do exe: 0x504391 (o pacote 0x8a/0x8c do Prismatic Spray ao cliente, com os alvos): a apresentação. */
   clientPrismatic?(spell: number, u: UnitRec, targets: UnitRec[]): void;
   /** vtable+0x58 da unidade (recálculo dos atributos, 0x51366b nos humanos) depois de um efeito mudar (0x51d436): no mundo o motor antigo
@@ -742,12 +742,12 @@ export function spellApply(wd: WorldRec, s: BookSpellRec, param_1: UnitRec, para
   if ((s.def[5]! | 0) === 1) {
     local_28.fe = (id * 2 + 9) & 0xffff;
     wd.lists.spellObjs.addTail(local_28.addr);   // 0x542e60
-    h.clientMissile?.(s.addr, param_1, param_2, 0);
+    h.clientMissile?.(s.addr, param_1, param_2, 0, param_3 & 0xff, param_4 & 0xff);
   } else if ((s.def[5]! | 0) === 2) {
     const local_38 = fn_0x518d1e(wd, local_28, param_1.mapObj, s.def[7]!);
     if (id === 10 || id === 11) local_38.f50 = 10;
     wd.lists.spellObjs.addTail(local_38.addr);   // 0x542e60
-    h.clientMissile?.(s.addr, param_1, param_2, (local_38.f50 << 16) >> 16);
+    h.clientMissile?.(s.addr, param_1, param_2, (local_38.f50 << 16) >> 16, param_3 & 0xff, param_4 & 0xff);
   }
 }
 

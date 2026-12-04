@@ -133,7 +133,8 @@ export type SimEvent =
   | { type: "projectile"; id: number }
   | { type: "projectileHit"; id: number }
   | { type: "cast"; unit: number; spell: string }
-  | { type: "heal"; unit: number; amount: number }
+  /** cura; `spell` = a magia que curou (Heal "24"; Drain Life "26" = a cura de quem lançou), ausente nas outras curas */
+  | { type: "heal"; unit: number; amount: number; spell?: string }
   | { type: "buff"; unit: number; spell: string; amount: number }
   | { type: "loot"; x: number; y: number; gold: number }
   | { type: "pickup"; unit: number; gold: number; item?: string; items?: string[] }

@@ -2594,7 +2594,7 @@ export class World {
     // vtable+0x70 / +0x6c dos humanos (exe/xp.ts: 0x5131ef, 0x513128 → 0x5128cb); no herói, a experiência volta à `heroInfo`
     xpOnCast: (r, t, id) => this.exeXp(r, () => fn_0x5131ef(this.exeWorld, r, t, id, this.exeHooks)),
     revive: r => { const u = this.unitByAddr(r.addr); if (u && !u.alive) this.revive(u, u.hp); },
-    clientHeal: (t, amount) => { const u = this.unitByAddr(t.addr); if (u) this.events.push({ type: "heal", unit: u.id, amount }); },
+    clientHeal: (t, amount) => { const u = this.unitByAddr(t.addr); if (u) this.events.push({ type: "heal", unit: u.id, amount, spell: String(SPELL.Heal) }); },
     clientSpellHit: (a, t, dmg, id) => this.hookSpellHit(a, t, dmg, id),
     // Teleport portado (Spell_Apply 0x17): o salto na apresentação (de onde saiu; o registro já está no destino)
     clientTeleport: (r, fx, fy) => {
@@ -2654,16 +2654,17 @@ export class World {
       const u = this.unitByAddr(a.addr), v = this.unitByAddr(t.addr);
       if (v) this.events.push({ type: "blast", spell: String(SPELL.DrainLife), x: v.x, y: v.y, radius: 0.5, unit: u?.id ?? 0 });
       this.hookSpellHit(a, t, dmg, SPELL.DrainLife);
-      if (u) this.events.push({ type: "heal", unit: u.id, amount: dmg });
+      if (u) this.events.push({ type: "heal", unit: u.id, amount: dmg, spell: String(SPELL.DrainLife) });
     },
-    clientMissile: (sp, r, t, ticks) => this.hookMissile(sp, r, t, ticks),
-    clientArea: o => this.hookArea(o),
+    clientMissile: (sp, r, t, ticks, x, y) => this.hookMissile(sp, r, t, ticks, x, y),
+    clientArea: (o, on) => this.hookArea(o, on),
     // 0x51806c portado (exe/spells.ts): o passo da Blizzard/Acid Stream na apresentação e nas alavancas (`onAreaCells`, como o motor
     // antigo fazia só na Blizzard)
     clientAreaPulse: (o, cells) => {
       const id = o.fc & 0xffff, src = o.f3c ? this.unitByAddr(o.f3c) : undefined;
       if (id === 7 && this.onAreaCells) this.onAreaCells(cells, String(id));
-      this.events.push({ type: "blast", spell: String(id), x: cells[0]![0] + 0.5, y: cells[0]![1] + 0.5, radius: 0.5, unit: src?.id ?? 0 });
+      // um "blast" por célula do pacote 0x504524 (o passo do Acid Stream tem várias)
+      for (const [x, y] of cells) this.events.push({ type: "blast", spell: String(id), x: x + 0.5, y: y + 0.5, radius: 0.5, unit: src?.id ?? 0 });
     },
     // o dano no prédio (0x51e65b → 0x5201b2, exe/spells.ts): a vida do script ("Health of building") segue a do prédio do exe
     clientStructHit: s => { if (s.sid) this.onStructHp?.(s.sid, (s.hp << 16) >> 16); },
@@ -2874,8 +2875,14 @@ export class World {
   /** o projétil da magia portada (0x518d1e na lista do mundo): só o desenho, com o voo do exe (`ticks` de 16/s). */
   /** 0x5045a5 (a área ao cliente): a apresentação da SpellArea do exe `o` (`world.areas` com `exe`) são as células do quadrado do raio em
    *  que a vaga dela no registro de ocupação é ela (lidas sem mexer no registro corrente); sem células, some. */
-  private hookArea(o: SpellObjRec): void {
+  private hookArea(o: SpellObjRec, on = false): void {
     const m = this.exe, r = o.f4d & 0xff, cx = o.mapObj.x & 0xff, cy = o.mapObj.y & 0xff, tmp = new OccRec();
+    // a explosão da Fireball (SpellArea_ApplyAll 0x518833 → 0x5045a5 com 1; a classe 2 não marca células): o "blast" da apresentação
+    if (on && (o.fc & 0xffff) === SPELL.Fireball) {
+      const src = o.f3c ? this.unitByAddr(o.f3c) : undefined;
+      this.events.push({ type: "blast", spell: String(SPELL.Fireball), x: cx + 0.5, y: cy + 0.5, radius: r + 0.5, unit: src?.id ?? 0 });
+      return;
+    }
     const slot = ({ 3: 0, 6: 2, 0xe: 5, 0xf: 4, 0x11: 3 } as Record<number, number>)[o.fc & 0xffff] ?? 0;   // 0x518ba3
     const cells: number[] = [];
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -2918,7 +2925,7 @@ export class World {
     const power = ((r.dmg.sk[s.def[2]! & 0xff] ?? 0) - 30 + ((r.f88 << 16) >> 16)) | 0;
     return buildSpell(s.id & 0xff, this.spellTable?.[String(s.id & 0xff)], Math.max(0, power));
   }
-  private hookMissile(sp: number, r: UnitRec, tr: UnitRec | null, ticks: number): void {
+  private hookMissile(sp: number, r: UnitRec, tr: UnitRec | null, ticks: number, px: number, py: number): void {
     const u = this.unitByAddr(r.addr), t = tr ? this.unitByAddr(tr.addr) : undefined;
     if (!u && t) {
       // o projétil da unidade-fantasma das armadilhas: sai do ponto dela (uma unidade virtual, como a ponte `castFromPoint`)
@@ -2927,6 +2934,17 @@ export class World {
       const x = mapObjCellX(r.mapObj) + 0.5, y = mapObjCellY(r.mapObj) + 0.5;
       const virt = new Unit(0, { kind: "virtual", typeId: 0, player: 0, x, y, stats: { ...t.stats, name: "VirtualCaster" }, timing: t.timing });
       this.launch(virt, t, { ...p, flightTime: Math.max(1, ticks) / SERVER_TICKS_PER_SEC }, p.element, true);
+      return;
+    }
+    // magia no ponto (Fireball, muros, nuvens: 0x519db8 sem alvo): o projétil visual até a célula; o efeito é o da porta (a explosão
+    // 0x518833 → "blast" pelo `hookArea`)
+    if (u && !t) {
+      const s = this.spellFor(u, sp);
+      if (!s) return;
+      const tx = px + 0.5, ty = py + 0.5, ft = Math.max(1, ticks) / SERVER_TICKS_PER_SEC;
+      const p: Projectile = { id: this.nextId++, from: u.id, to: 0, x: u.x, y: u.y, speed: Math.max(1, Math.hypot(tx - u.x, ty - u.y) / ft), kind: s.element, spell: s, done: false, tx, ty, visual: true };
+      this.projectiles.push(p);
+      this.events.push({ type: "projectile", id: p.id });
       return;
     }
     if (!u || !t) return;
@@ -3156,7 +3174,7 @@ export class World {
     if (!who.active || who.stats.healthRegen === 0) return 0;
     const amount = Math.min(s.min + this.rand1(s.max - s.min, 0x51a35f), Math.max(0, who.maxHp - who.hp));
     who.hp += amount;
-    this.events.push({ type: "heal", unit: who.id, amount });
+    this.events.push({ type: "heal", unit: who.id, amount, spell: String(SPELL.Heal) });
     return amount;
   }
 
@@ -3175,7 +3193,7 @@ export class World {
     const dealt = Math.max(0, before - Math.max(t.hp, -10));
     if (u.active && dealt > 0) {
       const h = Math.min(dealt, u.maxHp - u.hp);
-      if (h > 0) { u.hp += h; this.events.push({ type: "heal", unit: u.id, amount: h }); }
+      if (h > 0) { u.hp += h; this.events.push({ type: "heal", unit: u.id, amount: h, spell: String(SPELL.DrainLife) }); }
     }
   }
 
@@ -3433,7 +3451,7 @@ export class World {
     if (up0 && t.hp > -10) this.exeXp(a.rec, () => unitXpOnHit(this.exeWorld, a.rec, t.rec, dmg, Number(spell.base ?? spell.id) | 0, this.exeHooks));
     if (spell.kind === "drain" && a.active && dealt > 0) {
       a.hp = Math.min(a.maxHp, a.hp + dealt);
-      this.events.push({ type: "heal", unit: a.id, amount: dealt });
+      this.events.push({ type: "heal", unit: a.id, amount: dealt, spell: String(SPELL.DrainLife) });
     }
   }
 
