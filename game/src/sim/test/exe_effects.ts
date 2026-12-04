@@ -50,6 +50,21 @@ function checkStats(c: Ctx, u: UnitRec): string | null {
   }
   return null;
 }
+/** teachSpell (0x2a): o CArray do livro +0x140 depois da chamada (+8 dados, +0xc tamanho) igual ao da porta, posição a posição */
+function checkTaught(c: Ctx, u: UnitRec): string | null {
+  const b = c.cm.u32(u.addr + 0x140);
+  if (b === 0) return eq("livro", u.hasBook ? 1 : 0, 0);
+  const f = finView(c.cm), at = (a: number) => (f.has(a) ? f.u32(a) : c.cm.u32(a));
+  const data = at(b + 8), n = at(b + 0xc);
+  const e = eq("tamanho do livro", u.book.spells.length, n);
+  if (e) return e;
+  for (let i = 0; i < n; i++) {
+    const e2 = eq(`livro[${i}]`, u.book.spells[i]?.addr ?? 0, at(data + 4 * i));
+    if (e2) return e2;
+  }
+  return null;
+}
+
 const runE = (f: (c: Ctx, d: Pair) => { r: number | null; u?: UnitRec }, ret?: (v: number) => number): Check => (d: Pair, cm: CallMem) => {
   const c = ctx(d, cm), o = f(c, d);
   return done(c, o.r, ret) ?? checkSpellWorld(c) ?? (o.u ? checkStats(c, o.u) : null);
@@ -63,7 +78,11 @@ const CHECKS: Record<string, Check> = {
   "0x542540": runE((c, d) => ({ r: fn_0x542540(fx(c, world(c), d.this)) }), AL),
   "0x51d175": runE((c, d) => { const w = world(c), u = U(c, A(d, 0)); fn_0x51d175(w, fx(c, w, d.this), u, H); return { r: null, u }; }),
   "0x51d337": runE((c, d) => { const w = world(c), u = U(c, A(d, 0)); fn_0x51d337(w, fx(c, w, d.this), u, H); return { r: null, u }; }),
-  "0x51d436": runE((c, d) => { const w = world(c), u = U(c, A(d, 0)); fn_0x51d436(w, fx(c, w, d.this), u, A(d, 1) | 0, H); return { r: null, u }; }),
+  "0x51d436": (d, cm) => {
+    const c = ctx(d, cm), w = world(c), u = U(c, A(d, 0)), e = fx(c, w, d.this);
+    fn_0x51d436(w, e, u, A(d, 1) | 0, H);
+    return done(c, null) ?? checkSpellWorld(c) ?? checkStats(c, u) ?? ((e.f3c & 0xff) === 0x2a ? checkTaught(c, u) : null);
+  },
   "0x5118be": runE((c, d) => { const u = U(c, d.this); fn_0x5118be(u); return { r: null, u }; }),
   "0x51366b": runE((c, d) => { const u = U(c, d.this); unitRecompute(world(c), u); return { r: null, u }; }),
 };

@@ -468,6 +468,15 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       saveroundtrip faz as áreas pelo "Make spell effect" do script (`host.spellEffect`, a fantasma 0x4f086f); missions_90s levanta pelo
       `World.revive` (Unit_Revive); dist_run conta os golpes pelo evento "attack". Ficam para saves antigos o passo das áreas sem `exe`
       (`stepAreas`) e o `applyBuffs` (import_state.ts); o `summon` antigo fica só para o saveroundtrip.
+      **Parte C feita**: o 0x51c29e "fora da fantasma" é o teachSpell (0x2a) de 0x51d436: o livro (item de classe 5, que a loja
+      0x52469e e o saco do mapa 0x564072 criam com o efeito 0x2a e a magia em +0x40) ensina a magia que falta no livro +0x140 (new
+      0x14 + 0x51906d com o byte baixo, Unit_AddSpellToBook 0x51c29e na posição do id; +0x150 |= 0x100000). Pares sintéticos
+      synth_m10_teach 11/11 (tools/re/oracle/synth_teach.py: a carga "Effect" feita no emulador e 0x51d436 na maga com e sem a magia,
+      além do tamanho do CArray, no aliado e no monstro sem livro; replay idêntico), com o CArray do livro conferido posição a posição
+      (exe_effects.ts `checkTaught`; sem o ramo a conferência falha). Com param_2 = −1 (o item sai) o índice fica negativo e 0x51c391
+      compara com sinal: o exe lê antes do começo do CArray (UB), fica um NotPorted de guarda. Ainda não alcançável no jogo: a UI da
+      missão recusa vestir o livro ("This item cannot be worn"); falta o caminho do cliente (0x4b028d com o +8 & 1 = 0 manda o 0x22 ao
+      corpo) e conferir no original o que acontece com o livro no corpo.
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
   reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.

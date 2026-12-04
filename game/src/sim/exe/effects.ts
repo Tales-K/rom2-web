@@ -25,7 +25,7 @@
  * Light/Darkness 0xf/0xe, Stone Curse 0x12, Bless/Curse 0x14/0x1c, Haste/Slow 0x15/0x1d; durações pow(1,025, poder) do assembly) e o
  * recálculo do monstro 0x5118be; provados por pares sintéticos (tools/re/oracle/synth_spells.py: o poder 0..255 em cada `case`).
  * Com gancho: vtable+0x58 `recompute` (no mundo: a porta nas unidades da criação portada, o `syncCombat` do motor antigo nas outras;
- * F2 etapa 2); sem gancho, 0x51366b (humano/herói) ou 0x5118be (monstro, lote 5). teachSpell (0x2a: 0x51906d/Unit_AddSpellToBook 0x51c29e, exec 0): NotPorted.
+ * F2 etapa 2); sem gancho, 0x51366b (humano/herói) ou 0x5118be (monstro, lote 5). teachSpell (0x2a: 0x51906d/Unit_AddSpellToBook 0x51c29e): pares synth_m10_teach (F2 item 14 C).
  */
 import { fn_0x53a5a0 } from "./action";
 import { aiInBattle, type CombatHooks } from "./combat";
@@ -34,6 +34,7 @@ import { crtFtol } from "./path";
 import { randInclusive } from "./rand";
 import { NotPorted } from "./walk_action";
 import { unitGetBookSpell } from "./wave";
+import { fn_0x51906d, unitAddSpellToBook } from "./trap";
 import { vt2c, vt30, vt6c, VT_HERO, VT_HUMAN, VT_MONSTER } from "./vtables";
 import { fn_0x54feae, objBase, spellInstance, spellWallObject } from "./spells";
 import {
@@ -509,8 +510,14 @@ export function fn_0x51d436(wd: WorldRec, e: SpellPayloadRec, param_1: UnitRec, 
     case 0x26: case 0x27: case 0x28:
       break;   // stub: log "Effect affects not implemented yet" (Server_Log 0x43a0a8)
     case 0x29: break;
+    // teachSpell (o livro, item de classe 5: a loja 0x52469e e o saco do mapa 0x564072 põem o efeito com a magia em +0x40): sem a
+    // magia no livro +0x140, new 0x14 + 0x51906d com o byte baixo e Unit_AddSpellToBook 0x51c29e na posição. Com param_2 = −1 (o item
+    // sai) o índice é negativo e o exe lê o CArray antes do começo (0x51c391 compara com sinal): UB, fica o NotPorted de guarda
     case 0x2a:
-      if (u.hasBook && unitGetBookSpell(u.book, local_14) === null) throw new NotPorted("0x51c29e");   // 0x51906d + Unit_AddSpellToBook
+      if (u.hasBook) {
+        if (local_14 < 0) throw new NotPorted("0x51d436 (teachSpell com índice negativo: o exe lê fora do CArray do livro)");
+        if (unitGetBookSpell(u.book, local_14) === null) unitAddSpellToBook(u.book, local_14, fn_0x51906d(wd, wd.allocObj(0x14), cVar2));
+      }
       or(0x100000); break;
     case 0x2c: case 0x2d: case 0x2e: case 0x2f: case 0x30:
       u.bdmg.elK = ((e.f3c & 0xff) - 0x2b) & 0xff;
