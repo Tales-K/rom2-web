@@ -230,8 +230,8 @@ let VIS_SEEN = new Uint8Array(0);
 /** Tiques do servidor do original por segundo (relógio `[[0x6044c4]+4]`; a máquina de ação 0x50f12c anda 1 passo por tique). */
 export const SERVER_TICKS_PER_SEC = 16;
 function sameOrder(a: Order, b: Order): boolean {
-  const p = a as { type: string; target?: number; spell?: string; x?: number; y?: number }, q = b as typeof p;
-  return p.type === q.type && p.target === q.target && p.spell === q.spell && p.x === q.x && p.y === q.y;
+  const p = a as { type: string; target?: number; spell?: string; x?: number; y?: number; structure?: number }, q = b as typeof p;
+  return p.type === q.type && p.target === q.target && p.spell === q.spell && p.x === q.x && p.y === q.y && p.structure === q.structure;
 }
 
 /**
@@ -657,12 +657,9 @@ export class World {
   scriptThink?: () => void;
   /** chamado quando uma unidade morre (o host do script e a cena usam) */
   onDeath?: (u: Unit, killer: Unit | undefined) => void;
-  /** células atingidas por magia de área que também age sobre ESTRUTURAS (Fireball, pulsos de Blizzard) [exe 0x518833 → 0x518681 com
-   *  Map_StructureAtCell]: o host liga as alavancas atingidas (mission/host.ts `areaHitStructures`; medido na 103) */
-  onAreaCells?: (cells: [number, number][], spell: string) => void;
   /** áreas progressivas do exe (Blizzard) que já dissiparam as nuvens do motor antigo */
-  /** a vida nova de um prédio do exe (dano 0x5201b2): `sid` = id da estrutura no script */
-  onStructHp?: (sid: number, hp: number) => void;
+  /** a placa usada pela ação 0xf da máquina (0x574f3f): a ação instantânea n do script (n-ésima de tipo < 0x10002, a partir de 0) */
+  onScriptAction?: (n: number) => void;
 
   /** objeto de mapa/caminho do servidor do exe (grades, ocupação: fonte de verdade do andar), o mundo dele e a memória do mapa sem
    *  unidades (base para refazer a ocupação depois de restaurar um save antigo) */
@@ -786,11 +783,11 @@ export class World {
     }
     return r;
   }
-  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — andar perto (usar), patrulha
-   *  vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5), o recuar (2), a magia no chão (0xd) e o pegar o saco da
-   *  célula (0xf) e a patrulha (0xb) são a porta (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
+  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — a patrulha vagar. O defender (9), o
+   *  parado (a tecla L: 0x570bde), a guarda (5), o recuar (2), a magia no chão (0xd), o pegar o saco da célula (0xf), a patrulha (0xb) e
+   *  o usar a estrutura (0x12) são a porta (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
   private static legacyOrder(o: Order): boolean {
-    return o.type === "roam" || (o.type === "move" && !!o.near);
+    return o.type === "roam";
   }
   legacyMode(u: Unit): boolean { return !this.isAiPlayerUnit(u) && World.legacyOrder(u.order); }
   /** Um grupo novo do exe (0x52ae43: vazio, comando 0, acordado) registrado no mundo espelhado. */
@@ -1303,6 +1300,7 @@ export class World {
     if ((r.task & 0xff) === 0xa && u.order.type === "patrol") return;   // a patrulha (classe 0xa) fica a ordem apresentada
     if ((r.task & 0xff) === 2) o = { type: "pickup", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
     else if ((r.task & 0xff) === 0x1a) o = { type: "pickupAll" };
+    else if ((r.task & 0xff) === 0xf) { const s = this.exe.structs.get(r.ai.f68 >>> 0); if (!s) return; o = { type: "use", structure: s.f08 | 0 }; }
     else if (task === 1 || walking) o = { type: "move", x: r.ai.f0a & 0xff, y: (r.ai.f0a >> 8) & 0xff };
     else if (task === 5 || task === 6) { const t = this.unitByAddr(r.ai.f0c); if (!t) return; o = { type: "attack", target: t.id }; }
     // tarefa de magia 8/9: só a nascida neste pensamento (gancho `castTask`); a que ficou de um pensamento anterior já virou ordem
@@ -1512,6 +1510,12 @@ export class World {
     this.exeRelinkStructOwners();
   }
 
+  /** O objeto de estrutura do exe com o id do .alm `id` (+8; o "Health of building" do script o resolve na carga dele), ou undefined. */
+  exeStructById(id: number): CellStructRec | undefined {
+    for (const a of this.exeWorld.structList.values()) { const s = this.exe.structAt(a); if ((s.f08 | 0) === (id | 0)) return s; }
+    return undefined;
+  }
+
   /** O dono +0x14 dos objetos de estrutura volta a apontar para o registro de jogador vivo (os jogadores refeitos pelo restore ou pelo
    *  estado importado são objetos novos): o mesmo id +8 pela lista (0x51680d); sem ele fica o de antes. */
   private exeRelinkStructOwners(): void {
@@ -1621,7 +1625,7 @@ export class World {
     const idx = new Map(this.units.map((u, i) => [u, i] as const));
     const bucket = (u: Unit): number => ((u.rec.f04 & 0xffff) >> 4) % 17;
     const list = us.filter(u => u.active).sort((a, b) => bucket(a) - bucket(b) || idx.get(b)! - idx.get(a)!);
-    if (list.length < 2 || o.type !== "move" || o.near || list.some(u => this.isAiPlayerUnit(u))) {
+    if (list.length < 2 || o.type !== "move" || list.some(u => this.isAiPlayerUnit(u))) {
       for (const u of list) this.command(u, o, true, now);
       return;
     }
@@ -1660,12 +1664,12 @@ export class World {
     // ordem nova do lado humano = a mensagem do cliente (Server_PacketDispatcher 0x4f515d, pacote 3; sim/exe/orders.ts `clientOrder`):
     // regrupa a unidade [est: seleção de uma; andar com vários selecionados: `commandGroup`] e despacha andar (4), atacar unidade (7), lançar em unidade (0xc), Stand ground (6),
     // defender a unidade (9: 0x570c84 com alcance 0 → 3; o cliente 0x418fc1 o manda no clique de Defend).
-    // As ordens sem `case` executado no corpus (andar "perto" = pegar/usar, pacote 0x22; patrulha 0xb) ficam como estavam: só zeram a perseguição e o "parado" [est]
+    // As ordens sem `case` executado no corpus (o vagar) ficam como estavam: só zeram a perseguição e o "parado" [est]
     if (!this.isAiPlayerUnit(u) && (resend || !sameOrder(u.order, o))) {
       const wd = this.exeWorld, r = u.rec;
       let g: UnitTypeRec | null = null;
       if (!World.legacyOrder(o)) {
-        if (o.type === "move" && !o.near) {
+        if (o.type === "move") {
           // andar (pacote 0x16, 0x418bc3) ou enxame até a célula (pacote 0x1a, 0x418d78: o cursor de enxame — modo Swarm ou Ctrl no chão)
           const sel = this.selOrder, sub = o.attackMove ? ClientOrder.Swarm : ClientOrder.Walk;
           if (!sel) g = clientOrder(wd, [r], sub, o.x, o.y, null, 0);
@@ -1703,6 +1707,8 @@ export class World {
         else if (o.type === "patrol") g = clientOrder(wd, [r], ClientOrder.Patrol, o.bx, o.by, null, 0);
         // a tecla P (0x419f2a: um pacote 0x13 por herói da seleção → 0x56dafe, a classe 0x1a)
         else if (o.type === "pickupAll") g = clientOrder(wd, [r], ClientOrder.Pickup, 0, 0, null, 0);
+        // usar a estrutura (o cursor de uso 0x41a0b5: um pacote 0x24 por unidade da seleção, +0xe = o +4 do objeto sob o cursor)
+        else if (o.type === "use") { const s = this.exeStructById(o.structure); g = clientOrder(wd, [r], ClientOrder.Use, 0, 0, null, 0, s ? s.f04 & 0xffff : 0); }
       }
       if (g) this.exeGroups.set(-u.id, g);
       else { r.walk.chaseTarget = 0; r.ai.f50 = 0; }
@@ -2415,9 +2421,7 @@ export class World {
           if ((r.task & 0xff) !== 1 && r.ai.task !== 1) u.order = { type: "none" };
           return;
         }
-        // Andar para USAR (`near`, mission/interact.ts: no exe a tarefa 0xf, 0x56ecbc → Unit_WalkNear até a estrutura parando a 1): acaba ao ficar a `near` (a ação de usar substitui a tarefa)
-        if (o.near && Math.max(Math.abs(u.cx - o.x), Math.abs(u.cy - o.y)) <= o.near) { this.command(u, { type: "none" }); this.stop(u); return; }
-        if (!this.walkTo(u, o.x, o.y, o.near ?? 0)) { this.command(u, { type: "none" }); this.stop(u); }
+        if (!this.walkTo(u, o.x, o.y, 0)) { this.command(u, { type: "none" }); this.stop(u); }
         return;
       }
       case "retreat": {
@@ -2429,6 +2433,14 @@ export class World {
           u.fleeX = c.x; u.fleeY = c.y;
         }
         if ((u.cx === u.fleeX && u.cy === u.fleeY) || !this.walkTo(u, u.fleeX, u.fleeY, 0)) { this.command(u, { type: "none" }); this.stop(u); }
+        return;
+      }
+      case "use": {
+        // pelo porte a tarefa é a do exe (0x56d22b: classe 0xf; 0x56af23 põe IA+8 = 0xf, 0x56ecbc anda até a estrutura e põe a ação 0xf, o
+        // caso 0xf da máquina usa, 0x56dbc6 → Stand ground); a ordem apresentada acaba quando a classe deixa de ser 0xf
+        if (!u.exeTask) { this.command(u, { type: "none" }); return; }
+        if (!this.machineUB(u)) { u.order = { type: "none" }; this.stop(u); return; }
+        if ((r.task & 0xff) !== 0xf) u.order = { type: "none" };
         return;
       }
       case "pickup": case "pickupAll": {
@@ -2601,6 +2613,7 @@ export class World {
     switch (u.order.type) {
       case "move": case "pickup": case "retreat": case "follow": return 1;
       case "patrol": return 0xa;
+      case "use": return 0xf;
       // as classes com alvo (3: IA+0xc, 8: IA+0x10) só com o ponteiro escrito: o despachante portado (0x569321) o lê quando a unidade
       // volta ao pensamento do exe [est: a classe do motor antigo é só para o ramo do fim de caminho de 0x56dca2]
       case "attack": { const t = this.get(u.order.target); if (!t) break; u.rec.ai.f0c = t.rec.addr; return 3; }
@@ -2612,13 +2625,9 @@ export class World {
     return u.isHero ? 0xc : 0xb;
   }
 
-  /** Adaptador da tarefa 9 do exe (0x56ec3f, exec 0 no corpus: só o ramo de andar; ver o cabeçalho deste arquivo). */
   private readonly exeHooks: MachineHooks = {
-    task: r => {
-      switch (r.ai.task) {
-      }
-      return false;
-    },
+    // a placa usada (o caso 0xf da máquina, 0x574f3f): a ação instantânea n do script (motor de script: src/script)
+    scriptAction: n => this.onScriptAction?.(n),
     // laço dos efeitos (+0x20) no começo da máquina: os `buffs` expiram aqui
     effectsTick: r => { const u = this.unitByAddr(r.addr); if (u && u.buffs.length) this.expireBuffs(u); },
     // 0x516b2f/0x519998: a invisibilidade dos `buffs` (script) acaba no golpe/na magia (a da lista +0x20 é a porta)
@@ -2707,16 +2716,13 @@ export class World {
     },
     clientMissile: (sp, r, t, ticks, x, y) => this.hookMissile(sp, r, t, ticks, x, y),
     clientArea: (o, on) => this.hookArea(o, on),
-    // 0x51806c portado (exe/spells.ts): o passo da Blizzard/Acid Stream na apresentação e nas alavancas (`onAreaCells`, como o motor
-    // antigo fazia só na Blizzard)
+    // 0x51806c portado (exe/spells.ts): o passo da Blizzard/Acid Stream na apresentação (as alavancas: o dano 0x51e65b no objeto de
+    // estrutura, spellAreaHitStructure)
     clientAreaPulse: (o, cells) => {
       const id = o.fc & 0xffff, src = o.f3c ? this.unitByAddr(o.f3c) : undefined;
-      if (id === 7 && this.onAreaCells) this.onAreaCells(cells, String(id));
       // um "blast" por célula do pacote 0x504524 (o passo do Acid Stream tem várias)
       for (const [x, y] of cells) this.events.push({ type: "blast", spell: String(id), x: x + 0.5, y: y + 0.5, radius: 0.5, unit: src?.id ?? 0 });
     },
-    // o dano no prédio (0x51e65b → 0x5201b2, exe/spells.ts): a vida do script ("Health of building") segue a do prédio do exe
-    clientStructHit: s => { if (s.f08) this.onStructHp?.(s.f08, (s.hp << 16) >> 16); },
     clientHit: (a, t, dmg) => this.hookHit(a, t, dmg),
     xpOnHit: (a, t, dmg, p3) => this.exeXp(a, () => unitXpOnHit(this.exeWorld, a, t, dmg, p3, this.exeHooks)),
     fell: r => this.hookFell(r),
@@ -3315,11 +3321,6 @@ export class World {
       this.resolveHit(src, v, s);
     }
     this.splash--;
-    if (this.onAreaCells) {
-      const cells: [number, number][] = [];
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) cells.push([cx + dx, cy + dy]);
-      this.onAreaCells(cells, spellKey(s));
-    }
   }
 
   private createArea(src: Unit, s: SpellDef, x: number, y: number): void {
@@ -3410,7 +3411,6 @@ export class World {
           : [[this.rng.exe(5, 0x51814a) - 2, this.rng.exe(5, 0x51815c) - 2]];   // rand(5) − 2 = −2..+3 [exe 0x518143]
         const set = new Set(offs.map(([dx, dy]) => `${a.x + dx},${a.y + dy}`));
         inside = this.units.filter(v => v.active && set.has(`${v.cx},${v.cy}`));
-        if (a.prog === "blizzard" && this.onAreaCells && offs.length) this.onAreaCells(offs.map(([dx, dy]) => [a.x + dx, a.y + dy]), String(a.spell));
         if (offs.length) this.events.push({ type: "blast", spell: a.spell, x: a.x + offs[0]![0] + 0.5, y: a.y + offs[0]![1] + 0.5, radius: 0.5, unit: a.owner });
       } else {
         a.next = this.tick + a.period;

@@ -9,7 +9,8 @@
  *    entra no fim da lista do dono). Com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell. Depois o `case` pelo tipo − 0x12:
  *    4 e 10 AI_GroupCmd_Move 0x5703c0, 6 0x570b8b (Stand ground), 7 0x570946 (atacar unidade), 9 0x570c84 (defender a unidade, alcance
  *    0 → 3; exe/tasks.ts), 0xc 0x5702be (magia em unidade), 0xd 0x57033d (magia no chão, se 0x51941a: coluna 4 da definição == 2);
- *    os demais (0 0x570bde, 1 0x56dafe, 2 0x570c31, 5 AI_GroupCmd_Guard, 8 0x5709b8, 0xb 0x570d26, 0xf, 0x12,
+ *    0x12 (usar a estrutura, pacote 0x24: 0x52bfa3 → 0x56d22b; F2 item 12 D1);
+ *    os demais (0 0x570bde, 1 0x56dafe, 2 0x570c31, 5 AI_GroupCmd_Guard, 8 0x5709b8, 0xb 0x570d26, 0xf,
  *    0x13/0x14) têm exec 0 no corpus: NotPorted quando o seu tratador por unidade não está portado. O resto do despachante (itens,
  *    loja, chat, carga, senha...) é cliente/rede: `out`.
  *  - Comandos de grupo: 0x570e83 (reinício: 0x56dbfb em cada membro, IA+0x38 = 0, comando 0), AI_GroupCmd_Move 0x5703c0 e
@@ -24,7 +25,8 @@
  *    (atacar: +0x50 = 3, IA+0xc, IA+0x14 = alcance, IA+8 = 0; a própria unidade → 0x56dba1), 0x56d3e6 (magia: +0x50 = 0xd, IA+0x28 alvo,
  *    IA+0x30 magia, IA+0x14 = alcance da magia), 0x56d4ba (guarda: +0x50 = 0xb, posto IA+0 = célula (andar+6 a meio passo)), 0x56d6b7
  *    (patrulha: +0x50 = 0xa, posto, lista IA+0xb4 = [célula, ponto], IA+2 = ponto, Vision_Compute), 0x56dafe (+0x50 = 0x1a), 0x56d446
- *    (magia no chão: +0x50 = 0xe, IA+0x3c célula, IA+0x30 magia, IA+0x14 alcance).
+ *    (magia no chão: +0x50 = 0xe, IA+0x3c célula, IA+0x30 magia, IA+0x14 alcance), 0x56d22b (usar: +0x50 = 0xf, IA+0x68 estrutura,
+ *    IA+0xa a célula dela e IA+0x14 o alcance pela largura 0x55f950).
  * Listas MFC: mfc.ts (`CListPtr`, `CListWord`, `CListPtrIter`). A tabela 0x5f8120 (índice da magia no cliente → id do livro) é do
  * cliente: a ordem já chega com o id do livro.
  */
@@ -38,7 +40,8 @@ import { aiAttackRange, aiTeleportTargetDist, fn_0x553a87, unitGetBookSpell } fr
 import { mapObjCellOf, mapObjSubCellCenter } from "./walk";
 import { NotPorted } from "./walk_action";
 import { visionCompute } from "./vision";
-import { MAP_RECT_OFF, PlayerRec, UnitStatsRec, UnitTypeRec, type BookSpellRec, type UnitRec, type WorldRec } from "./types";
+import { fn_0x52bfa3 } from "./structs";
+import { MAP_RECT_OFF, PlayerRec, UnitStatsRec, UnitTypeRec, type BookSpellRec, type CellStructRec, type UnitRec, type WorldRec } from "./types";
 
 const i16 = (v: number): number => (v << 16) >> 16;
 const i8 = (v: number): number => (v << 24) >> 24;
@@ -235,6 +238,32 @@ export function fn_0x56da98(wd: WorldRec, param_1: UnitRec, param_2: number, par
   param_1.ai.f0a = ((((param_3 << 16) >> 16) * 0x100) + (param_2 & 0xff)) & 0xffff;
   param_1.walk.f90 = 0;
   param_1.ai.task = 0;
+}
+
+/** 0x55f950 (fastcall; estrutura): a largura +0x60 (byte). */
+export function fn_0x55f950(param_1: CellStructRec): number {
+  return param_1.width & 0xff;
+}
+
+/** 0x56d22b (thiscall; unidade, estrutura): usar a estrutura (o pacote 0x24 do cliente, `case` 0x12 de 0x4f515d; F2 item 12 D1) —
+ *  0x56dbfb, +0x50 = 0xf, IA+0x68 = estrutura, IA+0x14 = 1, IA+8 = 0, IA+0xa = a célula do canto (+0x10); largura 3/4 → alcance 2 e a
+ *  célula + (1, 1), maior → 3 e + (2, 2) (pares sintéticos synth_m9x_use). */
+export function fn_0x56d22b(wd: WorldRec, param_1: UnitRec, param_2: CellStructRec): void {
+  fn_0x56dbfb(wd, param_1);
+  param_1.task = 0xf;
+  param_1.ai.f68 = param_2.addr >>> 0;
+  param_1.ai.range = 1;
+  param_1.ai.task = 0;
+  const uVar2 = mapObjCellOf(param_2.mapObj);
+  param_1.ai.f0a = uVar2 & 0xffff;
+  const uVar1 = fn_0x55f950(param_2);
+  switch (uVar1) {
+    case 1: param_1.ai.f0a = param_1.ai.f0a & 0xffff; break;
+    case 2: param_1.ai.f0a = param_1.ai.f0a & 0xffff; break;
+    case 3: param_1.ai.range = 2; param_1.ai.f0a = (param_1.ai.f0a + 0x101) & 0xffff; break;
+    case 4: param_1.ai.range = 2; param_1.ai.f0a = (param_1.ai.f0a + 0x101) & 0xffff; break;
+    default: param_1.ai.range = 3; param_1.ai.f0a = (param_1.ai.f0a + 0x202) & 0xffff;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------- por grupo
@@ -509,7 +538,7 @@ export function clientFormation(param_1: PlayerRec, value: number): void {
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */
-export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, Patrol: 0xb, CastAtUnit: 0xc, CastGround: 0xd, PickupAt: 0xf } as const;
+export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, Patrol: 0xb, CastAtUnit: 0xc, CastGround: 0xd, PickupAt: 0xf, Use: 0x12 } as const;
 
 /** O `case` 3 de Server_PacketDispatcher 0x4f515d (thiscall; a ordem do cliente para uma seleção de unidades do mesmo dono): regrupa
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
@@ -567,6 +596,16 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
         last.f7c!.f1c = p0e & 0xffff;
         fn_0x56da98(wd, last, x & 0xff, y & 0xff);
       }
+      break;
+    }
+    // usar a estrutura (o cliente 0x41a0b5 com o cursor de uso, pacote 0x24; F2 item 12 D1): 0x52bfa3 pelo +0xe (short) do pacote; sem
+    // ela só o Server_Log (stub); com ela 0x56d22b na ÚLTIMA unidade procurada da seleção (morta = nula: o exe escreveria em nulo [est:
+    // não acontece, o cliente só manda os vivos])
+    case ClientOrder.Use: {
+      const last = units[units.length - 1]!;
+      const local_3c = fn_0x52bfa3(wd, p0e);
+      if (local_3c === null) { /* stub: Server_Log (0x439eb0, o id) */ }
+      else if ((last.act >>> 0) !== 0x10) fn_0x56d22b(wd, last, local_3c);
       break;
     }
     default: throw new NotPorted("0x4f515d");

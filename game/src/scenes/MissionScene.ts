@@ -32,7 +32,7 @@ import { GroupBook, SelectionSet, centroid } from "../mission/selection";
 import { OPTION_MSG_MS, applyOptionKey, type OptionKey } from "../mission/optionkeys";
 import { SPEED_MSG_BASE, SPEED_NORMAL, SPEED_TEXT, migrateSpeedFactor, speedFactor, speedLevel, stepSpeed } from "../mission/gamespeed";
 import { normalizeQuick, setQuick, type QuickKind } from "../mission/quickkeys";
-import { WalkThenUse, switchAtCell, type WalkState } from "../mission/interact";
+import { switchAtCell } from "../mission/interact";
 import {
   buildMission, defaultHero, loadMissionData, refreshHero, spawnCompanions, spawnFromTemplate, spellDef, summonFactoryFor, wireOutcome,
   type BuiltMission, type MissionData,
@@ -127,7 +127,6 @@ export default class MissionScene extends Scene {
   private readonly extra = new SelectionSet();
   /** tecla P: o herói recolhe os sacos próximos, um depois do outro */
   /** clique numa alavanca: anda até ela e aciona (mission/interact.ts); `switchShown` = estado já desenhado de cada alavanca */
-  private useQ = new WalkThenUse();
   private switchShown = new Map<number, boolean>();
   /** unidade mostrada no painel (a sob o cursor ou a selecionada) */
   private infoUnit?: Unit;
@@ -354,9 +353,10 @@ export default class MissionScene extends Scene {
       cam: { ...this.cam }, zoom: this.zoom, gameSpeed: this.gameSpeed, selected: this.selected?.id, active: this.active.id,
       // extras desta cena: herói da entrada (para Restart/End Quest), névoa explorada, poções em efeito
       startHero: this.startHero, fog: encodeRuns(this.fog.explored), potionReady: this.potionReady, potionFx: this.potionFx,
-      // v2: falas pendentes, aliados em retirada (suspensos até a fuga acabar), "andar e usar" alavanca, pergaminho escolhido e não lançado
+      // v2: falas pendentes, aliados em retirada (suspensos até a fuga acabar), pergaminho escolhido e não lançado (o "andar e usar" da
+      // alavanca é a ordem "use" da simulação, salva com ela)
       groups: this.groups.snapshot(), extra: [...this.extra.list],
-      pendingMsgs: [...this.pendingMsgs], retreating: this.partyCtl.snapshot(), walk: this.useQ.snapshot(), scrollCast: this.scrollCast,
+      pendingMsgs: [...this.pendingMsgs], retreating: this.partyCtl.snapshot(), scrollCast: this.scrollCast,
     };
   }
 
@@ -384,7 +384,6 @@ export default class MissionScene extends Scene {
     this.groups.load(ui.groups);
     this.setExtra(Array.isArray(ui.extra) ? (ui.extra as unknown[]).filter((n): n is number => typeof n === "number") : []);
     this.partyCtl.restore(Array.isArray(ui.retreating) ? ui.retreating as number[] : undefined);
-    this.useQ.restore(this.world, ui.walk as WalkState | null | undefined, tag => (tag != null ? this.switchAct(tag) : undefined));
     this.scrollCast = null;                              // a magia temporária voltou na lista do herói pelo snapshot (Unit.spells `scroll:*`)
     const sc = ui.scrollCast as { spell: string; item: string } | null | undefined;
     if (sc && this.hero.spells.some(sp => sp.id === sc.spell)) this.scrollCast = { spell: sc.spell, item: sc.item };
@@ -865,9 +864,9 @@ export default class MissionScene extends Scene {
       this.voice(h, "pickup");
       return;
     }
-    // alavanca (estrutura "Switch" das missões 93-96 e 103): o clique na pegada ou na imagem logo acima anda até ela e a aciona; só um inimigo na frente tem prioridade
+    // alavanca (estrutura "Switch" das missões 93-96 e 103): o clique na pegada ou na imagem logo acima é a ordem de usar; só um inimigo na frente tem prioridade
     const lever = this.host && (!target || !hostileTo(target)) && !ctrl ? switchAtCell(this.host, cx, cy) : undefined;
-    if (lever !== undefined) { this.useSwitch(lever); return; }
+    if (lever !== undefined) { this.useStructure(lever); return; }
     if (target && target !== h) {
       // unidade do jogador (aliado do grupo): só seleciona; inimigo: ataca com a unidade ativa e mostra o painel dele
       if (ck === "toggleSelect" && isOwn(this.hero, target) && target.alive) { this.toggleSelected(target); return; }
@@ -884,31 +883,22 @@ export default class MissionScene extends Scene {
   }
 
   /**
-   * Ação de USAR ao chegar (também refeita ao carregar um save com o herói a caminho). Como no original (ação 0xf de 0x50f12c), a estrutura
-   * acionada é a 1ª da lista a Chebyshev ≤ 2 de (x − 1, y − 1) da unidade (`host.useFrom`), que pode NÃO ser a clicada: na 103 a 7 pelo oeste
-   * liga a 6, a 9 pelo oeste liga a 3, a 8 e a 11 nunca (medido com cliques reais, notes/group-levers.md). Sem som (medido).
+   * USAR a estrutura `id` (alavanca, placa): o cursor de uso do cliente 0x41a0b5 manda um pacote 0x24 por unidade da seleção e chama a
+   * vtable +0x6c da unidade (voz `move`, a mesma de 0x418bc3). O servidor (ordem "use": 0x56d22b, a tarefa 0x56ecbc e o caso 0xf de
+   * 0x50f12c) anda até ela e aciona a 1ª estrutura da lista a Chebyshev ≤ 2 de (x − 1, y − 1) da unidade — que pode NÃO ser a clicada (na
+   * 103 a 7 pelo oeste liga a 6; notes/group-levers.md). Sem som ao alternar (medido).
    */
-  private switchAct(id: number): ((u: Unit) => void) | undefined {
-    if (!this.host.switches.get(id)) return undefined;
-    return (u: Unit) => {
-      const r = this.host.useFrom(u.cx, u.cy);
-      if (r) console.info(`[missão] alavanca ${r.id} ${r.on ? "ligada" : "desligada"}${r.id !== id ? ` (clicada a ${id})` : ""}`);
-    };
-  }
-
-  /** Anda até a alavanca `id` e a usa ao chegar (o sprite acompanha em `syncSwitches`). O clique é uma ordem de andar: voz `move` [exe 0x41a0b5 → vtable +0x6c, a mesma de 0x418bc3]. */
-  private useSwitch(id: number): void {
-    const p = this.host.switches.get(id), u = this.actor;
-    if (!p) return;
+  private useStructure(id: number): void {
+    const u = this.actor;
     this.selected = u; this.view.selectedId = u.id;
-    const ok = this.useQ.start(this.world, u, p.x, p.y, o => this.giveOrder(o, u), this.switchAct(id)!, id);
-    if (ok) this.voice(u, "move"); else this.hud.say("Can't reach that lever", 2000);
+    this.giveOrder({ type: "use", structure: id });
+    this.voice(u, "move");
   }
 
   /** Deixa o sprite de cada alavanca no estado do host (ligada = quadro "destruída"); também vale para saves e para o script. */
   private syncSwitches(): void {
     for (const id of this.host.switches.keys()) {
-      const on = (this.host.buildingHp.get(id) ?? 0) <= 0;
+      const on = this.host.buildingHealth(id) <= 0;
       if (this.switchShown.get(id) === on || (on === false && !this.switchShown.has(id))) continue;
       this.switchShown.set(id, on);
       this.view.setStructureDead(id, on);
@@ -948,20 +938,18 @@ export default class MissionScene extends Scene {
     this.voice(inside[0]!, "select");
   }
 
-  /** Placas clicáveis (signposts do mapa): executam a ação do script associada (ex.: "pointer to tower"). */
+  /** Placas clicáveis (signposts do mapa, os objetos "Pointer" 0x46..0x4b): o clique é a ordem de usar (`useStructure`); a placa usada
+   *  executa a ação do script +0x6c (0x574f3f, o caso 0xf de 0x50f12c). A pegada ou até 2 células acima (a imagem sobe acima dela). */
   private useSignpost(cx: number, cy: number): boolean {
-    const map = this.data.map, rt = this.runtime;
-    if (!rt || !map.signposts?.length) return false;
+    const map = this.data.map;
+    if (!this.runtime || !map.signposts?.length) return false;
     for (const st of map.structures) {
       const def = this.data.structures[String(st.kind)];
       const x0 = Math.floor(st.x), y0 = Math.floor(st.y);
       const tw = def?.tw ?? 1, th = def?.th ?? 1;
-      // a imagem sobe acima da pegada: aceita o clique até 2 células acima
       if (cx < x0 || cx >= x0 + tw || cy < y0 - 2 || cy >= y0 + th) continue;
-      const sp = map.signposts.find(p => p.structure === st.id && p.enabled);
-      if (!sp) continue;
-      const a = sp.action != null ? rt.script.actions.get(sp.action) : rt.script.actionList[sp.actionIndex];
-      if (a) { rt.execute(a); this.audio.ui("click"); }
+      if (st.id == null || !map.signposts.some(p => p.structure === st.id && p.enabled)) continue;
+      this.useStructure(st.id);
       return true;
     }
     return false;
@@ -1574,7 +1562,6 @@ export default class MissionScene extends Scene {
       }
     }
     this.consumeEvents();
-    this.useQ.step(this.world);
     this.syncSwitches();
     this.syncItems();
     this.checkScroll();

@@ -8,8 +8,8 @@
  *    0xc → AI_Task_StandGround; 0xd → AI_CastAtTarget(IA+0x28, IA+0x30); 0xe → AI_TeleportCast(IA+0x3c, IA+0x30); 0x16 → AI_FleeAction;
  *    0x1b → ação 0x1b; qualquer outra → ação 0 e AI_Idle 0 (Stand ground; a 0x17 da tecla L, 0x56d572); 8 0x5696e8; 0x11 0x569857
  *    (seguir) e 0x1a 0x56a909 (catar sacos) pelos pares sintéticos synth_m10_follow; 2 0x56c8da (pegar o saco da célula) pelos de
- *    synth_m10_pickcell; 4 0x569638, 0xf 0x56af23, 0x18
- *    0x56f492, 0x19 0x56f71a: exec 0 no corpus, NotPorted.
+ *    synth_m10_pickcell; 0xf 0x56af23 (usar a estrutura IA+0x68) pelos de synth_m9x_use; 4 0x569638, 0x18 0x56f492, 0x19 0x56f71a:
+ *    exec 0 no corpus, NotPorted.
  *  - 0x569857 (tarefa 0x11, seguir o líder IA+0x10): Chebyshev entre as células > alcance IA+0x70 → perseguir (0x56c960); < 2 → anda
  *    para o ponto fino de Grid_FineCoordCentroid em volta do líder (AI_MoveTo); senão AI_Idle 0.
  *  - 0x56a909 (tarefa 0x1a, a tecla P): 0x559eed(mapa, unidade, 1) — a lista mapa+0xa4510 das células com saco (0x553ad1) que a unidade
@@ -87,7 +87,7 @@ export function aiTaskDispatcher(wd: WorldRec, param_1: UnitRec, h: ThinkHooks):
     case 0xc: aiTaskStandGround(wd, param_1, h); break;
     case 0xd: aiCastAtTarget(wd, param_1, (ai.f28 >>> 0) === 0 ? null : wd.map.unitAt(ai.f28), bookSpellAt(wd, ai.f30), h); break;
     case 0xe: aiTeleportCast(wd, param_1, ai.f3c & 0xffff, bookSpellAt(wd, ai.f30), h); break;
-    case 0xf: throw new NotPorted("0x56af23");
+    case 0xf: fn_0x56af23(param_1, ai.f68 >>> 0); break;
     case 0x11: fn_0x569857(wd, param_1, wd.map.unitAt(ai.f10), h); break;
     case 0x16: aiFleeAction(wd, param_1, h); break;
     case 0x18: throw new NotPorted("0x56f492");
@@ -96,6 +96,13 @@ export function aiTaskDispatcher(wd: WorldRec, param_1: UnitRec, h: ThinkHooks):
     case 0x1b: param_1.act = 0x1b; break;
     default: param_1.act = 0; aiIdle(wd, param_1, 0, h); break;
   }
+}
+
+/** 0x56af23 (cdecl; unidade, estrutura): a classe 0xf (usar, 0x56d22b) no despachante — IA+8 = 0xf e IA+0x68 = a estrutura (pares
+ *  sintéticos synth_m9x_use). */
+export function fn_0x56af23(param_1: UnitRec, param_2: number): void {
+  param_1.ai.task = 0xf;
+  param_1.ai.f68 = param_2 >>> 0;
 }
 
 /** 0x569cc9 (thiscall; tarefa 0xb): → AI_Task_Guard. */

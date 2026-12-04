@@ -11,7 +11,9 @@ criado), então o herói e os companheiros têm de estar no jogador ANTES da car
    0x4f312a(estágio, [NPCs]) — template NPC × 10 + 10000, variante do estágio NPC × 10 + 9998 + estágio/10; índice +0x14c = NPC.
 3. Server_StartMap("<N>.alm") no mesmo servidor e o pacote 4; o tique 0 é o estado logo depois.
 4. O roteiro é decidido no oráculo a cada 16 tiques (o herói ataca o inimigo vivo mais perto: em guerra com o jogador dele, senão
-   um monstro) e gravado com o tique de cada ordem.
+   um monstro) e gravado com o tique de cada ordem. Com `--use ID,ID,...` (F2 item 12 D1) o roteiro é outro: o herói USA as estruturas
+   do .alm na ordem dada (pacote 0x24, alvo 0x6000 + id; o 999 não existe e só dá o log), cada uma quando a classe +0x50 dele deixou de
+   ser 0xf há `--every` tiques; nenhum ataque.
 
 Validação por equivalência (sem o jogo real): StartMap("10.alm") e ("20.alm") nas imagens m10_start_s1/m20_start_s203 dão a MESMA tabela
 de valores do script dos saves reais (ids, tipos, parâmetros) e o mesmo tique 0 salvo o tempo já andado e o rng do save
@@ -112,6 +114,7 @@ def main():
     ap.add_argument("--ticks", type=int, default=2400)
     ap.add_argument("--id")
     ap.add_argument("--every", type=int, default=16, help="de quantos em quantos tiques o herói reavalia o alvo")
+    ap.add_argument("--use", help="ids do .alm das estruturas a usar, em ordem (em vez do ataque)")
     a = ap.parse_args()
     eid = a.id or f"m{a.mission}_join"
     import original_episode as oe
@@ -146,8 +149,19 @@ def main():
         with gzip.open(os.path.join(GOLD, eid, "base.json.gz"), "wt", encoding="utf-8") as bf:
             json.dump(base, bf)
         hero = st["hero"]
+        uses = [int(x) for x in a.use.split(",")] if a.use else None
+        idle = 0
         for step in range(a.ticks):
-            if step % a.every == 0:
+            if uses is not None:
+                h = next((u for u in st["units"] if u["id"] == hero), None)
+                busy = not h or (h.get("exe") or {}).get("u50") == 0xF
+                idle = 0 if busy else idle + 1
+                if uses and h and h["hp"] > 0 and idle >= a.every:
+                    act = {"t": step, "do": "use", "unit": "hero", "target": 0x6000 + uses.pop(0)}
+                    R.apply_action(o, act, hero)
+                    script.append(act)
+                    idle = 0
+            elif step % a.every == 0:
                 alive = {u["id"]: u for u in st["units"] if u["hp"] > 0 and u.get("state") != 0x10}
                 if cur not in alive:
                     cur = pick_target(st)

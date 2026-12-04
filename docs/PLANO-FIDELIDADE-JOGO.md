@@ -214,12 +214,24 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       porcentagem da `Grid` saiu). Prova: o despejo da carga ganhou os objetos (`exe.struct_objs`, load_mission.py) e o loadcmp os
       compara campo a campo (`est.*`: 1721 objetos, 13 placas, 11 pontes) — 46/46. Loja (0x520ee6) e taverna (0x52f635) só no estado do
       objeto, em `review`: nenhuma das 46 missões as tem; os sub-objetos (0x522289, os contentores da taverna) e o objeto das missões da
-      taverna (0x57e5b0, lista 0x68d360) ficam para a D3. **D1** (alavancas, a ordem "usar" pelo exe): 0x52bfa3 (a estrutura pelo id +4 na
-      lista), 0x56d22b (classe 0xf: alvo, célula, alcance +0x14), 0x56ecbc (tarefa 0xf: Unit_WalkNear e virar, 0x55539a), o caso 0xf da
-      máquina 0x50f12c (0x52c129/0x52bfe7: a 1.ª da lista a Chebyshev ≤ 2 de (ux − 1, uy − 1); tipos 28/29/76/77 alternam +0x42; a placa
-      dispara a ação +0x6c do script; 0x503672 e os pacotes 0x83/0x84 são do cliente) e o `ClientOrder` do pacote 0x24; saem
-      `structOrder/useTarget/useFrom` e `WalkThenUse` do host. O estado importado do tickcmp ainda põe só [x, y, largura, máscara] nas
-      estruturas (import_state.ts): para D1 o despejo por tique precisa dos objetos (ou ligar os do original aos nossos pelo id).
+      taverna (0x57e5b0, lista 0x68d360) ficam para a D3.
+      **Parte D1 feita (2026-12-04)**: usar alavancas e placas pelo exe. O pacote 0x24 é o `ClientOrder.Use` (`case` 0x12 de 0x4f515d:
+      0x52bfa3 acha a estrutura pelo id do servidor +4, sem ela só o log; 0x56d22b põe a classe 0xf, IA+0x68 = a estrutura, IA+0xa = a
+      célula e IA+0x14 = o alcance pela largura 0x55f950); no pensamento a classe 0xf é 0x56af23 (IA+8 = 0xf); no despachante a tarefa
+      0xf é 0x56ecbc (Unit_WalkNear até a estrutura, ação 0xf); o caso 0xf da máquina 0x50f12c usa a 1.ª estrutura da lista a Chebyshev
+      < 3 de (x − 1, y − 1) (0x52c129 → 0x52bfe7): loja/taverna mandam pacotes do cliente (0x83/0x84, D3), a placa chama a ação do script
+      +0x6c (0x574f3f: o motor do script, gancho `scriptAction`), os tipos 0x1c/0x1d/0x4c/0x4d alternam a vida +0x42 (0 ↔ 1; 0x503672 é
+      do cliente), o modo de jogo 4 (rede) fica de fora e as fontes (0x522fab) são a D2 (NotPorted: a unidade para). Saem do host
+      `buildingHp`/`structOrder`/`useTarget`/`useFrom`/`areaHitStructures`/`switchNear` (a vida da estrutura é a do objeto do exe: o
+      "Health of building" do script lê +0x42 cru) e da cena `WalkThenUse`/`useSwitch` (clique na alavanca e na placa = a ordem "use");
+      mission/interact.ts fica só com `switchAtCell`. Prova: pares sintéticos (tools/re/oracle/synth_use.py: m93–96 alavancas 2 e 3 liga
+      e desliga, um id sem estrutura, m10 a placa) — 0x52bfa3/0x52bfe7/0x52c129/0x56d22b/0x56af23 100 % (exe_tasks.ts), 0x56ecbc 151/151
+      e 91/91 (exe_walkaction.ts), 0x50f12c caso 0xf 1/1 (m10) e 4/4 (m96; o resto em gancho pelo laço dos efeitos 0x50ee14). Tickcmp:
+      o despejo por tique ganhou a vida das estruturas (`exe.sh`, id do .alm → +0x42, só as que mudam), o tick_compare a compara
+      (`sh|<id>`) e o importador liga o endereço do original ao objeto nosso da mesma célula (OccRec+0xc e IA+0x68) e põe a ordem "use"
+      na classe 0xf; episódios novos m94_use (o herói usa a alavanca 2 em T=514 e morre depois: 1.ª divergência livre em T=149, rng, a
+      mesma família da m96_join) e m10_use (a placa duas vezes: nenhuma divergência, com e sem ressincronização), por join_episode.py
+      `--use`. [est] a máscara de rede +0x18 que 0x503672 escreve na estrutura (cliente, não espelhada).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

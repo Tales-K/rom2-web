@@ -161,6 +161,7 @@ class ExeTracker:
         self.buckets = None
         self.shape = None
         self.structs = set()
+        self.sh: dict = {}
 
     def read(self, o, addrs: list) -> tuple[dict, dict]:
         mp = o.u32(MAP_PTR)
@@ -199,6 +200,17 @@ class ExeTracker:
                     new[str(sp)] = [xy[0], xy[1], o.read(sp + 0x60, 1)[0], o.u32(sp + 0x64)]
         if new:
             ex["structs"] = new
+        # F2 item 12 D1: a vida +0x42 (i16) dos objetos de estrutura da lista [[0x6044c4]+0x7c]+0, pelo id do .alm (+8), só as que mudaram
+        # (todas no 1.º tique): as alavancas alternam 1 <-> 0 no caso 0xf da máquina 0x50f12c
+        sh = {}
+        sreg = o.u32(o.u32(GLOBAL_PTR) + 0x7C)
+        slst = o.u32(sreg) if sreg else 0
+        for sa in (_ptrs(o, slst) if slst else []):
+            sh[o.u32(sa + 8)] = struct.unpack("<h", bytes(o.read(sa + 0x42, 2)))[0]
+        sch = {str(k): v for k, v in sh.items() if self.sh.get(k) != v}
+        if sch:
+            ex["sh"] = sch
+        self.sh = sh
         wd = o.u32(WORLD_PTR)
         # etapa 9: as 3 listas do contentor de unidades [0x68d2dc] que World_SecondTick 0x52bbb7 percorre (ids na ordem da lista):
         # +4 todas (ordem de criação, caídas incluídas), +0x24 criadas por magia ([0x672f64]+4), +0x44 cadáveres ([[0x6044c4]+0x7c]+0xc+4)

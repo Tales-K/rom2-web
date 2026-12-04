@@ -6,13 +6,14 @@
  *   npx tsx src/sim/test/exe_tasks.ts            (EXE_TASKS_ONLY=0x56a1fb,... para só algumas)
  */
 import {
-  aiTaskDispatcher, aiTaskGuard, aiTaskPatrol, aiTaskStandGround, fn_0x567911, fn_0x567945, fn_0x567f49, fn_0x5692d5, fn_0x569308, fn_0x5696e8, fn_0x569968,
+  aiTaskDispatcher, aiTaskGuard, aiTaskPatrol, aiTaskStandGround, fn_0x56af23, fn_0x567911, fn_0x567945, fn_0x567f49, fn_0x5692d5, fn_0x569308, fn_0x5696e8, fn_0x569968,
   fn_0x569fd4, fn_0x56a73b, fn_0x56c840, fn_0x56c960, fn_0x56d5b9, fn_0x56fe34, fn_0x570c84, fn_0x569857, fn_0x56a909, fn_0x559eed, fn_0x55a10b, fn_0x56c8da,
 } from "../exe/tasks";
 import { fn_0x553a87 } from "../exe/wave";
-import { fn_0x56d572, fn_0x56d638, fn_0x56da98, fn_0x56dafe, fn_0x570bde, fn_0x570cd5 } from "../exe/orders";
+import { fn_0x56d22b, fn_0x56d572, fn_0x56d638, fn_0x56da98, fn_0x56dafe, fn_0x570bde, fn_0x570cd5 } from "../exe/orders";
+import { fn_0x52bfa3, fn_0x52bfe7, fn_0x52c129 } from "../exe/structs";
 import type { ThinkHooks } from "../exe/think";
-import { A, M, U, groupFrom, ptrListFrom, run, runPairs, worldRec, type Check, type Ctx } from "./exe_recon";
+import { A, EAX, M, U, groupFrom, mapObjFrom, ptrListFrom, run, runPairs, worldRec, type Check, type Ctx } from "./exe_recon";
 
 const MAP_PTR = 0x670e48, WORLD_PTR = 0x66832c;
 /** NotPorted esperado: ganchos (8b) e ramos com exec 0. */
@@ -26,7 +27,24 @@ function world(c: Ctx, w?: number) {
   return worldRec(c, wa, m);
 }
 
+/** As funções da lista das estruturas (`this` = a lista [[0x6044c4]+0x7c]+0): o mundo com o mapa [0x670e48] (quando lido) e a lista. */
+function structWorld(c: Ctx, list: number) {
+  const mp = c.cm.has(MAP_PTR) ? c.cm.u32(MAP_PTR) : 0;
+  const w = worldRec(c, c.cm.has(WORLD_PTR) ? c.cm.u32(WORLD_PTR) : 0, M(c, mp));
+  w.map.addr = mp >>> 0;
+  w.structList = ptrListFrom(c.cm, list);
+  return w;
+}
+const addrOf = (s: { addr: number } | null): number => (s ? s.addr | 0 : 0);
+
 const CHECKS: Record<string, Check> = {
+  // usar a estrutura (o pacote 0x24, o caso 0x12 de 0x4f515d; a classe 0xf e o caso 0xf da máquina): exec 0 no corpus, pares sintéticos
+  // synth_m9x_use (F2 item 12 D1)
+  "0x52bfa3": run((c, d) => addrOf(fn_0x52bfa3(structWorld(c, d.this), A(d, 0))), EAX),
+  "0x52bfe7": run((c, d) => { const w = structWorld(c, d.this); return addrOf(fn_0x52bfe7(w, mapObjFrom(c.cm, A(d, 0)))); }, EAX),
+  "0x52c129": run((c, d) => { const w = structWorld(c, d.this); return addrOf(fn_0x52c129(w, mapObjFrom(c.cm, A(d, 0)))); }, EAX),
+  "0x56d22b": run((c, d) => { const w = world(c, d.this); fn_0x56d22b(w, U(c, A(d, 0)), w.map.structAt(A(d, 1))); return null; }),
+  "0x56af23": run((c, d) => { world(c); fn_0x56af23(U(c, A(d, 0)), A(d, 1)); return null; }),
   "0x56fe34": run((c, d) => { const w = world(c, d.this); fn_0x56fe34(w, U(c, A(d, 0)), H); return null; }),
   "0x5692d5": run((c, d) => { const w = world(c, d.this); fn_0x5692d5(w, U(c, A(d, 0)), H); return null; }),
   "0x569308": run((c, d) => { const w = world(c, d.this); fn_0x569308(w, U(c, A(d, 0)), H); return null; }),

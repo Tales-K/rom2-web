@@ -24,7 +24,10 @@ import {
 } from "./pilot";
 import { healDying } from "../necro";
 import { pickupText, sackAtCell } from "../../mission/pickup";
-import { WalkThenUse, switchAtCell } from "../../mission/interact";
+import { switchAtCell } from "../../mission/interact";
+import { fn_0x52c129 } from "../exe/structs";
+import { mapObjInit } from "../exe/walk";
+import { MapObjRec } from "../exe/types";
 import { availableMissions, getVar, isDone, nextAfterMission, takePendingVideos } from "../../campaign/engine";
 import type { CampaignState } from "../../campaign/types";
 
@@ -35,6 +38,12 @@ const CYC1 = TICKS_PER_SEC;
 /** duas avaliações do script (1×/s, no pensamento 0x56fe4d → 0x57485b) e folga: cadeias de gatilho que pedem 2 ciclos */
 const CYC2 = 2 * TICKS_PER_SEC + 8;
 const all3 = (r: Run): Unit[] => [r.b.hero, unit(r, 10002), unit(r, 10003)];
+/** a estrutura que a ação 0xf de 0x50f12c aciona com a unidade na célula (x, y): 0x52c129 (a 1.ª da lista a ≤ 2 de (x − 1, y − 1)); id do .alm */
+function useTarget(r: Run, x: number, y: number): number | undefined {
+  const mo = new MapObjRec();
+  mapObjInit(mo, x, y, 0);
+  return fn_0x52c129(r.b.world.exeWorld, mo)?.f08;
+}
 /** o grupo inteiro (herói, Igles, Dina) para junto de (x, y) */
 function groupAt(r: Run, x: number, y: number): void { for (const [i, u] of all3(r).entries()) at(r, u, x + i, y); }
 
@@ -639,26 +648,27 @@ async function shrine(s: Shrine): Promise<void> {
   check(necro.phased === gone && Math.max(Math.abs(necro.cx - ex), Math.abs(necro.cy - ey)) <= 2, gone ? `o necromante anda até (${s.necroExit}) e some (Phase out)` : `o necromante anda até a borda junto de (${s.necroExit}) e fica ali (${necro.cx},${necro.cy}; ponto na borda intransponível)`);
   check(pyramid.phased && host.measurePhased, "marcador da pirâmide fora de fase; o host mede a distância até ele (measurePhased)");
   // alavancas (Switch): "Health of building" 1 = desligada, 0 = ligada
-  check(host.switches.size === 2 && host.buildingHealth(2) === 1 && host.buildingHealth(3) === 1 && host.switchNear(100, 24) === 2 && host.switchNear(110, 40) === 3, "duas alavancas (estruturas 2 e 3), desligadas = 1; switchNear acha pelo clique");
+  check(host.switches.size === 2 && host.buildingHealth(2) === 1 && host.buildingHealth(3) === 1, "duas alavancas (estruturas 2 e 3), desligadas = 1 (a vida +0x42 do objeto de estrutura)");
   {
-    // clique na alavanca pela interface (mission/interact.ts): o herói anda até uma célula ao lado e só então a aciona; outra ordem no caminho cancela
-    const q = start(), qw = q.b.world, qh = q.b.hero, use = new WalkThenUse();
+    // clique na alavanca pela interface: a ordem "use" (pacote 0x24 → 0x56d22b; a tarefa 0x56ecbc anda até ela e o caso 0xf de 0x50f12c a
+    // aciona; F2 item 12 D1); outra ordem no caminho cancela
+    const q = start(), qw = q.b.world, qh = q.b.hero;
     at(q, qh, 106, 28); settle(q, 5);
     const lv = q.b.host.switches.get(2)!;
     check(switchAtCell(q.b.host, lv.x, lv.y) === 2 && switchAtCell(q.b.host, lv.x, lv.y - 1) === 2 && switchAtCell(q.b.host, lv.x + 2, lv.y) === undefined, "switchAtCell: pegada e a célula da imagem acima acham a alavanca 2");
-    const act = (): void => { q.b.host.toggleSwitch(2); };
-    check(use.start(qw, qh, lv.x, lv.y, o => qw.command(qh, o), act) && q.b.host.buildingHealth(2) === 1, "andar até a alavanca: ainda não acionou na partida");
+    qw.command(qh, { type: "use", structure: 2 }, true, true);
+    check(q.b.host.buildingHealth(2) === 1 && (qh.rec.task & 0xff) === 0xf, "usar a alavanca: classe 0xf, ainda não acionou na partida");
     let ticks = 0;
-    for (; ticks < TICKS_PER_SEC * 40 && q.b.host.buildingHealth(2) === 1; ticks++) run(q, 1, () => { keep(q); use.step(qw); });
-    check(q.b.host.buildingHealth(2) === 0 && Math.max(Math.abs(qh.cx - lv.x), Math.abs(qh.cy - lv.y)) <= 1 && !use.active, `a alavanca 2 liga ao chegar (${ticks} tiques, herói em ${qh.cx},${qh.cy})`);
+    for (; ticks < TICKS_PER_SEC * 40 && q.b.host.buildingHealth(2) === 1; ticks++) run(q, 1, () => keep(q));
+    run(q, 4, () => keep(q));
+    check(q.b.host.buildingHealth(2) === 0 && Math.max(Math.abs(qh.cx - lv.x), Math.abs(qh.cy - lv.y)) <= 1 && qh.order.type === "none", `a alavanca 2 liga ao chegar (${ticks} tiques, herói em ${qh.cx},${qh.cy}, ordem ${qh.order.type})`);
     // outra ordem antes de chegar cancela (alavanca 3, mais longe)
-    at(q, qh, 104, 40);
-    const lv3 = q.b.host.switches.get(3)!;
-    use.start(qw, qh, lv3.x, lv3.y, o => qw.command(qh, o), () => { q.b.host.toggleSwitch(3); });
-    run(q, 3, () => use.step(qw));
-    qw.command(qh, { type: "move", x: 104, y: 36 });
-    run(q, TICKS_PER_SEC * 30, () => { keep(q); use.step(qw); });
-    check(q.b.host.buildingHealth(3) === 1 && !use.active, "uma nova ordem no caminho cancela o uso: a alavanca 3 continua desligada");
+    at(q, qh, 104, 40); settle(q, 3);
+    qw.command(qh, { type: "use", structure: 3 }, true, true);
+    run(q, 3);
+    qw.command(qh, { type: "move", x: 104, y: 36 }, true, true);
+    run(q, TICKS_PER_SEC * 30, () => keep(q));
+    check(q.b.host.buildingHealth(3) === 1, "uma nova ordem no caminho cancela o uso: a alavanca 3 continua desligada");
   }
   gotoCell(r, [102, 34], 20);
   check(h.cx === 102 && h.cy === 34 && !has(r, 2), "pisar no teleporte (102,34) com as alavancas desligadas: nada acontece");
@@ -930,33 +940,34 @@ async function m103(): Promise<void> {
     // USAR como no original (ação 0xf de 0x50f12c → 0x52bfe7: 1ª estrutura da lista a Chebyshev ≤ 2 de (x−1, y−1)); tabela MEDIDA no original
     // (tools/refcap/diff/levers_probe.py, refs/trace/levers/m103.json `pick`; notes/group-levers.md)
     const q = start(), qh = q.b.host, qw = q.b.world;
-    const bad = USE_PICK_103.filter(([x, y, id]) => qh.useTarget(x, y)?.id !== id).map(([x, y, id]) => `(${x},${y}) o:${id} n:${qh.useTarget(x, y)?.id}`);
+    const bad = USE_PICK_103.filter(([x, y, id]) => useTarget(q, x, y) !== id).map(([x, y, id]) => `(${x},${y}) o:${id} n:${useTarget(q, x, y)}`);
     check(!bad.length, `usar: a estrutura acionada a partir de cada uma das ${USE_PICK_103.length} células medidas no original bate ${bad.slice(0, 4).join(" ")}`);
     const hp = (id: number): number => qh.buildingHealth(id);
     // cliques reais no original: com o herói vindo de (20,73) a 7 liga a 6; de (23,81) a 9 liga a 3; de (27,81) a 10 liga a 10
     for (const [lever, fx, fy, want] of [[7, 20, 73, 6], [9, 23, 81, 3], [10, 27, 81, 10]] as const) {
-      const q2 = start(), h2 = q2.b.hero, use = new WalkThenUse();
+      const q2 = start(), h2 = q2.b.hero;
       for (const id of [10002, 10003]) at(q2, unit(q2, id), 60, 60);
       // monstros parados (a aranha de (31,82) vinha lutar e ocupava a célula de chegada; o clique medido não tinha ninguém no caminho)
       for (const u of q2.b.world.units) if (u.player !== 1 && Math.max(Math.abs(u.cx - fx), Math.abs(u.cy - fy)) < 15) u.suspended = true;
       at(q2, h2, fx, fy); settle(q2, 5);
-      const lv = q2.b.host.switches.get(lever)!;
+      const ids = [...q2.b.host.switches.keys()];
+      q2.b.world.command(h2, { type: "use", structure: lever }, true, true);
       let toggled: number | undefined;
-      use.start(q2.b.world, h2, lv.x, lv.y, o => q2.b.world.command(h2, o), u => { toggled = q2.b.host.useFrom(u.cx, u.cy)?.id; });
-      for (let t = 0; t < TICKS_PER_SEC * 20 && use.active; t++) run(q2, 1, () => { keep(q2); use.step(q2.b.world); });
+      for (let t = 0; t < TICKS_PER_SEC * 20 && toggled === undefined; t++) run(q2, 1, () => { keep(q2); toggled = ids.find(id => q2.b.host.buildingHealth(id) === 0); });
       check(toggled === want && q2.b.host.buildingHealth(want) === 0, `clique na alavanca ${lever} com o herói vindo de (${fx},${fy}): liga a ${want} como no original (ligou ${toggled}, herói em ${h2.cx},${h2.cy})`);
     }
     // a 8 e a 11 nunca são acionadas pelo uso (de qualquer vizinha sai a 1 / a 5)
-    const near = (x: number, y: number): number[] => [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => qh.useTarget(x + dx, y + dy)?.id ?? 0));
+    const near = (x: number, y: number): number[] => [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => useTarget(q, x + dx, y + dy) ?? 0));
     check(near(28, 75).every(id => id !== 8) && near(19, 78).every(id => id !== 11), "a 8 (28,75) e a 11 (19,78) não são acionáveis pelo uso (o original aciona a 1 e a 5)");
     // Fireball sobre a 6 a LIGA (vida 1 → 0); outra Fireball a mantém ligada; usar depois a desliga (medido)
     castAt(q, q.b.hero, 2, 20, 22, 73, { x: 27, y: 73 });
     check(hp(6) === 0 && hp(7) === 1 && hp(12) === 1, "Fireball na alavanca 6: só ela liga (a 7 a 3 células fica)");
     castAt(q, q.b.hero, 2, 20, 22, 73, { x: 27, y: 73 });
     check(hp(6) === 0, "Fireball de novo na 6: continua ligada");
-    qh.useFrom(23, 73);
+    at(q, q.b.hero, 23, 73); settle(q, 3);
+    qw.command(q.b.hero, { type: "use", structure: 6 }, true, true);
+    for (let t = 0; t < TICKS_PER_SEC * 10 && hp(6) === 0; t++) run(q, 1, () => keep(q));
     check(hp(6) === 1, "usar a 6 depois da Fireball a desliga");
-    void qw;
   }
   const quick = (hero: HeroState, who = 10001): Run => {
     const q = start(hero); settle(q, 5);

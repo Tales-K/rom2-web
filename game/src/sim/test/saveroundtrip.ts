@@ -135,7 +135,7 @@ function pokes(r: Run, t: number, plan: Plan): void {
     case 44: host.castSpellOnUnit(hc.x, hc.y + 2, h.scriptId, SPELL.Bless, 30); host.castSpellOnUnit(hc.x, hc.y + 2, h.scriptId, SPELL.Haste, 30); break; // buffs com duração
     case 46: if (sc[6]) host.castSpellOnUnit(hc.x, hc.y, sc[6].scriptId, SPELL.Slow, 30); break;
     case 48: w.playerAi[1]!.autocast = 0x18; w.playerAi[1]!.retreat = 1; break;
-    case 50: host.setBuildingHealth([...host.buildingHp.keys()][0] ?? -1, 55); break;
+    case 50: { const s0 = w.exeWorld.structList.first(); if (s0) host.setBuildingHealth(w.exe.structAt(s0).f08, 55); break; }
     default:
       if (t === plan.save + 6) { const ids = [...host.switches.keys()].sort((a, b) => a - b); if (ids[1] != null) host.toggleSwitch(ids[1]); else if (ids[0] != null) host.toggleSwitch(ids[0]); }
       if (t === plan.save + 9) w.castAtPoint(buildSpell(SPELL.WallOfFire, r.data.spells?.[String(SPELL.WallOfFire)], 30), h.x, h.y, hc.x - 2, hc.y - 2);
@@ -197,7 +197,7 @@ async function mission(id: number, save = 300, more = 400): Promise<void> {
   const snap = snapshotMission(id, a.b, uiOf(a));
   const text = JSON.stringify(snap);
   const w = a.b.world;
-  const sw = [...a.b.host.buildingHp].filter(([k]) => a.b.host.switches.has(k)).map(([k, v]) => `${k}=${v}`).join(",");
+  const sw = [...a.b.host.switches.keys()].map(k => `${k}=${a.b.host.buildingHealth(k)}`).join(",");
   const poly = [...a.b.host.units].filter(([k, u]) => u.scriptId !== k && k < 10000).length;
   console.log(`  cobertura: ${poly} ids polimorfados, ${w.units.filter(u => u.phased).length} fora de fase, ${w.units.filter(u => u.suspended).length} suspensas, ${w.units.filter(u => u.state === "dead").length} mortas, ${w.units.reduce((n, u) => n + u.buffs.length, 0)} efeitos, ${w.units.filter(u => u.castSpell).length} lançando`);
   console.log(`  snapshot v${snap.v}: ${(text.length / 1024).toFixed(0)} KB, ${snap.world.units.length} unid. (${w.units.filter(u => u.dynamic).length} invocadas), ${snap.world.areas?.length ?? 0} áreas, ${w.exeTrapCount()} armadilhas, `
@@ -222,12 +222,12 @@ async function mission(id: number, save = 300, more = 400): Promise<void> {
 
   // controle negativo + migração: um save v1 (sem o estado do host) deve carregar sem erro, mas perde as alavancas/inconscientes — o comparador tem de enxergar
   const v1 = restoreFrom(a, text, hero, companions, s => {
-    s.v = 1; delete (s.host as { buildingHp?: unknown }).buildingHp; for (const k of ["dazed", "weak", "mapDazed", "units", "groups"]) delete (s.host as unknown as Record<string, unknown>)[k];
+    s.v = 1; delete (s.world.exe as { sh?: unknown } | undefined)?.sh; for (const k of ["dazed", "weak", "mapDazed", "units", "groups"]) delete (s.host as unknown as Record<string, unknown>)[k];
     for (const u of s.world.units) { delete u.tmp; delete u.castDef; }
   });
   check(!v1.err, `save v1 (sem host/tmp/castDef) migra e carrega sem erro${v1.err ? `: ${String(v1.err)}` : ""}`);
   if (!v1.err && snap.world.tick === save) {
-    const lost = [...a.b.host.buildingHp].some(([k, v]) => v1.r.b.host.buildingHp.get(k) !== v);
+    const lost = [...a.b.host.switches.keys()].some(k => v1.r.b.host.buildingHealth(k) !== a.b.host.buildingHealth(k));
     const dz = a.b.host.dazed.size > 0 || a.b.host.units.size > 0;
     console.log(`  info: save v1 ${lost ? "perde a vida das estruturas (esperado)" : "sem diferença de estruturas nesta missão"}`);
     check(dz, "controle negativo: dump compara host.units/dazed (conjuntos não vazios)");
@@ -244,19 +244,22 @@ async function levers93(): Promise<void> {
   check(ids.length === 2, `93 tem 2 alavancas (${ids})`);
   run(a, 30);
   a.b.host.toggleSwitch(ids[0]!);
-  const before = ids.map(i => [a.b.host.buildingHp.get(i), a.b.host.buildingHealth(i)]);
-  check(before[0]![0] === 0 && before[0]![1] === 0 && before[1]![0] === 100 && before[1]![1] === 1, `alavanca ${ids[0]} ligada (hp 0, script vê 0), ${ids[1]} desligada (hp 100, script vê 1)`);
+  const before = ids.map(i => a.b.host.buildingHealth(i));
+  check(before[0] === 0 && before[1] === 1, `alavanca ${ids[0]} ligada (vida +0x42 = 0), ${ids[1]} desligada (1)`);
   run(a, 25);
   const text = JSON.stringify(snapshotMission(93, a.b, uiOf(a)));
   const { r: b, err } = restoreFrom(a, text, hero, BOTH);
   check(!err, "restore sem erro");
-  const after = ids.map(i => [b.b.host.buildingHp.get(i), b.b.host.buildingHealth(i)]);
+  const after = ids.map(i => b.b.host.buildingHealth(i));
   check(JSON.stringify(after) === JSON.stringify(before), `alavancas voltam iguais após carregar: ${JSON.stringify(after)}`);
   // o script enxerga a mesma coisa depois de rodar
   run(a, 60); run(b, 60);
   check(firstDiff(dump(a), dump(b)) === null, "script/mundo idênticos 60 tiques depois");
-  const v1 = restoreFrom(a, text, hero, BOTH, s => { s.v = 1; delete (s.host as { buildingHp?: unknown }).buildingHp; });
-  check(v1.r.b.host.buildingHp.get(ids[0]!) === 100, "controle negativo: sem buildingHp (save v1) a alavanca ligada volta ao estado do mapa");
+  const v1 = restoreFrom(a, text, hero, BOTH, s => { s.v = 1; delete (s.world.exe as { sh?: unknown } | undefined)?.sh; });
+  check(v1.r.b.host.buildingHealth(ids[0]!) === 1, "controle negativo: sem a vida das estruturas no MapRec (`sh`) a alavanca ligada volta ao estado do mapa");
+  // save de antes do D0/D1: sem `sh`, a vida no host (`buildingHp`, 0..100) — só as alavancas/altares voltam (100 → 1, 0 → 0 ligada)
+  const old = restoreFrom(a, text, hero, BOTH, s => { delete (s.world.exe as { sh?: unknown } | undefined)?.sh; (s.host as { buildingHp?: [number, number][] }).buildingHp = ids.map((i, k) => [i, k === 0 ? 0 : 100]); });
+  check(!old.err && old.r.b.host.buildingHealth(ids[0]!) === 0 && old.r.b.host.buildingHealth(ids[1]!) === 1, "save antigo (buildingHp do host 0/100): as alavancas voltam como 0/1");
 }
 
 // ------------------------------------------------------------------------------------------- equipamento trocado na missão

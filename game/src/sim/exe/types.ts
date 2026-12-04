@@ -169,6 +169,7 @@ export class AiRec {
   f5a = 0;        // +0x5a u8  zerado por 0x56e6b8
   f5c = 0;        // +0x5c u32 1 = a magia em curso mira uma unidade (0x56e906); 0 = célula (ação 0xe e evento 3 no despachante)
   f60 = 0;        // +0x60 u32 0 → 0x56e906 chama 0x56dbc6 (parar); zerado por 0x56d969
+  f68 = 0;        // +0x68 u32 estrutura a usar da classe 0xf (endereço do CellStructRec; 0x56d22b, 0x56af23; a ação 0xf não a lê)
   f6c = 0;        // +0x6c u32 1 = comando 4 do grupo com +0x44 ≠ 0 (0x573198)
   f70 = 0;        // +0x70 u8  alcance da defesa da classe 8 (0x56d5b9: o parâmetro do comando ou 3; 0x5696e8)
   f71 = 0;        // +0x71 u8  alcance de ver invisível (AI_EnemyFilter 0x567a16)

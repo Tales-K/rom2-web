@@ -103,7 +103,7 @@ export interface Cell { x: number; y: number; }
 /** Ordem dada a uma unidade (jogador ou IA). */
 export type Order =
   | { type: "none" }
-  | { type: "move"; x: number; y: number; attackMove?: boolean; near?: number; arrived?: boolean }
+  | { type: "move"; x: number; y: number; attackMove?: boolean; arrived?: boolean }
   | { type: "attack"; target: number; forced?: boolean }
   | { type: "cast"; spell: string; target?: number; x?: number; y?: number; /** escrita da tarefa 8/9 do exe (World.applyTaskOrder): a classe +0x50 fica a do exe */ exe?: true }
   | { type: "hold" }
@@ -119,7 +119,10 @@ export type Order =
   | { type: "roam"; cx: number; cy: number; range: number }
   | { type: "pickup"; x: number; y: number }
   /** a tecla P (0x419f2a: pacote 0x13 → 0x56dafe, a classe 0x1a: 0x56a909 cata os sacos à vista, um a um, pela tarefa 0xc 0x56eb2d) */
-  | { type: "pickupAll" };
+  | { type: "pickupAll" }
+  /** usar a estrutura `structure` (id do .alm): o cursor de uso do cliente 0x41a0b5 → pacote 0x24 (+0xe = +4 do objeto) → 0x52bfa3 e
+   *  0x56d22b (a classe 0xf: 0x56af23, a tarefa 0x56ecbc anda até ela e o caso 0xf de 0x50f12c usa; F2 item 12 D1) */
+  | { type: "use"; structure: number };
 
 export type UnitState = "idle" | "move" | "attack" | "cast" | "dying" | "dead";
 

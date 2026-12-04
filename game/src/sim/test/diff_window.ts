@@ -38,6 +38,8 @@ export function orderOf(w: World, a: Action, u: Unit, ref: (v: number | string |
     // "stop" do roteiro = mensagem 0x18 do cliente (vclock.py) → Stand ground 0x570b8b, a mesma do botão "parado" da interface
     case "stop": return { type: "hold" };
     case "guard": return { type: "guard", x: u.cx, y: u.cy };
+    // pacote 0x24 do cliente (0x41a0b5): +0xe = id do servidor da estrutura (+4 = id do .alm + 0x6000); um id sem estrutura só dá o log
+    case "use": return { type: "use", structure: (Number(a.target) - 0x6000) | 0 };
     case "cast": {
       if (a.target !== undefined) { const t = ref(a.target); return t ? { type: "cast", spell: String(a.spell), target: t.id } : null; }
       return { type: "cast", spell: String(a.spell), x: a.x ?? u.cx, y: a.y ?? u.cy };

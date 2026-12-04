@@ -372,7 +372,7 @@ addr	name	size	file	line	status	ts	note
 0x50ec60	FUN_0050ec60	283	game/g_500000.c	10576	ported	fn_0x50ec60	exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2)
 0x50f048	FUN_0050f048	29	game/g_500000.c	10695	ported	vtables.ts:vt74	slot +0x74 (monstro): modelo[0x21] (exec 7)
 0x50f065	FUN_0050f065	199	game/g_500000.c	10707	ported	fn_0x50f065	exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2)
-0x50f12c	Unit_ActionMachine	2795	game/g_500000.c	10734	ported	action.ts:unitActionMachine	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2): 96413 chamadas, 100% fora dos ganchos (laço dos efeitos 0x50ee14 com lista não vazia, magia 0x519998/0x519db8/0x519d7f, 0x510a70 lote 3); case 2 (0x553ab3) e 0xf (0x52c129) exec 0 = NotPorted
+0x50f12c	Unit_ActionMachine	2795	game/g_500000.c	10734	ported	action.ts:unitActionMachine	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2): 96413 chamadas, 100% fora dos ganchos (laço dos efeitos 0x50ee14 com lista não vazia, magia 0x519998/0x519db8/0x519d7f, 0x510a70 lote 3); case 2 (0x553ab3) exec 0 = NotPorted; case 0xf (F2 item 12 D1): loja/taverna = pacote do cliente (D3), placa = ação do script +0x6c (0x574f3f, gancho), alavancas 0x1c/0x1d/0x4c/0x4d alternam +0x42 (0x503672 cliente), modo de jogo 4 (rede) fora, fontes 0x522fab NotPorted (D2); pares synth_m10_use 1/1, synth_m96_use 4/4
 0x50fc3e	FUN_0050fc3e	28	game/g_500000.c	11161	ported	combat.ts:fn_0x50fc3e	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2) (884 amostradas, stride 8); relógio de 16/s = EXE_GLOBALS.clock16
 0x50fc5a	Unit_Regen	723	game/g_500000.c	11170	ported	unitRegen	pares 0x50fc5a.jsonl 100% - 6026 chamadas, 3 episodios; exe/regen.ts
 0x50ff2d	FUN_0050ff2d	348	game/g_500000.c	11240	ported	combat.ts:fn_0x50ff2d	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 2) (2064 amostradas, stride 4)
@@ -637,11 +637,11 @@ addr	name	size	file	line	status	ts	note
 0x52be01	FUN_0052be01	109	game/g_520000.c	8563	pending		
 0x52be6e	FUN_0052be6e	215	game/g_520000.c	8588	pending		
 0x52bf45	FUN_0052bf45	22	game/g_520000.c	8621	pending		
-0x52bfa3	FUN_0052bfa3	68	game/g_520000.c	8658	pending		
-0x52bfe7	FUN_0052bfe7	89	game/g_520000.c	8677	out		objeto do mapa na célula (caso 0xf de 0x50f12c): exec 0; NotPorted
+0x52bfa3	FUN_0052bfa3	68	game/g_520000.c	8658	ported	structs.ts:fn_0x52bfa3	F2 item 12 D1: a estrutura da lista [[0x6044c4]+0x7c]+0 pelo id do servidor +4 (pacote 0x24); pares synth_m93..96_use 100% (exe_tasks.ts)
+0x52bfe7	FUN_0052bfe7	89	game/g_520000.c	8677	ported	structs.ts:fn_0x52bfe7	F2 item 12 D1: 1.ª estrutura a Chebyshev < 3 do objeto de mapa (fontes do caso 0xf de 0x50f12c); pares synth_m9x_use 100% (exe_tasks.ts); as fontes (0x522fab) ficam para a D2
 0x52c040	FUN_0052c040	129	game/g_520000.c	8700	pending		
 0x52c0c1	FUN_0052c0c1	104	game/g_520000.c	8729	pending		
-0x52c129	FUN_0052c129	83	game/g_520000.c	8752	out		objeto do mapa na célula (caso 0xf de 0x50f12c): exec 0; NotPorted
+0x52c129	FUN_0052c129	83	game/g_520000.c	8752	ported	structs.ts:fn_0x52c129	F2 item 12 D1: 0x52bfe7 de (x-1, y-1) (caso 0xf de 0x50f12c); pares synth_m9x_use 100% (exe_tasks.ts)
 0x52c17c	FUN_0052c17c	66	game/g_520000.c	8773	pending		
 0x52c1be	FUN_0052c1be	43	game/g_520000.c	8791	ported	fn_0x52c1be	structs.ts: ordem da lista e +4; loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
 0x52c1e9	FUN_0052c1e9	34	game/g_520000.c	8802	pending		
@@ -1482,7 +1482,7 @@ addr	name	size	file	line	status	ts	note
 0x55f510	FUN_0055f510	192	game/g_550000.c	8676	pending		
 0x55f5d0	FUN_0055f5d0	115	game/g_550000.c	8710	out		MFC: exe/mfc.ts:CMapShortOcc.initHashTable; provada por exe_wave.ts (pares de 0x55f3e0/0x55f430/0x55f460/0x55f110/0x55f170/0x5421b0 e dos chamadores 100%)
 0x55f7f0	FUN_0055f7f0	92	game/g_550000.c	8807	pending		
-0x55f950	FUN_0055f950	17	game/g_550000.c	8879	pending		
+0x55f950	FUN_0055f950	17	game/g_550000.c	8879	ported	orders.ts:fn_0x55f950	F2 item 12 D1: largura +0x60 da estrutura (byte); coberta pelos pares de 0x56d22b
 0x55f970	FUN_0055f970	45	game/g_550000.c	8888	ported	path.ts:pathCostCellOff	pares do oraculo 100% (m10_start_s1, m10_mage_s102, m20_start_s203); retorno na largura declarada
 0x55f9a0	FUN_0055f9a0	31	game/g_550000.c	8897	ported	path.ts:pathCostIdxOff	sem pares proprios: provada pela sequencia de celulas lidas por 0x5585f4 (pares + Unicorn)
 0x55f9c0	FUN_0055f9c0	35	game/g_550000.c	8906	ported	cellIndex	exe_walk.ts: pares 100% (3 episódios)
@@ -1623,7 +1623,7 @@ addr	name	size	file	line	status	ts	note
 0x56a981	FUN_0056a981	614	game/g_560000.c	6718	review	think.ts:fn_0x56a981	tradução direta sem pares (exec 0 no corpus): magia de chance por id → 0x56c72b/0x56969c
 0x56ac5b	AI_AttackRange	109	game/g_560000.c	6813	ported	wave.ts:aiAttackRange	exe_wave.ts: pares 100% (3 episódios)
 0x56acc8	AI_Task_Attack	603	game/g_560000.c	6832	ported	think.ts:aiTaskAttack	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2): sorteio das magias de chance 0x56ad33; 0x56b059/0x57a769 em gancho (8b)
-0x56af23	FUN_0056af23	41	game/g_560000.c	6924	pending		
+0x56af23	FUN_0056af23	41	game/g_560000.c	6924	ported	tasks.ts:fn_0x56af23	F2 item 12 D1: classe 0xf no pensamento (IA+8 = 0xf, IA+0x68); pares synth_m9x_use 100% (exe_tasks.ts)
 0x56afac	AI_Idle	45	game/g_560000.c	6947	ported	think.ts:aiIdle	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2): 0 → 0x56a1fb em gancho standGround (lote 3)
 0x56afd9	AI_IdleAlt	76	game/g_560000.c	6964	ported	think.ts:aiIdleAlt	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
 0x56b025	FUN_0056b025	52	game/g_560000.c	6988	ported	think.ts:fn_0x56b025	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2): AI_Autocast 0x56bc7b em gancho (8b)
@@ -1647,7 +1647,7 @@ addr	name	size	file	line	status	ts	note
 0x56cef3	AI_WithdrawActionAlt	319	game/g_560000.c	8134	ported	think.ts:aiWithdrawActionAlt	pares sintéticos synth_m10_flee (tools/re/oracle/synth_flee.py: Teleport/Invisibility no livro; replay idêntico) em exe_think.ts
 0x56d032	FUN_0056d032	294	game/g_560000.c	8182	ported	orders.ts:fn_0x56d032	pares 100% (exe_orders.ts, 3 episódios)
 0x56d1be	FUN_0056d1be	109	game/g_560000.c	8222	ported	orders.ts:fn_0x56d1be	pares 100% (exe_orders.ts, 3 episódios)
-0x56d22b	FUN_0056d22b	344	game/g_560000.c	8244	pending		
+0x56d22b	FUN_0056d22b	344	game/g_560000.c	8244	ported	orders.ts:fn_0x56d22b	F2 item 12 D1: usar a estrutura (classe 0xf, IA+0x68/+0x14/+0xa pela largura); pares synth_m93..96_use 100% (exe_tasks.ts)
 0x56d393	FUN_0056d393	83	game/g_560000.c	8283	pending		
 0x56d3e6	FUN_0056d3e6	96	game/g_560000.c	8296	ported	orders.ts:fn_0x56d3e6	pares 100% (exe_orders.ts, 3 episódios)
 0x56d446	FUN_0056d446	116	game/g_560000.c	8311	ported	game/src/sim/exe/orders.ts:fn_0x56d446	magia no chão do cliente (pacote 0x1f, case 0xd de 0x4f515d); exec 0 no corpus, pares sintéticos synth_m10_groundcast (replay idêntico)
@@ -1679,7 +1679,7 @@ addr	name	size	file	line	status	ts	note
 0x56eb2d	FUN_0056eb2d	147	game/g_560000.c	9164	ported	fn_0x56eb2d	exe/action.ts; pares sintéticos synth_m10_pickcell (a tecla P) 100%
 0x56ebc0	FUN_0056ebc0	127	game/g_560000.c	9191	ported	fn_0x56ebc0	exe/action.ts; tarefa 8 magia na unidade; pares 100%
 0x56ec3f	FUN_0056ec3f	125	game/g_560000.c	9215	ported	fn_0x56ec3f	exe/action.ts (tarefa 9: magia no chão); test/exe_walkaction.ts: pares do m10_hydun_x1 6/6
-0x56ecbc	FUN_0056ecbc	146	game/g_560000.c	9236	pending		
+0x56ecbc	FUN_0056ecbc	146	game/g_560000.c	9236	ported	action.ts:fn_0x56ecbc	F2 item 12 D1: tarefa 0xf do despachante (anda até a estrutura, ação 0xf); pares synth_m93 151/151, m94 91/91 (exe_walkaction.ts); tickcmp m94_use/m10_use
 0x56ed4e	FUN_0056ed4e	677	game/g_560000.c	9260	ported	fn_0x56ed4e	exe/action.ts; fim de caminho: alvo ao alcance; pares 12/12 (3 ep.)
 0x56eff3	FUN_0056eff3	200	game/g_560000.c	9369	ported	fn_0x56eff3	exe/action.ts; tarefa 6; pares 100% (m10_mage)
 0x56f0bb	FUN_0056f0bb	86	game/g_560000.c	9403	ported	fn_0x56f0bb	exe/action.ts; pares 100%
@@ -1757,7 +1757,7 @@ addr	name	size	file	line	status	ts	note
 0x574899	FUN_00574899	188	game/g_570000.c	2883	out		script da missão (game/src/script); chamado por 0x57485b
 0x574955	Script_ValueDispatcher	480	game/g_570000.c	2918	out		Script_ValueDispatcher: script da missão (game/src/script)
 0x574ba1	FUN_00574ba1	902	game/g_570000.c	3011	out		script da missão (game/src/script); chamado por 0x57485b
-0x574f3f	FUN_00574f3f	1734	game/g_570000.c	3131	pending		
+0x574f3f	FUN_00574f3f	1734	game/g_570000.c	3131	out		despachante de ações do script (motor do script em src/script; gancho MachineHooks.scriptAction no caso 0xf de 0x50f12c); argumento conferido no synth_m10_use (24 = +0x6c da placa)
 0x576fb1	FUN_00576fb1	23	game/g_570000.c	4203	pending		
 0x576fc8	FUN_00576fc8	39	game/g_570000.c	4213	pending		
 0x576fef	FUN_00576fef	65	game/g_570000.c	4226	pending		

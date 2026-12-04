@@ -17,8 +17,7 @@
  * 0x57994d, invisíveis) → caídos à parte (0x567ddf) → o de menor desvio angular (0x55aa21 AI_AngleTiebreak) vira alvo da tarefa 6,
  * senão 0xb (jogador de IA) ou 0). Também 0x54fb7f (distância de Chebyshev entre objetos de mapa).
  * Tarefas 7: 0x56ea24 (pegar o saco da célula) e 0xc: 0x56eb2d (catar os sacos, a tecla P); pares sintéticos synth_m10_pickcell.
- * Chamados não portados (tarefas 9, 0xf: exec 0 no corpus): lançam NotPorted, salvo quando o chamador passa um adaptador em
- * `DispatchHooks` (World: comportamento do motor antigo para esses pedaços, ver o cabeçalho de sim/world.ts).
+ * Tarefa 0xf (usar a estrutura): 0x56ecbc (anda até ela e põe a ação 0xf); pares sintéticos synth_m9x_use (F2 item 12 D1).
  */
 import { gridChebyshevDist, mapObjCellOf, mapObjSubCellCenter } from "./walk";
 import { mapObjCellX, mapObjCellY } from "./path";
@@ -29,7 +28,8 @@ import {
 import { aiAttackRange, aiTeleportTargetDist, fn_0x55be86 } from "./wave";
 import { fn_0x57afd0, randUniformObject } from "./rand";
 import { CListPtrIter, CListWord, type CListPtr, type ListPos } from "./mfc";
-import { EXE_GLOBALS, type MapObjRec, type MapRec, type UnitRec, type WorldRec } from "./types";
+import { EXE_GLOBALS, VT_INN, VT_SHOP, VT_SIGNPOST, type CellStructRec, type MapObjRec, type MapRec, type UnitRec, type WorldRec } from "./types";
+import { fn_0x52bfe7, fn_0x52c129 } from "./structs";
 import { mapObjFineX, mapObjFineY } from "./path";
 import { randInclusive } from "./rand";
 import { vt30, vt74 } from "./vtables";
@@ -41,16 +41,14 @@ import {
   fn_0x50fc3e, fn_0x50ff2d, fn_0x510745, fn_0x53bff0, fn_0x542560, unitStrikeBegin, unitStrikeExtra, weaponCastsSpell, type CombatHooks,
 } from "./combat";
 
+/** 0x44fff0(0x68f628): o modo do jogo [0x68f628+0x4e0] — 5 na campanha (imagens m10_start_s1 e m20_start_s203); só o caso 0xf da
+ *  máquina o lê (tipo 0x42 com o modo 4, a rede). */
+const GAME_MODE: number = 5;
+
 /** `abs` do CRT (0x582c40): |v| em 32 bits (INT_MIN fica INT_MIN). */
 function crtAbs(v: number): number {
   v |= 0;
   return v < 0 ? (-v) | 0 : v;
-}
-
-/** Adaptadores para chamados de 0x56dca2 ainda não portados (sem adaptador: NotPorted). */
-export interface DispatchHooks {
-  /** Tarefa IA+8 sem porta (7, 9, 0xc, 0xf; exec 0 no corpus): o adaptador a executa e devolve true; false → NotPorted. */
-  task?(u: UnitRec): boolean;
 }
 
 /** 0x54fb7f (thiscall; `this` = objeto de mapa): distância de Chebyshev em células entre dois objetos de mapa (bytes). AL. */
@@ -330,6 +328,21 @@ export function fn_0x56eb2d(wd: WorldRec, u: UnitRec): void {
   }
 }
 
+/** 0x56ecbc (thiscall; `this` = mundo; tarefa 0xf, usar a estrutura: 0x56d22b/0x56af23): fora do alcance IA+0x14 da célula IA+0xa ou
+ *  sem estar de frente para ela (0x55539a) → Unit_WalkNear até ela (parada = o alcance) e ação 1; com a ação 0xf já posta (a máquina
+ *  0x50f12c usou) → 0x56dbc6; senão ação 0xf (pares sintéticos synth_m9x_use). */
+export function fn_0x56ecbc(wd: WorldRec, u: UnitRec): void {
+  const iVar1 = fn_0x55539a(u, u.ai.f0a & 0xffff, u.ai.range & 0xff);
+  if (iVar1 === 0) {
+    unitWalkNear(wd, u, u.ai.f0a & 0xffff, u.ai.range & 0xff);
+    u.act = 1;
+  } else if ((u.act | 0) === 0xf) {
+    fn_0x56dbc6(wd, u);
+  } else {
+    u.act = 0xf;
+  }
+}
+
 /** 0x56e906 (thiscall; `this` = mundo): começa a magia na unidade: IA+9 = 2, IA+0x15 = 0, ação 0xd, +0x5c = alvo IA+0x28, +0x64 =
  *  magia IA+0x30, IA+0x5c = 1 (alvo é unidade); com IA+0x60 == 0, para e fica em Stand ground (0x56dbc6: a tarefa IA+8 vira 0 — a
  *  magia seguinte é decisão do pensamento). */
@@ -445,7 +458,7 @@ export function fn_0x56ea52(wd: WorldRec, u: UnitRec, target: number): void {
  * tarefa IA+8; IA+9 ≠ 0 → a sub-ação (1 golpe, 2 magia, 3 passo, 4 efeito, 0xff parado). Por fim o caminho dinâmico vazio no fim
  * (andar+0x98) decide pela tarefa +0x50.
  */
-export function unitActionDispatcher(wd: WorldRec, u: UnitRec, hooks: DispatchHooks = {}): void {
+export function unitActionDispatcher(wd: WorldRec, u: UnitRec): void {
   const ai = u.ai;
   if ((wd.fbbe8 | 0) === 0 && (u.type.stats.f45 & 0xff) === 0 && (ai.sub & 0xff) === 0) {
     u.act = 0x1b;
@@ -472,7 +485,7 @@ export function unitActionDispatcher(wd: WorldRec, u: UnitRec, hooks: DispatchHo
       case 10: unitTurn(u, u.walk.dirTarget & 0xff); break;
       case 0xb: unitLookAround(wd, u); break;
       case 0xc: fn_0x56eb2d(wd, u); break;
-      case 0xf: if (!hooks.task?.(u)) throw new NotPorted("0x56ecbc"); break;
+      case 0xf: fn_0x56ecbc(wd, u); break;
     }
   } else {
     switch (ai.sub & 0xff) {
@@ -565,7 +578,12 @@ export function unitActionDispatcher(wd: WorldRec, u: UnitRec, hooks: DispatchHo
 
 /** Ganchos da máquina de ação para o que não é portado (magia: motor antigo; cliente/HUD: pontos dos envios ao cliente do exe) e os
  *  adaptadores do pensamento. Sem gancho de magia → NotPorted. */
-export interface MachineHooks extends DispatchHooks, CombatHooks, DieHooks, SpellHooks, SackHooks {
+export interface MachineHooks extends CombatHooks, DieHooks, SpellHooks, SackHooks {
+  /** 0x574f3f (thiscall; script [0x66832c], n): a ação instantânea n do script (+0xeab0: as ações de tipo < 0x10002, na ordem) — a placa
+   *  usada (ação 0xf, +0x6c > 0); o script é do motor antigo (src/script). */
+  scriptAction?(n: number): void;
+  /** 0x503672 (a estrutura ao cliente; stub): a vida +0x42 da alavanca/altar mudou na ação 0xf (a apresentação a redesenha). */
+  clientStruct?(s: CellStructRec): void;
   /** depois do laço portado dos efeitos +0x20 (exe/effects.ts): os `buffs` do motor antigo (efeitos de magias ainda não portadas) expiram. */
   effectsTick?(u: UnitRec): void;
   /** Server_Event 0x4001 (stub de cliente): a unidade caiu (vida < 1: +0x13c = 1, defesa ÷ 2, contador = duração da queda − 1). */
@@ -602,7 +620,8 @@ function weaponSpellInstead(u: UnitRec): boolean {
  * o golpe (0x516c1f) ou a magia (0x519d7f na unidade / 0x519db8 na célula; item consumível (0x53bff0 = 0xe) liberado; +0x68/+0x64
  * zerados), fase 7, contador = relax (+0x135) + espera da arma (clamp((peso +0x4a + (30 − Reaction +0x86) × 5) / 12, 0, 12), só com
  * arma e vtable+0x30) + rand(3) (0x50f7b7) [+ nível da magia, byte]; 7 espera: contador−−, a 0 fase 0 e +0x136 = 1 (o despachante
- * solta a sub-ação); 0xf usar objeto do mapa (exec 0).
+ * solta a sub-ação); 0xf usar (F2 item 12 D1): a 1.ª estrutura a ≤ 2 de (x − 1, y − 1) — loja/taverna (cliente), placa (a ação do script
+ * +0x6c), alavancas/altares 0x1c/0x1d/0x4c/0x4d (+0x42 alterna 0 ↔ 1) — e as fontes a < 3 (0xf/0x10: D2, NotPorted).
  */
 export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}): void {
   if ((u.act | 0) === 0x10) return;
@@ -636,7 +655,7 @@ export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}
   const local_1c = mapObjFineY(u.mapObj) & 0xffff;
   const local_20 = u.walk.dir & 0xff;
   const local_14 = u.walk.dirTarget & 0xff;
-  if (!fn_0x542560(u)) unitActionDispatcher(wd, u, h);
+  if (!fn_0x542560(u)) unitActionDispatcher(wd, u);
   h.thinkAfterDispatch?.(u);
   switch (u.act | 0) {
     case 1:
@@ -726,7 +745,45 @@ export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}
       }
       break;
     }
-    case 0xf:
-      throw new NotPorted("0x52c129");   // usar objeto do mapa (0x52c129/0x52bfe7: poços, livros, poções): exec 0
+    case 0xf: {
+      // usar (F2 item 12 D1; pares sintéticos synth_m9x_use): a 1.ª estrutura da lista a Chebyshev ≤ 2 de (x − 1, y − 1) da unidade
+      // (0x52c129) — NÃO necessariamente a do pacote (IA+0x68 não é lida aqui)
+      let local_3c = fn_0x52c129(wd, u.mapObj);
+      if (local_3c !== null) {
+        // IsKindOf 0x5a1edf pela CRuntimeClass: loja 0x5f90e0, taverna 0x5f91b8 e placa 0x5f90b0 (classes irmãs, filhas de Building 0x5f9098)
+        if (local_3c.vtbl === VT_SHOP) {
+          // stub: cliente (0x505347, mensagem 0x83: abre a loja com o jogador +0x10 da unidade; F2 item 12 D3)
+          break;
+        }
+        if (local_3c.vtbl === VT_INN) {
+          // stub: cliente (0x505347, mensagem 0x84 com +4 da taverna; F2 item 12 D3)
+          break;
+        }
+        if (local_3c.vtbl === VT_SIGNPOST) {
+          if (0 < (local_3c.f6c | 0)) h.scriptAction?.(local_3c.f6c | 0);   // 0x574f3f(DAT_0066832c, +0x6c)
+          break;
+        }
+        // tipo 0x42 (Saving Place) com o modo do jogo 0x44fff0(0x68f628) == 4: 0x50155f/0x500ad9/0x50101e e unidade+0x10+0xa50 = relógio
+        // (rede: o jogo de um jogador não é o modo 4 [est]; nenhum ramo no estado do servidor espelhado)
+        if ((local_3c.fe & 0xffff) === 0x42 && GAME_MODE === 4) throw new NotPorted("0x50155f");
+        const t = local_3c.fe & 0xffff;
+        if (t === 0x1c || t === 0x1d || t === 0x4c || t === 0x4d) {
+          if (((local_3c.hp << 16) >> 16) === 0) local_3c.hp = 1;
+          else local_3c.hp = 0;
+          h.clientStruct?.(local_3c);   // stub: cliente (0x503672)
+        }
+      }
+      // fontes (+0x40 = 0xf cura, 0x10 mana) a Chebyshev < 3 da unidade (0x52bfe7, sem o deslocamento): vida −1 e a poção grande na
+      // mochila (0x522fab "Potion Big Healing"/"Potion Big Mana" + vtable+0x44) — F2 item 12 D2, não portado
+      local_3c = fn_0x52bfe7(wd, u.mapObj);
+      if (local_3c !== null) {
+        if ((local_3c.f40 & 0xff) === 0xf) {
+          if (0 < ((local_3c.hp << 16) >> 16)) throw new NotPorted("0x522fab");
+        } else if ((local_3c.f40 & 0xff) === 0x10 && 0 < ((local_3c.hp << 16) >> 16)) {
+          throw new NotPorted("0x522fab");
+        }
+      }
+      break;
+    }
   }
 }

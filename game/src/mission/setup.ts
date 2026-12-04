@@ -399,12 +399,9 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   // todo grupo do mapa começa em Guard sem parâmetro (tarefa 11 em todas as unidades no 1º tique: refs/trace/m110_idle*.jsonl) [exe 0x5709d9]
   for (const [g, list] of host.groups) world.initGroupGuard(g, list, 0, true);   // Guard da carga do mapa (0x570aba)
   for (const u of mapUnits) world.initLoadGuardAlone(u);   // o grupo só dela da unidade sem grupo no .alm (0x562745 → 0x570aba)
-  for (const st of map.structures) if (st.id != null) host.bindStructure(st.id, st.hp ?? 100, st.kind, st.x, st.y);
-  // a vida do prédio do exe (+0x42, o dano 0x5201b2 da Fireball/Blizzard/Acid Stream) é a do "Health of building" do script [est: o valor
-  // do script lê o +0x42 cru]
-  world.onStructHp = (sid, hp) => host.setBuildingHealth(sid, hp);
-  // Fireball/Blizzard sobre uma alavanca a LIGAM (vida 1 → 0) no original (medido na 103; notes/group-levers.md)
-  world.onAreaCells = cells => { host.areaHitStructures(cells); };
+  // as alavancas para a interface; a vida (o "Health of building" do script, 0x5776d7) é a +0x42 do objeto de estrutura do exe: o uso
+  // (o caso 0xf de 0x50f12c) e o dano das magias (0x51e65b → 0x5201b2: Fireball/Blizzard ligam a alavanca, 1 → 0) a escrevem lá
+  for (const st of map.structures) if (st.id != null) host.bindStructure(st.id, st.kind, st.x, st.y);
   // armadilhas do bloco 9 do .alm (0x564072 → 0x55ba36): o registro de ocupação da célula com [magia, poder, ponto 1, ponto 2]; quem
   // entra na célula (0x5503af) é teleportado ao ponto 2 (magia 0x17: IA+0xb0 → Unit_TeleportTo 0x55a96c) ou leva a magia do ponto 1
   // (0x4f0832: a unidade-fantasma 0x4f06ac que lança do ponto 1; exe/trap.ts)
@@ -425,7 +422,14 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   // o script roda no pensamento do servidor (0x56fe4d → 0x57485b, 1×/s: exec 180 no corpus de 3 × 60 s) com as distâncias de Chebyshev
   // de Grid_ChebyshevDist (valores 6, 7 e 15: 0x577268, 0x57714d, 0x57745b)
   if (data.script) runtime = new ScriptRuntime(data.script, host, { external: true, distance: "chebyshev" });
-  if (runtime) { const rt = runtime; world.scriptThink = () => rt.runCycle(); }
+  if (runtime) {
+    const rt = runtime;
+    world.scriptThink = () => rt.runCycle();
+    // a placa usada (o caso 0xf de 0x50f12c → 0x574f3f(script, +0x6c)): a ação n da lista +0xeab0 do script do exe, a das ações de tipo
+    // < 0x10002 na ordem (a carga 0x561422 conta assim o +0x6c; exe/structs.ts)
+    const instants = data.script!.actionList.filter(a => a.kind < 0x10002);
+    world.onScriptAction = n => { const a = instants[n]; if (a) rt.execute(a); };
+  }
   const drop = map.heroEntry?.[0] ?? runtime?.dropLocation ?? { x: Math.floor(map.w / 2), y: Math.floor(map.h / 2) };
   const hkind = heroSpriteKey(hero, data.anim, data.items);
   // o herói da ficha pela criação portada (0x4ea6ab: "Start_XX" com herói = 1 e a ficha por cima): o registro é a fonte (`exeBase`)

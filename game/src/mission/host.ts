@@ -33,7 +33,8 @@ const TOGGLE_KINDS = new Set([28, 29, 76, 77]);
  */
 export interface HostState {
   scenarioVars: [number, number][];
-  /** vida das estruturas do mapa (alavancas das missões 93-96/103: 0 = ligada, 100 = desligada) */
+  /** save antigo (antes do F2 item 12 D1): a vida das estruturas no host (0..100; alavancas 0 = ligada, 100 = desligada) — só as
+   *  alavancas/altares voltam (1/0); hoje a vida é a +0x42 dos objetos de estrutura do exe, salva com o MapRec (`MapRecJson.sh`) */
   buildingHp?: [number, number][];
   /** unidades "caídas" (vida 0 para o script) e os subconjuntos fraca/vinda do mapa */
   dazed?: number[];
@@ -60,73 +61,26 @@ export class MissionHost implements ScriptHost {
   /** spells.json (para as magias lançadas pelo script); preenchido por buildMission */
   spellTable?: SpellTable;
 
-  /** estruturas do mapa (id do script = `structures[].id`): vida atual (0..100 como no editor; as "alavancas" das missões 93-103 usam 0/100) */
-  readonly buildingHp = new Map<number, number>();
-
   constructor(private readonly world: World, private readonly cb: HostCallbacks) {}
 
-  /** ids das alavancas ("Switch 1/2", structures.json 28 e 29) e onde ficam: o script lê o estado delas por "Health of building" (93-96, 103) */
+  /** ids das alavancas ("Switch 1/2", structures.json 28 e 29) e onde ficam (o clique da interface e o sprite): o estado é a vida +0x42 do
+   *  objeto de estrutura do exe (`buildingHealth`; F2 item 12 D1) */
   readonly switches = new Map<number, { x: number; y: number }>();
 
-  /** todas as estruturas do mapa NA ORDEM DO MAPA (= lista do servidor do original, ids 0x6001.. crescentes): a ação de usar escolhe a 1ª */
-  readonly structOrder: { id: number; kind: number; x: number; y: number }[] = [];
-
-  bindStructure(id: number, hp: number, kind?: number, x = 0, y = 0): void {
-    this.buildingHp.set(id, hp);
-    this.structOrder.push({ id, kind: (kind ?? 0) & 0xffff, x: Math.floor(x), y: Math.floor(y) });
+  /** Alavanca do mapa para a interface (a vida e a ação de usar são do objeto de estrutura do exe: exe/structs.ts, o caso 0xf de 0x50f12c). */
+  bindStructure(id: number, kind?: number, x = 0, y = 0): void {
     if (kind != null && SWITCH_KINDS.has(kind & 0xffff)) this.switches.set(id, { x: Math.floor(x), y: Math.floor(y) });
   }
 
   /**
-   * Alavanca alternada: desligada (vida do mapa, 100) <-> ligada (0). O script lê "desligada" como 1 e "ligada" como 0 (`buildingHealth`), igual à
-   * vida crua do original (1/0, vida máxima 1; 0x5776d7 devolve o `short +0x42`: 103 testa `> 0`/`== 0`, 93-96 abrem o teleporte com `!= 1`).
-   * Devolve o novo estado (true = ligada).
+   * Só para testes e depuração: a alternância da ação 0xf (0x50f12c: tipos 28/29/76/77, vida +0x42 0 ↔ 1) direto no objeto de estrutura,
+   * sem a unidade andar até ele. O script lê a vida crua (0x5776d7: 1 = desligada, 0 = ligada). Devolve o novo estado (true = ligada).
    */
   toggleSwitch(id: number): boolean | undefined {
-    if (!this.buildingHp.has(id)) return undefined;
-    const on = (this.buildingHp.get(id) ?? 0) > 0;
-    this.buildingHp.set(id, on ? 0 : 100);
-    return on;
-  }
-
-  /**
-   * Estrutura que a ação de USAR da unidade parada na célula (ux, uy) aciona [exe 0x50f12c ação 0xf → 0x52c129 → 0x52bfe7]: a 1ª da lista
-   * (ordem do mapa) a Chebyshev ≤ 2 de (ux − 1, uy − 1) — NÃO necessariamente a clicada. Medido na 103 (refs/trace/levers/m103.json): a 8 aciona
-   * sempre a 1, a 11 a 5, a 7 pelo oeste aciona a 6, a 9 pelo oeste a 3 (notes/group-levers.md).
-   */
-  useTarget(ux: number, uy: number): { id: number; kind: number } | undefined {
-    const px = ux - 1, py = uy - 1;
-    return this.structOrder.find(s => Math.max(Math.abs(s.x - px), Math.abs(s.y - py)) <= 2);
-  }
-
-  /** Ação de usar com a unidade em (ux, uy): alterna a estrutura escolhida por `useTarget` se for alavanca/altar. Devolve o id e o estado novo. */
-  useFrom(ux: number, uy: number): { id: number; on: boolean } | undefined {
-    const s = this.useTarget(ux, uy);
-    if (!s || !TOGGLE_KINDS.has(s.kind)) return undefined;
-    const on = this.toggleSwitch(s.id);
-    return on === undefined ? undefined : { id: s.id, on };
-  }
-
-  /**
-   * Magia de área sobre as células (Fireball 3×3, pulso de Blizzard) [medido na 103: Fireball/Blizzard sobre uma alavanca a liga (vida 1 → 0) e
-   * ela fica ligada mesmo com outra Fireball; Wall of Fire não muda nada; o exe aplica a área também às estruturas, 0x518833 → 0x518681].
-   * Só as alavancas/altares (vida máxima 1) mudam aqui: o dano às outras estruturas não é modelado (docs/FILA.md I). Devolve as que ligaram.
-   */
-  areaHitStructures(cells: Iterable<[number, number]>): number[] {
-    const out: number[] = [];
-    for (const [x, y] of cells) {
-      for (const s of this.structOrder) {
-        if (s.x !== x || s.y !== y || !TOGGLE_KINDS.has(s.kind)) continue;
-        if ((this.buildingHp.get(s.id) ?? 0) > 0) { this.buildingHp.set(s.id, 0); out.push(s.id); }
-      }
-    }
-    return out;
-  }
-  /** id da alavanca mais próxima (≤ `reach` células) de (x,y), para o clique da interface */
-  switchNear(x: number, y: number, reach = 1.5): number | undefined {
-    let best: number | undefined, bd = reach + 1e-6;
-    for (const [id, p] of this.switches) { const d = Math.hypot(p.x - x, p.y - y); if (d <= bd) { bd = d; best = id; } }
-    return best;
+    const s = this.world.exeStructById(id);
+    if (!s || !TOGGLE_KINDS.has(s.fe & 0xffff)) return undefined;
+    s.hp = ((s.hp << 16) >> 16) === 0 ? 1 : 0;
+    return s.hp === 0;
   }
 
   // ------------------------------------------------------------------ save (sim/snapshot.ts)
@@ -135,7 +89,6 @@ export class MissionHost implements ScriptHost {
     const ids = (s: Iterable<Unit>): number[] => [...s].map(u => u.id);
     return {
       scenarioVars: [...this.scenarioVars],
-      buildingHp: [...this.buildingHp],
       dazed: ids(this.dazed), weak: ids(this.weak), mapDazed: ids(this.mapDazed),
       units: [...this.units].map(([k, u]) => [k, u.id] as [number, number]),
       groups: [...this.groups].map(([g, l]) => [g, ids(l)] as [number, number[]]),
@@ -147,7 +100,8 @@ export class MissionHost implements ScriptHost {
     const w = this.world;
     this.scenarioVars.clear();
     for (const [k, v] of s.scenarioVars ?? []) this.scenarioVars.set(k, v);
-    if (s.buildingHp) for (const [id, hp] of s.buildingHp) this.buildingHp.set(id, hp);
+    // save antigo (`buildingHp` do host, 0..100): só as alavancas/altares (vida máxima 1) voltam; o save novo traz a vida no MapRec
+    if (s.buildingHp) for (const [id, hp] of s.buildingHp) { const r = w.exeStructById(id); if (r && TOGGLE_KINDS.has(r.fe & 0xffff)) r.hp = hp > 0 ? 1 : 0; }
     const pick = (ids: number[]): Unit[] => ids.map(id => w.get(id)).filter((u): u is Unit => !!u);
     if (s.units) for (const [k, id] of s.units) { const u = w.get(id); if (u) this.units.set(k, u); }
     if (s.groups) for (const [g, ids] of s.groups) this.groups.set(g, pick(ids));
@@ -230,10 +184,10 @@ export class MissionHost implements ScriptHost {
   diplomacy(a: number, b: number): number { return this.world.diplomacyValue(a, b); }
   money(p: number): number { return this.world.money[p] ?? 0; }
   sackItemCount(x: number, y: number): number { return this.world.loot.filter(l => l.x === x && l.y === y).reduce((s, l) => s + l.items.length + (l.gold ? 1 : 0), 0); }
+  /** "Health of building" (0x5776d7): o `short +0x42` cru do objeto de estrutura (alavancas/altares: 1 desligada, 0 ligada). */
   buildingHealth(id: number): number {
-    const hp = this.buildingHp.get(id) ?? 0;
-    // alavancas e altares têm vida máxima 1 no original: a vida crua que o script lê é 1 (desligada) ou 0 (ligada)
-    return this.switches.has(id) || this.structOrder.some(s => s.id === id && TOGGLE_KINDS.has(s.kind)) ? (hp > 0 ? 1 : 0) : hp;
+    const s = this.world.exeStructById(id);
+    return s ? (s.hp << 16) >> 16 : 0;
   }
   getScenarioVariable(i: number): number { return this.scenarioVars.get(i) ?? 0; }
 
@@ -286,7 +240,8 @@ export class MissionHost implements ScriptHost {
     const id = gameItem(item), a = this.carrier(from, id), b = this.u(to);
     if (a && b) this.world.scriptGiveItem(a, b, Number(id));
   }
-  setBuildingHealth(id: number, hp: number): void { if (this.buildingHp.has(id)) this.buildingHp.set(id, Math.max(0, hp)); }
+  /** "Set building health" (0x57855f): o `short +0x42` do objeto de estrutura = o parâmetro, sem limite. */
+  setBuildingHealth(id: number, hp: number): void { const s = this.world.exeStructById(id); if (s) s.hp = (hp << 16) >> 16; }
   /** "Drop all" (0x578330): a mochila da unidade num saco na célula dela (sempre; ouro 0). */
   dropAll(ref: number): void {
     const u = this.u(ref);

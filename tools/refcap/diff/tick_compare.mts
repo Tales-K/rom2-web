@@ -42,7 +42,7 @@ const gzLines = (p: string): string[] => {
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const EPISODES = ["m10_start_s1", "m10_mage_s102", "m20_start_s203"];
 // m96_join (400 tiques): o "Cast spell to unit" do script pela fantasma (Stone Curse nas estátuas 20/21/22) e o Shield/Invisibility da 21
-const JOINS = ["m30_join", "m31_join", "m50_join", "m60_join", "m70_join", "m110_join", "m96_join"];
+const JOINS = ["m30_join", "m31_join", "m50_join", "m60_join", "m70_join", "m110_join", "m96_join", "m94_use", "m10_use"];
 
 /** Campos do oráculo que o nosso motor não representa (não contam como divergência). */
 export const NAO_MODELADO: Record<string, string> = {
@@ -75,6 +75,11 @@ function loadEpisode(id: string): Episode {
     for (const u of s.units) { u.range = u.attack_range; u.book = bookOf.get(u.id) ?? []; }
     return s as OrigState;
   });
+  // F2 item 12 D1: a vida +0x42 dos objetos de estrutura acumulada até cada tique (deltas `sh` do despejo, pelo id do .alm)
+  if (ticks.some(t => (t as Any).exe?.sh)) {
+    let acc = new Map<number, number>();
+    for (const t of ticks as Any[]) { if (t.exe?.sh) { acc = new Map(acc); for (const [k, v] of Object.entries(t.exe.sh)) acc.set(Number(k), v as number); } t.shAll = acc; }
+  }
   const rp = join(dir, "rand.json.gz");
   const replay = existsSync(rp) ? new RngReplay(JSON.parse(gz(rp)) as RandRecording) : null;
   // MapRec do original por tique (deltas do despejo da etapa 6); sem eles (despejo antigo ou --no-exe) o importador refaz a ocupação
@@ -164,6 +169,7 @@ export function viewOrig(st: Any, idmap: Map<number, number>, w: World): View {
     for (const [k, x] of Object.entries(origFields(o))) if (x !== undefined) v.set(`${k}|${o.id}`, x);
   }
   v.set("rng|", st.rng >>> 0); v.set("t16|", st.t16);
+  if (st.shAll) for (const [id, hp] of st.shAll as Map<number, number>) v.set(`sh|${id}`, hp);
   if (st.diplomacy) for (let a = 0; a < st.diplomacy.length; a++) for (let b = 0; b < st.diplomacy[a].length; b++) v.set(`dip|${a},${b}`, st.diplomacy[a][b]);
   for (const g of st.groups ?? []) {
     const key = groupKey(g, idmap, w);
@@ -194,6 +200,7 @@ export function viewOurs(w: World, st: Any, orig: Any, idmap: Map<number, number
   }
   for (const u of w.units) if (!rev.has(u.id) && u.active && u.hp > 0) v.set(`alive|n${u.id}`, 1);
   v.set("rng|", w.rng.state >>> 0); v.set("t16|", (w.t16base ?? 0) + w.clock16()); 
+  if (orig.shAll) for (const id of (orig.shAll as Map<number, number>).keys()) { const s = w.exeStructById(id); v.set(`sh|${id}`, s ? (s.hp << 16) >> 16 : "-"); }
   if (orig.diplomacy) for (let a = 0; a < orig.diplomacy.length; a++) for (let b = 0; b < orig.diplomacy[a].length; b++) v.set(`dip|${a},${b}`, w.dip[a]?.[b] ?? 0);
   for (const g of orig.groups ?? []) {
     const key = groupKey(g, idmap, w);
@@ -225,7 +232,7 @@ export function diffViews(o: View, n: View, ignore: { has(k: string): boolean } 
     const a = o.get(k), b = n.get(k);
     if (a === undefined && b === undefined) continue;
     // campo comparável só quando os dois lados têm a unidade viva (alive discrepante já é uma divergência por si)
-    if (f !== "alive" && f !== "rng" && f !== "t16" && f !== "dip" && !f.startsWith("g_") && (a === undefined || b === undefined)) continue;
+    if (f !== "alive" && f !== "rng" && f !== "t16" && f !== "dip" && f !== "sh" && !f.startsWith("g_") && (a === undefined || b === undefined)) continue;
     if (!same(a, b)) out.push({ key: k, orig: a, ours: b });
   }
   return out;

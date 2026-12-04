@@ -18,12 +18,16 @@
  *  - 0x559890 (thiscall; mapa, estrutura, célula short): a estrutura no registro de ocupação da célula (criado por 0x5508a0 e reaplicado por
  *    0x550a53 → 0x550a96; registro que já tem estrutura: 0);
  *  - 0x54c620 / 0x54c690 (o registro do bloco 4 na memória, 0x534ad4): `almStructRecs`.
+ * F2 item 12 D1 (usar alavancas/placas): 0x52bfa3 (a estrutura pelo id +4, pacote 0x24), 0x52bfe7 (a 1.ª a Chebyshev < 3) e 0x52c129 (a
+ * mesma a partir de (x − 1, y − 1) da unidade: o `case` 0xf da máquina 0x50f12c); pares sintéticos synth_m9x_use (exe_tasks.ts).
  * Prova: o tique 0 das 46 missões (refs/oracle/load, `npm run loadcmp`: campos `est.*` e os bytes do MapRec).
  */
 import { fn_0x54feae } from "./spells";
 import { mapObjInit } from "./walk";
 import { mapObjCellX, mapObjCellY } from "./path";
 import { fn_0x5508a0, fn_0x550a53 } from "./wave";
+import { fn_0x54fb7f } from "./action";
+import { CListPtrIter } from "./mfc";
 import { CellStructRec, MapObjRec, VT_BUILDING, VT_INN, VT_SHOP, VT_SIGNPOST, type MapRec, type PlayerRec, type WorldRec } from "./types";
 
 /** Registro de estrutura do arquivo do mapa na memória (0x14 bytes; 0x534ad4 bloco 4 → 0x54c620 / 0x54c690). */
@@ -199,6 +203,44 @@ export function fn_0x51680d(wd: WorldRec, param_1: number): PlayerRec | null {
 export function fn_0x52c1be(wd: WorldRec, s: CellStructRec): void {
   wd.structList.addTail(s.addr);
   s.f04 = (s.f08 + 0x6000) >>> 0;
+}
+
+/** 0x52bfa3 (thiscall; lista [[0x6044c4]+0x7c]+0, id short): a estrutura com +4 == id (0x53caa0 GetHead, 0x545fe0 o seguinte pelo
+ *  valor), ou 0 — o pacote 0x24 do cliente (`case` 0x12 de 0x4f515d). */
+export function fn_0x52bfa3(wd: WorldRec, param_1: number): CellStructRec | null {
+  let local_8 = wd.structList.first();
+  while (true) {
+    if (local_8 === 0) return null;
+    const s = wd.map.structAt(local_8);
+    if ((s.f04 | 0) === ((param_1 << 16) >> 16)) return s;
+    local_8 = wd.structList.nextAfter(local_8);
+  }
+}
+
+/** 0x52bfe7 (thiscall; lista, objeto de mapa): a 1.ª estrutura da lista cujo objeto de mapa (+0x10) está a Chebyshev < 3 (0x54fb7f) do
+ *  objeto dado, ou 0 (o iterador 0x5408d0/0x5408e0/0x540930: `CListPtrIter`). */
+export function fn_0x52bfe7(wd: WorldRec, param_1: MapObjRec): CellStructRec | null {
+  const local_10 = new CListPtrIter();
+  let local_8 = local_10.first(wd.structList);
+  while (true) {
+    if (local_8 === 0) return null;
+    const s = wd.map.structAt(local_8);
+    const bVar1 = fn_0x54fb7f(s.mapObj, param_1) & 0xff;
+    if (bVar1 < 3) return s;
+    local_8 = local_10.next();
+  }
+}
+
+/** 0x52c129 (thiscall; lista, objeto de mapa da unidade): 0x52bfe7 com um objeto de mapa temporário (0x54f955 → 0x54f9b9) em
+ *  (x − 1, y − 1) (bytes) e o mapa [0x670e48] em +8; devolve o EAX de 0x52bfe7 (o C do Ghidra o declara void). */
+export function fn_0x52c129(wd: WorldRec, param_1: MapObjRec): CellStructRec | null {
+  const local_10 = new MapObjRec();
+  mapObjInit(local_10, 0, 0, 0);
+  const uVar3 = wd.map.addr >>> 0;
+  const bVar2 = (mapObjCellY(param_1) - 1) & 0xff;
+  const cVar1 = (mapObjCellX(param_1) - 1) & 0xff;
+  mapObjInit(local_10, cVar1, bVar2, uVar3);
+  return fn_0x52bfe7(wd, local_10);
 }
 
 /** Os tipos de cada classe (0x561422). */

@@ -163,8 +163,14 @@ export class TestMap extends MapRec {
       s.mapObj = mapObjFrom(this.cm, this.cm.u32(addr + 0x10));
       s.width = this.cm.u8(addr + 0x60);
       s.cellMask = this.cm.u32(addr + 0x64);
-      // o prédio (0x5201b2): vtable, vida +0x42 e máxima +0x44 (lidas só se o par as leu)
+      // o prédio (0x5201b2): vtable, vida +0x42 e máxima +0x44 (lidas só se o par as leu); o uso (F2 item 12 D1): o id +4, o tipo +0xe,
+      // o tipo-byte +0x40 (fontes), a altura +0x61 e o +0x6c da placa
       if (this.cm.has(addr)) s.vtbl = this.cm.u32(addr) >>> 0;
+      s.addr = addr >>> 0;
+      if (this.cm.has(addr + 4)) s.f04 = this.cm.u32(addr + 4) >>> 0;
+      if (this.cm.has(addr + 0xe)) s.fe = this.cm.u16(addr + 0xe);
+      if (this.cm.has(addr + 0x40)) s.f40 = this.cm.u8(addr + 0x40);
+      if (this.cm.has(addr + 0x6c)) s.f6c = this.cm.u32(addr + 0x6c) | 0;
       if (this.cm.has(addr + 0x42)) s.hp = (this.cm.u16(addr + 0x42) << 16) >> 16;
       if (this.cm.has(addr + 0x44)) s.hpMax = (this.cm.u16(addr + 0x44) << 16) >> 16;
       this.structs.set(addr >>> 0, s);
@@ -467,7 +473,7 @@ export const AI_FIELDS: Field[] = [
   [0x00, 2, "f00"], [0x02, 2, "f02"], [0x04, 4, "f04"], [0x08, 1, "task"], [0x09, 1, "sub"], [0x0a, 2, "f0a"], [0x0c, 4, "f0c"], [0x10, 4, "f10"],
   [0x14, 1, "range"], [0x15, 1, "f15"], [0x16, 2, "f16", true], [0x18, 4, "target"], [0x20, 4, "f20"], [0x24, 4, "f24"], [0x28, 4, "f28"],
   [0x30, 4, "f30"], [0x38, 4, "f38"], [0x3c, 2, "f3c"], [0x40, 4, "f40"], [0x44, 4, "f44"],
-  [0x50, 4, "f50"], [0x54, 4, "f54"], [0x58, 2, "f58"], [0x5a, 1, "f5a"], [0x5c, 4, "f5c"], [0x60, 4, "f60"], [0x6c, 4, "f6c"], [0x70, 1, "f70"], [0x71, 1, "f71"],
+  [0x50, 4, "f50"], [0x54, 4, "f54"], [0x58, 2, "f58"], [0x5a, 1, "f5a"], [0x5c, 4, "f5c"], [0x60, 4, "f60"], [0x68, 4, "f68"], [0x6c, 4, "f6c"], [0x70, 1, "f70"], [0x71, 1, "f71"],
   [0x78, 1, "spellSlot"], [0x94, 4, "f94"], [0x98, 4, "f98"], [0x9c, 2, "f9c"], [0x9e, 1, "f9e"], [0xa0, 2, "fa0"], [0xa4, 4, "fa4"], [0xa8, 4, "fa8"], [0xac, 4, "fac"], [0xb0, 2, "fb0"],
 ];
 /** Mundo: lista das unidades vivas (+4), candidatos (+0xa68), caídos (+0xa88), tabela de diplomacia (+0xa8bc). */
@@ -992,6 +998,8 @@ export function worldRec(c: Ctx, w: number, m: MapRec): WorldRec {
     EXE_GLOBALS.f74 = c.cm.has(g + 0x74) ? c.cm.u32(g + 0x74) : 0;
     const reg = c.cm.u32(g + 0x7c);
     if (reg !== 0 && c.cm.has(reg + 4)) { c.spellListAddr = c.cm.u32(reg + 4) + 4; wr.lists.spellObjs = ptrListFrom(c.cm, c.spellListAddr); }
+    // +0 = a lista das estruturas (CList: +4 cabeça; 0x52c129/0x52bfe7 do caso 0xf da máquina, F2 item 12 D1)
+    if (reg !== 0 && c.cm.has(reg) && c.cm.u32(reg) !== 0 && c.cm.has(c.cm.u32(reg) + 4)) wr.structList = ptrListFrom(c.cm, c.cm.u32(reg));
     // +0xc = o contentor das unidades + 0x40 (a lista +4 dele = os cadáveres, [0x68d2dc]+0x44: o Animate Dead 0x51a91f a percorre por
     // aqui): sem o [0x68d2dc] lido, as listas saem dele
     if (uc === 0 && reg !== 0 && c.cm.has(reg + 0xc) && c.cm.u32(reg + 0xc) !== 0) wr.lists = listsFrom(c.cm, c.cm.u32(reg + 0xc) - 0x40);

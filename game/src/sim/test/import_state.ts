@@ -57,6 +57,8 @@ export interface OrigExeMap {
   mem: [number, string][];
   occ?: { n?: number; count?: number; null?: boolean; full?: number; b: Record<string, [number, string][]> };
   structs?: Record<string, [number, number, number, number]>;
+  /** vida +0x42 dos objetos de estrutura (id do .alm → i16), só as que mudaram no tique (todas no 1.º; dump_ticks, F2 item 12 D1) */
+  sh?: Record<string, number>;
   /** etapa 9: as listas do contentor [0x68d2dc] que World_SecondTick percorre (ids na ordem da lista); lote 2: jogadores com os grupos
    *  (dados +0x3c em hex, membros por id) e a tabela de classes do mundo (+0xa54, 16 bytes em hex) */
   world?: { bbe8: number; lists?: { all: number[]; magic: number[]; corpses: number[] };
@@ -153,11 +155,13 @@ export class ExeReplay {
   private mem = new Uint8Array(MapRec.SIZE);
   private occ: { n: number; count: number; null: boolean; b: Record<string, [number, string][]> } = { n: 100, count: 0, null: true, b: {} };
   private structs = new Map<number, [number, number, number, number]>();
+  /** vida +0x42 dos objetos de estrutura pelo id do .alm (deltas `sh` do despejo; F2 item 12 D1) */
+  private sh = new Map<number, number>();
   private bbe8 = 0;
   private t = -1;
   constructor(private readonly ticks: readonly OrigState[]) {}
   private advance(T: number): void {
-    if (T < this.t) { this.t = -1; this.mem.fill(0); this.occ = { n: 100, count: 0, null: true, b: {} }; this.structs.clear(); }
+    if (T < this.t) { this.t = -1; this.mem.fill(0); this.occ = { n: 100, count: 0, null: true, b: {} }; this.structs.clear(); this.sh.clear(); }
     for (let k = this.t + 1; k <= T; k++) {
       const ex = this.ticks[k]?.exe;
       if (!ex) throw new Error(`estado ${k} sem o campo exe (regrave refs/oracle/ticks com tools/re/oracle/dump_ticks.py)`);
@@ -168,6 +172,7 @@ export class ExeReplay {
         for (const [h, c] of Object.entries(ex.occ.b)) { if (c.length) this.occ.b[h] = c; else delete this.occ.b[h]; }
       }
       for (const [a, v] of Object.entries(ex.structs ?? {})) this.structs.set(Number(a), v);
+      for (const [id, hp] of Object.entries(ex.sh ?? {})) this.sh.set(Number(id), hp);
       if (ex.world) this.bbe8 = ex.world.bbe8;
     }
     this.t = T;
@@ -178,8 +183,19 @@ export class ExeReplay {
     m.mem.set(this.mem);
     m.occ = new CMapShortOcc();
     applyOccBuckets(m.occ, { ...this.occ, full: 1 });
+    // F2 item 12 D1: os objetos de estrutura da carga (0x561422, lista [[0x6044c4]+0x7c]+0, endereços nossos) ficam, e o endereço do
+    // original (OccRec+0xc, IA+0x68 da classe 0xf) passa a apontar para o objeto nosso da mesma célula e largura; a vida +0x42 vem do
+    // despejo (`sh`, pelo id do .alm). Sem par (estrutura que a carga nossa não tem) fica o registro mínimo de antes.
+    const own: [number, CellStructRec][] = [], atCell = new Map<number, CellStructRec>();
+    for (const a of m.world?.structList.values() ?? []) {
+      const s = m.structs.get(a >>> 0);
+      if (s) { own.push([a >>> 0, s]); atCell.set(s.mapObj.cell & 0xffff, s); }
+    }
     m.structs.clear();
+    for (const [a, s] of own) { m.structs.set(a, s); const hp = this.sh.get(s.f08 | 0); if (hp !== undefined) s.hp = hp; }
     for (const [a, [x, y, wd, mask]] of this.structs) {
+      const s = atCell.get(((y << 8) | x) & 0xffff);
+      if (s && (s.width & 0xff) === (wd & 0xff)) { s.cellMask = mask >>> 0; m.structs.set(a, s); continue; }
       const r = new CellStructRec();
       r.mapObj.x = x; r.mapObj.y = y; r.mapObj.cell = (y << 8) | x; r.width = wd; r.cellMask = mask >>> 0;
       m.structs.set(a, r);
@@ -568,6 +584,14 @@ export function applyState(w: World, st: OrigState, idmap: Map<number, number>, 
     w.exeSpellObjsFromJson(undefined);
     spellObjsFromOrig(w.exeWorld, st.exe?.world?.spell_objs ?? []);
     unitFxFromOrig(w, st);
+    // usar uma estrutura (classe 0xf, 0x56d22b; F2 item 12 D1): a ordem apresentada "use" pela IA+0x68 (o endereço do original aponta
+    // para o objeto nosso da mesma célula, ExeReplay.applyTo); sem ela a ordem "none" pararia a unidade (World.act → stop)
+    if (orders) for (const o of st.units) {
+      const u = byOrig.get(o.id);
+      if (!u || !o.exe || (o.exe.u50 & 0xff) !== 0xf || u.order.type === "use") continue;
+      const s = w.exe.structs.get(u.rec.ai.f68 >>> 0);
+      if (s) { u.order = { type: "use", structure: s.f08 | 0 }; u.orderArmed = true; }
+    }
     w.exeExact = true;
   } else {
     w.exeResync(); w.exeRebuildLists();
