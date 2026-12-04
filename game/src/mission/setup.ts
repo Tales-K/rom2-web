@@ -17,9 +17,9 @@ import { buildSpell, type BuffKind, type SpellJsonLike, type SpellTable } from "
 import { ANIM_BASE, timingFor, type AnimTable } from "./animTiming";
 import { MissionHost, type HostCallbacks } from "./host";
 import { applyAlmHealth, applyCreatedRec, createHeroUnit, createMapUnit, heroItem, recStats } from "./unitcreate";
-import type { ItemJsonLike } from "../sim/exe/create";
 import { NO_EXE_DATA, type ItemRec, type UnitRec, type WorldRec } from "../sim/exe/types";
-import { itemById } from "../sim/exe/items";
+import { itemById, itemDelete, weaponByName } from "../sim/exe/items";
+import { SPELL_NAMES } from "../sim/exe/effects";
 import { packDelete } from "../sim/exe/sack";
 
 export interface MissionMeta {
@@ -201,13 +201,17 @@ export function createHeroRec(wd: WorldRec, hero: HeroState, data: MissionData):
   if (!tpl) return null;
   const mage = hero.heroClass === "mage", cls = data.classes?.classes[classKey(hero)];
   const a = heroAttrs(hero, data), sx = heroSkillExp(hero, data), names: readonly string[] = mage ? HERO_SCHOOLS_MAGE : HERO_SCHOOLS_FIGHTER;
-  const items = Object.entries(hero.equipment ?? {}).flatMap(([, id]) => {
-    const j = id ? (data.items as Record<string, ItemJsonLike> | undefined)?.[id] : undefined;
+  // os vestidos pelo id com os efeitos (os modificadores do item inicial da classe, classes.json startItems[].mods, como o exe os guarda)
+  const items = wd.data === NO_EXE_DATA ? [] : Object.entries(hero.equipment ?? {}).flatMap(([, id]) => {
+    const j = id ? (data.items as Record<string, { mods?: Record<string, number> }> | undefined)?.[id] : undefined;
     if (!j) return [];
-    // os modificadores do item inicial da classe (classes.json startItems[].mods) no texto do item, como o exe o guarda
-    const mods = cls?.startItems?.find(si => String(si.id) === String(id))?.mods ?? (j as { mods?: Record<string, number> }).mods;
-    const spec = mods ? `{${Object.entries(mods).map(([k, v]) => `${k}=${v}`).join(",")}}` : "";
-    return [heroItem(j, spec)];
+    const start = cls?.startItems?.find(si => String(si.id) === String(id))?.mods;
+    // o cajado inicial do mago (Hero_InitSkills 0x514f59, ramo do bit 0x10 de +0x4c): a arma pelo nome (0x528808) com a magia da escola
+    // principal e poder 20; o herói mago é do tipo 0x22/0x24 (0x53a5c0 = 1): "Wood Staff", não "Uncommon Wood Staff" (0x5fe448/0x5fe468)
+    if (mage && start?.castSpell) return [weaponByName(wd, `Wood Staff {castSpell=${HERO_STAFF_SPELLS[names.indexOf(heroAlignment(hero))] ?? HERO_STAFF_SPELLS[0]}:20}`)];
+    const mods = start ?? j.mods;
+    const it = heroItem(wd, Number(id), mods ? Object.entries(mods).map(([k, v]) => `${k}=${v}`).join(",") : "");
+    return it ? [it] : [];
   });
   const packWeight = (hero.inventory ?? []).reduce((s, e) => s + (Number(data.items?.[e.id]?.weight) || 0) * Math.max(1, e.count ?? 1), 0);
   // a mochila do perfil: os itens carregados pelo id (0x4fbf01; com as tabelas do exe), um por unidade da contagem (Pack_AddItem empilha)
@@ -226,6 +230,8 @@ export function createHeroRec(wd: WorldRec, hero: HeroState, data: MissionData):
   return c;
 }
 const HERO_SCHOOLS_MAGE = ["fire", "water", "air", "earth", "astral"] as const;
+/** a magia do cajado inicial por escola principal (Hero_InitSkills 0x514f59: textos 0x5fe400..0x5fe434) */
+const HERO_STAFF_SPELLS = ["Fire_Arrow", "Ice_Missile", "Lightning", "Diamond_Dust", "Drain_Life"] as const;
 const HERO_SCHOOLS_FIGHTER = ["blade", "axe", "bludgeon", "pike", "shooting"] as const;
 
 /** Magia com o poder `power` (sim/spells.ts `buildSpell`, frente MOTOR-C: todos os 29 tipos). */
@@ -253,7 +259,9 @@ export function heroSpells(h: HeroState, data: MissionData): { spells: SpellDef[
   const w = wid ? data.items?.[wid] : undefined;
   const start = cls?.startItems?.find(si => String(si.id) === String(wid));
   const mods = start?.mods ?? (w?.mods as Record<string, number> | undefined);
-  const castSpell = mods?.castSpell ?? (w?.casterWeapon ? cls?.weaponSpell ?? 1 : undefined);
+  // o cajado inicial: a magia da escola principal (0x514f59, `HERO_STAFF_SPELLS`; id = o índice da tabela de nomes 0x5f9018)
+  const school = h.heroClass === "mage" && start?.mods?.castSpell ? SPELL_NAMES.indexOf(HERO_STAFF_SPELLS[HERO_SCHOOLS_MAGE.indexOf(heroAlignment(h) as typeof HERO_SCHOOLS_MAGE[number])]?.toLowerCase() ?? "") : -1;
+  const castSpell = 0 < school ? school : mods?.castSpell ?? (w?.casterWeapon ? cls?.weaponSpell ?? 1 : undefined);
   if (castSpell) {
     const power = start?.mods?.castSpell ? 20 : mods?.spellPower ?? 1;
     weaponSpell = { ...spellDef(castSpell, data.spells?.[String(castSpell)], power), mana: 0 };
@@ -336,7 +344,7 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
     const name = data.unitsStatic[kind]?.name ?? am?.name ?? `unit ${kind}`;
     // a criação portada (sim/exe/create.ts: 0x511959 monstro / 0x5145d1 humano) do modelo cru de data.bin dá os atributos (etapa 9b)
     const base = statsFor(typeId, name, tpl, data.stats, !!am?.Z);
-    const created = createMapUnit(world.exeWorld, tpl, base, data.items as Record<string, ItemJsonLike> | undefined);
+    const created = createMapUnit(world.exeWorld, tpl, base);
     const hp0 = created ? applyAlmHealth(created, !!mu.human, mu.hp as number | undefined, mu.maxHp as number | undefined) : undefined;
     const stats = applyDifficulty(created?.stats ?? base, hero.difficulty);
     if (mu.quest?.noXp) stats.noXp = true;
@@ -460,7 +468,7 @@ export function spawnFromTemplate(b: BuiltMission, data: MissionData, templateId
   const kind = templateSpriteKey(tpl, data);
   let stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);
   // `exe`: a criação portada do modelo cru (sim/exe/create.ts, como as unidades do mapa): atributos do registro, tipo +0xe do herói
-  const created = opts.exe ? createMapUnit(b.world.exeWorld, tpl, stats, data.items as Record<string, ItemJsonLike> | undefined) : null;
+  const created = opts.exe ? createMapUnit(b.world.exeWorld, tpl, stats) : null;
   if (created) stats = created.stats;
   // `npc` = id do template: retrato pela boneca do template (mission/portraitrules.ts) e auditoria (campaign/test/units_audit.ts)
   const u = b.world.spawn({ kind, typeId: created && tpl.kind === "hero" ? created.rec.f0e : tpl.typeId, player: b.hero.player, x: b.hero.cx, y: b.hero.cy + 1, stats, npc: templateId,
@@ -508,7 +516,7 @@ export function summonFactoryFor(data: MissionData): NonNullable<World["summonFa
     const kind = String(tpl.typeId);
     let stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);
     // `exe` (Summon portado, Spell_Apply 0x19): a criação portada do modelo pelo nome (0x50e173), como os companheiros
-    const created = exe ? createMapUnit(exe, tpl, stats, data.items as Record<string, ItemJsonLike> | undefined) : null;
+    const created = exe ? createMapUnit(exe, tpl, stats) : null;
     if (created) stats = created.stats;
     return { kind, typeId: tpl.typeId, player: caster.player, x: caster.cx, y: caster.cy, stats,
       timing: timingFor(data.anim[kind], stats, tpl.dyingTime as number | undefined), name: stats.name,
@@ -556,6 +564,8 @@ export function refreshHero(u: Unit, hero: HeroState, data: MissionData, world?:
   const c = u.exeBase && world ? createHeroRec(world.exeWorld, { ...hero, skillExp: { ...(u.heroInfo?.skillExp ?? {}) } } as HeroState, data) : null;
   const st = c?.stats ?? heroStats(hero, data);
   if (c) {
+    // os vestidos de antes saem do mundo (a ficha nova os refez: `applyCreatedRec` põe os novos)
+    if (world) for (const it of [u.rec.f74, u.rec.f78, ...u.rec.slots]) if (it && world.exeWorld.items.get(it.addr >>> 0) === it) itemDelete(world.exeWorld, it);
     applyCreatedRec(u.rec, c.rec);
     // a mochila refeita pela ficha (o inventário da cena já absorveu o que a unidade pegou): a antiga é destruída com os itens (0x493480)
     if (u.rec.f7c !== null && u.rec.f7c !== c.rec.f7c && world) packDelete(world.exeWorld, u.rec.f7c);

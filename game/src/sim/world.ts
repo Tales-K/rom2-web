@@ -1021,7 +1021,9 @@ export class World {
       next: this.nextPackAddr,
       it: [...w.items.values()].map(it => ({
         f: scalarFields(it), m: scalarFields(it.mapObj), x: hx(it.ext), mg: it.magic.map(e => e.addr >>> 0),
-        ...(it.spell ? { sp: [it.spell.addr, it.spell.id, it.spell.range, it.spell.f0e, it.spell.f0f, it.spell.f10] } : {}),
+        ...(it.spell ? { sp: [it.spell.addr, it.spell.id, it.spell.range, it.spell.f0e, it.spell.f0f, it.spell.f10],
+          // o registro inteiro (a magia +0x84 pode ser a do 0x5298d3 ou a da ponte `syncCombatRest`, com definição e custo diferentes)
+          spf: { f: scalarFields(it.spell), d: [...it.spell.def], t: it.spell.effText, h: it.spell.hasDef ? 1 : 0 } } : {}),
       })),
       pk: this.units.flatMap(u => { const p = u.rec.f7c; return p ? [[u.id, p.addr, p.f1c, p.f20, p.items.values()] as [number, number, number, number, number[]]] : []; }),
       sk: [...w.sackObjs.values()].map(s => ({
@@ -1029,6 +1031,11 @@ export class World {
         pk: s.pack ? [s.pack.addr, s.pack.f1c, s.pack.f20, s.pack.items.values()] as [number, number, number, number[]] : null,
       })),
       sl: w.sacks.values(),
+      eq: this.units.flatMap(u => {
+        const r = u.rec, a = (it: ItemRec | null): number => (it && w.items.get(it.addr >>> 0) === it ? it.addr >>> 0 : 0);
+        const e: [number, number, number, number[]] = [u.id, a(r.f74), a(r.f78), r.slots.map(a)];
+        return e[1] || e[2] || e[3].some(x => x) ? [e] : [];
+      }),
     };
   }
   /** Os itens e as mochilas de volta, depois das cargas (`exeSpellObjsFromJson`: os efeitos +0x20 dos itens são cargas). */
@@ -1044,6 +1051,7 @@ export class World {
         const [addr, id, range, f0e, f0f, f10] = x.sp as [number, number, number, number, number, number];
         const sp = fn_0x51906d(w, addr, id);
         sp.range = range; sp.f0e = f0e; sp.f0f = f0f; sp.f10 = f10;
+        if (x.spf) { Object.assign(sp, x.spf.f); sp.def.set(x.spf.d); sp.effText = x.spf.t; sp.hasDef = x.spf.h === 1; }
         it.spell = sp;
       }
       w.items.set(it.addr >>> 0, it);
@@ -1070,6 +1078,15 @@ export class World {
       w.sackObjs.set(s.addr >>> 0, s);
     }
     for (const a of j.sl ?? []) w.sacks.addTail(a >>> 0);
+    for (const [id, f74, f78, slots] of j.eq ?? []) {
+      const u = this.get(id);
+      if (!u) continue;
+      const r = u.rec, it = (a: number): ItemRec | null => (a ? w.items.get(a >>> 0) ?? null : null);
+      const inUse = r.f68 !== null && r.f68 === r.f74;   // `unitRecFromJson`: +0x68 era a arma
+      if (f74) { r.f74 = it(f74); if (inUse) r.f68 = r.f74; }
+      r.f78 = it(f78);
+      r.slots = slots.map(it);
+    }
     this.nextPackAddr = j.next >>> 0;
   }
   /** Save de antes dos sacos do exe (`WorldSnapshot.loot` com ids de items.json): os registros de saco das células saem (0x5539e5) e cada
@@ -1839,7 +1856,9 @@ export class World {
     // o herói: modelo 0x21..0x24 (0x5128cb só dá experiência a 0x21..0x3f; heroínas 0x22/0x24 em 0x53a5c0; a Dina, maga, é 0x24 —
     // exe/create.ts) [est: 0x21 + 2 × mago + mulher]
     r.f0e = (u.heroInfo ? 0x21 + (u.heroInfo.mage ? 2 : 0) + (u.heroInfo.female ? 1 : 0) : u.typeId) & 0xffff;   // +4 = id do original nos estados importados (trava % 4 da regeneração)
-    r.vtbl = u.isHero || (u.typeId > 0 && u.typeId < 0x40) ? 0x5d0fb8 : 0x5d0eb0;   // humanos/herói × monstros (os testes mudam `isHero` depois do spawn)
+    // humanos/herói × monstros (os testes mudam `isHero` depois do spawn); a unidade da criação portada (`exeBase`) fica com a do exe
+    // (createFromTemplate: o bit 0x10 do modelo; a catapulta, modelo 26, é monstro 0x5d0eb0 no tique 0 da m73/m110: exe_mapequip.ts)
+    if (!u.exeBase) r.vtbl = u.isHero || (u.typeId > 0 && u.typeId < 0x40) ? 0x5d0fb8 : 0x5d0eb0;
     { const mv = s.movement ?? (u.flying ? 3 : 1); r.kind = u.flying && mv < 2 ? 3 : mv; }   // +0x4a (> 1: some ao morrer); os testes mudam `flying` depois do spawn
     r.attackRange = this.attackRange(u) & 0xff;   // +0x12c (0x516ceb: distância ≤ alcance; AI_AttackRange 0x56ac5b sem magia escolhida)
     // +0x1a0: invocada/levantada, ou a bandeira 8 (sem experiência) da unidade do .alm (0x561bf9: unidade+0x1a0 = flags & 8; o Hydun e os
@@ -1868,7 +1887,15 @@ export class World {
     r.f134 = (s.charge ?? Math.max(1, u.timing.hitTick)) & 0xff; r.f135 = (s.relax ?? Math.max(1, u.timing.attackTicks - u.timing.hitTick)) & 0xff;
     // arma equipada (+0x74): o peso +0x4a conta na espera; a arma que lança magia (`weaponSpell`, o cajado) leva a magia +0x84 e o poder
     // (efeito 0x29 da lista +0x20): a máquina 0x50f12c troca o golpe pela magia dela (conjurador) e 0x516ceb a solta depois do golpe
-    if (s.weaponWeight !== undefined || u.weaponSpell) {
+    if (r.f74 !== null && this.exeWorld.items.get(r.f74.addr >>> 0) === r.f74) {
+      // a arma da criação portada (exe/create.ts 0x5290cc: +0x74 = o ItemRec construído pelo nome): peso, efeitos e endereço são dela.
+      // [ponte] a magia +0x84 do cajado é a do livro espelhado (`spellAddr`), que a máquina do motor antigo reconhece pelo endereço (a
+      // do 0x5298d3 da criação fica de lado)
+      if (u.weaponSpell) {
+        const a = this.spellAddr(u.weaponSpell);
+        if (!r.f74.spell || (r.f74.spell.addr >>> 0) !== a) r.f74.spell = this.exeWorld.spellAt(a);
+      }
+    } else if (s.weaponWeight !== undefined || u.weaponSpell) {
       r.f74 ??= new ItemRec();
       r.f74.f4a = ((s.weaponWeight ?? 0) << 16) >> 16;
       this.weaponItemSync(u, r.f74);

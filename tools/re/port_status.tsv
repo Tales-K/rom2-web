@@ -226,10 +226,10 @@ addr	name	size	file	line	status	ts	note
 0x4f8cec	FUN_004f8cec	81	game/g_4f0000.c	4491	ported	fn_0x4f8cec	exe/ids.ts; casos do Unicorn (synth_ids.py) iguais em 100 %
 0x4f8d3d	FUN_004f8d3d	83	game/g_4f0000.c	4504	ported	fn_0x4f8d3d	exe/ids.ts; casos do Unicorn (synth_ids.py) iguais em 100 %
 0x4f8d90	FUN_004f8d90	121	game/g_4f0000.c	4517	ported	fn_0x4f8d90	exe/ids.ts; casos do Unicorn (synth_ids.py) iguais em 100 %
-0x4fa437	FUN_004fa437	332	game/g_4f0000.c	5298	pending		
-0x4fa583	FUN_004fa583	323	game/g_4f0000.c	5360	pending		
-0x4fa6c6	FUN_004fa6c6	283	game/g_4f0000.c	5422	pending		
-0x4fa7e1	FUN_004fa7e1	327	game/g_4f0000.c	5470	pending		
+0x4fa437	FUN_004fa437	332	game/g_4f0000.c	5298	ported	fn_0x4fa437	itemnames.json (item_names.py: o construtor no Unicorn com cada texto de rawItems) 432/432 em exe_itemnames.ts
+0x4fa583	FUN_004fa583	323	game/g_4f0000.c	5360	ported	fn_0x4fa583	itemnames.json (item_names.py: o construtor no Unicorn com cada texto de rawItems) 432/432 em exe_itemnames.ts
+0x4fa6c6	FUN_004fa6c6	283	game/g_4f0000.c	5422	ported	fn_0x4fa6c6	itemnames.json (item_names.py: o construtor no Unicorn com cada texto de rawItems) 432/432 em exe_itemnames.ts
+0x4fa7e1	FUN_004fa7e1	327	game/g_4f0000.c	5470	ported	fn_0x4fa7e1	itemnames.json (item_names.py: o construtor no Unicorn com cada texto de rawItems) 432/432 em exe_itemnames.ts
 0x4fa928	FUN_004fa928	372	game/g_4f0000.c	5528	pending		
 0x4faa9c	FUN_004faa9c	493	game/g_4f0000.c	5578	pending		
 0x4fba5f	Item_FactoryByName	1186	game/g_4f0000.c	6023	pending		
@@ -412,7 +412,7 @@ addr	name	size	file	line	status	ts	note
 0x5143e4	Human_CreateByName	114	game/g_510000.c	2402	pending		
 0x5145d1	FUN_005145d1	1825	game/g_510000.c	2527	ported	humanCreate	"exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2); só o ramo dos modelos do mapa (sem ""."" nem prefixo Hero)"
 0x514cf2	FUN_00514cf2	615	game/g_510000.c	2789	ported	fn_0x514cf2	exe/create.ts; loadcmp 46 despejos do tique 0 (etapa 9b lote 2); laço das habilidades do assembly
-0x514f59	Hero_InitSkills	1524	game/g_510000.c	2855	pending		
+0x514f59	Hero_InitSkills	1524	game/g_510000.c	2855	review		"não portada: o texto do cajado inicial do mago (""Wood Staff {castSpell=<escola>:20}"", 0x5fe400..0x5fe468) está em setup.ts createHeroRec/heroSpells; a criação do herói novo (0x4f254b) não roda no corpus"
 0x5155c7	FUN_005155c7	22	game/g_510000.c	3110	pending		
 0x5155dd	FUN_005155dd	27	game/g_510000.c	3120	ported	fn_0x5155dd	folha de 0x51366b, provada pelos pares dele (4/4); exe/effects.ts
 0x515617	FUN_00515617	168	game/g_510000.c	3140	ported	fn_0x515617	folha de 0x51366b, provada pelos pares dele (4/4); exe/effects.ts
@@ -579,15 +579,15 @@ addr	name	size	file	line	status	ts	note
 0x526ec4	FUN_00526ec4	651	game/g_520000.c	5016	ported	fn_0x526ec4	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
 0x52714f	FUN_0052714f	292	game/g_520000.c	5125	ported	fn_0x52714f	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
 0x527273	FUN_00527273	81	game/g_520000.c	5182	ported	fn_0x527273	exe/shop.ts; pares synth_m10_shop (exe_shop.ts)
-0x5273f0	FUN_005273f0	482	game/g_520000.c	5302	pending		
+0x5273f0	FUN_005273f0	482	game/g_520000.c	5302	ported	armorByName	itemnames.json (item_names.py: o construtor no Unicorn com cada texto de rawItems) 432/432 em exe_itemnames.ts
 0x5275d2	FUN_005275d2	137	game/g_520000.c	5376	ported	armorNew	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x52765b	FUN_0052765b	519	game/g_520000.c	5404	ported	fn_0x52765b	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x527992	FUN_00527992	129	game/g_520000.c	5536	ported	itemSplitOne	exe/items.ts (vtable+0x40 0x527bba); pares synth_m10_shop (exe_shop.ts)
-0x527e23	FUN_00527e23	609	game/g_520000.c	5769	pending		
+0x527e23	FUN_00527e23	609	game/g_520000.c	5769	ported	shieldByName	itemnames.json (item_names.py: o construtor no Unicorn com cada texto de rawItems) 432/432 em exe_itemnames.ts
 0x528084	FUN_00528084	137	game/g_520000.c	5862	ported	shieldNew	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x52810d	FUN_0052810d	301	game/g_520000.c	5890	ported	fn_0x52810d	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x52836a	FUN_0052836a	117	game/g_520000.c	5988	ported	itemSplitOne	exe/items.ts (vtable+0x40 0x5283df); pares synth_m10_shop (exe_shop.ts)
-0x528808	FUN_00528808	511	game/g_520000.c	6227	pending		
+0x528808	FUN_00528808	511	game/g_520000.c	6227	ported	weaponByName	itemnames.json (item_names.py: o construtor no Unicorn com cada texto de rawItems) 432/432 em exe_itemnames.ts
 0x528a07	FUN_00528a07	148	game/g_520000.c	6307	ported	weaponNew	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x528a9b	FUN_00528a9b	503	game/g_520000.c	6336	ported	fn_0x528a9b	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
 0x528c92	FUN_00528c92	370	game/g_520000.c	6414	ported	fn_0x528c92	exe/items.ts; pares synth_m10_shop (exe_shop.ts)
@@ -862,7 +862,7 @@ addr	name	size	file	line	status	ts	note
 0x53e810	FUN_0053e810	17	game/g_530000.c	9759	pending		
 0x53eab0	FUN_0053eab0	55	game/g_530000.c	9931	pending		
 0x53eaf0	FUN_0053eaf0	19	game/g_530000.c	9947	out		MFC: CList/CArray/CMap (0x53a000-0x544fff)
-0x53eb10	FUN_0053eb10	89	game/g_530000.c	9957	pending		
+0x53eb10	FUN_0053eb10	89	game/g_530000.c	9957	ported	fn_0x53eb10	itemnames.json (item_names.py: o construtor no Unicorn com cada texto de rawItems) 432/432 em exe_itemnames.ts
 0x53eb70	FUN_0053eb70	17	game/g_530000.c	9979	out		MFC: CList/CArray/CMap (0x53a000-0x544fff)
 0x53ec40	FUN_0053ec40	45	game/g_530000.c	10031	out		MFC: CList/CArray/CMap (0x53a000-0x544fff)
 0x53ec70	FUN_0053ec70	17	game/g_530000.c	10044	out		MFC: CList/CArray/CMap (0x53a000-0x544fff)

@@ -16,7 +16,9 @@
  *   0x51e41a (1,5^(Σ/70) + 1) × Σ × 50, 0x51f48d o preço do efeito "castSpell" 0x29), vtable+0x40 (cópia de 1 unidade: 0x527bba/0x527992,
  *   0x52959a/0x528fd8, 0x5283df/0x52836a, 0x523839/0x5232bb), 0x52350b (iguais para juntar), 0x544180/0x51cbfb (efeitos iguais).
  *   A destruição (vtable+4) é `itemDelete`: os efeitos da lista e o item saem dos mapas do mundo. Pelo id (etapa 4): 0x4fbf01 `itemById` e
- *   a fábrica pelo slot 0x4fbf99 `itemFactory`.
+ *   a fábrica pelo slot 0x4fbf99 `itemFactory`. Pelo nome (a criação das unidades, 0x511959/0x5145d1): 0x528808 arma, 0x527e23 escudo,
+ *   0x5273f0 armadura, com 0x4fa6c6 (nome e "{...}"), 0x4fa437/0x4fa583 (shape e material pelo nome nas tabelas), 0x4fa7e1 ("Soft "/
+ *   "Wooden ") e 0x53eb10 (a classe pelo nome).
  */
 import { cstrLeft, cstrRight, cstrTrimLeft, cstrTrimRight, deletePayload, fn_0x51cb98, fn_0x51e8fa, getI40 } from "./effects";
 import { crtFtol } from "./path";
@@ -47,6 +49,8 @@ export function recStr(wd: WorldRec, a: number): string {
 }
 /** 0x4029a0: o tamanho do CString em `a` (CStringData: [p − 8]) */
 export function recStrLen(wd: WorldRec, a: number): number { return wd.data.u32((wd.data.u32(a) - 8) >>> 0) | 0; }
+/** 0x59de4c CString::Mid(início): do índice ao fim ("" além do fim) */
+const cstrMid = (s: string, n: number): string => (n < 0 ? s : n >= s.length ? "" : s.slice(n));
 const shapeRec = (wd: WorldRec, i: number) => tblRec(wd, TBL_SHAPES, i & 0xff, 0x68);
 const materialRec = (wd: WorldRec, i: number) => tblRec(wd, TBL_MATERIALS, i & 0xff, 0x68);
 /** 0x53e200 [0x68f568]: o parâmetro mágico `i` */
@@ -165,6 +169,7 @@ function fn_0x528a9b(wd: WorldRec, it: ItemRec, h: ItemHooks): void {
   it.spell = null;
   if ((it.f46 & 0xff) < 0x10 && (it.f0c & 0xffff) < tblCount(wd, TBL_WEAPONS)) {
     it.f3c = tblRec(wd, TBL_WEAPONS, it.f0c & 0xffff, 0x40);
+    it.tplF0f = recCol(wd, it.f3c, 0xf);   // não é do exe: o espelho da coluna [0xf] do registro da classe (a morte 0x510a70 a lê)
     it.f44 = 2;
     fn_0x528c92(wd, it, it.f3c);
     itemPrice(wd, it, h);
@@ -183,6 +188,108 @@ function fn_0x528c92(wd: WorldRec, it: ItemRec, cls: number): void {
   it.f48 = (crtFtol(d.f64(m + 0x60) * d.f64(s + 0x60)) << 16) >> 16;
   it.f4a = (crtFtol(recCol(wd, cls, 3) * d.f64(m + 0x38) * d.f64(s + 0x38) + 0.5) << 16) >> 16;
   it.set8(0x54, recCol(wd, cls, 0xb) === -1 ? 1 : recCol(wd, cls, 0xb));
+}
+
+// ------------------------------------------------------------------------------------------------- pelo nome (a criação)
+
+/** 0x4fa6c6 (cdecl; saída, texto, nome): sem "{" (Find 0x5a1cf8), o nome é o texto e a saída ""; senão o nome é o texto até a "{" sem
+ *  os brancos da direita (0x59e453) e a saída o que está entre a "{" e a "}" (sem "}": até o fim). Devolve [saída, nome]. */
+export function fn_0x4fa6c6(param_2: string): [string, string] {
+  const local_18 = param_2.indexOf("{");
+  if (local_18 === -1) return ["", param_2];
+  const param_3 = cstrTrimRight(cstrLeft(param_2, local_18));
+  let local_14 = param_2.indexOf("}");
+  if (local_14 === -1) local_14 = param_2.length;   // 0x4029a0
+  return [cstrMid(cstrLeft(param_2, local_14), local_18 + 1), param_3];
+}
+
+/** 0x4fa437 (shapes, [0x68f4f0]+0x14) e 0x4fa583 (materiais, +0): do último registro ao primeiro, o 1.º nome contido no texto (Find
+ *  0x59e063) dá o índice e sai do texto com o caractere seguinte (Left + Mid); nenhum: `none` (0 shape, 0xf material) e o texto igual. */
+function nameTableFind(wd: WorldRec, tbl: number, param_1: string, none: number): [number, string] {
+  for (let local_14 = tblCount(wd, tbl) - 1; 0 <= local_14; local_14--) {
+    const rec = tblRec(wd, tbl, local_14, 0x68);
+    const local_18 = param_1.indexOf(recStr(wd, rec + 4));
+    if (local_18 !== -1) return [local_14 & 0xff, cstrLeft(param_1, local_18) + cstrMid(param_1, local_18 + recStrLen(wd, rec + 4) + 1)];
+  }
+  return [none, param_1];
+}
+export const fn_0x4fa437 = (wd: WorldRec, name: string): [number, string] => nameTableFind(wd, TBL_SHAPES, name, 0);
+export const fn_0x4fa583 = (wd: WorldRec, name: string): [number, string] => nameTableFind(wd, TBL_MATERIALS, name, 0xf);
+
+/** 0x4fa7e1 (thiscall; [0x68f4f0]; material, nome): material com "Leather" no nome → "Soft " + o nome sem brancos à esquerda (0x59e49c);
+ *  com "Wood" → "Wooden " + ele. */
+export function fn_0x4fa7e1(wd: WorldRec, param_1: number, param_2: string): string {
+  const nm = recStr(wd, materialRec(wd, param_1) + 4);
+  if (nm.indexOf("Leather") !== -1) return "Soft " + cstrTrimLeft(param_2);
+  if (nm.indexOf("Wood") !== -1) return "Wooden " + cstrTrimLeft(param_2);
+  return param_2;
+}
+
+/** 0x53eb10 (cdecl; tabela de classes, nome): do último registro ao 1.º (o 0 não), o índice do de nome igual (0x402a00); nenhum: 0. */
+export function fn_0x53eb10(wd: WorldRec, tbl: number, param_2: string): number {
+  for (let local_8 = tblCount(wd, tbl) - 1; 1 <= local_8; local_8--) if (recStr(wd, tblRec(wd, tbl, local_8, 0x40) + 4) === param_2) return local_8;
+  return 0;
+}
+
+/** new 0x88 + 0x528808 (thiscall; texto): a arma pelo nome — shape, material e a classe (0x53eb10 nas armas); sem classe "Invalid weapon"
+ *  no registro (stub) e o item fica sem a classe; senão 0x528a9b e os efeitos do "{...}" (0x523913). */
+export function weaponByName(wd: WorldRec, param_1: string, h: ItemHooks = {}): ItemRec {
+  const it = itemAlloc(wd, VT_WEAPON);
+  fn_0x522e5c(wd, it);
+  it.ext.fill(0, 0x56 - 0x54, 0x56 - 0x54 + 0x16);   // 0x515825 (+0x56)
+  it.ext.fill(0, 0x6e - 0x54, 0x6e - 0x54 + 0x16);   // 0x5155c7 (+0x6e)
+  it.vtbl = VT_WEAPON;
+  it.set8(0x54, 1); it.f0c = 0; it.spell = null; it.f50 = 0;
+  let [local_18, local_14] = fn_0x4fa6c6(param_1);
+  [it.f45, local_14] = fn_0x4fa437(wd, local_14);
+  [it.f46, local_14] = fn_0x4fa583(wd, local_14);
+  it.f0c = fn_0x53eb10(wd, TBL_WEAPONS, local_14) & 0xffff;
+  if ((it.f0c & 0xffff) === 0) return it;   // "Invalid weapon": Server_Log (stub: registro)
+  fn_0x528a9b(wd, it, h);
+  if (0 < local_18.length) fn_0x523913(wd, it, local_18, h);
+  return it;
+}
+
+/** new 0x6c + 0x527e23 (thiscall; texto): o escudo pelo nome — shape, material, 0x4fa7e1, o texto até " Shield" (se houver depois do
+ *  começo) e a classe igual na tabela 0x68f518; sem classe (ou material > 0xf) aviso no registro (stub); senão 0x52810d e os efeitos. */
+export function shieldByName(wd: WorldRec, param_1: string, h: ItemHooks = {}): ItemRec {
+  const it = itemAlloc(wd, VT_SHIELD);
+  fn_0x522e5c(wd, it);
+  it.ext.fill(0, 0, 0x16);   // 0x5155c7 (+0x54)
+  it.vtbl = VT_SHIELD;
+  it.f0c = 0; it.f50 = 0;
+  let [local_20, local_14] = fn_0x4fa6c6(param_1);
+  [it.f45, local_14] = fn_0x4fa437(wd, local_14);
+  [it.f46, local_14] = fn_0x4fa583(wd, local_14);
+  local_14 = fn_0x4fa7e1(wd, it.f46, local_14);
+  const local_1c = local_14.indexOf(" Shield");
+  if (0 < local_1c) local_14 = cstrLeft(local_14, local_1c);
+  for (let local_18 = tblCount(wd, TBL_SHIELDS) - 1; 1 <= local_18; local_18--) {
+    if (local_14 === recStr(wd, tblRec(wd, TBL_SHIELDS, local_18, 0x40) + 4)) { it.f0c = local_18 & 0xffff; break; }   // 0x402a20
+  }
+  if ((it.f0c & 0xffff) === 0 || 0xf < (it.f46 & 0xff)) return it;   // Server_Log (stub: registro)
+  fn_0x52810d(wd, it, h);
+  if (0 < local_20.length) fn_0x523913(wd, it, local_20, h);
+  return it;
+}
+
+/** new 0x6c + 0x5273f0 (thiscall; texto): a armadura pelo nome — shape, material, 0x4fa7e1 e a classe (0x53eb10 nas armaduras); sem
+ *  classe (ou material > 0xf) aviso no registro (stub); senão 0x52765b e os efeitos. */
+export function armorByName(wd: WorldRec, param_1: string, h: ItemHooks = {}): ItemRec {
+  const it = itemAlloc(wd, VT_ARMOR);
+  fn_0x522e5c(wd, it);
+  it.ext.fill(0, 0x56 - 0x54, 0x56 - 0x54 + 0x16);   // 0x5155c7 (+0x56)
+  it.vtbl = VT_ARMOR;
+  it.f0c = 0; it.set8(0x54, 0); it.f50 = 0;
+  let [local_18, local_14] = fn_0x4fa6c6(param_1);
+  [it.f45, local_14] = fn_0x4fa437(wd, local_14);
+  [it.f46, local_14] = fn_0x4fa583(wd, local_14);
+  local_14 = fn_0x4fa7e1(wd, it.f46, local_14);
+  it.f0c = fn_0x53eb10(wd, TBL_ARMORS, local_14) & 0xffff;
+  if ((it.f0c & 0xffff) === 0 || 0xf < (it.f46 & 0xff)) return it;   // Server_Log (stub: registro)
+  fn_0x52765b(wd, it, h);
+  if (0 < local_18.length) fn_0x523913(wd, it, local_18, h);
+  return it;
 }
 
 // ------------------------------------------------------------------------------------------------- item mágico
@@ -252,7 +359,7 @@ function fn_0x523148(wd: WorldRec, it: ItemRec, slot: number, h: ItemHooks): voi
 }
 
 /** 0x523913 (thiscall; texto): os efeitos do texto entram na lista +0x20 (0x51e78e) e o preço é refeito. */
-function fn_0x523913(wd: WorldRec, it: ItemRec, text: string, h: ItemHooks): void {
+export function fn_0x523913(wd: WorldRec, it: ItemRec, text: string, h: ItemHooks = {}): void {
   fn_0x51e78e(wd, text, it);
   itemPrice(wd, it, h);
 }

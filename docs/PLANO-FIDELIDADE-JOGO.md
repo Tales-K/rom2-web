@@ -154,7 +154,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      (0x564072) com a magia do bloco 9 feita (2026-12-03): igual ao tique 0 do original nas 25 missões com sacos (exe_mapbags.ts). As
      ações de item do script pelo exe (2026-12-03): "Add item" 0x57800b, "Remove item" 0x578066 (uma unidade da pilha), "Give item"
      0x577f8d (só passa o que quem dá tem), "Remove item from everybody" 0x5780de (um item por unidade; os sacos não) e "Give all"
-     0x5785cb (sem o ouro), provadas em synth_m10_scriptitems (exe_sacks.ts). Falta: a criação nos lugares do corpo e o gancho
+     0x5785cb (sem o ouro), provadas em synth_m10_scriptitems (exe_sacks.ts). A criação nos lugares do corpo feita (2026-12-03): os
+     itens pelo nome (0x528808/0x527e23/0x5273f0, 432/432 textos em exe_itemnames.ts) vestidos pela vtable+0x44 (0x510883, 0x512638 →
+     0x5290cc/0x52846b/0x527a13), iguais ao tique 0 do original em arma, escudo, lugares do corpo e mochila nas 46 missões
+     (exe_mapequip.ts); o herói veste os itens do perfil (o cajado inicial do mago pelo texto do 0x514f59). Falta: o gancho
      `effectsOnDie`.
   10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
       modelo, 0x511959: NotPorted) que as criaria pelo exe.

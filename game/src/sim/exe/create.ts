@@ -8,14 +8,13 @@
  *    pela vtable+0x44 = 0x512638 → 0x512573 → item+0x38, livro, 0x513497, vtable+0x58 = 0x51366b, vida/mana cheias).
  * Portadas: 0x50ec60, 0x569003 (os campos que ficam ≠ 0), 0x5114f3, 0x511959 Monster_CreateFromTemplate (antes "Human_Create" no known_functions: é o ramo do MONSTRO),
  * 0x557a89, 0x57382c AI_SetDefaultWimpy, 0x5121e1, 0x5145d1, 0x514cf2, 0x513497, 0x5128ac (+ a tabela de 0x512824), 0x510883, 0x512638,
- * 0x512573, 0x5290cc (arma, item+0x38), 0x52846b (escudo), 0x527a13 (armadura), 0x50f065, 0x52377e (efeitos mágicos do item:
- * vtable+0x40 = 0x51d175).
- * Os itens são dados: o construtor 0x528808/0x527e23/0x5273f0 (forma × material × classe de data.bin, 0x528a9b/0x528c92) não está portado;
- * os atributos vêm de items.json (tools/data/derive.py `compute_item`, conferido contra itemname.pkt) por `CreateItem`. Os efeitos do
- * texto "{...}" (0x523913 → 0x51e78e) são lidos pelos nomes da tabela 0x5f8f50.
+ * 0x512573, 0x512638, 0x5290cc (arma, item+0x38: +0x74, 0x529986/0x5298d3 a magia da arma), 0x52846b (escudo: +0x78), 0x527a13
+ * (armadura: o lugar do corpo +0x208 + 4 × +0x54), 0x50f065, 0x52377e (efeitos mágicos do item: vtable+0x40 de cada carga da lista +0x20).
+ * Os itens são `ItemRec` construídos pelo nome do texto do modelo (exe/items.ts: 0x528808 arma, 0x527e23 escudo, 0x5273f0 armadura, com
+ * os efeitos do "{...}"); o item que volta da vtable+0x38 (o trocado; o que não serve; a armadura de quem não tem equipamento) vai para a
+ * mochila +0x7c (0x510883 / 0x512638). Sem as tabelas de itens (`NO_EXE_DATA`) a criação não tem itens.
  * Não portado: o nome com "." (nível/sexo, só nos modelos de herói "Start_"/"*" de 0x5145d1) e o ramo de herói (param_2 ≠ 0),
- * vtable+0x5c dos humanos (0x51754d: +0x1c pela conta x87 que o C perdeu; +0x1c fica 0), o item para a mochila (Pack_AddItem: o item
- * trocado, que na criação nunca existe).
+ * vtable+0x5c dos humanos (0x51754d: +0x1c pela conta x87 que o C perdeu; +0x1c fica 0).
  */
 import { fn_0x53a5a0 } from "./action";
 import { fn_0x515617, fn_0x5113e7, fn_0x5127d2, fxVt40, unitRecompute, vt58 } from "./effects";
@@ -24,8 +23,12 @@ import { vt30 } from "./vtables";
 import { fn_0x55f330 } from "./walk";
 import { aiAttackRange } from "./wave";
 import { fn_0x510745, fn_0x53bff0 } from "./combat";
-import { DefRec, DmgRec, PackRec, SpellPayloadRec, VT_EFFECT, type ItemRec, type UnitRec, type WorldRec } from "./types";
+import { DefRec, NO_EXE_DATA, PackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
 import { packAddItem, packNew } from "./sack";
+import { armorByName, recCol, shieldByName, VT_ARMOR, VT_SHIELD, VT_WEAPON, weaponByName } from "./items";
+import { itemVt3c, unitVt48 } from "./equip";
+import { fn_0x5238c5 } from "./spells";
+import { fn_0x51906d } from "./trap";
 import type { CombatHooks } from "./combat";
 
 const s16 = (v: number) => (v << 16) >> 16;
@@ -35,18 +38,15 @@ const s16 = (v: number) => (v << 16) >> 16;
  *  o nome tem "_Hero" (0x561bf9). */
 export interface CreateTemplate { name: string; raw: number[]; rawItems: string[]; hero?: boolean }
 
-/** Item já construído (o construtor não está portado: atributos de items.json). Campos pelo deslocamento no objeto do item. */
-export interface CreateItem {
-  /** classe de runtime (0x5a1edf: 0x5f9158 arma / 0x5f9188 escudo / 0x5f9170 armadura) e o construtor de 0x511959/0x5145d1 */
-  kind: "weapon" | "shield" | "armor";
-  /** modelo da classe do item ([+0x3c]+8): [5] tipo de ataque, [0xc] charge, [0xd] relax, [0xe] 2 = duas mãos, [0xf] serve a (1 lutador, 2 mago) */
-  cls: number; charge: number; relax: number; twoHanded: number; suitable: number;
-  weight: number;       // +0x4a i16
-  range: number;        // +0x54 u8 (arma: o alcance; armadura: o lugar no corpo)
-  dmg: DmgRec;          // +0x56 (arma) golpe
-  def: DefRec;          // +0x6e (arma) / +0x54 (escudo) / +0x56 (armadura) defesa
-  /** +0x20 efeitos mágicos (0x51e78e): tipo da tabela 0x5f8f50 e o valor */
-  magic: [number, number][];
+/** O bloco de defesa (0x16 bytes; 0x5155c7) nos bytes da classe do item a partir de +off: +0 defesa, +2 absorção, +4 proteções, +0x10
+ *  resistências. */
+function itemDef(it: ItemRec, off: number): DefRec {
+  const d = new DefRec();
+  d.def = it.e16(off);
+  d.abs = it.e16(off + 2);
+  for (let i = 0; i < 6; i++) d.prot[i] = it.e16(off + 4 + 2 * i);
+  for (let i = 0; i < 6; i++) d.resist[i] = it.e8(off + 0x10 + i);
+  return d;
 }
 
 // ------------------------------------------------------------------------------------------------ leitura do modelo
@@ -61,33 +61,6 @@ class TplReader {
     return v === -1 ? null : v | 0;
   }
   rd(set: (v: number) => void): void { const v = this.next(); if (v !== null) set(v); }
-}
-
-/** Nomes dos tipos de efeito (tabela 0x5f8f50 do .rdata, índice = tipo +0x3c). */
-export const FX_NAMES = [
-  "unused_value_0", "price", "body", "mind", "reaction", "spirit", "health", "healthmax", "healthregeneration", "mana", "manamax",
-  "manaregeneration", "tohit", "damagemin", "damagemax", "defence", "absorbtion", "speed", "rotationspeed", "scanrange", "protection0",
-  "protectionfire", "protectionwater", "protectionair", "protectionearth", "protectionastral", "fighterskill0", "skillblade", "skillaxe",
-  "skillbludgeon", "skillpike", "skillshooting", "mageskill0", "skillfire", "skillwater", "skillair", "skillearth", "skillastral",
-  "itemlore", "magiclore", "creaturelore", "castspell", "teachspell", "damage", "damagefire", "damagewater", "damageair", "damageearth",
-  "damageastral", "damagebonus",
-];
-
-/** O texto "{nome=valor, ...}" do item (0x523913 → 0x51e78e) → [tipo, valor]. castSpell ("Fire_Arrow:5") fica com valor 0 (0x51d436
- *  não faz nada no tipo 0x29; o cajado é do motor antigo, `weaponSpell`). */
-export function parseItemMagic(spec: string): [number, number][] {
-  const m = /\{(.*)\}/.exec(spec);
-  if (!m) return [];
-  const out: [number, number][] = [];
-  for (const part of m[1]!.split(",")) {
-    const eq = part.indexOf("=");
-    if (eq < 0) continue;
-    const k = part.slice(0, eq).trim().toLowerCase(), v = part.slice(eq + 1).trim();
-    const t = FX_NAMES.indexOf(k);
-    if (t < 0) continue;
-    out.push([t, t === 0x29 ? 0 : parseInt(v.replace(/^\+/, ""), 10) | 0]);
-  }
-  return out;
 }
 
 // ------------------------------------------------------------------------------------------------ construtores
@@ -271,36 +244,52 @@ export function fn_0x50f065(wd: WorldRec, u: UnitRec, param_1: number, h: Combat
   if (Math.trunc(s16(u.f90) / s16(u.f92)) !== Math.trunc(sVar1 / s16(u.f92))) vt58(wd, u, h);
 }
 
-/** 0x52377e (thiscall; item, unidade): vtable+0x40 de cada efeito mágico do item (carga "Effect": 0x51d175 → 0x51d436). */
-export function fn_0x52377e(wd: WorldRec, it: CreateItem, u: UnitRec, h: CombatHooks): void {
-  for (const [t, v] of it.magic) {
-    const e = new SpellPayloadRec();
-    e.vtbl = VT_EFFECT; e.f3c = t & 0xff; e.f3d = 0;
-    e.f40 = v & 0xffff; e.f42 = (v >>> 16) & 0xffff;
-    fxVt40(wd, e, u, h);
+/** 0x52377e (thiscall; item, unidade): vtable+0x40 de cada efeito da lista +0x20 do item (carga "Effect": 0x51d175 → 0x51d436). */
+export function fn_0x52377e(wd: WorldRec, it: ItemRec, u: UnitRec, h: CombatHooks): void {
+  for (const e of it.magic) fxVt40(wd, e, u, h);
+}
+
+/** 0x529986 (fastcall; arma): com o efeito "castSpell" (0x29, 0x5238c5) na lista, a magia da arma +0x84 refeita (0x5298d3: a de antes
+ *  destruída, new 0x14 + 0x51906d com o byte +0x40 do efeito). */
+function fn_0x529986(wd: WorldRec, it: ItemRec): void {
+  const iVar1 = fn_0x5238c5(it);
+  if (iVar1 !== null) {
+    // 0x5298d3: a magia de antes (vtable+4(1) = 0x543010) sai
+    it.spell = fn_0x51906d(wd, wd.allocObj(0x14), iVar1.f40 & 0xff);
   }
 }
 
-/** 0x5290cc (thiscall; arma, unidade; vtable+0x38 da arma): veste a arma (não há outra na criação: param_1[0x1d] = 0). */
-export function fn_0x5290cc(wd: WorldRec, it: CreateItem, u: UnitRec, h: CombatHooks): void {
-  const iVar2 = it.cls | 0;
+/** 0x5290cc (thiscall; arma, unidade; vtable+0x38 da arma): a magia da arma (0x529986); a arma de antes (+0x74) sai pela vtable+0x3c
+ *  dela e é a devolvida; arma de duas mãos (classe [0xe] = 2) com escudo: o escudo sai (vtable+0x48 da unidade) para a mochila; +0x74 =
+ *  a arma; o golpe pela classe [5] (< 10 o golpe e a defesa da arma; 0xb/0xc o dano elemental; senão a habilidade +0xa8); vtable+0x58;
+ *  com equipamento, charge/relax da classe [0xc]/[0xd] (≠ −1); alcance += +0x54 − 1; o peso; +0x150 |= 0x34000; os efeitos. */
+export function fn_0x5290cc(wd: WorldRec, it: ItemRec, u: UnitRec, h: CombatHooks): ItemRec | null {
+  let local_c: ItemRec | null = null;
+  fn_0x529986(wd, it);
+  if (u.f74 !== null) {
+    local_c = u.f74;
+    itemVt3c(wd, local_c, u, h);
+  }
+  if (recCol(wd, it.f3c, 0xe) === 2 && u.f78 !== null) packAddItem(wd, u.f7c!, unitVt48(wd, u, u.f78, h));
+  u.f74 = it;
+  const iVar2 = recCol(wd, it.f3c, 5);
   if (iVar2 < 10) {
-    u.bdmg.dmin = (u.bdmg.dmin + it.dmg.dmin) & 0xff;
-    u.bdmg.dadd = (u.bdmg.dadd + it.dmg.dadd) & 0xff;
-    u.bdef.def = s16(u.bdef.def + it.def.def);
-    u.bdmg.elB0 = it.dmg.elB0 & 0xff;
-    u.bdmg.elB1 = it.dmg.elB1 & 0xff;
-    u.bdmg.elK = it.dmg.elK & 0xff;
-    u.bdmg.atk = s16(u.bdmg.atk + it.dmg.atk);
+    u.bdmg.dmin = (u.bdmg.dmin + it.e8(0x64)) & 0xff;
+    u.bdmg.dadd = (u.bdmg.dadd + it.e8(0x65)) & 0xff;
+    u.bdef.def = s16(u.bdef.def + it.e16(0x6e));
+    u.bdmg.elB0 = it.e8(0x69);
+    u.bdmg.elB1 = it.e8(0x6a);
+    u.bdmg.elK = it.e8(0x6b);
+    u.bdmg.atk = s16(u.bdmg.atk + it.e16(0x56));
     u.dmg.wtype = iVar2 & 0xff;
   } else {
     if (iVar2 === 0xb) {
-      u.bdmg.elB0 = (u.bdmg.elB0 + it.dmg.dmin) & 0xff;
-      u.bdmg.elB1 = (u.bdmg.elB1 + it.dmg.dadd) & 0xff;
+      u.bdmg.elB0 = (u.bdmg.elB0 + it.e8(0x64)) & 0xff;
+      u.bdmg.elB1 = (u.bdmg.elB1 + it.e8(0x65)) & 0xff;
       u.bdmg.elK = 1;
     } else if (iVar2 === 0xc) {
-      u.bdmg.elB0 = (u.bdmg.elB0 + it.dmg.dmin) & 0xff;
-      u.bdmg.elB1 = (u.bdmg.elB1 + it.dmg.dadd) & 0xff;
+      u.bdmg.elB0 = (u.bdmg.elB0 + it.e8(0x64)) & 0xff;
+      u.bdmg.elB1 = (u.bdmg.elB1 + it.e8(0x65)) & 0xff;
       u.bdmg.elK = 2;
     }
     u.bdmg.atk = s16(u.dmg.sk[0]!);   // param_1[0x2a] = +0xa8
@@ -308,36 +297,57 @@ export function fn_0x5290cc(wd: WorldRec, it: CreateItem, u: UnitRec, h: CombatH
   }
   vt58(wd, u, h);
   if (vt30(u) !== 0) {
-    if (it.charge !== -1) u.f134 = it.charge & 0xff;
-    if (it.relax !== -1) u.f135 = it.relax & 0xff;
+    if (recCol(wd, it.f3c, 0xc) !== -1) u.f134 = recCol(wd, it.f3c, 0xc) & 0xff;
+    if (recCol(wd, it.f3c, 0xd) !== -1) u.f135 = recCol(wd, it.f3c, 0xd) & 0xff;
   }
-  u.attackRange = (u.attackRange + it.range - 1) & 0xff;
-  fn_0x50f065(wd, u, s16(it.weight), h);
+  u.attackRange = (u.attackRange + it.e8(0x54) - 1) & 0xff;
+  fn_0x50f065(wd, u, s16(it.f4a), h);
   u.f150 = (u.f150 | 0x34000) >>> 0;
   fn_0x52377e(wd, it, u, h);
+  return local_c;
 }
 
-/** 0x52846b (thiscall; escudo, unidade; vtable+0x38 do escudo). Arma de duas mãos vestida: o exe a tira (vtable+0x48) — não ocorre
- *  nos modelos (o escudo vem depois da arma só nos humanos, e nenhum tem os dois). */
-export function fn_0x52846b(wd: WorldRec, it: CreateItem, u: UnitRec, h: CombatHooks, weapon: CreateItem | null): void {
-  if (weapon && weapon.twoHanded === 2) throw new Error("0x52846b: escudo com arma de duas mãos (vtable+0x48 não portada)");
-  defAdd(u.bdef, it.def);   // 0x515617 no bônus +0xfe
-  fn_0x515617(u, it.def);   // e no bloco da unidade +0xbe
-  fn_0x50f065(wd, u, s16(it.weight), h);
+/** 0x52846b (thiscall; escudo, unidade; vtable+0x38 do escudo): sem classe, "Invalid shield" no registro (stub) e o escudo é o devolvido;
+ *  senão o de antes (+0x78) sai pela vtable+0x3c e é o devolvido, a arma de duas mãos (+0x74, classe [0xe] = 2) sai para a mochila
+ *  (vtable+0x48), +0x78 = o escudo, a defesa no bônus +0xfe e na unidade +0xbe, o peso, os efeitos e +0x150 |= 0xc000. */
+export function fn_0x52846b(wd: WorldRec, it: ItemRec, u: UnitRec, h: CombatHooks): ItemRec | null {
+  if ((it.f0c & 0xffff) === 0) return it;   // "Invalid shield": Server_Log (stub: registro)
+  let local_8: ItemRec | null = null;
+  if (u.f78 !== null) {
+    local_8 = u.f78;
+    itemVt3c(wd, local_8, u, h);
+  }
+  if (u.f74 !== null && recCol(wd, u.f74.f3c, 0xe) === 2) packAddItem(wd, u.f7c!, unitVt48(wd, u, u.f74, h));
+  u.f78 = it;
+  const d = itemDef(it, 0x54);
+  defAdd(u.bdef, d);       // 0x515617 no bônus +0xfe
+  fn_0x515617(u, d);       // e no bloco da unidade +0xbe
+  fn_0x50f065(wd, u, s16(it.f4a), h);
   fn_0x52377e(wd, it, u, h);
   u.f150 = (u.f150 | 0xc000) >>> 0;
+  return local_8;
 }
 
-/** 0x527a13 (thiscall; armadura, unidade; vtable+0x38 da armadura): só quem tem equipamento (vtable+0x30). O lugar (+0x54) vazio na
- *  criação: o ponteiro +0x208.. não é espelhado. */
-export function fn_0x527a13(wd: WorldRec, it: CreateItem, u: UnitRec, h: CombatHooks): void {
-  if ((it.range & 0xff) === 0) return;   // "Illegal armor" (Server_Log)
-  if (vt30(u) === 0) return;
-  defAdd(u.bdef, it.def);   // 0x515617 no bônus +0xfe
-  fn_0x515617(u, it.def);   // e no bloco da unidade +0xbe
-  fn_0x50f065(wd, u, s16(it.weight), h);
+/** 0x527a13 (thiscall; armadura, unidade; vtable+0x38 da armadura): lugar +0x54 = 0, "Illegal armor" no registro (stub); sem equipamento
+ *  (vtable+0x30 = 0) nada — nos dois casos a armadura é a devolvida; senão a do lugar do corpo (+0x208 + 4 × lugar) sai pela vtable+0x3c
+ *  e é a devolvida, o lugar = a armadura, a defesa no bônus +0xfe e na unidade +0xbe, o peso, +0x150 |= 0xc000 e os efeitos. */
+export function fn_0x527a13(wd: WorldRec, it: ItemRec, u: UnitRec, h: CombatHooks): ItemRec | null {
+  if (it.e8(0x54) === 0) return it;   // "Illegal armor": Server_Log (stub: registro)
+  if (vt30(u) === 0) return it;
+  let local_c: ItemRec | null = null;
+  const slot = it.e8(0x54);
+  if ((u.slots[slot] ?? null) !== null) {
+    local_c = u.slots[slot]!;
+    itemVt3c(wd, local_c, u, h);
+  }
+  u.slots[slot] = it;
+  const d = itemDef(it, 0x56);
+  defAdd(u.bdef, d);       // 0x515617 no bônus +0xfe
+  fn_0x515617(u, d);       // e no bloco da unidade +0xbe
+  fn_0x50f065(wd, u, s16(it.f4a), h);
   u.f150 = (u.f150 | 0xc000) >>> 0;
   fn_0x52377e(wd, it, u, h);
+  return local_c;
 }
 
 /** 0x515617 (thiscall) sobre o bloco de bônus +0xfe (o de effects.ts soma no bloco da unidade +0xbe). */
@@ -348,27 +358,40 @@ function defAdd(d: DefRec, p: DefRec): void {
   d.abs = s16(d.abs + p.abs);
 }
 
-/** item+0x38 pela classe do item. */
-function itemVt38(wd: WorldRec, it: CreateItem, u: UnitRec, h: CombatHooks, weapon: CreateItem | null): void {
-  if (it.kind === "weapon") fn_0x5290cc(wd, it, u, h);
-  else if (it.kind === "shield") fn_0x52846b(wd, it, u, h, weapon);
-  else fn_0x527a13(wd, it, u, h);
-}
-
-/** 0x510883 (thiscall; vtable+0x44 do monstro): item+0x38; o item trocado (nenhum na criação) iria para a mochila + vtable+0x5c. */
-function fn_0x510883(wd: WorldRec, u: UnitRec, it: CreateItem, h: CombatHooks, weapon: CreateItem | null): void {
-  itemVt38(wd, it, u, h, weapon);
-}
-
-/** 0x512573 (thiscall; vtable+0x40 do humano): arma/escudo/armadura só se serve (modelo do item [0xf]: bit 1 lutador, bit 2 mago;
- *  0x53a5a0 = conjurador); senão o item volta (vai para a mochila). */
-function fn_0x512573(wd: WorldRec, u: UnitRec, it: CreateItem, h: CombatHooks, weapon: CreateItem | null): boolean {
-  const caster = fn_0x53a5a0(u) !== 0;
-  if (((it.suitable & 1) !== 0 || caster) && ((it.suitable & 2) !== 0 || !caster)) {
-    itemVt38(wd, it, u, h, weapon);
-    return true;
+/** item vtable+0x38 (vestir) pela classe: o item que volta. O item mágico (0x5236e0) não chega aqui na criação. */
+function itemVt38(wd: WorldRec, it: ItemRec, u: UnitRec, h: CombatHooks): ItemRec | null {
+  switch (it.vtbl >>> 0) {
+    case VT_WEAPON: return fn_0x5290cc(wd, it, u, h);
+    case VT_SHIELD: return fn_0x52846b(wd, it, u, h);
+    case VT_ARMOR: return fn_0x527a13(wd, it, u, h);
   }
-  return false;
+  throw new NotPortedItem(it);
+}
+class NotPortedItem extends Error {
+  constructor(it: ItemRec) { super(`vtable+0x38 do item vtable 0x${(it.vtbl >>> 0).toString(16)} na criação`); }
+}
+
+/** 0x510883 (thiscall; vtable+0x44 do monstro): item+0x38; o que volta vai para a mochila e a vtable+0x5c (0x5423c0: só lê +0x1c). */
+function fn_0x510883(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): void {
+  const piVar1 = itemVt38(wd, it, u, h);
+  if (piVar1 !== null) packAddItem(wd, u.f7c!, piVar1);
+}
+
+/** 0x512573 (thiscall; vtable+0x40 do humano): arma/escudo/armadura que serve (classe [0xf]: bit 1 lutador, bit 2 mago; 0x53a5a0 =
+ *  conjurador) → item+0x38 e o que ela devolve; o que não serve é o devolvido. */
+function fn_0x512573(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): ItemRec | null {
+  const vt = it.vtbl >>> 0;
+  const kind = vt === VT_WEAPON || vt === VT_SHIELD || vt === VT_ARMOR;   // 0x5a1edf: 0x5f9158 / 0x5f9188 / 0x5f9170
+  if (!kind || (((recCol(wd, it.f3c, 0xf) & 1) !== 0 || fn_0x53a5a0(u) !== 0) && ((recCol(wd, it.f3c, 0xf) & 2) !== 0 || fn_0x53a5a0(u) === 0))) {
+    return itemVt38(wd, it, u, h);
+  }
+  return it;
+}
+
+/** 0x512638 (thiscall; vtable+0x44 do humano/herói): vtable+0x40 (0x512573) e o que volta vai para a mochila. */
+function fn_0x512638(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): void {
+  const piVar1 = fn_0x512573(wd, u, it, h);
+  if (piVar1 !== null) packAddItem(wd, u.f7c!, piVar1);
 }
 
 // ------------------------------------------------------------------------------------------------ criação
@@ -392,17 +415,17 @@ export function aiSetDefaultWimpy(u: UnitRec): void {
 export interface Created { book: number[] }
 
 /** 0x511959 (thiscall; unidade com vtable de monstro, nome do modelo): o modelo já achado pelo nome na lista [0x68f57c] (o índice +0xc
- *  e o ponteiro +0x3c são do chamador). `items[i]` = o item construído de rawItems[i] (null: texto vazio ou "Invalid weapon"). */
-export function monsterCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, items: (CreateItem | null)[], h: CombatHooks = {}): Created {
+ *  e o ponteiro +0x3c são do chamador). Os itens: os dois primeiros textos do modelo (CStringArray +0x1c), pelo nome. */
+export function monsterCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, h: CombatHooks = {}): Created {
   const arr = t.raw, out: Created = { book: [] };
   monsterLoadTemplate(u, arr);
   if (arr.length > 0x36) u.f14c = arr[0x37]! & 0xffff;
-  let weapon: CreateItem | null = null;
   for (let local_18 = 0; local_18 < 2; local_18++) {
-    const it = items[local_18] ?? null;
-    if ((t.rawItems[local_18] ?? "").length > 0 && it) {
-      fn_0x510883(wd, u, it, h, weapon);   // "Shield" no texto → 0x527e23, senão 0x528808 (o tipo do `CreateItem`)
-      if (it.kind === "weapon") weapon = it;
+    const local_1c = t.rawItems[local_18] ?? "";
+    if (0 < local_1c.length && wd.data !== NO_EXE_DATA) {
+      // CString::Find("Shield") = −1 → new 0x88 + 0x528808, senão new 0x6c + 0x527e23; vtable+0x44 = 0x510883
+      const it = local_1c.indexOf("Shield") === -1 ? weaponByName(wd, local_1c) : shieldByName(wd, local_1c);
+      fn_0x510883(wd, u, it, h);
     }
   }
   if (s16(u.f0e) === 0) return out;   // "Invalid unit" (Server_Log)
@@ -436,7 +459,7 @@ export function monsterCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, items
 
 /** 0x5145d1 (thiscall; unidade humana, nome do modelo, param_2 herói, param_3 sem itens): o ramo dos modelos do mapa — nome sem "." nem
  *  o prefixo do herói (local_14 = −1, local_1c = 1, local_20 = 1). */
-export function humanCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, items: (CreateItem | null)[], h: CombatHooks = {}): Created {
+export function humanCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, h: CombatHooks = {}): Created {
   const arr = t.raw, out: Created = { book: [] };
   let local_1c = 1;
   // o carregador passa param_2 = o nome tem "_Hero" depois do 1.º caractere (0x561bf9: strstr > 0)
@@ -448,12 +471,12 @@ export function humanCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, items: 
     if (10000 < u.f14c) u.f14c = Math.trunc(u.f14c / 10) % 1000 & 0xffff;
   }
   if (0 < s16(u.f9c)) u.f4c = (u.f4c | 6) & 0xff;
-  let weapon: CreateItem | null = null;
   for (let local_28 = 0; local_28 < 10; local_28++) {
-    const it = items[local_28] ?? null;
-    if ((t.rawItems[local_28] ?? "").length > 0 && it) {
-      // 0 arma (0x528808), 1 escudo (0x527e23), o resto armadura (0x5273f0); vtable+0x44 = 0x512638 → vtable+0x40 = 0x512573
-      if (fn_0x512573(wd, u, it, h, weapon) && it.kind === "weapon") weapon = it;
+    const local_2c = t.rawItems[local_28] ?? "";
+    if (0 < local_2c.length && wd.data !== NO_EXE_DATA) {
+      // 0 arma (new 0x88 + 0x528808), 1 escudo (new 0x6c + 0x527e23), o resto armadura (new 0x6c + 0x5273f0); vtable+0x44 = 0x512638
+      const it = local_28 === 0 ? weaponByName(wd, local_2c) : local_28 === 1 ? shieldByName(wd, local_2c) : armorByName(wd, local_2c);
+      fn_0x512638(wd, u, it, h);
     }
   }
   if (0 < s16(u.f9c)) {
@@ -473,49 +496,24 @@ export function humanCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, items: 
   return out;
 }
 
-/** Os padrões que 0x50e173/0x569003 deixam antes do modelo (as duas vias de criação). */
-export function unitBaseDefaults(u: UnitRec): void {
+/** Os padrões que 0x50e173/0x569003 deixam antes do modelo (as duas vias de criação), e a mochila +0x7c (0x50e173: new 0x24 + 0x5299b3;
+ *  os itens da criação que voltam entram nela). */
+export function unitBaseDefaults(wd: WorldRec, u: UnitRec): void {
   fn_0x569003(u);
   u.f4c = 0; u.f14c = 0; u.f130 = 0; u.effects = 0; u.f148 = 0;
+  if (u.f7c === null) u.f7c = packNew(wd);
   fn_0x50ec60(u);
 }
 
 /** Unidade do mapa do modelo cru: monstro (vtable 0x5d0eb0) ou humano (0x5d0fb8), como o carregador 0x561bf9 escolhe pelo bit 0x10
  *  do .alm (aqui: o modelo é da tabela Humans). */
-export function createFromTemplate(wd: WorldRec, u: UnitRec, t: CreateTemplate, human: boolean, items: (CreateItem | null)[], h: CombatHooks = {}): Created {
-  unitBaseDefaults(u);
-  if (!human) { u.vtbl = 0x5d0eb0; return monsterCreate(wd, u, t, items, h); }
+export function createFromTemplate(wd: WorldRec, u: UnitRec, t: CreateTemplate, human: boolean, h: CombatHooks = {}): Created {
+  unitBaseDefaults(wd, u);
+  if (!human) { u.vtbl = 0x5d0eb0; return monsterCreate(wd, u, t, h); }
   u.vtbl = 0x5d0f40;
   fn_0x5121e1(u);   // 0x512133 (vtable 0x5d0f40), depois 0x5d0fb8 em 0x5143e4
   u.vtbl = 0x5d0fb8;
-  return humanCreate(wd, u, t, items, h);
-}
-
-/** O `CreateItem` de um item de items.json (o construtor do item não está portado: ver o cabeçalho). */
-export interface ItemJsonLike {
-  slotId?: number; attackType?: string | null; damage?: { min: number; max: number } | null; toHit?: number | null; defense?: number | null;
-  absorption?: number | null; range?: number | null; charge?: number | null; relax?: number | null; twoHanded?: boolean; weight?: number;
-  usableBy?: string[];
-}
-const ATTACK_TYPE: Record<string, number> = { blade: 1, axe: 2, bludgeon: 3, pike: 4, shooting: 5 };
-export function itemFromJson(j: ItemJsonLike, spec: string): CreateItem {
-  const slot = j.slotId ?? 0;
-  const kind = slot === 1 ? "weapon" : slot === 2 ? "shield" : "armor";
-  const dmg = new DmgRec(), def = new DefRec();
-  if (kind === "weapon") {
-    dmg.atk = s16(j.toHit ?? 0);
-    dmg.dmin = (j.damage?.min ?? 0) & 0xff;
-    dmg.dadd = ((j.damage?.max ?? 0) - (j.damage?.min ?? 0)) & 0xff;
-  }
-  def.def = s16(j.defense ?? 0); def.abs = s16(j.absorption ?? 0);
-  const at = j.attackType ?? "";
-  const cls = ATTACK_TYPE[at] ?? (/^special(\d+)$/.exec(at) ? Number(/^special(\d+)$/.exec(at)![1]) : 0);
-  const u = j.usableBy ?? ["fighter", "mage"];
-  return {
-    kind, cls, charge: j.charge ?? -1, relax: j.relax ?? -1, twoHanded: j.twoHanded ? 2 : 0,
-    suitable: (u.includes("fighter") ? 1 : 0) | (u.includes("mage") ? 2 : 0),
-    weight: j.weight ?? 0, range: kind === "weapon" ? Math.max(1, j.range ?? 1) : slot, dmg, def, magic: parseItemMagic(spec),
-  };
+  return humanCreate(wd, u, t, h);
 }
 
 // ------------------------------------------------------------------------------------------------ herói da ficha
@@ -527,7 +525,8 @@ export interface HeroSheet {
   /** +0x23c[0]: a habilidade principal (byte +0x2e do cabeçalho da ficha) */
   main: number;
   skillExp: number[];
-  items: CreateItem[];
+  /** os vestidos (`ItemRec`: o pacote do perfil traz id e efeitos), pela vtable+0x44 na ordem da ficha */
+  items: ItemRec[];
   /** o peso da mochila (Pack_AddItem dos itens carregados: [+0x7c]+0x20) quando os itens não vêm (`pack` ausente: sem as tabelas) */
   packWeight: number;
   /** os itens carregados (a mochila do perfil): cada um pela Pack_AddItem (0x529ac2) na mochila nova; o peso +0x20 sai deles */
@@ -553,7 +552,7 @@ export function fn_0x5105e6(u: UnitRec): void {
  *  vida e mana cheias, +0x13c = 0, vtable+0x58 e +0x4c &= ~8. Não portados (sem efeito no registro do servidor): nome, ouro, o mapa
  *  de visão (+0x44 do jogador) e os registros novos de andar/IA/objeto de mapa (o mundo os põe no `spawn`). */
 export function heroCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, sheet: HeroSheet, skill: (exp: number) => number, h: CombatHooks = {}): Created {
-  const out = createFromTemplate(wd, u, { ...t, rawItems: [], hero: true }, true, [], h);
+  const out = createFromTemplate(wd, u, { ...t, rawItems: [], hero: true }, true, h);
   u.f84 = s16(sheet.body); u.f86 = s16(sheet.reaction); u.f88 = s16(sheet.mind); u.f8a = s16(sheet.spirit);
   u.f4b = sheet.face & 0xff;
   u.f23c[0] = sheet.main | 0;
@@ -571,8 +570,7 @@ export function heroCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, sheet: H
     u.f7c = new PackRec();
     u.f7c.f20 = sheet.packWeight | 0;
   }
-  let weapon: CreateItem | null = null;
-  for (const it of sheet.items) if (fn_0x512573(wd, u, it, h, weapon) && it.kind === "weapon") weapon = it;
+  for (const it of sheet.items) fn_0x512638(wd, u, it, h);
   fn_0x5105e6(u);
   u.f94 = u.f96;
   u.mana = u.f9c;

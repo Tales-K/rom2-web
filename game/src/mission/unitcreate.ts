@@ -4,8 +4,9 @@
  * cada tique) e os campos do registro que o motor não reescreve (atributos, bônus, experiência) passam à unidade criada.
  * Etapa 9b, lote 2 (notes/carregador.md); medido com `npm run loadcmp`.
  */
-import { createFromTemplate, heroCreate, itemFromJson, type CreateItem, type CreateTemplate, type HeroSheet, type ItemJsonLike } from "../sim/exe/create";
-import { UnitRec, type WorldRec } from "../sim/exe/types";
+import { createFromTemplate, heroCreate, type CreateTemplate, type HeroSheet } from "../sim/exe/create";
+import { fn_0x523913, itemById } from "../sim/exe/items";
+import { UnitRec, type ItemRec, type WorldRec } from "../sim/exe/types";
 import type { TemplateJson } from "../sim/stats";
 import type { UnitStats } from "../sim/types";
 
@@ -15,26 +16,14 @@ const s16 = (v: number) => (v << 16) >> 16;
 
 export interface CreatedUnit { rec: UnitRec; stats: UnitStats }
 
-/** Os itens do modelo, na posição do texto em `rawItems` (o `equipment` de derive.py é a mesma lista sem os textos vazios). */
-function itemsOf(t: TemplateJson & { rawItems: string[] }, items: Record<string, ItemJsonLike> | undefined): (CreateItem | null)[] {
-  const eq = (t.equipment as { id: number | null }[] | undefined) ?? [];
-  let k = 0;
-  return t.rawItems.map(spec => {
-    if (!spec) return null;
-    const e = eq[k++];
-    const j = e?.id != null ? items?.[String(e.id)] : undefined;
-    return j ? itemFromJson(j, spec) : null;
-  });
-}
-
 /** O registro de uma unidade de modelo pela criação portada, e os `UnitStats` dele sobre `base` (statsFor). Sem modelo cru: null. */
-export function createMapUnit(wd: WorldRec, tpl: TemplateJson | undefined, base: UnitStats, items: Record<string, ItemJsonLike> | undefined): CreatedUnit | null {
+export function createMapUnit(wd: WorldRec, tpl: TemplateJson | undefined, base: UnitStats): CreatedUnit | null {
   const raw = tpl?.raw as number[] | undefined, rawItems = tpl?.rawItems as string[] | undefined;
   if (!tpl || !Array.isArray(raw) || !Array.isArray(rawItems)) return null;
   const human = tpl.kind === "human" || tpl.kind === "hero";
   const t: CreateTemplate = { name: String(tpl.template ?? ""), raw, rawItems };
   const rec = new UnitRec();
-  const created = createFromTemplate(wd, rec, t, human, itemsOf(tpl as TemplateJson & { rawItems: string[] }, items));
+  const created = createFromTemplate(wd, rec, t, human);   // os itens pelo nome dos textos do modelo (exe/items.ts)
   const st = recStats(rec, base);
   // livro: o do modelo (máscara; humanos só com mana) — as magias de chance ficam em `procSpells` (o livro espelhado as junta)
   const mask = raw[0x38]! >>> 0;
@@ -57,8 +46,13 @@ export function createHeroUnit(wd: WorldRec, tpl: TemplateJson | undefined, base
   return { rec, stats: recStats(rec, base) };
 }
 
-/** Item vestido do herói (items.json; `spec` = o texto com os modificadores, "Wood Staff {castSpell=Fire_Arrow:20}"). */
-export function heroItem(j: ItemJsonLike, spec: string): CreateItem { return itemFromJson(j, spec); }
+/** Item vestido do herói: o id (0x4fbf01) e os efeitos do texto `spec` ("castSpell=Fire_Arrow:20,…", 0x523913) — [est] o pacote do
+ *  perfil (0x4ea6ab) traz o id e a lista de efeitos de cada item; aqui os do estado do jogo. null: id sem fábrica. */
+export function heroItem(wd: WorldRec, id: number, spec: string): ItemRec | null {
+  const it = itemById(wd, id & 0xffff);
+  if (it !== null && 0 < spec.length) fn_0x523913(wd, it, spec);
+  return it;
+}
 
 /** Os `UnitStats` (o que o motor e a interface leem) a partir do registro do exe, sobre `base`. */
 export function recStats(rec: UnitRec, base: UnitStats): UnitStats {
@@ -97,6 +91,10 @@ export function applyCreatedRec(dst: UnitRec, src: UnitRec): void {
   Object.assign(dst.bdef, { ...src.bdef, prot: dst.bdef.prot, resist: dst.bdef.resist }); dst.bdef.prot.set(src.bdef.prot); dst.bdef.resist.set(src.bdef.resist);
   dst.ai.f4c = src.ai.f4c;
   dst.ai.f7c.set(src.ai.f7c); dst.ai.f88.set(src.ai.f88);
+  // os vestidos (+0x74 arma, +0x78 escudo, +0x208.. os lugares do corpo) da criação nova; o item em uso +0x68 que era a arma passa à nova
+  if (dst.f68 !== null && dst.f68 === dst.f74) dst.f68 = src.f74;
+  dst.f74 = src.f74; dst.f78 = src.f78; dst.slots = [...src.slots];
+  dst.vtbl = src.vtbl;   // monstro 0x5d0eb0 × humano 0x5d0fb8 pelo bit 0x10 do modelo (a catapulta, modelo 26, é monstro)
 }
 
 /** O carregador 0x561bf9 depois da criação (e da vtable+0x58): vida máx. (+0x22 da unidade do .alm) e vida (+0x20), −1 (ausente no

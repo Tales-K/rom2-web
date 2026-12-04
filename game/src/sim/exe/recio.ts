@@ -258,12 +258,17 @@ export interface SpellObjsJson {
  *  sintético de mochila; os sacos no chão. */
 export interface ItemsJson {
   next: number;
-  it: { f: Record<string, number>; m: Record<string, number>; x: string; mg: number[]; sp?: number[] }[];
+  it: { f: Record<string, number>; m: Record<string, number>; x: string; mg: number[]; sp?: number[];
+    /** a magia +0x84 inteira (campos, definição, texto do efeito, +4 ≠ 0); ausente em saves antigos */
+    spf?: { f: Record<string, number>; d: number[]; t: string; h: number } }[];
   pk: [number, number, number, number, number[]][];
   /** os sacos (`WorldRec.sackObjs`: campos, objeto de mapa, mochila [endereço, +0x1c, +0x20, itens] ou null) e a ordem do contentor
    *  [[0x6044c4]+0x7c]+8; ausentes em saves de antes do saco do exe (vêm de `WorldSnapshot.loot`) */
   sk?: { f: Record<string, number>; m: Record<string, number>; pk: [number, number, number, number[]] | null }[];
   sl?: number[];
+  /** os vestidos da unidade (id, +0x74 arma, +0x78 escudo, +0x208.. lugares do corpo; endereço de item do mundo ou 0); ausente em saves
+   *  de antes da criação pelo nome */
+  eq?: [number, number, number, number[]][];
 }
 export interface PhantomJson { u: Record<string, number>; w: Record<string, number>; a: Record<string, number>; m: Record<string, number>; sk: number[]; s: number[] }
 

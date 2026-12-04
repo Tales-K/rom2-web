@@ -1689,3 +1689,25 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
   sem item, Remove from everybody com o objeto de script falso +0xa50 = mapa) em exe_sacks.ts, tudo igual; o arnês confere as mochilas
   das unidades tocadas pelo peso +0x20 e os nós a partir da cabeça (`packsAfter`: o 0x529ee5 não lê a contagem +0xc, que é o que o
   `done` usa para conferir a mochila) — a mutação "tirar a pilha inteira" falha em 0x529f3f, 0x578066 e 0x5780de.
+
+## Item 9: a criação nos lugares do corpo (2026-12-03)
+
+- Os itens da criação saem pelo nome, como o exe os constrói: 0x528808 arma, 0x527e23 escudo, 0x5273f0 armadura, com 0x4fa6c6 (o
+  nome até "{" com TrimRight e a especificação entre as chaves), 0x4fa437/0x4fa583 (shape e material pelo nome nas tabelas 0x68f504/
+  0x68f4f0, de trás para a frente; strstr tira o achado e o caractere seguinte), 0x4fa7e1 ("Soft "/"Wooden " pelo material de couro/
+  madeira) e 0x53eb10 (a classe pelo nome exato, do fim até 1). O escudo corta o texto em " Shield" (posição > 0); o monstro escolhe
+  escudo quando o texto tem "Shield", senão arma. Prova: tools/re/oracle/item_names.py (o construtor no Unicorn com cada texto de
+  rawItems, refs/oracle/load/itemnames.json) em exe_itemnames.ts, 432/432.
+- Vestir (vtable+0x38 do item): 0x5290cc arma (o castSpell 0x29 → 0x529986/0x5298d3: a magia +0x84; duas mãos tira o escudo para a
+  mochila; +0x74), 0x52846b escudo (+0x78), 0x527a13 armadura (+0x208 + 4 × lugar, o lugar pela coluna 0x54 da classe). O devolvido
+  vai para a mochila pela vtable+0x44 do monstro (0x510883) ou do humano (0x512638 → 0x512573, a conferência de uso).
+- Prova da carga inteira: tools/re/oracle/load_equip.py (o carregador do exe no Unicorn; refs/oracle/load/equip.json) em
+  exe_mapequip.ts: arma, escudo, os 13 lugares (humanos) e a mochila de cada unidade do mapa iguais ao original nas 46 missões.
+  Achado: a catapulta (modelo 26) é monstro (vtable 0x5d0eb0) no original; o `syncCombat` a punha como humano pelo modelo < 0x40 —
+  a unidade da criação portada fica com a vtable do exe (`applyCreatedRec`).
+- O cajado inicial do herói mago é o texto do Hero_InitSkills 0x514f59: "Wood Staff {castSpell=<escola>:20}" (Fire_Arrow, Ice_Missile,
+  Lightning, Diamond_Dust, Drain_Life pela escola principal; "Uncommon Wood Staff" só com 0x53a5c0 = 0, que não é o herói mago).
+  A especificação "castSpell=1,spellPower=1" dos dados da classe não é entendida pelo 0x523913 (o cajado ficava sem o efeito 0x29).
+- Mundo: a arma real +0x74 não é mais reescrita pela ponte do `syncCombat` (só a magia +0x84 vira a do livro espelhado, que a máquina
+  do motor antigo reconhece pelo endereço); o save guarda os vestidos por endereço (`ItemsJson.eq`) e a magia +0x84 inteira
+  (`spf`); o herói refeito (`refreshHero`) tira os vestidos velhos do mundo e põe os novos.

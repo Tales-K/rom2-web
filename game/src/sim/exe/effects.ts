@@ -5,8 +5,8 @@
  *  - 0x51e8fa (cdecl; o texto do efeito da definição+0x1c): carga "Effect" temporária (Spell_WallObject) com o tipo +0x3c (índice do nome
  *    antes do '=' na tabela 0x5f8f50, minúsculo), o valor +0x40 e a duração +0x42 / bits +0x3d ("duration n" → 1, n × 16; "continuous" →
  *    2; "charges" → 4; "permanent" → 0; "singleuse" → 8); castSpell/teachSpell pelo nome da magia (0x51f1c3), damage* "a-b" (0x51f072).
- *    O CString do MFC: operator+= 0x5a1bdb, MakeLower 0x5a1d4a, Find 0x5a1cf8, Left 0x59df77, Right 0x59defa, TrimRight 0x59e49c,
- *    TrimLeft 0x59e453, == 0x439e10, SpanIncluding 0x59dfee, sscanf "%d" 0x584030 (`cstr*` abaixo).
+ *    O CString do MFC: operator+= 0x5a1bdb, MakeLower 0x5a1d4a, Find 0x5a1cf8, Left 0x59df77, Right 0x59defa, TrimRight 0x59e453,
+ *    TrimLeft 0x59e49c, == 0x439e10, SpanIncluding 0x59dfee, sscanf "%d" 0x584030 (`cstr*` abaixo).
  *  - 0x51caa0 (thiscall; new 0x48): a carga "Effect" com tipo/bits/valor+duração/id copiados da temporária (destruída) e +0x44 = 0.
  *  - 0x51ce12 (vtable+0x3c da carga "Effect"; alvo): +0x150 = 0; Bless (0x14) × Curse (0x1c) se anulam; efeito sem duração age já
  *    (vtable+0x40); com duração: o mesmo id na lista +0x20 → tira (vtable+0x44), maior valor e maior duração, põe (vtable+0x40); senão uma
@@ -53,7 +53,7 @@ export const EFFECT_NAMES = [
   "damageastral", "damagebonus",
 ];
 /** Tabela 0x5f9018 (0x1e nomes das magias; 0x51f1c3). */
-const SPELL_NAMES = [
+export const SPELL_NAMES = [
   "unused_spell_0", "fire_arrow", "fire_ball", "wall_of_fire", "protection_from_fire", "ice_missile", "poison_cloud", "blizzard",
   "protection_from_water", "acid_stream", "lightning", "prismatic_spray", "invisibility", "protection_from_air", "darkness", "light",
   "diamond_dust", "wall_of_earth", "stone_curse", "protection_from_earth", "bless", "haste", "control_spirit", "teleport", "heal", "summon",
@@ -67,9 +67,9 @@ const isSpace = (c: string) => c === " " || c === "\t" || c === "\n" || c === "\
 export function cstrLeft(s: string, n: number): string { return n < 0 ? "" : n >= s.length ? s : s.slice(0, n); }
 /** 0x59defa CString::Right. */
 export function cstrRight(s: string, n: number): string { return n < 0 ? "" : n >= s.length ? s : s.slice(s.length - n); }
-/** 0x59e49c CString::TrimRight (_istspace). */
+/** 0x59e453 CString::TrimRight (_istspace: anda até o fim e corta a última corrida de brancos). */
 export function cstrTrimRight(s: string): string { let e = s.length; while (e > 0 && isSpace(s[e - 1]!)) e--; return s.slice(0, e); }
-/** 0x59e453 CString::TrimLeft. */
+/** 0x59e49c CString::TrimLeft. */
 export function cstrTrimLeft(s: string): string { let i = 0; while (i < s.length && isSpace(s[i]!)) i++; return s.slice(i); }
 /** 0x59dfee CString::SpanIncluding: o prefixo feito só de caracteres de `set`. */
 function cstrSpanIncluding(s: string, set: string): string { let i = 0; while (i < s.length && set.includes(s[i]!)) i++; return s.slice(0, i); }
