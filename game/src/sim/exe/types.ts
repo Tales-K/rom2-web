@@ -25,6 +25,7 @@
  */
 import { CListEvent, CListPtr, CListWord, CMapShortOcc } from "./mfc";
 import { Rng } from "../rng";
+import type { CShopRec } from "./shop";
 
 /** Objeto de mapa da unidade (alvo do ponteiro unidade+0x10). Coordenadas em células e fração (1/256 de célula). */
 export class MapObjRec {
@@ -554,6 +555,12 @@ export class CellStructRec {
   shop: Int32Array | null = null;
   /** taverna (0xec B): +0xc4/+0xc8/+0xcc/+0xd0 bits 0x10/0x20/0x40/4 das flags do .alm, +0xd4 i16 item (flags & 2), +0xd8 0 (0x52f635) */
   inn: Int32Array | null = null;
+  /** loja: o objeto da loja em +0x6c (0x522289; exe/shop.ts) */
+  cshop: CShopRec | null = null;
+  /** taverna: +0x6c CMap (0x548530) das missões oferecidas (chave → objeto; 0x52e34c) e +0xa8 CList (0x52b19a) das unidades dentro
+   *  (0x52f813) — vazios: nada os enche no servidor portado (pacote 0x38 e a carga das missões da taverna não portados) */
+  innQuests: [number, number][] = [];
+  innUnits: number[] = [];
 }
 
 /** vtables dos objetos de magia (GetRuntimeClass no slot 0): carga "Effect" (0x51ca4d/0x51caa0) e "Effect_DirectDamage" (0x51e505);
@@ -790,6 +797,8 @@ export class WorldRec {
   /** as duas palavras da pilha que o comparador da loja 0x52571c lê sem inicializar (exe/shop.ts, `QsortStack`): o que sobrou das
    *  chamadas de antes; persistem de uma ordenação para a outra (como no exe, em que a ordenação anterior as escreveu) */
   qsortStack = { q1c: 0, q40: 0 };
+  /** só testes: as palavras da pilha gravadas na entrada de cada qsort da loja (0x525844), na ordem das chamadas (null no jogo) */
+  qsortStackFeed: (() => { q1c: number; q40: number }) | null = null;
   spellObjAt(addr: number): SpellObjRec {
     const o = this.spellObjs.get(addr >>> 0);
     if (!o) throw new Error(`objeto de magia 0x${(addr >>> 0).toString(16)} sem registro espelhado`);

@@ -15,7 +15,7 @@ import {
   leaveTown, mercTemplate, newCampaign, nextAfterMission, onMissionResult, rng, sanitizeCampaign, setVar, stageOf, takePendingVideos, talkTo,
   toggleHire, partyForMission,
 } from "../engine";
-import { shopStock, takeFromStock } from "../shops";
+import { shopStock, takeFromStock, type ExeShopTables } from "../shops";
 import { DEFAULT_FAME, fameScore, hallStatsOf, hallXp, insertFame, recordHallStats } from "../hall";
 import { applyQueue, ensureCampaign, queueResult, type ProgressLike } from "../progress";
 import type { CampaignData, CampaignState, PoolItem, ShopsData } from "../types";
@@ -254,6 +254,34 @@ console.log("\n[5b. estoque como o original (notes/shop-stock.md)]");
     const cands = shops.towns["1"]["10"];
     const miss = dump.first.server.shelves.flatMap((sh, i) => sh.filter(x => !cands[i].candidates.some(c => c.id === x.id)).map(x => `${i}:${x.id}`));
     check(miss.length === 0, `estoque lido da memória do original (Plagat) contido nos candidatos (${miss.length} fora)`);
+  }
+}
+
+console.log("\n[5c. estoque pelo servidor portado (exe/shop.ts: 0x522289, Shop_Generate 0x522767)]");
+{
+  const tables = existsSync(join(PUB, "data", "item-tables.json")) && existsSync(join(PUB, "data", "spells.json"))
+    ? { items: json<ExeShopTables["items"]>("data/item-tables.json"), spells: json<ExeShopTables["spells"]>("data/spells.json") } : undefined;
+  if (!tables) console.log("  (sem data/item-tables.json ou data/spells.json: pulado)");
+  else {
+    const kindOf = (i: { id: string }) => items[i.id.split("#")[0]]?.kind;
+    const slot = (i: { base: number }) => (i.base >> 8) & 15;
+    const st = newCampaign(data, { mage: false, female: false }, 42);
+    const p = shopStock(st, shops, 1, pool, tables);
+    check(p.shelves.every(s => s.length > 0), `Plagat pela porta: prateleiras ${p.shelves.map(s => s.length).join("/")}`);
+    check(p.shelves[0].every(i => ["armor", "shield"].includes(kindOf(i) ?? "") && i.price <= 1500), "prateleira 0 (0x1381cc03): armaduras e escudos ≤ 1500");
+    check(p.shelves[1].every(i => kindOf(i) === "weapon" && slot(i) === 1), "prateleira 1 (0x10418103): armas");
+    check(p.shelves[2].every(i => /Staff/.test(i.name)), "prateleira 2 (0x28018100): cajados");
+    const books = p.shelves[3].filter(i => i.spell !== undefined), pots = p.shelves[3].filter(i => kindOf(i) === "potion");
+    check(books.length === 5 && books.every(i => i.count === 1 && i.id.includes("#")), `livros com a magia no id: ${books.map(i => i.id).join(",")}`);
+    check(pots.length === 6 && pots.every(i => i.count >= 51 && i.count <= 100), "6 poções com 51..100 unidades (1 + rand(49) + 50)");
+    check(shopStock(st, shops, 1, pool, tables) === p, "mesma chave e prateleira 0 com itens → o mesmo estoque");
+    check(eq(shopStock(newCampaign(data, { mage: true, female: false }, 42), shops, 1, pool, tables), p), "mesma semente → mesmo estoque (o herói não entra)");
+    st.stock["1"]!.shelves[0] = [];
+    check(shopStock(st, shops, 1, pool, tables) !== p && st.stock["1"]!.shelves[0].length > 0, "prateleira 0 vazia → gera de novo na entrada (0x5228c1)");
+    const z = newCampaign(data, { mage: true, female: false }, 3);
+    setVar(z, 768, 60);
+    z.shops["3"] = [0, 1, 2, 3].map(() => ({ min: 0, max: 0, count: 0, qty: 0, mask: 0 }));
+    check(shopStock(z, shops, 3, pool, tables).shelves.every(x => x.length === 0), "configuração zerada = grade vazia");
   }
 }
 

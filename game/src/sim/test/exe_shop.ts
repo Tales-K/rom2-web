@@ -11,11 +11,12 @@ import {
 } from "../exe/items";
 import { itemStackable } from "../exe/sack";
 import {
-  ShopRec, fn_0x51f6af, fn_0x51f7d3, fn_0x52397e, fn_0x52545e, fn_0x525844, fn_0x5259af, fn_0x526ec4, fn_0x52714f, fn_0x527273,
+  CShopRec, ShopRec, fn_0x5218c0, fn_0x522289, fn_0x522d70, shopClearShelves, shopGenerate, shopMultiplayerRegen, shopRegenerateMsg3f,
+  fn_0x51f6af, fn_0x51f7d3, fn_0x52397e, fn_0x52545e, fn_0x525844, fn_0x5259af, fn_0x526ec4, fn_0x52714f, fn_0x527273,
   shopBookList, shopBuildCategoryList, shopClassMaterial, shopDelete, shopEnchantShelves, shopGen, shopInit, shopServerSortOrder,
   type QsortStack,
 } from "../exe/shop";
-import type { ItemRec, SpellPayloadRec, WorldRec } from "../exe/types";
+import { CellStructRec, type ItemRec, type SpellPayloadRec, type WorldRec } from "../exe/types";
 import {
   A, EAX, PAIRS, PAYLOAD_FIELDS, RUN, WR, checkFields, ctx, done, existsSync, finView, join, readFileSync, runPairs, type Check, type Ctx,
   type Pair, type Rec,
@@ -114,6 +115,62 @@ const slotsFor = (d: Pair, fn: string): QsortStack => {
   return { q1c: s.q1c, q40: s.q40 };
 };
 
+// ------------------------------------------------------------------------- o objeto da loja (CShop; synth_m10_townshop, F2 item 12 D3)
+/** a configuração que o esboço do DLL devolveu (tools/re/oracle/synth_townshop.py: dll_cfg.json) */
+const dllCfg = (): number => {
+  const f = join(PAIRS, RUN.ep, "dll_cfg.json");
+  return existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as { cfg: number }).cfg : 0;
+};
+/** o dono (estrutura da loja): +0x70..+0xc0 (as prateleiras de 0x520d21/0x561422 e o +0xc0) */
+const ownerFrom = (c: Ctx, a: number): CellStructRec | null => {
+  if (a === 0) return null;
+  const s = new CellStructRec();
+  s.addr = a >>> 0;
+  s.shop = Int32Array.from({ length: (0xc4 - 0x70) / 4 }, (_, k) => c.cm.u32(a + 0x70 + 4 * k) | 0);
+  return s;
+};
+const cshopFrom = (c: Ctx, w: WorldRec, a: number): CShopRec => {
+  const cs = new CShopRec();
+  cs.addr = a >>> 0;
+  cs.f04 = c.cm.u32(a + 4) | 0; cs.f08 = c.cm.u32(a + 8) | 0; cs.f90 = c.cm.u32(a + 0x90) | 0;
+  for (let i = 0; i < 4; i++) { cs.shelves[i]!.f04 = c.cm.u32(a + 0x10 + i * 0x1c) | 0; cs.shelves[i]!.items = arrFrom(c, w, a + 0x14 + i * 0x1c); }
+  cs.sessions = new Array<number>(c.cm.u32(a + 0x7c + 8) | 0).fill(0);
+  cs.owner = ownerFrom(c, c.cm.u32(a + 0x94));
+  return cs;
+};
+const CSHOP_FIELDS = [[4, 4, "f04"], [8, 4, "f08"], [0x90, 4, "f90"]] as const;
+const checkCShop = (c: Ctx, cs: CShopRec): string | null => {
+  const e = checkFields(c.cm, cs.addr, cs as unknown as Rec, CSHOP_FIELDS as unknown as Parameters<typeof checkFields>[3], "loja");
+  if (e) return e;
+  const f = finView(c.cm);
+  for (let i = 0; i < 4; i++) {
+    const a = cs.addr + 0xc + i * 0x1c;
+    if (c.cm.written.has(a + 4) && (f.u32(a + 4) | 0) !== cs.shelves[i]!.f04) return `prateleira ${i}.+4: porta ${cs.shelves[i]!.f04} ≠ original ${f.u32(a + 4) | 0}`;
+    const r = checkArr(c, a + 8, cs.shelves[i]!.items, `prateleira ${i}`);
+    if (r) return r;
+  }
+  if ((cs.owner?.addr ?? 0) !== f.u32(cs.addr + 0x94)) return `+0x94: porta 0x${(cs.owner?.addr ?? 0).toString(16)} ≠ original 0x${f.u32(cs.addr + 0x94).toString(16)}`;
+  return null;
+};
+/** método do objeto da loja: remontado do `this`, a configuração do DLL lida da memória, as palavras da pilha de cada qsort na ordem */
+const cshop = (f: (c: Ctx, d: Pair, w: WorldRec, cs: CShopRec) => number | null, ret?: (v: number) => number,
+  at = (_c: Ctx, d: Pair) => d.this): Check => (d, cm) => {
+  const c = ctx(d, cm), w = WR(c, 0);
+  w.map.addr = cm.u32(MAP_PTR);
+  // o qsort da vez: o do mesmo tique com a semente do rand() igual à da porta naquele ponto (o synth grava a semente na entrada)
+  const slots = qsortSlots() as { t: number; rng?: number; q1c: number; q40: number }[], used = new Set<number>();
+  w.qsortStackFeed = () => {
+    const i = slots.findIndex((s, k) => !used.has(k) && s.t === d.t && s.rng === w.rng.state);
+    if (i < 0) throw new Error(`qsort_stack.jsonl sem o qsort de t=${d.t} rng=0x${w.rng.state.toString(16)} (rode tools/re/oracle/synth_townshop.py)`);
+    used.add(i);
+    return { q1c: slots[i]!.q1c, q40: slots[i]!.q40 };
+  };
+  const cs = cshopFrom(c, w, at(c, d));
+  const r = f(c, d, w, cs);
+  return done(c, r, ret) ?? checkCShop(c, cs);
+};
+const HOOKS_DLL = (c: Ctx) => ({ shopAssortment: () => Array.from({ length: 20 }, (_, k) => c.cm.u32(dllCfg() + 4 * k)) });
+
 const CHECKS: Record<string, Check> = {
   "0x5275d2": ctor((_c, d, w) => armorNew(w, A(d, 0), A(d, 1), A(d, 2), {})),
   "0x528084": ctor((_c, d, w) => shieldNew(w, A(d, 0), A(d, 1), A(d, 2), {})),
@@ -169,6 +226,27 @@ const CHECKS: Record<string, Check> = {
     if (![1, 2, 7].includes(b.f44 & 0xff)) return c.d.eax | 0;
     return shopServerSortOrder(w, w.itemAt(c.cm.u32(A(d, 0))), b, { q1c: 0, q40: 0 }, 0);
   }, EAX),
+  // o objeto da loja (CShop)
+  "0x522289": run((c, d) => {
+    const cs = fn_0x522289(ownerFrom(c, A(d, 0)));
+    cs.addr = d.this >>> 0;
+    const e = checkCShop(c, cs);
+    if (e) throw new Error(e);
+    return cs.addr;
+  }, EAX),
+  "0x5218c0": run((c, d, w) => {
+    const sh = { f04: c.cm.u32(d.this + 4) | 0, items: arrFrom(c, w, d.this + 8) };
+    fn_0x5218c0(w, sh);
+    const e = checkArr(c, d.this + 8, sh.items, "prateleira");
+    if (e) throw new Error(e);
+    return null;
+  }),
+  "0x52272e": cshop((_c, _d, w, cs) => { shopClearShelves(w, cs); return null; }),
+  "0x522767": cshop((c, _d, w, cs) => shopGenerate(w, cs, HOOKS_DLL(c)), EAX),
+  "0x522d70": cshop((c, _d, w, cs) => fn_0x522d70(w, cs, HOOKS_DLL(c)), EAX),
+  "0x522cca": cshop((c, _d, w, cs) => { shopMultiplayerRegen(w, cs, HOOKS_DLL(c)); return null; }),
+  // a estrutura da loja (this = 0x68ff30, a loja estática): o objeto em +0x6c
+  "0x521083": cshop((c, _d, w, cs) => shopRegenerateMsg3f(w, cs, HOOKS_DLL(c)), EAX, (c, d) => c.cm.u32(d.this + 0x6c)),
   // os efeitos
   "0x526ec4": payloadRet((_c, d, w) => fn_0x526ec4(w, A(d, 0) | 0, A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0, A(d, 4) | 0, A(d, 5) | 0, A(d, 6) | 0)),
   "0x52714f": payloadRet((_c, d, w) => fn_0x52714f(w, A(d, 0) | 0, A(d, 1) | 0, A(d, 2) | 0, A(d, 3) | 0)),

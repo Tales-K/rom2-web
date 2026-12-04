@@ -657,6 +657,13 @@ export function checkItem(cm: CallMem, it: ItemRec, what: string, d: Pair | null
         r[key] = signed ? (size === 2 ? (v << 16) >> 16 : size === 1 ? (v << 24) >> 24 : v | 0) : v;
       }
       for (let i = 0; i < n; i++) if (!since.has(a + 0x54 + i)) it.ext[i] = f.u8(a + 0x54 + i);
+      // +0xe do item novo: nenhum construtor o escreve e a cópia 0x50d772 o copia da origem — numa chamada que destrói e cria muitos
+      // objetos (a loja 0x522767) a origem é um bloco reciclado com o lixo de outro objeto (até de outro tamanho): a porta não tem a
+      // memória do heap; nenhum leitor no servidor portado [est]
+      r["f0e"] = f.u16(a + 0xe);
+      // idem na arma: o construtor (0x528a07) zera só +0x56..+0x6b e +0x6e..+0x83; +0x54/+0x55 e +0x6c/+0x6d vêm do bloco e a cópia
+      // (0x52959a) os leva adiante
+      if (it.vtbl === VT_WEAPON) for (const i of [0, 1, 0x18, 0x19]) it.ext[i] = f.u8(a + 0x54 + i);
     }
   }
   const before = new Uint8Array(n);
@@ -675,7 +682,18 @@ export function checkItem(cm: CallMem, it: ItemRec, what: string, d: Pair | null
     if (was.length !== 0 && was.join() !== l.values().slice(0, was.length).join()) e = `${what}.efeitos: porta [${l.values()}] ≠ original intocada [${was}]`;
   }
   if (e) return e;
-  for (const m of it.magic) { if (m.addr === 0) continue; e = checkFields(cm, m.addr, m as unknown as Rec, PAYLOAD_FIELDS, `${what}.efeito 0x${m.addr.toString(16)}`); if (e) return e; }
+  for (const m of it.magic) {
+    if (m.addr === 0) continue;
+    // efeito novo (alocado na chamada): a cópia 0x51cb98 não escreve +4 (nem a base dela): sem escrita depois da alocação, vale o que
+    // ficou no bloco [est]
+    if (d !== null) {
+      let at = -1;
+      d.writes.forEach(([wa, s, , after], i) => { if (wa === m.addr && s === 4 && (after >>> 0) === 0x5d1d74) at = i; });
+      if (at >= 0 && !d.writes.slice(at + 1).some(([wa, s]) => wa < m.addr + 8 && m.addr + 4 < wa + s)) m.f04 = finView(cm).u32(m.addr + 4) | 0;
+    }
+    e = checkFields(cm, m.addr, m as unknown as Rec, PAYLOAD_FIELDS, `${what}.efeito 0x${m.addr.toString(16)}`);
+    if (e) return e;
+  }
   return null;
 }
 export const SACK_FIELDS: Field[] = [[0x04, 4, "f04"], [0x14, 4, "f14"], [0x18, 2, "f18"], [0x1c, 4, "f1c"], [0x3c, 4, "f3c"], [0x44, 4, "f44"],

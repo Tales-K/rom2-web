@@ -22,6 +22,8 @@
  * mesma a partir de (x − 1, y − 1) da unidade: o `case` 0xf da máquina 0x50f12c); pares sintéticos synth_m9x_use (exe_tasks.ts).
  * F2 item 12 D2 (fontes): 0x52c17c (a vtable+0x14 de cada estrutura da lista, a cada segundo: 0x4f0548 de Server_Tick) e 0x520137 (a
  * vtable+0x14 do prédio e da placa: a fonte, tipos 0xf/0x10, recupera 1 de vida a cada 60 s até a máxima +0x44).
+ * F2 item 12 D3: a loja ganha o objeto da loja (0x522289, `cshop`); vtable+0x14 da loja 0x52106d (Shop_MultiplayerRegen: nada no jogo
+ * de um jogador) e da taverna 0x534011 (as duas listas dela ficam vazias: 0x52f8e2/0x52e34c não portadas).
  * Prova: o tique 0 das 46 missões (refs/oracle/load, `npm run loadcmp`: campos `est.*` e os bytes do MapRec).
  */
 import { fn_0x54feae } from "./spells";
@@ -30,6 +32,8 @@ import { mapObjCellX, mapObjCellY } from "./path";
 import { fn_0x5508a0, fn_0x550a53 } from "./wave";
 import { fn_0x54fb7f } from "./action";
 import { CListPtrIter } from "./mfc";
+import { fn_0x52106d, fn_0x522289 } from "./shop";
+import { NotPorted } from "./walk_action";
 import { CellStructRec, EXE_GLOBALS, MapObjRec, VT_BUILDING, VT_INN, VT_SHOP, VT_SIGNPOST, type MapRec, type PlayerRec, type WorldRec } from "./types";
 
 /** Registro de estrutura do arquivo do mapa na memória (0x14 bytes; 0x534ad4 bloco 4 → 0x54c620 / 0x54c690). */
@@ -171,13 +175,14 @@ export function fn_0x5672c0(wd: WorldRec, s: CellStructRec, param_1: number, par
 }
 
 /** 0x520ee6 (thiscall; tipo, objeto de mapa): a loja — o prédio sem tamanho dado, vtable 0x5d12e8, +0xc0 = 10000000, +0x6c = o objeto da
- *  loja (new 0x98 + 0x522289: não portado, 0) [est]. */
+ *  loja (new 0x98 + 0x522289: `cshop`; o ponteiro +0x6c cru fica 0 no espelho). */
 export function fn_0x520ee6(wd: WorldRec, s: CellStructRec, param_1: number, param_2: MapObjRec): CellStructRec {
   fn_0x51fd8c(wd, s, param_1, param_2, 0, 0);
   s.vtbl = VT_SHOP;
   s.shop = new Int32Array((0xc4 - 0x70) / 4);
   s.shop[(0xc0 - 0x70) / 4] = 10000000;
-  s.f6c = 0;   // [est] 0x522289 (o objeto da loja, 0x98 B) não portado
+  s.cshop = fn_0x522289(s);   // new 0x98 + 0x522289
+  s.f6c = 0;   // o ponteiro: o objeto é `cshop`
   return s;
 }
 
@@ -225,19 +230,36 @@ export function fn_0x52c17c(wd: WorldRec, h: { clientStruct?(s: CellStructRec): 
   const local_10 = new CListPtrIter();
   let local_8 = local_10.first(wd.structList);
   while (local_8 !== 0) {
-    structVt14(wd.map.structAt(local_8), h);
+    structVt14(wd, wd.map.structAt(local_8), h);
     local_8 = local_10.next();
   }
 }
 
-/** vtable+0x14 do objeto de estrutura: 0x520137 no prédio (0x5d1268) e na placa (0x5d1228); a loja (0x52106d → Shop_MultiplayerRegen) e a
- *  taverna (0x534011) são da D3 — nenhuma missão as tem (D0), sem efeito aqui [est]. */
-function structVt14(s: CellStructRec, h: { clientStruct?(s: CellStructRec): void }): void {
+/** vtable+0x14 do objeto de estrutura: 0x520137 no prédio (0x5d1268) e na placa (0x5d1228), 0x52106d na loja (0x5d12e8: Shop_MultiplayerRegen,
+ *  nada no jogo de um jogador) e 0x534011 na taverna (0x5d1920). */
+function structVt14(wd: WorldRec, s: CellStructRec, h: { clientStruct?(s: CellStructRec): void }): void {
   switch (s.vtbl >>> 0) {
     case VT_BUILDING: case VT_SIGNPOST: fn_0x520137(s, h); return;
-    case VT_SHOP: case VT_INN: return;   // D3 (0x52106d / 0x534011): não portadas
+    case VT_SHOP: fn_0x52106d(wd, s); return;
+    case VT_INN: fn_0x534011(s); return;
   }
   throw new Error(`estrutura vtable 0x${(s.vtbl >>> 0).toString(16)} sem slot +0x14 espelhado`);
+}
+
+/** 0x534011 (fastcall; vtable+0x14 da taverna): cada unidade dentro (CList +0xa8) cujo jogador saiu (+0x43 = 0) é posta para fora
+ *  (0x52f8e2(unidade, −1)); o contador +0xd8 sobe e, passado de 0x78 sem ninguém dentro (0x44fc20 = contagem), cada missão do CMap +0x6c
+ *  (0x549120/0x549140) é refeita (0x52e34c) e o contador volta a 0. As duas listas ficam vazias no servidor portado (ver `CellStructRec`):
+ *  0x52f8e2 e 0x52e34c não portadas (NotPorted se alguma lista tiver algo). */
+export function fn_0x534011(s: CellStructRec): void {
+  for (let i = 0; i < s.innUnits.length; i++) throw new NotPorted("0x52f8e2");   // [0x14]+0x43 == 0 → 0x52f8e2
+  const D8 = (0xd8 - 0xc4) / 4;
+  s.inn![D8] = (s.inn![D8]! + 1) | 0;
+  if (0x78 < (s.inn![D8]! >>> 0)) {
+    if (s.innUnits.length === 0) {
+      for (let i = 0; i < s.innQuests.length; i++) throw new NotPorted("0x52e34c");
+      s.inn![D8] = 0;
+    }
+  }
 }
 
 /** 0x520137 (fastcall; vtable+0x14 do prédio): com o relógio de segundos [0x6044c4] múltiplo de 60, a fonte (+0x40 = 0xf ou 0x10) com

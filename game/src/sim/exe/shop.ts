@@ -12,6 +12,11 @@
  * Shop_EnchantShelves, 0x526ec4 (efeito sorteado pela tabela dos parâmetros), 0x52714f (o "castSpell" 0x29 da arma), 0x51f7d3 (o
  * poder do efeito pelo preço), 0x51f6af (vtable+0x54 do efeito: sorteia o valor), 0x52397e (o efeito entra no item), 0x527273
  * (Σ custo dos efeitos).
+ * F2 item 12 D3 (o objeto da loja, CShop 0x98 B: a loja estática da cidade [0x68ff30+0x6c] e a de cada estrutura de loja): 0x522289
+ * (construtor), 0x52272e Shop_ClearShelves, 0x5218c0, 0x522767 Shop_Generate (configuração do DLL ord 15 ou do dono), 0x522d70,
+ * 0x522cca Shop_MultiplayerRegen (só no multijogador), 0x52106d (vtable+0x14 da estrutura) e 0x521083 (mensagem 0x3f); pares
+ * sintéticos synth_m10_townshop (tools/re/oracle/synth_townshop.py). As sessões dos clientes (+0x7c, 0x5224e7/0x52195e) e a compra e
+ * venda pelos pacotes 0x22/0x33/0x34 não estão portadas.
  * A pilha não inicializada: o comparador 0x52571c, quando o 2.º item não é arma/armadura/escudo (tipo ∉ {1, 2, 7}), zera o local
  * errado (local_14 em vez de local_10) e compara 0 com a palavra [ebp−0xc] que ficou na pilha. No qsort do CRT essa palavra é
  * Q−0x1c (Q = esp do qsort depois do prólogo) no comparador chamado pelo qsort e Q−0x40 no chamado pelo shortsort; quem as escreve
@@ -30,7 +35,8 @@ import { randInclusive, randOne } from "./rand";
 import { itemStackable, packAddItem, packNew } from "./sack";
 import { spellWallObject } from "./spells";
 import { fn_0x53bff0 } from "./combat";
-import type { ItemRec, PackRec, SpellPayloadRec, WorldRec } from "./types";
+import { EXE_GLOBALS, type CellStructRec, type ItemRec, type PackRec, type SpellPayloadRec, type WorldRec } from "./types";
+import { NotPorted } from "./walk_action";
 
 /** O objeto da loja (0x58 bytes, na pilha da Unit_Die). */
 export class ShopRec {
@@ -287,7 +293,7 @@ const fn_0x52350b_ = (a: ItemRec, b: ItemRec): number => fn_0x52350b(a, b, itemS
 export interface QsortStack { q1c: number; q40: number; }
 
 /** 0x525844 (cdecl; CArray): qsort 0x583a80 dos ponteiros (largura 4) com Shop_ServerSortOrder 0x52571c. */
-export function fn_0x525844(wd: WorldRec, arr: ItemRec[], base: number, st: QsortStack = wd.qsortStack): void {
+export function fn_0x525844(wd: WorldRec, arr: ItemRec[], base: number, st: QsortStack = wd.qsortStackFeed?.() ?? wd.qsortStack): void {
   crtQsort(wd, arr, base, st);
 }
 
@@ -547,4 +553,121 @@ export function fn_0x527273(wd: WorldRec, it: ItemRec): number {
   let local_14 = 0;
   for (const e of it.magic) local_14 = (local_14 + fn_0x51e318(wd, e)) | 0;
   return local_14;
+}
+
+// ------------------------------------------------------------------------------------------------- o objeto da loja (CShop)
+
+/** A prateleira do objeto da loja (0x1c B; 0x521467: vtable 0x5d1328, +4 = −1): +4 o número da prateleira (1..4, 0x522289), +8 o
+ *  CArray<item*> (a saída do Shop_Gen). */
+export class CShopShelfRec {
+  f04 = -1;                 // +4 i32 número da prateleira (copiado para o item +0x4d)
+  items: ItemRec[] = [];    // +8 CArray<item*>
+}
+
+/** O objeto da loja (0x98 B, vtable 0x5d1358; 0x522289): a loja estática do jogo de um jogador ([0x68ff30+0x6c], 0x520d21) e a de
+ *  cada estrutura de loja (0x520ee6). As sessões dos clientes (+0x7c: 0x52195e, 0xa0 B, uma por cliente dentro; 0x5224e7) não estão
+ *  portadas: ninguém entra pelo servidor portado (pacote 0x32, 0x5228c1), a lista fica vazia. */
+export class CShopRec {
+  addr = 0;
+  f04 = 0;                  // +0x04 i32 clientes dentro (0x5224e7 ++; Shop_Generate só com 0)
+  f08 = 0;                  // +0x08 i32 marca de reposição (0x522cca a cada 180 s; 0x522d70)
+  /** +0x0c 4 prateleiras de 0x1c B (+0x10/+0x2c/+0x48/+0x64 = 1..4) */
+  shelves: CShopShelfRec[] = [new CShopShelfRec(), new CShopShelfRec(), new CShopShelfRec(), new CShopShelfRec()];
+  sessions: number[] = [];  // +0x7c CArray das sessões (não portadas)
+  f90 = 1000;               // +0x90 i32 (o +0xc0 do dono, 0x543e40)
+  owner: CellStructRec | null = null;   // +0x94 a estrutura dona (0x543e40)
+}
+
+/** 0x522289 (thiscall; dono): as 4 prateleiras (0x521467), o CArray +0x7c vazio, +4 = +8 = 0, +0x90 = 1000, depois +0x94 = dono e
+ *  +0x90 = dono+0xc0 (0x543e40 → 0x543690); prateleiras numeradas 1..4. `owner` null = a loja estática do jogo de um jogador (0x68ff30,
+ *  construída por 0x520d21 com +0xc0 = 10000000; o objeto estático não é espelhado [est]). */
+export function fn_0x522289(owner: CellStructRec | null): CShopRec {
+  const cs = new CShopRec();
+  cs.f04 = 0; cs.f08 = 0;
+  cs.sessions = [];   // 0x5439f0
+  cs.f90 = 1000;
+  cs.owner = owner;   // 0x543e40
+  cs.f90 = owner === null ? 10000000 : owner.shop![(0xc0 - 0x70) / 4]! | 0;   // 0x543e70: dono+0xc0
+  cs.shelves[0]!.f04 = 1; cs.shelves[1]!.f04 = 2; cs.shelves[2]!.f04 = 3; cs.shelves[3]!.f04 = 4;
+  return cs;
+}
+
+/** 0x5218c0 (fastcall; prateleira): cada item do CArray +8 destruído (vtable+4), a posição zerada e o CArray esvaziado (0x543710). */
+export function fn_0x5218c0(wd: WorldRec, sh: CShopShelfRec): void {
+  for (let local_8 = 0; local_8 < sh.items.length; local_8++) {
+    const it = sh.items[local_8];
+    if (it) itemDelete(wd, it);
+  }
+  sh.items = [];
+}
+
+/** 0x52272e Shop_ClearShelves (fastcall): as 4 prateleiras (0x5218c0). */
+export function shopClearShelves(wd: WorldRec, cs: CShopRec): void {
+  for (let local_8 = 0; local_8 < 4; local_8++) fn_0x5218c0(wd, cs.shelves[local_8]!);
+}
+
+/** Quem dá a configuração das prateleiras no jogo de um jogador: o DLL do cenário (ordinal 15, `GetShopAssortment`, ponteiro
+ *  [0x627474]) — 4 × {mínimo, máximo, quantidade, pilha, máscara} da cidade corrente. */
+export interface CShopHooks extends ItemHooks {
+  /** stub: DLL (Scenario.dll ord 15): os 20 dwords da configuração */
+  shopAssortment?(): readonly number[];
+}
+
+/** 0x522767 Shop_Generate (fastcall): só sem clientes (+4 < 1): a loja da pilha (0x52469e), as prateleiras esvaziadas (0x52272e), a
+ *  configuração (jogo de um jogador, [0x6044c4]+0x74 = 0: o DLL; senão a do dono +0x70..), por prateleira Shop_Init + Shop_Gen(quantidade,
+ *  pilha, mínimo, máximo, CArray da prateleira) e o número da prateleira no +0x4d de cada item; o destrutor da loja (0x524768). 1 se
+ *  gerou. */
+export function shopGenerate(wd: WorldRec, cs: CShopRec, h: CShopHooks = {}): number {
+  if (cs.f04 < 1) {
+    const local_70 = shopNew();
+    shopClearShelves(wd, cs);
+    let local_14: readonly number[];
+    if ((EXE_GLOBALS.f74 | 0) === 0) {
+      if (!h.shopAssortment) throw new Error("0x522767: sem a configuração do DLL (GetShopAssortment)");
+      local_14 = h.shopAssortment();
+    } else local_14 = Array.from(cs.owner!.shop!.subarray(0, 20));   // dono+0x70
+    for (let local_18 = 0; local_18 < 4; local_18++) {
+      const piVar2 = local_14.slice(local_18 * 5, local_18 * 5 + 5);
+      shopInit(wd, local_70, piVar2, h);
+      shopGen(wd, local_70, piVar2[2]! | 0, piVar2[3]! | 0, piVar2[0]! | 0, piVar2[1]! | 0, cs.shelves[local_18]!.items, h);
+      for (let local_7c = 0; local_7c < cs.shelves[local_18]!.items.length; local_7c++) {
+        cs.shelves[local_18]!.items[local_7c]!.f4d = cs.shelves[local_18]!.f04 & 0xff;
+      }
+    }
+    shopDelete(wd, local_70);
+    return 1;
+  }
+  return 0;
+}
+
+/** 0x522d70 (fastcall): com a marca +8 ≥ 1 e ninguém dentro, Shop_Generate e a marca zerada (1); senão 0. */
+export function fn_0x522d70(wd: WorldRec, cs: CShopRec, h: CShopHooks = {}): number {
+  if (cs.f08 < 1 || cs.f04 !== 0) return 0;
+  shopGenerate(wd, cs, h);
+  cs.f08 = 0;
+  return 1;
+}
+
+/** 0x522cca Shop_MultiplayerRegen (fastcall): só no multijogador ([0x6044c4]+0x74 ≠ 0): a cada 180 s ([0x6044c4]+0 % 0xb4) a marca +8
+ *  sobe e 0x522d70; depois cada sessão cujo jogador saiu (+0x43 = 0) é posta para fora (0x5210c9: não portada; a lista é sempre vazia). */
+export function shopMultiplayerRegen(wd: WorldRec, cs: CShopRec, h: CShopHooks = {}): void {
+  if ((EXE_GLOBALS.f74 | 0) !== 0) {
+    if (((EXE_GLOBALS.w6044c4 | 0) % 0xb4) === 0) {
+      cs.f08 = (cs.f08 + 1) | 0;
+      fn_0x522d70(wd, cs, h);
+    }
+    for (let local_8 = 0; local_8 < cs.sessions.length; local_8++) throw new NotPorted("0x5210c9");
+  }
+}
+
+/** 0x52106d (fastcall; a estrutura da loja, vtable+0x14): Shop_MultiplayerRegen do objeto +0x6c. */
+export function fn_0x52106d(wd: WorldRec, s: CellStructRec, h: CShopHooks = {}): void {
+  shopMultiplayerRegen(wd, s.cshop!, h);
+}
+
+/** 0x521083 Shop_RegenerateMsg3f (fastcall; a estrutura da loja): Shop_Generate do objeto +0x6c — a mensagem 0x3f do jogo de um
+ *  jogador (0x4f674e: só com [servidor]+0x74 = 0) na loja estática 0x68ff30, enviada na chegada à cidade (0x487ef0) e no início/carga
+ *  (0x48dc63). */
+export function shopRegenerateMsg3f(wd: WorldRec, cs: CShopRec, h: CShopHooks = {}): number {
+  return shopGenerate(wd, cs, h);
 }

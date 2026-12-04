@@ -248,6 +248,28 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       taverna (0x534011) no vt+0x14 são no-op até a D3; 0x52a8f3 (sacos, o resto de 0x4f0548) não portada; o retângulo do clique e do
       cursor nas estruturas usáveis (pegada do objeto + linhas acima pela altura do sprite); a fonte de mana (0x10) só pela identidade do
       código (nenhum gole de mana nos pares).
+      **Parte D3 feita (2026-12-04)**: a loja e a taverna. Onde rodam no nosso jogo: nenhuma missão tem loja nem taverna como
+      estrutura; a loja da cidade do jogo de um jogador é a loja ESTÁTICA 0x68ff30 (0x520d21 no início do processo; 0x4f3cad a devolve
+      quando o servidor está na cidade, +0x1a4 ≠ 0), gerada pela mensagem 0x3f (0x521083) na chegada à cidade e no início/carga; a
+      taverna da cidade não é estrutura (DLL + 0x4f312a; 0x4f3d14 não tem a estática) e o objeto das missões da taverna (0x57e5b0, lista
+      0x68d360) só nasce na carga de uma estrutura de taverna. Portado (exe/shop.ts): o objeto da loja (CShop 0x98 B: 0x522289, as 4
+      prateleiras 1..4, +0x90 = dono+0xc0, +0x94 = dono), 0x52272e/0x5218c0 (esvaziar), 0x522767 Shop_Generate (só sem clientes;
+      configuração do DLL ord 15 [0x627474] — no jogo o estado da campanha — ou do dono +0x70 no multijogador; Shop_Init + Shop_Gen
+      por prateleira e +0x4d = número da prateleira), 0x522d70, 0x522cca Shop_MultiplayerRegen e 0x52106d (vtable+0x14 da loja: nada
+      com [0x6044c4]+0x74 = 0), 0x521083 (0x3f); a estrutura de loja (0x520ee6) ganha o objeto; a vtable+0x14 da taverna 0x534011 com
+      as duas listas espelhadas vazias (+0x6c missões, +0xa8 unidades; 0x52f8e2 e 0x52e34c NotPorted se alguma tiver algo). A loja
+      da cidade (ShopScene) usa a porta (campaign/shops.ts `generateStockExe`, com data/item-tables.json e data/spells.json; o gerador
+      antigo fica só sem elas) e, como a entrada 0x5228c1, gera de novo quando a prateleira 0 está vazia. Prova: pares sintéticos
+      synth_m10_townshop (tools/re/oracle/synth_townshop.py: o objeto novo, 4 configurações do DLL por um esboço em [0x627474], com
+      cliente, a marca, o multijogador com a configuração do dono e a 0x3f na loja estática) — 0x522289 1/1, 0x5218c0 32/32, 0x52272e
+      8/8, 0x522767 8/8, 0x522d70 3/3, 0x522cca 3/3, 0x521083 1/1 (exe_shop.ts); campaign run.ts §5c; no jogo a loja de Plagat
+      mostra o estoque da porta (57/40/4/20 itens distintos, escudos no topo). [est] o rand() da cidade (o original o semeia pelo
+      relógio; aqui save + cidade + chave); o encantamento dos itens das prateleiras mágicas não passa para o inventário da cidade
+      (só ids: os de mesmo id se juntam); o estoque guardado no save e reposto pela chave (estágio, missões vencidas, configuração), não
+      a cada chegada; no arnês, o +0xe do item novo, os bytes +0x54/+0x55/+0x6c/+0x6d da arma nova e o +4 do efeito copiado vêm do
+      heap (nenhum construtor os escreve; a cópia os leva). Não portado (próximo): as sessões dos clientes (0x5224e7/0x52195e,
+      0x52218b, 0x521f3a) e comprar/vender/sair pelos pacotes 0x22/0x33/0x34/0x35/0x36 (0x522a71, 0x522ab2, 0x522af3, 0x522b50,
+      0x522baf, 0x522c18, 0x522c75, 0x522936, 0x52151c, 0x521d4c) — a ShopScene ainda compra e vende pelo `takeFromStock`/`putInStock`.
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

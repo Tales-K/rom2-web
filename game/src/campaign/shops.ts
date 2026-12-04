@@ -15,11 +15,18 @@
  *    espada/machado/lança/maça/arco/outros), depois preço. Por isso a 1ª prateleira de Plagat e Kaarg mostra só escudos no topo.
  * O original sorteia de novo a cada chegada à cidade (mensagem 0x3f) e ao carregar; aqui a semente é estável por save + cidade +
  * estágio + missões concluídas (reabre igual na mesma visita; repõe depois de cada missão vencida).
+ * Com as tabelas do exe (data/item-tables.json e data/spells.json), o estoque vem do servidor portado (`generateStockExe`: o objeto da
+ * loja 0x522289 e Shop_Generate 0x522767, exe/shop.ts); o gerador abaixo fica só para quando elas faltam.
  * Bit Elven (0x80000) acrescentado à prateleira 3 da loja druida (conversa 675/78): candidatos Elven do items.json com material da
  * máscara e preço na faixa, quando o campaign-shops.json não tem essa variante (estágios 60/70).
  */
 import { V_DONE, getVar, hashSeed, rng, stageOf } from "./engine";
 import type { CampaignState, PoolItem, ShopCandidate, ShopsData, StockItem, TownStock } from "./types";
+import { fn_0x522289, shopRegenerateMsg3f } from "../sim/exe/shop";
+import { EXE_GLOBALS, MapRec, WorldRec, type ItemRec } from "../sim/exe/types";
+import { exeDataFromTables, type ItemTablesJson } from "../sim/exe/itemdata";
+import { spellDefColumns, type SpellJsonLike } from "../sim/spells";
+import { Rng } from "../sim/rng";
 
 const MAT_BITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15];   // bit k -> material (Bone, 13, é pulado) [exe 0x524c77]
 const MATERIALS = ["Iron", "Bronze", "Steel", "Silver", "Gold", "Mithrill", "Adamantium", "Meteoric", "Wood", "Magic Wood", "Leather",
@@ -156,17 +163,95 @@ export function generateStock(st: CampaignState, shops: ShopsData, town: number,
   return { key, shelves };
 }
 
+/** As tabelas do exe que a loja da cidade pela porta lê (data/item-tables.json e data/spells.json). */
+export interface ExeShopTables { items: ItemTablesJson; spells: Record<string, SpellJsonLike> }
+
+/** A configuração do DLL (GetShopAssortment, ord 15): as 4 prateleiras da cidade no estado da campanha; sem elas, a do
+ *  campaign-shops.json do estágio (como `generateStock`); prateleira sem nada = zeros. */
+function shopAssortment(st: CampaignState, shops: ShopsData, town: number): number[] {
+  const cfg = st.shops[String(town)] ?? [];
+  const byStage = shops.towns[String(town)] ?? {};
+  const sk = stageKey(Object.keys(byStage), stageOf(st));
+  const data = sk ? byStage[sk] ?? [] : [];
+  const out: number[] = [];
+  for (let s = 0; s < 4; s++) {
+    const d = data.find(x => x.shelf === s);
+    const c = cfg[s] ?? (d ? { min: d.min, max: d.max, count: d.count, qty: d.qty, mask: parseInt(d.mask, 16) } : undefined);
+    out.push(c?.min ?? 0, c?.max ?? 0, c?.count ?? 0, c?.qty ?? 0, (c?.mask ?? 0) >>> 0);
+  }
+  return out;
+}
+
+/** O item do servidor como item da grade: id +0x40 (o livro com a magia do efeito 0x2a: "id#magia"), preço +0x1c, quantidade +0x42.
+ *  O encantamento (os efeitos de 0x526b5d) não passa para o inventário da cidade, que só guarda ids [est]. */
+function stockItemOf(it: ItemRec, names: Map<number, string>): StockItem {
+  const base = it.f40 & 0xffff;
+  const book = (it.f44 & 0xff) === 5 ? it.magic.find(e => (e.f3c & 0xff) === 0x2a) : undefined;
+  const spell = book ? (book.f40 << 16) >> 16 : undefined;
+  return {
+    id: spell !== undefined ? `${base}#${spell}` : String(base), base, name: names.get(base) ?? "", price: it.f1c | 0, count: Math.max(1, it.f42 & 0xffff),
+    ...(spell !== undefined ? { spell } : {}),
+  };
+}
+
+/**
+ * O estoque pela porta do servidor (exe/shop.ts): o objeto da loja da cidade (a loja estática 0x68ff30 do jogo de um jogador:
+ * 0x522289) gerado pela mensagem 0x3f (0x521083 → Shop_Generate 0x522767) com a configuração do DLL. O rand() do servidor do original
+ * é semeado pelo relógio; aqui a semente é a do save + cidade + chave (estável na mesma visita) [est]. Itens de mesmo id na mesma
+ * prateleira se juntam (o inventário só guarda ids) e a grade segue a ordem do cliente (0x4b6790, `compareStock`).
+ */
+export function generateStockExe(st: CampaignState, shops: ShopsData, town: number, exe: ExeShopTables, key: string, pool: PoolItem[] = []): TownStock {
+  const wd = new WorldRec(new MapRec());   // sem mapa: só as tabelas e o rand()
+  wd.data = exeDataFromTables(exe.items);
+  wd.spellDefCol = (id, col) => { const row = exe.spells[String(id)]; return row ? spellDefColumns(row)[col] ?? 0 : 0; };
+  let next = 0x1000000;
+  wd.allocObj = () => { const a = next; next = (a + 0x100) >>> 0; return a; };
+  wd.allocPack = () => { const a = next; next = (a + 0x40) >>> 0; return a; };
+  wd.rng = new Rng(hashSeed(st.seed, town, key) >>> 0);
+  const cs = fn_0x522289(null);
+  const f74 = EXE_GLOBALS.f74;
+  EXE_GLOBALS.f74 = 0;   // o jogo de um jogador ([0x6044c4]+0x74 = 0): a configuração vem do DLL
+  try {
+    const cfg = shopAssortment(st, shops, town);
+    shopRegenerateMsg3f(wd, cs, { shopAssortment: () => cfg });
+  } finally {
+    EXE_GLOBALS.f74 = f74;
+  }
+  const names = new Map(pool.map(p => [p.id, p.name] as const));
+  const shelves = cs.shelves.map(sh => {
+    const by = new Map<string, StockItem>();
+    for (const it of sh.items) {
+      const s = stockItemOf(it, names), e = by.get(s.id);
+      if (e) e.count += s.count; else by.set(s.id, s);
+    }
+    return [...by.values()].sort(compareStock);
+  });
+  return { key, shelves };
+}
+
 /**
  * Estoque atual da loja da cidade (gera e guarda em `st.stock` se o estágio/configuração/missões concluídas mudaram).
  * O estoque persiste no save: compras e vendas o alteram (takeFromStock/putInStock).
+ * Com `exe` (as tabelas do exe), a geração é a do servidor portado (`generateStockExe`) e, como na entrada na loja (0x5228c1), a
+ * prateleira 0 vazia gera de novo; sem elas, o gerador antigo (`generateStock`).
  */
-export function shopStock(st: CampaignState, shops: ShopsData, town: number, pool: PoolItem[] = []): TownStock {
-  const fresh = generateStock(st, shops, town, pool);
+export function shopStock(st: CampaignState, shops: ShopsData, town: number, pool: PoolItem[] = [], exe?: ExeShopTables): TownStock {
   const cur = st.stock[String(town)];
+  if (exe) {
+    const cfg = shopAssortment(st, shops, town);
+    const key = `${EXE_GEN_VERSION}|${stageOf(st)}|${doneCount(st)}|${cfg.join(",")}`;
+    if (cur && cur.key === key && (cur.shelves[0]?.length ?? 0) > 0) return cur;
+    const fresh = generateStockExe(st, shops, town, exe, key, pool);
+    st.stock[String(town)] = fresh;
+    return fresh;
+  }
+  const fresh = generateStock(st, shops, town, pool);
   if (cur && cur.key === fresh.key) return cur;
   st.stock[String(town)] = fresh;
   return fresh;
 }
+/** versão da geração pela porta (chave do estoque guardado) */
+const EXE_GEN_VERSION = "exe1";
 
 export function takeFromStock(st: CampaignState, town: number, shelf: number, id: string, n = 1): boolean {
   const s = st.stock[String(town)]?.shelves[shelf];

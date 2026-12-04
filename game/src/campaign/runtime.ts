@@ -13,6 +13,7 @@ import { markCutscene } from "../ui/cutsceneGallery";
 import { DEFAULT_FAME, fameScore, insertFame, type FameEntry } from "./hall";
 export { fameScore, hallStatsOf, hallXp, recordHallStats, insertFame } from "./hall";
 import type { CampaignData, CampaignState, MissionDef, MissionOutcome, PoolItem, ShopsData, TownDef } from "./types";
+import type { ExeShopTables } from "./shops";
 
 let dataP: Promise<CampaignData> | undefined;
 let shopsP: Promise<ShopsData> | undefined;
@@ -23,6 +24,13 @@ export function loadCampaignData(game: Game): Promise<CampaignData> {
 }
 export function loadShopsData(game: Game): Promise<ShopsData> {
   return (shopsP ??= game.data.getJson<ShopsData>("data/campaign-shops.json").catch(e => { shopsP = undefined; throw e; }));
+}
+let exeShopP: Promise<ExeShopTables | undefined> | undefined;
+/** As tabelas do exe da loja da cidade pela porta (campaign/shops.ts `generateStockExe`): sem uma delas, undefined (gerador antigo). */
+export function loadExeShopTables(game: Game): Promise<ExeShopTables | undefined> {
+  return (exeShopP ??= Promise.all([
+    game.data.tryJson<ExeShopTables["items"]>("data/item-tables.json"), game.data.tryJson<ExeShopTables["spells"]>("data/spells.json"),
+  ]).then(([items, spells]) => (items && spells ? { items, spells } : undefined)));
 }
 export function loadItemPool(game: Game): Promise<PoolItem[]> {
   return (poolP ??= game.data.tryJson<Record<string, PoolItem>>("data/items.json").then(j => Object.values(j ?? {})));

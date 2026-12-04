@@ -5,7 +5,7 @@ import { Nav, Texts, ensureHero, loadStrip, loadTexOr, onKey, safeEnter, spr, ty
 import type { Game } from "../core/game";
 import { warm, warmTextures } from "../ui/prefetch";
 import { ItemCatalog, type ItemDef, type Shelf } from "../town/items";
-import { campaignCtx, loadItemPool, loadShopsData, townDef, type CampaignCtx } from "../campaign/runtime";
+import { campaignCtx, loadExeShopTables, loadItemPool, loadShopsData, townDef, type CampaignCtx } from "../campaign/runtime";
 import { ELVEN_BIT, putInStock, shelfAccepts, shopStock, takeFromStock } from "../campaign/shops";
 import type { TownStock } from "../campaign/types";
 import { frame640, type Frame640 } from "../ui/frame640";
@@ -190,7 +190,7 @@ export default class ShopScene extends Scene implements HitProbe {
     const VAR = town.art === "base" ? undefined : `${BASE}${town.key}/`;
     const hudNames = ["invframe", "backinv", "invarrow1", "invarrow2", "invarrow3", "invarrow4", "humanbackl", "humanbackr", "bookclosed",
       "bookopened", "humanmode", "textmode", "textbackl", "textbackr", "spellbook", "spellback"];
-    const [texts, cat, loaded, hudT, gl0, gl1, gr0, gr1, baseMeta, vmeta, shops, pool] = await Promise.all([
+    const [texts, cat, loaded, hudT, gl0, gl1, gr0, gr1, baseMeta, vmeta, shops, pool, exeTables] = await Promise.all([
       Texts.load(game), ItemCatalog.load(game),
       Promise.all(TEX.map(n => loadTexOr(game, VAR && OWN.has(n) ? `${VAR}${n}.webp` : `${BASE}${n}.webp`))),
       Promise.all(hudNames.map(n => loadTexOr(game, `${HUD}${n}.png`))),
@@ -198,11 +198,13 @@ export default class ShopScene extends Scene implements HitProbe {
       loadTexOr(game, `${INN}gem_rbuttonoff.webp`), loadTexOr(game, `${INN}gem_rbuttonon.webp`),
       game.data.getJson<ShopMeta>(BASE + "shop.json"),
       VAR ? game.data.tryJson<VarShopMeta>(VAR + "shop.json") : Promise.resolve(undefined), loadShopsData(game), loadItemPool(game),
+      loadExeShopTables(game),
     ]);
     this.texts = texts; this.cat = cat;
     TEX.forEach((n, i) => { this.tex[n] = loaded[i]; });
     hudNames.forEach((n, i) => { this.hud[n] = hudT[i]; });
-    this.stockData = shopStock(this.ctx.st, shops, this.townId, pool);
+    // a loja pelo servidor portado (exe/shop.ts: Shop_Generate 0x522767 na entrada, 0x5228c1) quando as tabelas do exe existem
+    this.stockData = shopStock(this.ctx.st, shops, this.townId, pool, exeTables);
     for (const sh of this.stockData.shelves) for (const it of sh) this.cat.registerStock(it);
     const cfg = this.ctx.st.shops[String(this.townId)] ?? [];
     this.shelfKind = [0, 1, 2, 3].map(i => shelfKindOf(cfg[i]?.mask ?? 0));
