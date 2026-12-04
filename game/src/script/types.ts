@@ -95,6 +95,9 @@ export interface ScriptRecord {
   kind: number;
   kindName: string;
   params: ScriptParam[];
+  /** posição do registro na lista do .alm (o `index` do JSON): no exe, o índice do valor no vetor +0xc784 (0x562745 conta os
+   *  valores e as constantes na ordem do arquivo) */
+  index?: number;
 }
 
 export interface ScriptCondition {

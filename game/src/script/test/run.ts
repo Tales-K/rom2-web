@@ -219,6 +219,49 @@ test("gatilho repetível (Run Once desligado) conta a cada ciclo; códigos de op
   eq(rt.cycle, 10, "10 ciclos em 9 s (o primeiro em t=0)");
 });
 
+test("vetor do exe (exeStore, F5): índices da lista, variável = posição do vetor, valores que o exe não escreve", () => {
+  // índices como o .alm (posição na lista), seq como os ids: a variável 0 lê a posição 0 (o valor "vivo"), como a v0 da m41
+  const U = (label: string, value: number) => ({ label, type: "unit", value });
+  const values = [
+    { seq: 11, index: 0, name: "vivo", kind: 5, params: [U("Unit", 10001)] },
+    { seq: 12, index: 1, name: "v0", kind: 19, params: [{ label: "Variable", type: "int", value: 0 }] },
+    { ...K(13, 1), index: 2 },
+    { seq: 14, index: 3, name: "VIP", kind: 18, params: [U("Unit", 10001)] },
+    { seq: 15, index: 4, name: "param 3", kind: 4, params: [U("Unit", 10001), { label: "Parameter", type: "int", value: 3 }] },
+    { seq: 16, index: 5, name: "vida", kind: 4, params: [U("Unit", 10001), { label: "Parameter", type: "int", value: 6 }] },
+  ];
+  const triggers = [
+    { name: "v0 == 1", conditions: [{ a: 12, b: 13, op: "==" }], actions: [1], once: false },
+    { name: "VIP == 1 (nunca)", conditions: [{ a: 14, b: 13, op: "==" }], actions: [1], once: true },
+  ];
+  const s = synthetic(triggers, values, [MSG(1, 7)]);
+  const world = new FakeWorld();
+  world.add({ id: 10001, x: 5.5, y: 5.5, hp: 40 });
+  const rt = new ScriptRuntime(s, world.fullHost(), { external: true, exeStore: true });
+  rt.runCycle();
+  eq(rt.slots[2], 1, "constante no vetor na carga (posição 2)");
+  eq([rt.slots[0], rt.slots[1], rt.slots[3], rt.slots[4], rt.slots[5]], [1, 1, 0, 0, 40],
+    "vivo = 1; v0 = posição 0; VIP e parâmetro ≠ 6 não escrevem; vida = 40");
+  eq(rt.firedFlags(), [0], "disparou: só o repetível deste ciclo");
+  rt.setVariable(70, 9);
+  eq([rt.slots[70], rt.getVariable(70)], [9, 9], "variável 70 = posição 70 do vetor");
+  world.kill(10001);
+  rt.runCycle();
+  eq([rt.slots[0], rt.slots[1]], [0, 0], "morto: vivo = 0 e v0 copia no mesmo ciclo (ordem da lista)");
+  eq(rt.firedFlags(), [], "o repetível zera quando não dispara");
+  const rt2 = new ScriptRuntime(s, world.fullHost(), { external: true, exeStore: true });
+  rt2.restore(JSON.parse(JSON.stringify(rt.snapshot())) as never);
+  eq([rt2.slots[70], rt2.slots[2]], [9, 1], "snapshot/restore leva o vetor");
+  // a unidade que não resolve na carga (0x562274): o valor não é criado e os seguintes sobem um índice; o seq dele lê a posição 0
+  const w3 = new FakeWorld();
+  w3.add({ id: 10001, x: 5.5, y: 5.5, hp: 40 });
+  const s3 = synthetic([], [{ seq: 1, index: 0, name: "dist", kind: 6, params: [U("Unit", 10001), U("Unit", 10003)] }, { ...K(2, 7), index: 1 },
+    { seq: 3, index: 2, name: "vivo", kind: 5, params: [U("Unit", 10001)] }], []);
+  const rt3 = new ScriptRuntime(s3, { ...w3.fullHost(), unitBound: (id: number) => w3.units.has(id) }, { external: true, exeStore: true });
+  rt3.runCycle();
+  eq([rt3.slotOf(1), rt3.slotOf(2), rt3.slotOf(3), rt3.slots[0], rt3.slots[1]], [0, 0, 1, 7, 1], "sem a 10003: constante no 0, vivo no 1");
+});
+
 test("opCode tem prioridade; período mínimo; limite de ações", () => {
   const values = [K(1, 0), K(2, 0)];
   const actions = [MSG(1, 1)];

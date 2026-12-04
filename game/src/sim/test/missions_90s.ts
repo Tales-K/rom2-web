@@ -525,7 +525,8 @@ async function m101(): Promise<void> {
 // ------------------------------------------------------------------------------------------- 93
 interface Shrine {
   id: number; mage: boolean; female: boolean; label: string;
-  /** necromante que entrega os livros, seu grupo, onde some, e os itens que o herói recebe */
+  /** necromante que entrega os livros, seu grupo, onde some (o ponto do "Necro to exit" do script como está: na 94/96 (134,9)/(135,9),
+   *  por onde o caminho até (137,9) passa; o oráculo m94_use/m96_join o vê sumir lá), e os itens que o herói recebe */
   necro: number; necroGroup: number; necroExit: [number, number]; necroGone: boolean; books: string[];
   /** dragão que guarda a pirâmide e o marcador fora de fase (unidade com o prêmio) */
   dragon: number; pyramid: number; prize: string;
@@ -557,7 +558,7 @@ const SHRINES: Shrine[] = [
   },
   {
     pad: [74, 90], padTo: [65, 124], exit: [121, 124],
-    id: 94, mage: false, female: true, label: "Terra", necro: 37, necroGroup: 13, necroExit: [137, 9], necroGone: true, books: ["3587", "3588"], dragon: 33, pyramid: 51, prize: "59507",
+    id: 94, mage: false, female: true, label: "Terra", necro: 37, necroGroup: 13, necroExit: [134, 9], necroGone: true, books: ["3587", "3588"], dragon: 33, pyramid: 51, prize: "59507",
     puzzle: [65, 119], trap: [66, 107], trapTo: [122, 124],
     // "um muro no sinal, outro para seguir o primo, o terceiro como pilar": Wall of Earth em I — muro em y=113, muro em y=117 e pilar em x=65
     // a parede do exe tem 2 fileiras de 5 (SpellArea_Wall 0x5182b6, tabela reta) e dura pouco com o pergaminho de poder 50 (a 1.ª já
@@ -585,7 +586,7 @@ const SHRINES: Shrine[] = [
   },
   {
     pad: [56, 72], padTo: [13, 72], exit: [41, 39],
-    id: 96, mage: true, female: false, label: "Ar", necro: 52, necroGroup: 13, necroExit: [137, 9], necroGone: true, books: ["3585"], dragon: 34, pyramid: 49, prize: "63109",
+    id: 96, mage: true, female: false, label: "Ar", necro: 52, necroGroup: 13, necroExit: [135, 9], necroGone: true, books: ["3585"], dragon: 34, pyramid: 49, prize: "63109",
     puzzle: [18, 72], trap: [31, 71], trapTo: [40, 39],
     // "dois ídolos se olham, o obstáculo não importa": as 3 estátuas (20, 21, 22) ficam invisíveis (Invisibility, magia 12).
     // O "Cast spell to unit" (Stone Curse) do script vai pela fantasma do exe (0x578440 → 0x4f0832): no oráculo (refs m96_join, +0x144 das

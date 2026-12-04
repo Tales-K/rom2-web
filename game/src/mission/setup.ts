@@ -325,9 +325,6 @@ const NPC_NAMES: Record<number, string> = { 623: "Hydun the Second", 2000: "Grea
 /** missões em que o script mede a distância até unidades fora de fase (marcadores invisíveis) */
 export const MEASURE_PHASED = new Set([84, 93, 94, 95, 96]);
 
-/** missão -> valor "Necro to exit" do script (seq) e o ponto de sumiço corrigido (= destino do "Group Command: Move" do necromante) */
-const NECRO_EXIT_FIX: Record<number, { value: number; x: number; y: number }> = { 94: { value: 32, x: 137, y: 9 }, 96: { value: 23, x: 137, y: 9 } };
-
 /** `seed`: semente do rand() da carga (o comparador do tique 0, tools/refcap/diff/load_compare.mts, passa a do despejo do original). */
 export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbacks, opts: { seed?: number } = {}): BuiltMission {
   const map = data.map;
@@ -442,18 +439,14 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   // tira de cena é o próprio script, com "Phase out unit" (m31: unidade 165; m42: 126)
   // marcadores fora de fase cuja distância o script mede (MissionHost.measurePhased): Tekel (84) e as "pirâmides" dos santuários (93-96: unidades 27, 51, 50, 49)
   if (MEASURE_PHASED.has(data.id)) host.measurePhased = true;
-  // necromante dos livros (94 e 96): o script o manda andar até (137,9) mas o faz sumir ("Phase out unit") a <= 1 de (134,9)/(135,9), por onde o caminho
-  // (diagonal 132,13 -> 137,9; mapa idêntico nas 93-96) passa a 2 células/1 célula; nas 93 e 95 o ponto de sumiço é o destino (ou a 1 dele). O ponto do
-  // "Distance from point to unit" vira o destino do movimento, para ele sair de cena como nas outras duas [est: erro de edição do script]
-  const exit = NECRO_EXIT_FIX[data.id];
-  const exitDist = exit && data.script?.values.get(exit.value);
-  if (exit && exitDist?.params[1] && exitDist.params[2]) { exitDist.params[1].value = exit.x; exitDist.params[2].value = exit.y; }
+  // necromante dos livros (94 e 96): o "Necro to exit" do script vale como está, (134,9)/(135,9) — o oráculo (m94_use, m96_join) o
+  // mede lá e o gatilho de sumiço dispara (T=102, T=86); saiu a correção do ponto para o destino do movimento (137,9) [est antigo]
   if (data.id === 72) host.heroItemsCountForCompanions = true; // runas: ver MissionHost.heroItemsCountForCompanions
   // herói no ponto de entrada
   let runtime: ScriptRuntime | undefined;
   // o script roda no pensamento do servidor (0x56fe4d → 0x57485b, 1×/s: exec 180 no corpus de 3 × 60 s) com as distâncias de Chebyshev
   // de Grid_ChebyshevDist (valores 6, 7 e 15: 0x577268, 0x57714d, 0x57745b)
-  if (data.script) runtime = new ScriptRuntime(data.script, host, { external: true, distance: "chebyshev" });
+  if (data.script) runtime = new ScriptRuntime(data.script, host, { external: true, distance: "chebyshev", exeStore: true });   // o vetor +0xc784 do exe (F5)
   if (runtime) {
     const rt = runtime;
     world.scriptThink = () => rt.runCycle();

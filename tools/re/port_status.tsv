@@ -1754,30 +1754,30 @@ addr	name	size	file	line	status	ts	note
 0x5741a5	FUN_005741a5	369	game/g_570000.c	2575	pending		
 0x57468d	FUN_0057468d	462	game/g_570000.c	2831	pending		
 0x57485b	FUN_0057485b	62	game/g_570000.c	2870	ported	think.ts:fn_0x56fe4d	contador +0xd720 e RemoveAll dos eventos inline em fn_0x56fe4d; o script (0x574899/0x574ba1) é game/src/script
-0x574899	FUN_00574899	188	game/g_570000.c	2883	out		script da missão (game/src/script); chamado por 0x57485b
-0x574955	Script_ValueDispatcher	480	game/g_570000.c	2918	out		Script_ValueDispatcher: script da missão (game/src/script)
-0x574ba1	FUN_00574ba1	902	game/g_570000.c	3011	out		script da missão (game/src/script); chamado por 0x57485b
+0x574899	FUN_00574899	188	game/g_570000.c	2883	ported	script/runtime.ts:runCycle	exeStore: cada valor da lista na ordem, sem as constantes; +0x58 = 0 nos 46 scripts; tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
+0x574955	Script_ValueDispatcher	480	game/g_570000.c	2918	ported	script/runtime.ts:exeValue	o despachante; os tipos 1/2/3/4/5/6/7/0xf pelo registro (mission/host.ts exeValue → sim/exe/script.ts), os outros pelo cálculo do runtime [est]; tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
+0x574ba1	FUN_00574ba1	902	game/g_570000.c	3011	ported	script/runtime.ts:runTriggers	o byte +0xe6c4 (firedFlags), "uma vez", E das condições lendo o vetor (checkTrigger exeStore); tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
 0x574f3f	FUN_00574f3f	1734	game/g_570000.c	3131	out		despachante de ações do script (motor do script em src/script; gancho MachineHooks.scriptAction no caso 0xf de 0x50f12c); argumento conferido no synth_m10_use (24 = +0x6c da placa)
 0x576fb1	FUN_00576fb1	23	game/g_570000.c	4203	pending		
-0x576fc8	FUN_00576fc8	39	game/g_570000.c	4213	pending		
-0x576fef	FUN_00576fef	65	game/g_570000.c	4226	pending		
-0x577030	FUN_00577030	161	game/g_570000.c	4241	pending		
-0x5770d1	FUN_005770d1	124	game/g_570000.c	4261	pending		
-0x57714d	FUN_0057714d	91	game/g_570000.c	4290	pending		
-0x5771a8	FUN_005771a8	60	game/g_570000.c	4314	pending		
+0x576fc8	FUN_00576fc8	39	game/g_570000.c	4213	ported	exe/script.ts:scriptGroupCount	membros do grupo (+0xc); tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
+0x576fef	FUN_00576fef	65	game/g_570000.c	4226	ported	exe/script.ts:scriptUnitAlive	ação +0x54 ≠ 0x10; tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
+0x577030	FUN_00577030	161	game/g_570000.c	4241	ported	exe/script.ts:scriptUnitInBox	sem trocar os cantos (o runtime antigo trocava); nenhum dos 46 scripts usa o tipo 2
+0x5770d1	FUN_005770d1	124	game/g_570000.c	4261	ported	exe/script.ts:scriptUnitInCircle	Chebyshev ≤ raio; nenhum dos 46 scripts usa o tipo 3
+0x57714d	FUN_0057714d	91	game/g_570000.c	4290	ported	exe/script.ts:scriptPointUnitDistance	viva, morta ou fora de fase; tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
+0x5771a8	FUN_005771a8	60	game/g_570000.c	4314	ported	mission/host.ts:exeValue	só o parâmetro 6 (vida +0x94 i16); os outros não escrevem o vetor (runtime exeValue)
 0x5771e4	FUN_005771e4	132	game/g_570000.c	4326	pending		
-0x577268	FUN_00577268	152	game/g_570000.c	4350	pending		
+0x577268	FUN_00577268	152	game/g_570000.c	4350	ported	exe/script.ts:scriptUnitsDistance	0xff com uma das duas morta; tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
 0x577300	FUN_00577300	89	game/g_570000.c	4383	pending		
 0x577359	FUN_00577359	68	game/g_570000.c	4399	pending		
-0x57739d	FUN_0057739d	13	game/g_570000.c	4412	pending		
+0x57739d	FUN_0057739d	13	game/g_570000.c	4412	ported	script/runtime.ts:exeValue	vazia: o tipo 0xb não escreve o vetor
 0x5773aa	FUN_005773aa	79	game/g_570000.c	4421	pending		
-0x5773f9	FUN_005773f9	13	game/g_570000.c	4439	pending		
+0x5773f9	FUN_005773f9	13	game/g_570000.c	4439	ported	script/runtime.ts:exeValue	vazia: o tipo 0xd não escreve o vetor
 0x577406	FUN_00577406	85	game/g_570000.c	4448	pending		
-0x57745b	FUN_0057745b	204	game/g_570000.c	4468	pending		
+0x57745b	FUN_0057745b	204	game/g_570000.c	4468	ported	exe/script.ts:scriptNearestPlayerUnit	grupos do jogador +0x28 e membros, a partir de 0xff; 8 valores nos 12 episódios do tickcmp, iguais por tique
 0x577527	FUN_00577527	138	game/g_570000.c	4513	pending		
 0x5775b1	FUN_005775b1	79	game/g_570000.c	4545	pending		
-0x577600	FUN_00577600	46	game/g_570000.c	4563	pending		
-0x57762e	FUN_0057762e	46	game/g_570000.c	4575	pending		
+0x577600	FUN_00577600	46	game/g_570000.c	4563	pending		VIP: não escreve o vetor (portado em script/runtime.ts exeValue); o +0xbe14 += 1 da morte não é espelhado
+0x57762e	FUN_0057762e	46	game/g_570000.c	4575	ported	script/runtime.ts:exeValue	a posição p0 do vetor (as variáveis são o vetor)
 0x57765c	FUN_0057765c	123	game/g_570000.c	4586	pending		
 0x5776d7	FUN_005776d7	38	game/g_570000.c	4609	pending		
 0x5776fd	Script_ValueTeleportation	126	game/g_570000.c	4619	pending		
@@ -1789,9 +1789,9 @@ addr	name	size	file	line	status	ts	note
 0x57792a	FUN_0057792a	55	game/g_570000.c	4726	pending		
 0x577961	FUN_00577961	33	game/g_570000.c	4737	pending		
 0x577b16	FUN_00577b16	258	game/g_570000.c	4801	pending		
-0x577c18	FUN_00577c18	48	game/g_570000.c	4837	pending		
+0x577c18	FUN_00577c18	48	game/g_570000.c	4837	ported	script/runtime.ts:setVariable	+1 na posição do número da variável no vetor
 0x577c48	FUN_00577c48	34	game/g_570000.c	4848	pending		
-0x577c6a	FUN_00577c6a	35	game/g_570000.c	4858	pending		
+0x577c6a	FUN_00577c6a	35	game/g_570000.c	4858	ported	script/runtime.ts:setVariable	a posição do número da variável no vetor
 0x577c8d	FUN_00577c8d	35	game/g_570000.c	4868	pending		
 0x577cb0	FUN_00577cb0	34	game/g_570000.c	4878	pending		
 0x577cd2	FUN_00577cd2	28	game/g_570000.c	4888	pending		

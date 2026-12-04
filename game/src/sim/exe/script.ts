@@ -8,7 +8,60 @@
  * Os parâmetros vêm do registro da ação/valor (+8 + 4·k); a unidade já resolvida (+0x5c).
  */
 import { fn_0x55a82c } from "./spells";
-import type { UnitRec, WorldRec } from "./types";
+import type { PlayerRec, UnitRec, UnitTypeRec, WorldRec } from "./types";
+import { gridChebyshevDist } from "./walk";
+
+// ------------------------------------------------------------------------------------- valores (0x574955; F5)
+// A unidade do valor é a resolvida na carga (+0x5c; a segunda +0x68), a célula a do objeto de mapa +0x10 (0x54ffb0/0x54ffc0), e a
+// distância a de Grid_ChebyshevDist (byte); as coordenadas do valor entram como byte ((char) do parâmetro). Morta = ação +0x54 = 0x10.
+
+const DEAD = 0x10;
+const cx = (u: UnitRec): number => u.mapObj.x & 0xff;
+const cy = (u: UnitRec): number => u.mapObj.y & 0xff;
+
+/** 0x576fc8 (valor 1 "Group unit count"): o nº de membros do grupo de IA (+0xc do CList, 0x44fc20 → 0x450800). */
+export function scriptGroupCount(g: UnitTypeRec | undefined): number { return g ? g.members.count | 0 : 0; }
+
+/** 0x577030 (valor 2 "Unit in box"): x1 ≤ x ≤ x2 e y1 ≤ y ≤ y2 com a célula da unidade, sem trocar os cantos. */
+export function scriptUnitInBox(u: UnitRec, x1: number, y1: number, x2: number, y2: number): number {
+  return x1 <= cx(u) && cx(u) <= x2 && y1 <= cy(u) && cy(u) <= y2 ? 1 : 0;
+}
+
+/** 0x5770d1 (valor 3 "Unit in circle"): Chebyshev da célula ao ponto ≤ raio. */
+export function scriptUnitInCircle(u: UnitRec, x: number, y: number, r: number): number {
+  return r < gridChebyshevDist(cx(u), cy(u), x & 0xff, y & 0xff) ? 0 : 1;
+}
+
+/** 0x576fef (valor 5 "Unit alive"): 0 com a ação 0x10 (morta), senão 1 — a caída (vida < 1, ação ≠ 0x10) está viva. */
+export function scriptUnitAlive(u: UnitRec): number { return u.act === DEAD ? 0 : 1; }
+
+/** 0x577268 (valor 6 "Distance between units"): 0xff se uma das duas está morta, senão Chebyshev. */
+export function scriptUnitsDistance(a: UnitRec, b: UnitRec): number {
+  return a.act === DEAD || b.act === DEAD ? 0xff : gridChebyshevDist(cx(a), cy(a), cx(b), cy(b));
+}
+
+/** 0x57714d (valor 7 "Distance from point to unit"): Chebyshev, viva ou morta, dentro ou fora de fase (a célula do objeto de mapa). */
+export function scriptPointUnitDistance(u: UnitRec, x: number, y: number): number {
+  return gridChebyshevDist(cx(u), cy(u), x & 0xff, y & 0xff);
+}
+
+/** 0x57745b (valor 0xf "Distance to nearest unit of player"): o menor Chebyshev das unidades dos grupos do jogador (+0x28; membros
+ *  0x55f220/0x55f240) ao ponto, começando em 0xff. */
+export function scriptNearestPlayerUnit(wd: WorldRec, p: PlayerRec | undefined, x: number, y: number): number {
+  let best = 0xff;
+  if (!p) return best;
+  for (let gn = p.groups.head; gn; gn = gn.next) {
+    const g = wd.groupsByAddr.get(gn.data >>> 0);
+    if (!g) continue;
+    for (let n = g.members.head; n; n = n.next) {
+      const u = wd.map.units.get(n.data >>> 0);
+      if (!u) continue;
+      const d = gridChebyshevDist(cx(u), cy(u), x & 0xff, y & 0xff);
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
 
 /** 0x5777d3 (thiscall; valor): 1 se a vaga `layer` das áreas da célula (x, y) tem objeto, senão 0 (também sem registro na célula). */
 export function scriptSpellOnTile(wd: WorldRec, x: number, y: number, layer: number): number {

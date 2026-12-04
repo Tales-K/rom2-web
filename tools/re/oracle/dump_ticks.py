@@ -152,6 +152,27 @@ def _runs(old: bytes, new: bytes, gap: int = 8) -> list:
     return out
 
 
+def _inline(o, lst: int, limit: int = 4096) -> list:
+    """Endereços dos registros de uma lista do script (cabeça +4, nó {+0 próximo, +4 anterior, +8 o registro COPIADO no nó}:
+    0x565c50/0x565c70 e 0x57c210/0x57c230)."""
+    out, node = [], o.u32(lst + 4) if lst else 0
+    while node and len(out) < limit:
+        out.append(node + 8)
+        node = o.u32(node)
+    return out
+
+
+def _script(o, wd: int) -> dict:
+    """F5: o script no objeto da IA (0x57485b): o nº de passagens +0xd720, o byte "disparou" de cada gatilho (+0xe6c4 + o índice +0x14
+    do registro 0x18 da lista [+0xeab4]; 0x574ba1 o zera antes de avaliar e o põe em 1 ao disparar) e os valores (+0xc784 + 4 × o
+    índice +0 do registro 0x7c da lista [+0xeaac]; 0x574899 calcula no começo do ciclo os de +0x58 = 0)."""
+    trig = sorted(o.u32(r + 0x14) for r in _inline(o, o.u32(wd + 0xEAB4)))
+    vals = sorted(o.u32(r) for r in _inline(o, o.u32(wd + 0xEAAC)))
+    fl = bytes(o.read(wd + 0xE6C4, max(trig) + 1)) if trig else b""
+    return {"cyc": o.u32(wd + 0xD720), "fired": [i for i in trig if fl[i]],
+            "vals": {str(i): struct.unpack("<i", bytes(o.read(wd + 0xC784 + 4 * i, 4)))[0] for i in vals}}
+
+
 class ExeTracker:
     """Estado do servidor que o andar portado lê, em deltas por tique: memória do MapRec (trechos alterados), baldes do CMap de
     ocupação que mudaram (cadeia inteira, na ordem do exe), estruturas novas apontadas por OccRec+0xc e os campos de unidade."""
@@ -162,6 +183,7 @@ class ExeTracker:
         self.shape = None
         self.structs = set()
         self.sh: dict = {}
+        self.scr: dict | None = None
 
     def read(self, o, addrs: list) -> tuple[dict, dict]:
         mp = o.u32(MAP_PTR)
@@ -212,6 +234,15 @@ class ExeTracker:
             ex["sh"] = sch
         self.sh = sh
         wd = o.u32(WORLD_PTR)
+        # F5: o script — o bloco inteiro quando muda (o ciclo roda 1×/s; os valores só mudam no começo dele e nas ações)
+        scr = _script(o, wd)
+        if self.scr is None:
+            # 1.ª amostra: os registros da lista de valores como o exe os montou (índice +0, tipo +4, os parâmetros não resolvidos
+            # +8..+0x2c): a carga 0x562745 não cria o valor cuja unidade/jogador/grupo não resolve e não conta o índice dele
+            ex["script_recs"] = [list(struct.unpack("<12i", bytes(o.read(r, 0x30)))) for r in _inline(o, o.u32(wd + 0xEAAC))]
+        if scr != self.scr:
+            ex["script"] = scr
+        self.scr = scr
         # etapa 9: as 3 listas do contentor de unidades [0x68d2dc] que World_SecondTick 0x52bbb7 percorre (ids na ordem da lista):
         # +4 todas (ordem de criação, caídas incluídas), +0x24 criadas por magia ([0x672f64]+4), +0x44 cadáveres ([[0x6044c4]+0x7c]+0xc+4)
         ul = o.u32(UNITS_PTR)

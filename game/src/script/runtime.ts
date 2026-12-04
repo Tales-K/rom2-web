@@ -33,6 +33,12 @@ export interface RuntimeOptions {
    *  +0xeaac, depois 0x574ba1 os gatilhos): a ação de um gatilho (v70++) só aparece nas condições do ciclo seguinte — m110_join, "Druids
    *  dead" no ciclo 517 e "Some followers dead" (v70 > 0) só no 533 (oráculo: 0x576fc8). Padrão true; false = cálculo na hora (antigo) */
   valuesAtCycleStart?: boolean;
+  /** o vetor de valores do exe (+0xc784 do objeto do script, 1000 int32; F5): cada valor e cada constante no seu índice (a posição
+   *  na lista do .alm, 0x562745), as variáveis no MESMO vetor pelo número delas ("Set variable" 0x577c6a, "Increment" 0x577c18,
+   *  "Return value of variable" 0x57762e copia a posição p0), os valores refeitos só no começo do ciclo (0x574899) e as condições
+   *  lendo o vetor (0x574ba1). Os valores que o exe não escreve guardam o que tinham: VIP (0x577600 só conta a morte em +0xbe14),
+   *  "Unit parameter" fora da vida (0x5771a8 só o parâmetro 6) e os tipos 0xb/0xd (0x57739d/0x5773f9 vazios). Padrão false. */
+  exeStore?: boolean;
   /** tamanho do histórico de eventos guardado em `history` (padrão 500) */
   historySize?: number;
   /** chamado a cada gatilho disparado / ação executada */
@@ -57,13 +63,22 @@ export interface ScriptRuntimeState {
   subobjectives: [number, number][];
   stage: number;
   outcome: ScriptOutcome | null;
-  triggers: { fired: number; last: number }[];
+  triggers: { fired: number; last: number; cyc?: number }[];
+  /** o vetor do exe (`exeStore`): as posições ≠ 0, o índice de cada seq e os valores não criados */
+  slots?: [number, number][];
+  slotMap?: [number, number][];
+  dropped?: number[];
 }
 
 interface TriggerState {
   fired: number;
   last: number;
+  /** o ciclo do último disparo (o byte "disparou" +0xe6c4 do exe: 0x574ba1 o zera antes de avaliar e o põe em 1 ao disparar) */
+  cyc?: number;
 }
+
+/** tamanho do vetor +0xc784 (o Serialize 0x5747xx grava 4000 bytes) */
+const EXE_SLOTS = 1000;
 
 export class ScriptRuntime {
   readonly script: Script;
@@ -91,6 +106,13 @@ export class ScriptRuntime {
   private warned = new Set<string>();
   private currentTrigger = "";
   private actionsThisCycle = 0;
+  /** o vetor +0xc784 do exe (`exeStore`) */
+  readonly slots = new Int32Array(EXE_SLOTS);
+  /** seq do valor → índice no vetor (um seq sem valor dá 0, como o CMap::operator[] 0x5659c0) */
+  private readonly slotOfSeq = new Map<number, number>();
+  /** valores que a carga não criou (unidade que não resolve): fora do vetor, o seq dá a posição 0 */
+  private readonly dropped = new Set<number>();
+  private slotsReady = false;
 
   constructor(script: Script, host: ScriptHost, options: RuntimeOptions = {}) {
     this.script = script;
@@ -104,9 +126,11 @@ export class ScriptRuntime {
       stopOnOutcome: options.stopOnOutcome ?? false,
       historySize: options.historySize ?? 500,
       valuesAtCycleStart: options.valuesAtCycleStart ?? true,
+      exeStore: options.exeStore ?? false,
       onEvent: options.onEvent,
     };
     this.tstate = script.triggers.map(() => ({ fired: 0, last: -Infinity }));
+    script.valueList.forEach((v, i) => this.slotOfSeq.set(v.seq, v.index ?? i));
     for (const w of script.warnings) this.log("warn", w);
   }
 
@@ -158,6 +182,18 @@ export class ScriptRuntime {
     this.started = true;
     this.actionsThisCycle = 0;
     this.cycleValues = null;
+    if (this.options.exeStore) {
+      this.loadSlots();
+      // 0x574899: cada valor da lista +0xeaac (as constantes não estão nela) pelo despachante 0x574955, na ordem do arquivo; o +0x58
+      // (parâmetros que são outros valores, 8000..9999 de tipo 2/3/4 na carga) é 0 em todos os 46 scripts, então todos são refeitos
+      for (const v of this.script.valueList) {
+        if (v.kind === CheckKind.Constant || this.dropped.has(v.seq)) continue;
+        const r = this.exeValue(v);
+        if (r !== null) this.setSlot(this.slotOf(v.seq), r);
+      }
+      this.runTriggers();
+      return;
+    }
     if (this.options.valuesAtCycleStart) {
       const vals = new Map<number, number>();
       for (const v of this.script.valueList) vals.set(v.seq, this.evaluate(v.seq));
@@ -178,6 +214,7 @@ export class ScriptRuntime {
       if (!this.checkTrigger(t)) continue;
       st.fired++;
       st.last = this.time;
+      st.cyc = this.cycle;
       this.emit({ type: "trigger", time: this.time, cycle: this.cycle, trigger: t.name, index: t.index });
       this.currentTrigger = t.name;
       for (const seq of t.actions) {
@@ -199,6 +236,8 @@ export class ScriptRuntime {
 
   /** Todas as condições do gatilho verdadeiras (AND). Sem condições = verdadeiro. */
   checkTrigger(t: ScriptTrigger): boolean {
+    // 0x574ba1: os dois lados lidos do vetor, E de todas (0 == / 1 != / 2 > / 3 < / 4 >= / 5 <=)
+    if (this.options.exeStore) return t.conditions.every(c => compare(this.slots[this.slotOf(c.a)]!, c.op, this.slots[this.slotOf(c.b)]!));
     // as condições leem os valores do começo do ciclo (`valuesAtCycleStart`); as ações calculam os delas na hora
     const ev = (seq: number): number => this.cycleValues?.get(seq) ?? this.evaluate(seq);
     for (const c of t.conditions) {
@@ -213,12 +252,58 @@ export class ScriptRuntime {
     return i >= 0 ? (this.tstate[i]?.fired ?? 0) : 0;
   }
 
+  /** O byte "disparou" de cada gatilho como no objeto do script do exe (+0xe6c4 + índice; 0x574ba1): o "uma vez" que já disparou não
+   *  é mais avaliado e fica em 1; os outros são zerados a cada avaliação e ficam em 1 só no ciclo em que dispararam. Os índices com 1. */
+  firedFlags(): number[] {
+    const out: number[] = [];
+    this.script.triggers.forEach((t, i) => { const st = this.tstate[i]!; if (t.once ? st.fired > 0 : st.cyc === this.cycle) out.push(t.index); });
+    return out;
+  }
+
   getVariable(n: number): number {
+    if (this.options.exeStore && n >= 0 && n < EXE_SLOTS) return this.slots[n]!;
     return this.variables.get(n) ?? 0;
   }
 
   setVariable(n: number, v: number): void {
+    // 0x577c6a/0x577c18: o vetor na posição do número da variável (a variável 0 da m41 é o valor 0, "Self after 1st bridge")
+    if (this.options.exeStore && n >= 0 && n < EXE_SLOTS) { this.slots[n] = v | 0; return; }
     this.variables.set(n, v | 0);
+  }
+
+  /** índice do valor `seq` no vetor do exe */
+  slotOf(seq: number): number { return this.slotOfSeq.get(seq) ?? 0; }
+
+  /** A carga do script no exe (0x562745), feita no 1.º ciclo (o herói e os companheiros já no jogador, como no exe): cada valor
+   *  recebe o próximo índice, salvo o que tem uma unidade que não resolve (0x562274 → "Failed to create check": sem índice, o seq
+   *  aponta a posição 0); a constante (tipo 0x10002) vai ao vetor com o 1.º parâmetro. */
+  private loadSlots(): void {
+    if (this.slotsReady) return;
+    this.slotsReady = true;
+    const bound = this.host.unitBound?.bind(this.host);
+    let i = 0;
+    for (const v of this.script.valueList) {
+      if (bound && v.kind !== CheckKind.Constant && v.params.some(q => q.type === "unit" && !bound(q.value))) {
+        this.dropped.add(v.seq); this.slotOfSeq.set(v.seq, 0); continue;
+      }
+      const k = bound ? i : (v.index ?? i);
+      this.slotOfSeq.set(v.seq, k);
+      if (v.kind === CheckKind.Constant) this.setSlot(k, this.p(v, 0));
+      i++;
+    }
+  }
+
+  private setSlot(i: number, v: number): void { if (i >= 0 && i < EXE_SLOTS) this.slots[i] = v | 0; }
+
+  /** O valor como 0x574955 o escreve no vetor; null = o exe não escreve (a posição guarda o que tinha). */
+  private exeValue(v: ScriptRecord): number | null {
+    switch (v.kind) {
+      case CheckKind.Vip: return null;                                        // 0x577600: só +0xbe14 += 1 se a unidade morreu
+      case CheckKind.UnitParameter: return this.p(v, 1) === 6 ? this.evaluate(v.seq) : null;   // 0x5771a8
+      case CheckKind.Variable: return this.getVariable(this.p(v, 0));          // 0x57762e: o vetor na posição p0
+      case 11: case 13: return null;                                          // 0x57739d, 0x5773f9: vazios
+      default: return this.host.exeValue?.(v.kind, v.params.map(q => q.value)) ?? this.evaluate(v.seq);
+    }
   }
 
   // ------------------------------------------------------------------------------------------ valores
@@ -483,7 +568,8 @@ export class ScriptRuntime {
       time: this.time, acc: this.acc, cycle: this.cycle, started: this.started,
       variables: [...this.variables], scenarioVariables: [...this.scenarioVariables], subobjectives: [...this.subobjectives],
       stage: this.stage, outcome: this.outcome,
-      triggers: this.tstate.map(s => ({ fired: s.fired, last: Number.isFinite(s.last) ? s.last : -1e9 })),
+      triggers: this.tstate.map(s => ({ fired: s.fired, last: Number.isFinite(s.last) ? s.last : -1e9, ...(s.cyc !== undefined ? { cyc: s.cyc } : {}) })),
+      ...(this.options.exeStore && this.slotsReady ? { slots: [...this.slots.entries()].filter(([, v]) => v !== 0), slotMap: [...this.slotOfSeq], dropped: [...this.dropped] } : {}),
     };
   }
 
@@ -494,7 +580,19 @@ export class ScriptRuntime {
     this.subobjectives.clear(); for (const [k, v] of s.subobjectives) this.subobjectives.set(k, v);
     this.stage = s.stage; this.outcome = s.outcome;
     // -Infinity (gatilho que nunca disparou) é gravado como -1e9
-    s.triggers.forEach((t, i) => { const st = this.tstate[i]; if (st) { st.fired = t.fired; st.last = t.last <= -1e9 ? -Infinity : t.last; } });
+    s.triggers.forEach((t, i) => { const st = this.tstate[i]; if (st) { st.fired = t.fired; st.last = t.last <= -1e9 ? -Infinity : t.last; st.cyc = t.cyc; } });
+    if (this.options.exeStore) {
+      if (s.slots) {
+        this.slots.fill(0); for (const [i, v] of s.slots) this.setSlot(i, v);
+        for (const [q, i] of s.slotMap ?? []) this.slotOfSeq.set(q, i);
+        this.dropped.clear(); for (const q of s.dropped ?? []) this.dropped.add(q);
+        this.slotsReady = true;
+      } else if (s.variables.length || s.cycle > 0) {
+        // save sem o vetor (de antes do F5): a carga agora, e as variáveis gravadas por cima
+        this.loadSlots();
+        for (const [k, v] of s.variables) this.setSlot(k, v);
+      }
+    }
   }
 
   // ------------------------------------------------------------------------------------------ auxiliares

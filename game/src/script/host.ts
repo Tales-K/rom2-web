@@ -81,6 +81,12 @@ export interface ScriptHost {
   unitPosition(unit: UnitRef): Cell | null;
   /** A unidade existe e está viva (unidades fora de fase contam como vivas). Padrão: `unitPosition(u) !== null`. */
   unitAlive?(unit: UnitRef): boolean;
+  /** A referência resolve na carga do script (0x562274: a unidade do .alm pelo id; 10001.. o herói e os companheiros do 1.º jogador
+   *  humano pelo +0x14c − 0x15). O valor com uma unidade que não resolve não é criado e não conta índice no vetor do exe. Padrão: todas. */
+  unitBound?(unit: UnitRef): boolean;
+  /** O valor como o despachante do exe (0x574955) o calcula, pelos registros do servidor (`exeStore`); `undefined` = o host não
+   *  porta esse tipo (o runtime usa o cálculo dele). `params` na ordem do JSON. */
+  exeValue?(kind: number, params: readonly number[]): number | undefined;
   /** Atributo da unidade ("Get unit parameter"). 6 = vida atual, na mesma escala do jogo. Ausente: 0. */
   unitParameter?(unit: UnitRef, param: number): number;
   /** A unidade está atacando / em combate ("Is unit make attack"). Padrão: false. */

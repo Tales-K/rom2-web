@@ -263,7 +263,8 @@ async function m40(): Promise<void> {
   console.log("\n=== Missão 40 — The Astrologer ===");
   const data = await loadData(40);
   const start = (comp = false) => startRun(data, fighterHero(), undefined, comp ? { companions: [10002] } : {});
-  let r = start();
+  // com o Igles (como na campanha): sem ele os valores "… to knight" não são criados e o exe os lê no índice 0 (ver o caso sozinho abaixo)
+  let r = start(true);
   let w = r.b.world, h = r.b.hero;
   const bugor = unit(r, 57), dina = unit(r, 89), chief = unit(r, 50);
   check(hasItemId(bugor.items, "3662"), "Bugor (57) carrega o estandarte 3662 (item 54 do script)");
@@ -312,6 +313,11 @@ async function m40(): Promise<void> {
   const kn = unit(r, 10002);
   settle(r, 5); beside(r, kn, 62); at(r, r.b.hero, 12, 129); settle(r);
   check(has(r, 3), "Igles perto do ancião: msg 3");
+  // sozinho: a carga 0x562745 não cria o valor cuja unidade não resolve e põe 0 no mapa seq → índice dele ("Failed to create check");
+  // a condição "Elder to knight" lê então o vetor[0] = "Elder to hero": o herói ao lado do ancião dispara também a fala do Igles (msg 3)
+  r = start(); w = r.b.world;
+  settle(r, 5); beside(r, r.b.hero, 62); settle(r);
+  check(has(r, 2) && has(r, 3), "sozinho perto do ancião: msg 2 e a msg 3 do Igles (valor não criado lê o índice 0, 0x562745)");
   r = start(); w = r.b.world;
   settle(r, 5); w.kill(unit(r, 89)); settle(r, 30);
   check(failCause(r) === 5, `Dina morta: falha causa 5 (${JSON.stringify(r.outcome)})`);

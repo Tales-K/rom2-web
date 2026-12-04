@@ -499,8 +499,8 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
 **F2 contra o "Pronto quando" (medido em 2026-12-04, HEAD 4e9c2b0)**:
 - loadcmp 46/46 (com e sem MapRec; 674980/674980 pares): **cumprido**.
 - tickcmp livre ≥ 99 % em ≥ 6 missões: **cumprido em 8** — sem divergência na corrida livre m10_start_s1, m10_mage_s102 (960
-  tiques), m20_start_s203, m30/m31/m50/m60/m70/m110_join (2400 tiques) e m10_use. Fora: m96_join (1.º T=117) e m94_use (T=149), as
-  duas nos sorteios do olhar em volta (0x56e629), num estado que o tickcmp não compara.
+  tiques), m20_start_s203, m30/m31/m50/m60/m70/m110_join (2400 tiques) e m10_use. Fora: m96_join (1.º T=117) e m94_use (T=149) —
+  depois da F5 parte 1 (o ponto do "Necro to exit" como no script) as duas também sem divergência: 10 missões.
 - golden `--ci` verde: **cumprido** (80,95 %, 117 episódios, janelas piores 0).
 - Sem divergência nomeada do motor antigo: **cumprido**. Uma sonda (contador em `applyBuffs`, `poisonTick`, `effectsOnDie` com
   `buffs`, `stepAreas` de área sem `exe`, `syncCombat` em unidade sem `exeBase` com a pilha de quem chamou, `necro.summonCreature` e
@@ -537,6 +537,35 @@ cenas fixas e mesmas regiões de clique (overlay 100 %).
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões
 com eventos de script comparando o tique de cada gatilho com o nosso. Pronto quando: as inferências viram leitura do exe e os
 gatilhos batem no tique.
+
+**Plano (2026-12-04)**. Lido no exe: o ciclo é o 0x57485b no pensamento do servidor (0x56fe4d), a cada 16 tiques (+0xd720 conta);
+0x574899 refaz os valores da lista +0xeaac no começo do ciclo e 0x574ba1 avalia os gatilhos da lista +0xeab4 (o "uma vez" pelo byte
++0xe6c4; condições em E, operadores 0 == 1 != 2 > 3 < 4 >= 5 <=; a métrica das distâncias é Grid_ChebyshevDist); as ações vão pelo
+0x574f3f. Partes: (1) o oráculo e o comparador por tique e o vetor de valores do exe; (2) os tipos de valor que faltam (9 "atacando"
+devolve o alvo do IA+0xc, 0xe "saco na célula" = há saco, 0x10/0x11 os itens pela mochila +0x7c, 0x14 estruturas do jogador, 0x15 a vida
++0x42, 0x16 Teleportation, 0x17/0x18 pela DLL do cenário, VIP com o +0xbe14) e a saída dos [est] do host (o "vida 0" acordando da
+m50, `measurePhased`, os itens dos companheiros da m72); (3) as ações do 0x574f3f contra o exe (as que ainda vão pelo host antigo) e
+episódios novos com gatilhos que só disparam tarde (missões 40–90).
+
+**Parte 1 feita (2026-12-04)**. (a) O despejo por tique do oráculo (tools/re/oracle/dump_ticks.py, também nas junções) ganhou o bloco
+`exe.script` — o ciclo +0xd720, os gatilhos com o byte +0xe6c4 em 1 e os valores +0xc784 da lista, só quando mudam — e, na 1.ª amostra,
+`exe.script_recs` (os registros da lista como a carga os montou). Despejos refeitos: os 3 do portão e as 9 junções, iguais aos de antes
+fora o bloco novo (e o `sh` do tique 0 nos antigos). (b) O vetor do exe no runtime (`exeStore`, ligado na missão): cada valor e
+constante no índice dele, as variáveis no MESMO vetor pelo número ("Set variable" 0x577c6a, "Increment" 0x577c18, "Return value of
+variable" 0x57762e copia a posição: a v0 da m41 é o valor 0), as condições lendo o vetor, os valores que o exe não escreve guardando o
+que tinham (VIP 0x577600, "Unit parameter" ≠ 6, os tipos 0xb/0xd). A carga (0x562745, feita no 1.º ciclo, com o herói e os
+companheiros já no jogador) não cria o valor cuja unidade não resolve (0x562274) e não conta o índice dele: na m50/m70 sem a Dina os
+valores "… to daughter"/"… with dina" somem e os seguintes sobem — antes o nosso índice era o do arquivo; e o mapa seq → índice recebe 0 para o valor não criado ("Failed to create check"), então a condição que o cita lê o vetor[0] (na m40 sem o Igles, "Elder to knight" lê "Elder to hero" e o herói ao lado do ancião dispara as falas do Igles; o piloto da m40 passou a ir com o Igles, como na campanha, e confere o caso sozinho). (c) Os valores pelo registro
+(sim/exe/script.ts, mission/host.ts `exeValue`): grupo 0x576fc8 (membros), caixa 0x577030 (sem trocar os cantos), círculo 0x5770d1,
+vida 0x5771a8, viva 0x576fef (ação ≠ 0x10: a caída está viva), distância entre unidades 0x577268 (0xff com uma morta; antes 9999),
+ponto–unidade 0x57714d (viva, morta ou fora de fase) e a mais perto do jogador 0x57745b. (d) Saiu a correção do ponto do "Necro to
+exit" das 94/96 [est antigo]: o oráculo mede de (134,9)/(135,9) e o gatilho dispara (T=102/T=86); com isso a m96_join e a m94_use
+deixam de divergir na corrida livre (antes T=117 e T=149). (e) tick_compare.mts compara o script a cada tique da corrida livre (ciclo
+pela diferença desde o T0, os bytes "disparou", os valores) e lista os gatilhos disparados no tique. Resultado: os 12 episódios
+(m10_start_s1, m10_mage_s102, m20_start_s203, m30/m31/m50/m60/m70/m110_join, m96_join, m94_use, m10_use) com o script igual em todos
+os tiques e 24/24 gatilhos no tique certo (m110: 1@6 5@6 7@6 8@86 3@518 4@534). Fica [est]: os tipos ainda calculados pelo host antigo (8, 0xa, 0x11, 0x15,
+0x17: iguais ao oráculo nestes episódios) e os da parte 2; os grupos e jogadores que não resolvem na carga (aqui só a unidade derruba o
+valor).
 
 ### F6 — Campanha de ponta a ponta
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do

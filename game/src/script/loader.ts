@@ -87,7 +87,9 @@ function parseRecord(r: unknown, where: string, isAction: boolean, warnings: str
     const c = params[0]?.value ?? -1;
     kindName = "Group Command : " + (GROUP_COMMAND_NAMES[c] ?? `const ${c}`);
   }
-  return { seq, name: String(r.name ?? `#${seq}`), kind, kindName: kindName || `kind ${kind}`, params };
+  const rec: ScriptRecord = { seq, name: String(r.name ?? `#${seq}`), kind, kindName: kindName || `kind ${kind}`, params };
+  if (typeof r.index === "number") rec.index = r.index;
+  return rec;
 }
 
 function opFrom(code: unknown): CompareOp | null {

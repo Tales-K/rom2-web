@@ -2,7 +2,10 @@
  * Implementação do `ScriptHost` (contrato da frente SCRIPT, src/script/host.ts) sobre a simulação (src/sim).
  * Traduz ids do script (`unit#N`, `group#N`, 10001 = herói) para unidades do `World`.
  */
-import { scriptSpellOnTile, scriptSpellOnUnit, scriptTileSpellDuration, scriptUnitSpellDuration } from "../sim/exe/script";
+import {
+  scriptGroupCount, scriptNearestPlayerUnit, scriptPointUnitDistance, scriptSpellOnTile, scriptSpellOnUnit, scriptTileSpellDuration, scriptUnitAlive,
+  scriptUnitInBox, scriptUnitInCircle, scriptUnitSpellDuration, scriptUnitsDistance,
+} from "../sim/exe/script";
 import { FAR_AWAY, HERO_UNIT_ID, type Cell, type GroupCommand, type ScriptHost, type ScriptLogLevel } from "../script";
 import type { Unit, World } from "../sim/world";
 import { buildSpell, type SpellTable } from "../sim/spells";
@@ -122,6 +125,23 @@ export class MissionHost implements ScriptHost {
   }
 
   private u(ref: number): Unit | undefined { return this.units.get(ref); }
+  unitBound(ref: number): boolean { return this.units.has(ref); }
+  /** Os valores portados do despachante 0x574955 (F5; sim/exe/script.ts), pelo registro da unidade resolvida na carga: grupo (1), caixa (2),
+   *  círculo (3), vida (4, parâmetro 6), viva (5), distâncias (6, 7, 0xf). Os outros tipos ficam com o cálculo do runtime. */
+  exeValue(kind: number, ps: readonly number[]): number | undefined {
+    const r = (k: number) => this.u(ps[k]!)?.rec, n = (k: number) => ps[k] ?? 0;
+    switch (kind) {
+      case 1: return scriptGroupCount(this.world.exeGroups.get(n(0)));
+      case 2: { const u = r(0); return u && scriptUnitInBox(u, n(1), n(2), n(3), n(4)); }
+      case 3: { const u = r(0); return u && scriptUnitInCircle(u, n(1), n(2), n(3)); }
+      case 5: { const u = r(0); return u && scriptUnitAlive(u); }
+      case 6: { const a = r(0), b = r(1); return a && b && scriptUnitsDistance(a, b); }
+      case 7: { const u = r(0); return u && scriptPointUnitDistance(u, n(1), n(2)); }
+      case 4: { const u = r(0); return u && n(1) === 6 ? (u.f94 << 16) >> 16 : undefined; }   // 0x5771a8: a vida +0x94 (i16)
+      case 15: return scriptNearestPlayerUnit(this.world.exeWorld, this.world.exePlayers.get(n(0)), n(1), n(2));
+    }
+    return undefined;
+  }
 
   // ------------------------------------------------------------------ consultas
   /** Unidades fora de fase (Phase out) continuam medindo distância: ligado na missão 84, em que Tekel (70) é um marcador invisível desde o início

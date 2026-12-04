@@ -393,7 +393,15 @@ function printShow(T: number, diffs: Diff[], lost: Map<string, Diff>, nx: Any, s
   void w; void rev;
 }
 
-interface FreeResult { first: number; firstDiff: Diff[]; perUnit: Map<string, number>; perField: Map<string, number>; unitsSeen: number }
+interface FreeResult { first: number; firstDiff: Diff[]; perUnit: Map<string, number>; perField: Map<string, number>; unitsSeen: number; script?: ScriptCmp }
+
+/** F5: o script do oráculo (`exe.script` do despejo: o ciclo +0xd720, os bytes "disparou" +0xe6c4 e os valores +0xc784, só quando
+ *  mudam) × o nosso (`ScriptRuntime`: `cycle`, `firedFlags`, `values`) a cada tique da corrida livre. */
+interface ScriptCmp { ticks: number; same: number; first: number; firstWhat: string; cycles: number;
+  /** subidas do byte "disparou" (gatilho, tique) em cada lado */
+  orig: [number, number][]; ours: [number, number][] }
+interface OrigScript { cyc: number; fired: number[]; vals: Record<string, number> }
+function scriptRises(prev: number[], cur: number[], T: number, out: [number, number][]): void { for (const i of cur) if (!prev.includes(i)) out.push([i, T]); }
 
 /** Corrida inteira a partir de T=0 SEM reimportar: acha o primeiro tique em que algum campo diverge (por unidade e por campo também). */
 async function runFree(E: Episode, imp: Imported, opt: Opts): Promise<FreeResult> {
@@ -428,6 +436,14 @@ async function runFree(E: Episode, imp: Imported, opt: Opts): Promise<FreeResult
   }
   let sel =[w.get(imp.idmap.get(heroOrig) ?? -1)].filter((u): u is Unit => !!u);
   const res: FreeResult = { first: -1, firstDiff: [], perUnit: new Map(), perField: new Map(), unitsSeen: 0 };
+  // F5: o script, se o despejo o traz (refs/oracle/ticks gerados depois de 2026-12-04)
+  let oscr: OrigScript | null = null;
+  for (let k = 0; k <= T0; k++) oscr = ((E.ticks[k] as Any).exe?.script as OrigScript | undefined) ?? oscr;
+  const rt = imp.r.b.runtime;
+  const scmp: ScriptCmp | undefined = oscr && rt ? { ticks: 0, same: 0, first: -1, firstWhat: "", cycles: 0, orig: [], ours: [] } : undefined;
+  let oPrev = oscr?.fired ?? [], nPrev = rt?.firedFlags() ?? [];
+  // o ciclo pela diferença desde o T0 (o estado importado de um save já rodou o 1.º ciclo; o +0xd720 não é importado)
+  const oc0 = oscr?.cyc ?? 0, nc0 = rt?.cycle ?? 0;
   const ids = new Set<string>();
   for (const o of st0.units as Any[]) if (!skipUnit(o)) ids.add(String(o.id));
   for (let T = T0; T < N; T++) {
@@ -471,6 +487,18 @@ async function runFree(E: Episode, imp: Imported, opt: Opts): Promise<FreeResult
         if (d.length) console.log(`    grupo 0x${(g.a >>> 0).toString(16)} (${g.units.slice(0, 3).join(",")}…): ${d.map(k => `${k} o=${fo[k]} n=${st[k]}`).join("; ")}`);
       }
     }
+    if (scmp && rt) {
+      oscr = (nx.exe?.script as OrigScript | undefined) ?? oscr!;
+      const nf = rt.firedFlags(), ncyc = rt.cycle - nc0, ocyc = oscr.cyc - oc0;
+      scriptRises(oPrev, oscr.fired, T + 1, scmp.orig); scriptRises(nPrev, nf, T + 1, scmp.ours);
+      oPrev = oscr.fired; nPrev = nf;
+      const what: string[] = [];
+      if (ocyc !== ncyc) what.push(`ciclo o=${ocyc} n=${ncyc}`);
+      if (oscr.fired.join() !== nf.join()) what.push(`disparou o=[${oscr.fired.join(",")}] n=[${nf.join(",")}]`);
+      for (const [i, v] of Object.entries(oscr.vals)) { const n = rt.slots[Number(i)]; if (n !== v) what.push(`valor ${i} o=${v} n=${n}`); }
+      scmp.ticks++; scmp.cycles = ocyc;
+      if (what.length) { if (scmp.first < 0) { scmp.first = T + 1; scmp.firstWhat = what.slice(0, 4).join("; "); } } else scmp.same++;
+    }
     const rev = new Map<number, number>([...imp.idmap].map(([o, n]) => [n, o]));
     const nv = viewOurs(w, nx, nx, imp.idmap, rev);
     const diffs = diffViews(viewOrig(nx, imp.idmap, w), nv, unchanged(lost, nv), opt.fields);
@@ -483,6 +511,7 @@ async function runFree(E: Episode, imp: Imported, opt: Opts): Promise<FreeResult
     for (const o of nx.units as Any[]) if (!skipUnit(o)) ids.add(String(o.id));
   }
   res.unitsSeen = ids.size;
+  res.script = scmp;
   return res;
 }
 
@@ -518,6 +547,15 @@ function report(E: Episode, agg: Agg, free: FreeResult | null, opt: Opts): void 
     const never = free.unitsSeen - all.length;
     console.log(`  mediana do 1º tique divergente por unidade: ${median(t)}  (${all.length} de ${free.unitsSeen} unidades divergem; ${never} nunca)`);
     console.log(`  1º tique por campo: ${[...free.perField].sort((a, b) => a[1] - b[1]).slice(0, 14).map(([f, x]) => `${f}@${x}`).join(" ")}`);
+    const sc = free.script;
+    if (sc) {
+      const key = (r: [number, number]) => `${r[0]}@${r[1]}`, ok = new Set(sc.ours.map(key));
+      const hit = sc.orig.filter(r => ok.has(key(r))).length;
+      console.log(`  script (F5): ${sc.same}/${sc.ticks} tiques iguais (ciclo, disparos, valores), ${sc.cycles} ciclos; 1º divergente = ` +
+        `${sc.first < 0 ? "nenhum" : `${sc.first} (${sc.firstWhat})`}`);
+      console.log(`  gatilhos disparados no tique certo: ${hit}/${sc.orig.length} (original: ${sc.orig.map(key).join(" ") || "—"}; nosso a mais: ` +
+        `${sc.ours.filter(r => !sc.orig.some(o => key(o) === key(r))).map(key).join(" ") || "—"})`);
+    }
   }
 }
 
@@ -546,7 +584,9 @@ async function main(): Promise<void> {
     // 1.ª divergência mudava com o --max — notes/bugs-2026-10-31-fase1.md D), como tools/refcap/mirror/free_run.mts
     const free = opt.resync && show === null ? await runFree(E, await worldFromState(E.base), opt) : null;
     report(E, agg, free, opt);
-    summary.push(`${id}: idêntico ${pct(agg.whole, agg.n)}; sem ressinc. 1º=${free?.first ?? "-"} mediana/unid.=${free ? median([...free.perUnit.values()]) : "-"} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    const sc = free?.script;
+    summary.push(`${id}: idêntico ${pct(agg.whole, agg.n)}; sem ressinc. 1º=${free?.first ?? "-"} mediana/unid.=${free ? median([...free.perUnit.values()]) : "-"}` +
+      `${sc ? `; script 1º=${sc.first < 0 ? "nenhum" : sc.first} (${sc.orig.length} disparos)` : ""} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }
   if (ids.length > 1) console.log("\nRESUMO\n  " + summary.join("\n  "));
   printNaoModelado();
