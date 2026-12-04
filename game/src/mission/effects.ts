@@ -15,6 +15,7 @@ import type { SimEvent } from "../sim/types";
 import type { Projectile, Unit, World } from "../sim/world";
 import { ANIM_UNIT_MS, dir16, type AnimTable } from "./animTiming";
 import { projectileSpriteId, spellSpriteId } from "./fxrules";
+import { CListPtrIter } from "../sim/exe/mfc";
 import { FX_DRAIN, FX_HEAL, crtRand, fxAttach, fxDetach, unitFxTick, type Particle, type UnitFxEntry } from "./unitfx";
 import { GridAtlas, WORLD_BASE, loadWorldJson, type PrDef, type WorldJson } from "./worldanim";
 
@@ -34,6 +35,9 @@ export function spellSfx(id: number | string): number {
 export function spellProjectile(id: number | string, wj?: WorldJson): string | undefined {
   return spellSpriteId(id, k => !wj || !!wj.projectiles[k]);
 }
+
+/** Ids das magias (spells.json) que mudam a aparência da unidade. */
+const STONE_CURSE = 18, INVISIBILITY = 12;
 
 /** Rastro dos projéteis (0x46cb7b: tipo 10 → DAT_00622990[0] smoke0, 12 → [1] smoke1). */
 const TRAIL: Record<string, string> = { "10": "smoke0", "12": "smoke1" };
@@ -178,10 +182,18 @@ export class Effects {
     }
   }
 
-  /** Aparência das unidades sob efeitos (Stone Curse = cinza; Invisibility = meio transparente). */
+  /** Aparência das unidades sob efeitos (Stone Curse = cinza; Invisibility = meio transparente): a lista de efeitos do exe (+0x20 do
+   *  registro, cargas com o id da magia em +0xc, sem o bit 0x80 "acabou" de +0x3d) — só leitura — e os `buffs` do motor antigo. */
   unitLook(u: Unit, sprite: Sprite): void {
     let stone = false, invis = false;
     for (const b of u.buffs) { if (b.kind === "stone") stone = true; else if (b.kind === "invisible") invis = true; }
+    const wd = this.world.exeWorld, it = new CListPtrIter();
+    for (let a = it.first(u.rec.fx); a !== 0; a = it.next()) {
+      const e = wd.payloadAt(a);
+      if ((e.f3d & 0x80) !== 0) continue;
+      const id = (e.fc << 16) >> 16;
+      if (id === STONE_CURSE) stone = true; else if (id === INVISIBILITY) invis = true;
+    }
     if (stone) sprite.filters = [this.stone];
     if (invis) sprite.alpha *= 0.5;
   }

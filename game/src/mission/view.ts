@@ -398,7 +398,7 @@ export class MapView {
       this.updateSprite(u, v, now);
       // unidade sob o cursor fica mais clara (UnityAllods: luminosidade 0,5 → 0,75); o original não tem anel de seleção
       v.sprite.filters = u.alive && u.id === this.hoverId ? [this.hoverFilter] : null;
-      if (u.buffs.length) this.effects.unitLook(u, v.sprite);
+      this.effects.unitLook(u, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
       if (v.shadow.visible) {
         v.shadow.texture = v.sprite.texture;
         v.shadow.scale.x = v.sprite.scale.x;
