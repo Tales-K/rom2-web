@@ -445,13 +445,14 @@ export class Effects {
    * estado >> 1, centrado no centro da célula menos a altura do chão, enquanto o estado < 0x12.
    */
   private updateSteam(): void {
-    const atlas = this.scorch ? this.ensure("8") : undefined;
+    // o vapor sai no passe das unidades e objetos, célula a célula: depois das unidades da célula e antes do objeto dela (~3978)
+    const atlas = this.scorch && this.objLayer ? this.ensure("8") : undefined;
     const live = new Set<number>();
-    if (this.scorch && atlas) for (const { x, y, frame } of this.scorch.steam()) {
+    if (this.scorch && this.objLayer && atlas) for (const { x, y, frame } of this.scorch.steam()) {
       const k = y * this.scorch.w + x;
       live.add(k);
       let s = this.steamFx.get(k);
-      if (!s) { s = new Sprite(atlas.frame(0)); s.anchor.set(0.5); this.layer.addChild(s); this.steamFx.set(k, s); }
+      if (!s) { s = new Sprite(atlas.frame(0)); s.anchor.set(0.5); s.zIndex = (y + 1) * TILE - 7; this.objLayer.addChild(s); this.steamFx.set(k, s); }
       s.texture = atlas.frame(frame);
       s.position.set((x + 0.5) * TILE, (y + 0.5) * TILE - this.heightAt(x + 0.5, y + 0.5));
       s.visible = this.isCellVisible(x + 0.5, y + 0.5);
