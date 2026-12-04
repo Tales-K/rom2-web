@@ -132,8 +132,9 @@ export class MapView {
     this.effects.isVisible = u => this.isVisible(u);
     this.effects.isCellVisible = (x, y) => this.isCellVisible(x, y);
     this.effects.unitRoot = id => { const v = this.views.get(id); return v && { root: v.root, sprite: v.sprite }; };
-    this.fx.addChild(this.effects.layer);
-    this.lit.addChild(this.terrain, this.ground, this.shadows, this.sorted, this.light);
+    // a ordem do desenho do original (0x406f43): chão com as áreas do passe 1 (Wall of Fire, Wall of Earth), sombras, os efeitos do
+    // cliente e a Poison Cloud, e só então as unidades/objetos (as partículas presas à unidade vão dentro dela)
+    this.lit.addChild(this.terrain, this.ground, this.effects.groundLayer, this.shadows, this.effects.layer, this.sorted, this.light);
     this.lit.filters = [this.litFilter];
     this.root.addChild(this.lit, this.bars, this.fx);
     // os eventos da simulação são consumidos (e esvaziados) pela cena antes do desenho: espiamos o push para os efeitos

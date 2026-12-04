@@ -39,6 +39,9 @@ export function spellProjectile(id: number | string, wj?: WorldJson): string | u
 /** Ids das magias (spells.json) que mudam a aparência da unidade. */
 const STONE_CURSE = 18, INVISIBILITY = 12;
 
+/** Sprite de cada área por id de magia (0x40af69): `ground` = passe do chão. */
+const AREA_LOOK: Record<number, { id: string; ground: boolean }> = { 3: { id: "15", ground: true }, 6: { id: "21", ground: false }, 17: { id: "43", ground: true } };
+
 /** Rastro dos projéteis (0x46cb7b: tipo 10 → DAT_00622990[0] smoke0, 12 → [1] smoke1). */
 const TRAIL: Record<string, string> = { "10": "smoke0", "12": "smoke1" };
 
@@ -54,10 +57,13 @@ interface FlyFx {
 interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; tpf: number; loops: number; }
 /** Partículas presas à unidade (mission/unitfx.ts): a lista +0x130, as partículas +0x11c do último tique e os sprites atrás/na frente do corpo. */
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
-interface AreaFx { sprites: { s: Sprite; off: number; cx: number; cy: number }[]; atlas: GridAtlas; def: PrDef; }
+interface AreaFx { sprites: { s: Sprite; cx: number; cy: number }[]; atlas: GridAtlas; def: PrDef; key: string; }
 
 export class Effects {
+  /** efeitos do cliente (0x406f43: depois das sombras e antes das unidades) e a Poison Cloud */
   readonly layer = new Container();
+  /** áreas do passe do chão (Wall of Fire, Wall of Earth: 0x40af69 com o passe 1, junto dos ladrilhos) */
+  readonly groundLayer = new Container();
   private wj?: WorldJson;
   private atlases = new Map<string, GridAtlas | null>();
   private loading = new Set<string>();
@@ -263,16 +269,23 @@ export class Effects {
     this.updateUnitFx();
   }
 
-  /** Áreas persistentes (Wall of Fire, Poison Cloud, Blizzard, Wall of Earth): sprite animado por célula coberta. */
-  private updateAreas(now: number): void {
+  /**
+   * Áreas persistentes pelo cliente: o pacote 0x87 (0x5045a5) marca, numa máscara por célula (view+0xa08), o bit do id da magia
+   * ((tipo ÷ 2) − 4; 0x41c18c), e o desenho do chão (0x406f43 → 0x40af69) põe em cada célula marcada e visível um sprite centrado em
+   * (centro da célula, altura do chão): Wall of Fire (bit 3) sprite 15 quadro |relógio/2 + sx·sy| % 5 + 3 e Wall of Earth (bit 0x11)
+   * sprite 43 no passe do chão, sob tudo; Poison Cloud (bit 6) sprite 21 quadro |relógio/2 + sx·sy| % fases no passe dos efeitos, antes
+   * das unidades. sx, sy = o centro da célula na tela (relativos ao canto da vista); relógio +0xa88 = tiques (0x40bcd8). Darkness/Light
+   * (bits 14/15) só mexem no mapa de luz (0x404a2a), sem sprite.
+   */
+  private updateAreas(_now: number): void {
     const live = new Set<number>();
     const w = this.world.grid.w;
+    const camX = Math.floor((this.listener.x - 424) / TILE), camY = Math.floor((this.listener.y - 384) / TILE);
     for (const a of this.world.areas) {
+      const spell = Number(a.spell), look = AREA_LOOK[spell];
+      if (!look) continue;
       live.add(a.id);
-      if (this.areas.has(a.id)) continue;
-      const id = spellProjectile(a.spell, this.wj);
-      const def = id ? this.wj?.projectiles[id] : undefined;
-      const atlas = id ? this.ensure(id) : undefined;
+      const def = this.wj?.projectiles[look.id], atlas = this.ensure(look.id);
       if (!def || !atlas) continue;
       const cells: [number, number][] = [];
       if (a.cells?.length) for (const c of a.cells) cells.push([c % w, Math.floor(c / w)]);
@@ -283,27 +296,33 @@ export class Effects {
           cells.push([Math.floor(a.x) + dx, Math.floor(a.y) + dy]);
         }
       }
-      const fx: AreaFx = { sprites: [], atlas, def };
-      // sprites grandes (128 px) cobrem mais de uma célula: um a cada 2 células
-      const step = def.cw >= 96 && !a.cells?.length ? 2 : 1;
-      for (const [cx, cy] of cells) {
-        if (step > 1 && ((cx + cy) & 1)) continue;
-        const s = new Sprite(atlas.frame(0));
-        s.anchor.set(0.5, def.ch > TILE * 1.5 ? 0.75 : 0.5);
-        s.position.set((cx + 0.5) * TILE, (cy + 0.5) * TILE - this.heightAt(cx + 0.5, cy + 0.5));
-        this.layer.addChild(s);
-        fx.sprites.push({ s, off: (cx * 7 + cy * 13) % 16, cx, cy });
+      const key = cells.map(c => c.join(",")).join(";");
+      let fx = this.areas.get(a.id);
+      if (fx && fx.key !== key) { for (const { s } of fx.sprites) s.destroy(); fx = undefined; }
+      if (!fx) {
+        fx = { sprites: [], atlas, def, key };
+        for (const [cx, cy] of cells) {
+          const s = new Sprite(atlas.frame(0));
+          s.anchor.set(0.5);
+          (look.ground ? this.groundLayer : this.layer).addChild(s);
+          fx.sprites.push({ s, cx, cy });
+        }
+        this.areas.set(a.id, fx);
       }
-      this.areas.set(a.id, fx);
-      this.play(spellSfx(a.spell), a.x, a.y, 0.8);
+      const t2 = Math.trunc(this.world.tick / 2);
+      for (const { s, cx, cy } of fx.sprites) {
+        const h = this.heightAt(cx + 0.5, cy + 0.5);
+        s.visible = this.isCellVisible(cx + 0.5, cy + 0.5);
+        const sx = (cx - camX) * TILE + 16, sy = (cy - camY) * TILE + 16 - h;
+        const ph = Math.abs(t2 + sx * sy);
+        s.texture = fx.atlas.frame(look.id === "15" ? ph % 5 + 3 : ph % fx.def.phases);
+        s.position.set((cx + 0.5) * TILE, (cy + 0.5) * TILE - h);
+      }
     }
     for (const [id, fx] of this.areas) {
-      if (!live.has(id)) { for (const { s } of fx.sprites) s.destroy(); this.areas.delete(id); continue; }
-      const k = Math.floor(now / ANIM_UNIT_MS);
-      for (const { s, off, cx, cy } of fx.sprites) {
-        s.visible = this.isCellVisible(cx + 0.5, cy + 0.5);
-        s.texture = fx.atlas.frame((k + off) % (fx.def.phases * Math.max(1, fx.def.dirs)));
-      }
+      if (live.has(id)) continue;
+      for (const { s } of fx.sprites) s.destroy();
+      this.areas.delete(id);
     }
   }
 
