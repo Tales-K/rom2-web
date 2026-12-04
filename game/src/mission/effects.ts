@@ -23,12 +23,11 @@ const TILE = 32;
 /** altura de voo dos projéteis (px acima do chão) */
 const FLY_H = 20;
 
-/** Som de lançamento da magia `id` (1..29): sfx.reg 508 + 2×id (Wall of Fire 3 usa 90 magic\firewall; Blizzard 7 → 523). */
+/** Som de lançamento da magia `id` (1..29): o pacote 0x86 de tipo par 2 × id + 8 guarda o tipo em +0xac do conjurador e o quadro de
+ *  lançamento toca sfx 500 + tipo (0x467da8) = 508 + 2 × id. Sem entrada no sfx.reg não há som: Wall of Fire (514) e Blizzard (522) são
+ *  mudas no lançamento (o 90 "magic/firewall" é o ambiente da parede, 0x41b311; o 523 "magic/blizzard", a queda de cada pedra). */
 export function spellSfx(id: number | string): number {
-  const n = Number(id);
-  if (n === 3) return 90;
-  if (n === 7) return 523;
-  return 508 + 2 * n;
+  return 508 + 2 * Number(id);
 }
 
 /** Projétil/efeito do projectiles.reg usado pela magia `id` (sem sprite → undefined). Regra em mission/fxrules.ts. */
@@ -54,7 +53,8 @@ interface FlyFx {
   /** rastro +0x144 (Fire Arrow 10 → smoke0, Fireball 12 → smoke1): as posições do começo dos últimos 6 tiques e os sprites dele */
   trail?: { id: string; pts: [number, number][]; tick: number; tx: number; ty: number; sprites: Sprite[] };
 }
-interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; tpf: number; loops: number; }
+/** Efeito de uma vez (efeito do cliente parado): `steps` = passos +0xa8 (tiques de vida); `kind` = a regra do quadro de 0x46c1d0/0x46cb7b. */
+interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; steps: number; kind: "default" | "teleport" | "meteor"; x: number; y: number; baseY: number; }
 /** Partículas presas à unidade (mission/unitfx.ts): a lista +0x130, as partículas +0x11c do último tique e os sprites atrás/na frente do corpo. */
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
 interface AreaFx { sprites: { s: Sprite; cx: number; cy: number }[]; atlas: GridAtlas; def: PrDef; key: string; }
@@ -138,25 +138,54 @@ export class Effects {
   }
 
   /** Efeito de uma vez no ponto (células). */
-  spawn(id: string, x: number, y: number, opts: { lift?: number; tpf?: number; loops?: number } = {}): void {
+  spawn(id: string, x: number, y: number, opts: { lift?: number; steps?: number; kind?: OneShot["kind"] } = {}): void {
     const def = this.wj?.projectiles[id];
     const atlas = this.ensure(id);
     if (!def || !atlas) return;
     const s = new Sprite(atlas.frame(0));
     s.anchor.set(0.5);
-    s.position.set(x * TILE, y * TILE - (opts.lift ?? 0) - this.heightAt(x, y));
+    const baseY = y * TILE - (opts.lift ?? 0) - this.heightAt(x, y);
+    s.position.set(x * TILE, baseY);
     s.visible = this.isCellVisible(x, y);
     this.layer.addChild(s);
-    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, tpf: opts.tpf ?? 2, loops: opts.loops ?? 1 });
+    const kind = opts.kind ?? "default";
+    const steps = opts.steps ?? (kind === "teleport" ? def.count : def.count * 2);
+    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, steps, kind, x, y, baseY });
+    this.stepShot(this.shots[this.shots.length - 1]!);
+  }
+
+  /**
+   * Quadro do efeito de uma vez no tique de agora (contador +0x9c = tiques desde a criação + 1, como no primeiro tique de 0x46c1d0):
+   * padrão (contador ÷ 2) % fases; Teleport 0x36: contador − 1; Blizzard 0x17: até o contador 8 o quadro 8 caindo de 28 px, 4 px por
+   * tique (0x46cb7b), depois os quadros contador − 8, e o som 0x20b no contador 8. false = acabaram os passos.
+   */
+  private stepShot(s: OneShot): boolean {
+    const k = this.world.tick - s.born, cnt = k + 1, n = s.def.phases * Math.max(1, s.def.dirs);
+    if (k >= s.steps) return false;
+    let fr = Math.floor(cnt / 2) % n, dy = 0;
+    if (s.kind === "teleport") fr = k % n;
+    else if (s.kind === "meteor") {
+      if (cnt < 8) { fr = 8; dy = -28 + 4 * cnt; } else fr = Math.min(cnt - 8, n - 1);
+      if (cnt >= 8 && !(s as { rang?: boolean }).rang) { (s as { rang?: boolean }).rang = true; this.play(0x20b, s.x, s.y); }
+    }
+    s.sprite.texture = s.atlas.frame(fr);
+    s.sprite.y = s.baseY + dy;
+    return true;
   }
 
   /** Eventos da simulação (chamado pelo MapView). */
   onSimEvent(e: SimEvent): void {
     switch (e.type) {
       case "blast": {
-        const imp = IMPACT[Number(e.spell)];
-        if (imp) this.spawn(imp, e.x, e.y, { lift: Number(e.spell) === 2 ? 0 : 8 });
-        if (Number(e.spell) === 2) this.play(513, e.x, e.y);
+        const sp = Number(e.spell);
+        // Blizzard (Spell_AreaProgressive 0x51806c → 0x504524): um 0x86 por célula do pulso, tipo 23 (0x17), 0x10 passos, sem som na
+        // criação (0x40d9b2 pula o 0x17); o som 0x20b sai no contador 8 (0x46c1d0)
+        if (sp === 7) { this.spawn("23", e.x, e.y, { steps: 0x10, kind: "meteor" }); break; }
+        const imp = IMPACT[sp];
+        // Fireball: 0x5045a5 manda o 0x86 do tipo 13 com 0x16 passos; Acid Stream: 0x504524 com o tipo 27 e 0x12 passos
+        if (imp) this.spawn(imp, e.x, e.y, { lift: sp === 2 ? 0 : 8, steps: sp === 2 ? 0x16 : sp === 9 ? 0x12 : undefined });
+        if (sp === 2) this.play(513, e.x, e.y);
+        // (o Acid Stream tocaria 500 + 27 = 527 na criação, que não existe no sfx.reg: mudo)
         // Drain Life (clientDrain da simulação: o brilho no alvo, depois a cura de quem lançou): o efeito 0x3c chega ao alvo (0x46c1d0);
         // a cura de quem lançou não é o efeito 0x38 do Heal (o cliente só o põe pelo pacote 0x86 da magia 24)
         if (Number(e.spell) === 26) {
@@ -181,8 +210,8 @@ export class Effects {
         break;
       case "teleport":
         // tipo 0x36 (0x46c1d0): quadro = contador − 1, 1 fase por tique
-        this.spawn("54", e.fromX + 0.5, e.fromY + 0.5, { tpf: 1 });
-        this.spawn("54", e.x + 0.5, e.y + 0.5, { tpf: 1 });
+        this.spawn("54", e.fromX + 0.5, e.fromY + 0.5, { kind: "teleport" });
+        this.spawn("54", e.x + 0.5, e.y + 0.5, { kind: "teleport" });
         break;
       default:
     }
@@ -245,7 +274,7 @@ export class Effects {
       const dx = tx - p.x, dy = ty - p.y;
       const d = Math.hypot(dx, dy) > 0.01 ? dir16(dx, dy) : dir16(p.x - f.lastX, p.y - f.lastY);
       // 0x46c1d0 (ramo padrão): contador +0x9c + 1 a cada tique, quadro +0x74 = (contador ÷ 2) % fases — 1 fase a cada 2 tiques
-      const fr = this.frameOf(f.def, d, Math.floor((this.world.tick - f.born) / 2));
+      const fr = this.frameOf(f.def, d, Math.floor((this.world.tick - f.born + 1) / 2));
       f.sprite.texture = f.atlas.frame(fr.i);
       f.sprite.scale.x = fr.flip ? -1 : 1;
       f.sprite.position.set(p.x * TILE, p.y * TILE - FLY_H - this.heightAt(p.x, p.y));
@@ -260,10 +289,7 @@ export class Effects {
     }
     // efeitos de uma vez
     for (let i = this.shots.length - 1; i >= 0; i--) {
-      const s = this.shots[i]!;
-      const k = Math.floor((this.world.tick - s.born) / s.tpf);
-      if (k >= s.def.count * s.loops) { s.sprite.destroy(); this.shots.splice(i, 1); continue; }
-      s.sprite.texture = s.atlas.frame(k % (s.def.phases * Math.max(1, s.def.dirs)));
+      if (!this.stepShot(this.shots[i]!)) { this.shots[i]!.sprite.destroy(); this.shots.splice(i, 1); }
     }
     this.updateAreas(now);
     this.updateUnitFx();
