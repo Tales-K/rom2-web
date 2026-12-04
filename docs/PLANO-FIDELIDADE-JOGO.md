@@ -80,7 +80,7 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
   no começo do ciclo (0x57485b → 0x574899), a troca de dono pelo 0x4f0568 e o Heal do AI_Autocast repetido pela IA+0x60. A m60
   também (2026-12-02): os companheiros criados pelo exe (0x4f312a → 0x5145d1). Fora: só a m30 (2037/2400, artefato do episódio — lixo
   de pilha de 0x54e886 no Unicorn).
-- Sem divergência nomeada do motor antigo: **não cumprido**. Já são porta (2026-12-03): Summon, Animate Dead, Drain Life, Teleport,
+- Sem divergência nomeada do motor antigo: **cumprido em 2026-12-04** (itens 1–15 abaixo; medição no fim da lista). Já são porta (2026-12-03): Summon, Animate Dead, Drain Life, Teleport,
   Wall of Earth (as 29 do Spell_Apply), a fantasma das armadilhas (0x4f06ac, exe/trap.ts), o "defend" (classe 8, 0x570c84) e a
   formação (#25, 0x5703c0/0x5737ba). **Lista do que ainda passa pelo motor antigo ou é [est] na partida real** (2026-12-03, do
   menor/mais isolado ao maior; cada item sai num commit com pares e a bateria, e é riscado aqui):
@@ -127,7 +127,7 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      `poisonTick`/`applyBuffs`/`stepAreas` só agem em `buffs`/`areas` do motor antigo, que na partida real não nascem (os 29 `case`
      do Spell_Apply são portados e a ponte `hookRelease` não é alcançada; as áreas espelhadas do exe são inertes no `stepAreas`):
      sobram os saves antigos, os testes do motor antigo e o buff de absorção da poção (item 12).
-  9. Morte (Unit_Die): mochila, loja (0x5254e7/0x525f67, máscara [est]), saco (0x52acf6; o herói morto não deixa saco; o saco tira
+  9. **Fechado (2026-12-04; as etapas 2–4 abaixo e o item 12)**. Morte (Unit_Die): mochila, loja (0x5254e7/0x525f67, máscara [est]), saco (0x52acf6; o herói morto não deixa saco; o saco tira
      id do mapa de bits pelo 0x52a780, e os ids das invocadas que vêm depois dele dependem disso) e equipamento (0x512697) [est].
      Etapa 2 feita (2026-12-03): a mochila +0x7c, o saco 0x50 e o contentor [[0x6044c4]+0x7c]+8 espelhados (exe/sack.ts), com
      Sack_Add/Sack_Create/Unit_DeathLoot/"Drop all" e o Unit_Die sem gancho de mochila provados nos pares synth_m10_sack
@@ -494,7 +494,30 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       pelo 0 < +0x9c de 0x5145d1; o som ao ler não foi medido.
 - Itens 1, 2, 3 (salvo as magias acima) e 4: feitos. Item 2 (2026-12-02): os companheiros (0x4f312a → 0x5145d1) e o herói (0x4ea6ab:
   "Start_XX" com a ficha) nascem pelo exe (`exeBase`), e nessas unidades o registro é a fonte dos atributos (o `syncCombat` não os
-  reescreve; a vista `stats` do herói espelha o registro). Item 5: não começado.
+  reescreve; a vista `stats` do herói espelha o registro). Item 5: feito (2026-12-03, a formação acima).
+
+**F2 contra o "Pronto quando" (medido em 2026-12-04, HEAD 4e9c2b0)**:
+- loadcmp 46/46 (com e sem MapRec; 674980/674980 pares): **cumprido**.
+- tickcmp livre ≥ 99 % em ≥ 6 missões: **cumprido em 8** — sem divergência na corrida livre m10_start_s1, m10_mage_s102 (960
+  tiques), m20_start_s203, m30/m31/m50/m60/m70/m110_join (2400 tiques) e m10_use. Fora: m96_join (1.º T=117) e m94_use (T=149), as
+  duas nos sorteios do olhar em volta (0x56e629), num estado que o tickcmp não compara.
+- golden `--ci` verde: **cumprido** (80,95 %, 117 episódios, janelas piores 0).
+- Sem divergência nomeada do motor antigo: **cumprido**. Uma sonda (contador em `applyBuffs`, `poisonTick`, `effectsOnDie` com
+  `buffs`, `stepAreas` de área sem `exe`, `syncCombat` em unidade sem `exeBase` com a pilha de quem chamou, `necro.summonCreature` e
+  `necro.canRevive`) na bateria inteira (test:sim, script, campanha, inventário, tickcmp `--all` e `--joins`, golden `--ci`):
+  - no jogo (mission/setup.ts, a cena, o tickcmp, o inventário): nada do motor antigo roda. O único `syncCombat` sem `exeBase` é o
+    do `World.spawn` no instante da criação, antes de o setup pôr o registro da criação portada (`applyCreatedRec` + `exeBase`); o
+    loadcmp 46/46 prova que o registro do tique 0 é o do exe.
+  - só nos testes: `World.spawn` direto (o motor antigo de propósito: ai, necro, downed, formulas, missions_*), `makeImmortal` do
+    piloto (sim/test/pilot.ts tira o `exeBase` do herói imortal da campanha e2e), `summonCreature` só no saveroundtrip,
+    `canRevive` em necro/downed/missions_90s.
+  - só na importação de estados (ferramenta): `applyBuffs` 2715 vezes no golden — os estados do jogo real gravados antes do bloco
+    `exe.fx` têm os bits de efeito (+0x144) sem a lista +0x20, e o importador (sim/test/import_state.ts) os põe como `buffs` do motor
+    antigo. Lacuna da ferramenta, não do jogo: some recapturando esses estados com o `exe.fx` (grande: refaz as capturas do golden).
+  - `poisonTick`, `effectsOnDie` com `buffs` e `stepAreas` sem `exe`: nunca. As áreas do mundo só nascem do espelho do exe (`exe` posto,
+    sem fim), os `buffs` só da importação e dos testes.
+  O que sobra do motor antigo (`applyBuffs`/`poisonTick`/`stepAreas` para os saves antigos e a importação, a ponte do `syncCombat`
+  para `World.spawn`, sim/necro.ts para o saveroundtrip e os testes) não é alcançado pela partida real. **F2 fechada.**
 
 ### F3 — A missão na tela (apresentação; paralela a F2)
 1. Render do mapa: ordem de desenho (unidades, cadáveres, sacos, estruturas), borda da névoa (#27), relevo.
