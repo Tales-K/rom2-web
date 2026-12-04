@@ -2,6 +2,8 @@
 
 Gera:
   web/assets/terrain/<tile>.png     bitmaps de terreno convertidos para PNG
+  web/assets/terrain/dirt.png e game/public/assets/terrain/dirt.png
+                                    a máscara do chão queimado (dirt.bmp, 4 × 32×32; índice 0 transparente)
   web/data/index.json               lista de mapas
   web/data/maps/<nome>.json         um arquivo por mapa (mesmo formato de game/public/data/maps; ver tools/alm_export.py)
 
@@ -23,6 +25,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 
 
+def export_dirt(terrain_dir):
+    """graphics/terrain/dirt.bmp (32×128, 4 variantes) em RGBA com o índice 0 transparente: o exe copia por cima do tile da célula
+    queimada (bit 0x2000, fora da água) os bytes não nulos da variante (x + 5·y) & 3 (0x452bbd; desenho do chão em g_400000)."""
+    im = Image.open(os.path.join(terrain_dir, "dirt.bmp"))
+    rgba = im.convert("RGBA")
+    rgba.putalpha(Image.frombytes("L", im.size, bytes(0 if i == 0 else 255 for i in im.tobytes())))
+    for dst in (os.path.join(WEB, "assets", "terrain"), os.path.join(ROOT, "game", "public", "assets", "terrain")):
+        os.makedirs(dst, exist_ok=True)
+        rgba.save(os.path.join(dst, "dirt.png"))
+
+
 def map_json(path, name, source, I, C):
     """Mesmo conteudo de game/public/data/maps (ver tools/alm_export.py)."""
     return alm_map_json(Alm(open(path, "rb").read()), name, source, I, C)
@@ -40,6 +53,7 @@ def main():
     names = terrain_files(terrain_dir)
     for n in names:
         Image.open(os.path.join(terrain_dir, n)).convert("RGB").save(os.path.join(WEB, "assets", "terrain", n[:-4] + ".png"))
+    export_dirt(terrain_dir)
 
     os.makedirs(os.path.join(WEB, "data", "maps"), exist_ok=True)
     index = []

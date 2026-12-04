@@ -17,6 +17,7 @@ import { ANIM_UNIT_MS, dir16, type AnimTable } from "./animTiming";
 import { projectileSpriteId, spellSpriteId } from "./fxrules";
 import { CListPtrIter } from "../sim/exe/mfc";
 import { RAY_STEPS, rayFrame, rayPath } from "./rayfx";
+import type { Scorch } from "./scorch";
 import { FX_DRAIN, FX_HEAL, crtRand, fxAttach, fxDetach, unitFxTick, type Particle, type UnitFxEntry } from "./unitfx";
 import { GridAtlas, WORLD_BASE, loadWorldJson, type PrDef, type WorldJson } from "./worldanim";
 
@@ -55,7 +56,11 @@ interface FlyFx {
   trail?: { id: string; pts: [number, number][]; tick: number; tx: number; ty: number; sprites: Sprite[] };
 }
 /** Efeito de uma vez (efeito do cliente parado): `steps` = passos +0xa8 (tiques de vida); `kind` = a regra do quadro de 0x46c1d0/0x46cb7b. */
-interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; steps: number; kind: "default" | "teleport" | "meteor"; x: number; y: number; baseY: number; }
+interface OneShot {
+  sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; steps: number; kind: "default" | "teleport" | "meteor"; x: number; y: number; baseY: number;
+  /** explosão da Fireball (0xd): a célula e o último contador já aplicado ao chão queimado (contadores 4 e 8, mission/scorch.ts) */
+  scorch?: { cx: number; cy: number; done: number };
+}
 /** Partículas presas à unidade (mission/unitfx.ts): a lista +0x130, as partículas +0x11c do último tique e os sprites atrás/na frente do corpo. */
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
 /** Raio do Lightning (0x1c, sprite 28) / Prismatic Spray (0x1e, sprite 30, cor i % 7) (mission/rayfx.ts): parado no ponto de lançar (px do
@@ -84,6 +89,16 @@ export class Effects {
   /** tique da simulação até onde as partículas presas às unidades já andaram (0x4676de roda uma vez por tique de 16/s) */
   private fxTick = -1;
   private rand = crtRand();
+  /** o chão queimado do cliente (bit 0x2000, brasas +0xa94; mission/scorch.ts), montado pela vista */
+  scorch?: Scorch;
+  /** tique até onde as brasas já envelheceram (0x40c0b0, uma vez por tique, antes dos efeitos) */
+  private emberTick = -1;
+  /** vapor (sprite 8) das células de água em brasa */
+  private steamFx = new Map<number, Sprite>();
+  /** chama (sprite 15) dos objetos em brasa, no contêiner ordenado dos objetos (`objLayer`), logo na frente do objeto */
+  private flameFx = new Map<number, Sprite>();
+  /** contêiner ordenado por zIndex dos objetos e unidades (MapView.sorted) */
+  objLayer?: Container;
   private stone = (() => { const f = new ColorMatrixFilter(); f.desaturate(); return f; })();
   /** posição da câmera (centro, px do mundo) para o volume dos sons */
   listener = { x: 0, y: 0 };
@@ -103,7 +118,7 @@ export class Effects {
     this.wj = await loadWorldJson(this.game);
     if (!this.wj) return;
     // pré-carrega os que quase toda missão usa (flechas e as magias do herói)
-    await Promise.all(["1", "2", "3", "4", "10", "12", "13", "18", "28", "40", "54", "56", "62", "smallxpl", "16", "20", "24", "34", "46", "48", "60", "64"].map(id => this.ensure(id)));
+    await Promise.all(["1", "2", "3", "4", "10", "12", "13", "18", "28", "40", "54", "56", "62", "smallxpl", "16", "20", "24", "34", "46", "48", "60", "64", "8"].map(id => this.ensure(id)));
   }
 
   private ensure(id: string): GridAtlas | undefined {
@@ -146,7 +161,7 @@ export class Effects {
   }
 
   /** Efeito de uma vez no ponto (células). */
-  spawn(id: string, x: number, y: number, opts: { lift?: number; steps?: number; kind?: OneShot["kind"] } = {}): void {
+  spawn(id: string, x: number, y: number, opts: { lift?: number; steps?: number; kind?: OneShot["kind"]; scorch?: boolean } = {}): void {
     const def = this.wj?.projectiles[id];
     const atlas = this.ensure(id);
     if (!def || !atlas) return;
@@ -158,7 +173,7 @@ export class Effects {
     this.layer.addChild(s);
     const kind = opts.kind ?? "default";
     const steps = opts.steps ?? (kind === "teleport" ? def.count : def.count * 2);
-    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, steps, kind, x, y, baseY });
+    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, steps, kind, x, y, baseY, scorch: opts.scorch ? { cx: Math.floor(x), cy: Math.floor(y), done: 0 } : undefined });
     this.stepShot(this.shots[this.shots.length - 1]!);
   }
 
@@ -169,6 +184,11 @@ export class Effects {
    */
   private stepShot(s: OneShot): boolean {
     const k = this.world.tick - s.born, cnt = k + 1, n = s.def.phases * Math.max(1, s.def.dirs);
+    if (s.scorch && this.scorch) {
+      // 0x46c1d0 tipo 0xd: o chão em volta no contador 4 (brasas) e 8 (queima); os contadores pulados num quadro lento também contam
+      for (let c = s.scorch.done + 1; c <= Math.min(cnt, s.steps); c++) if (c === 4 || c === 8) this.scorch.explosion(s.scorch.cx, s.scorch.cy, c);
+      s.scorch.done = Math.max(s.scorch.done, Math.min(cnt, s.steps));
+    }
     if (k >= s.steps) return false;
     let fr = Math.floor(cnt / 2) % n, dy = 0;
     if (s.kind === "teleport") fr = k % n;
@@ -191,7 +211,7 @@ export class Effects {
         if (sp === 7) { this.spawn("23", e.x, e.y, { steps: 0x10, kind: "meteor" }); break; }
         const imp = IMPACT[sp];
         // Fireball: 0x5045a5 manda o 0x86 do tipo 13 com 0x16 passos; Acid Stream: 0x504524 com o tipo 27 e 0x12 passos
-        if (imp) this.spawn(imp, e.x, e.y, { lift: sp === 2 ? 0 : 8, steps: sp === 2 ? 0x16 : sp === 9 ? 0x12 : undefined });
+        if (imp) this.spawn(imp, e.x, e.y, { lift: sp === 2 ? 0 : 8, steps: sp === 2 ? 0x16 : sp === 9 ? 0x12 : undefined, scorch: sp === 2 });
         if (sp === 2) this.play(513, e.x, e.y);
         // (o Acid Stream tocaria 500 + 27 = 527 na criação, que não existe no sfx.reg: mudo)
         // Drain Life (clientDrain da simulação: o brilho no alvo, depois a cura de quem lançou): o efeito 0x3c chega ao alvo (0x46c1d0);
@@ -243,6 +263,11 @@ export class Effects {
 
   update(now: number): void {
     if (!this.wj) return;
+    // 0x40c0b0 (no tique do cliente, antes de andar os efeitos): as brasas envelhecem
+    if (this.scorch) {
+      if (this.emberTick < 0) this.emberTick = this.world.tick;
+      for (; this.emberTick < this.world.tick; this.emberTick++) this.scorch.tick();
+    }
     // projéteis em voo
     const alive = new Set<number>();
     for (const p of this.world.projectiles) {
@@ -307,6 +332,7 @@ export class Effects {
     }
     this.updateRays();
     this.updateAreas(now);
+    this.updateSteam();
     this.updateUnitFx();
   }
 
@@ -387,6 +413,8 @@ export class Effects {
       if (fx && fx.key !== key) { for (const { s } of fx.sprites) s.destroy(); fx = undefined; }
       if (!fx) {
         fx = { sprites: [], atlas, def, key };
+        // 0x41c18c (param_5 = 3): a Wall of Fire queima a célula (e põe em brasa o objeto queimável dela)
+        if (spell === 3) for (const [cx, cy] of cells) this.scorch?.wallOfFire(cx, cy);
         for (const [cx, cy] of cells) {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
@@ -410,6 +438,39 @@ export class Effects {
       for (const { s } of fx.sprites) s.destroy();
       this.areas.delete(id);
     }
+  }
+
+  /**
+   * O vapor da água em brasa e a chama dos objetos em brasa (0x406f43 ~3978, com a opção de luz DAT_005f17f0, ligada no .data do exe): sprite 8 ("steam") no quadro
+   * estado >> 1, centrado no centro da célula menos a altura do chão, enquanto o estado < 0x12.
+   */
+  private updateSteam(): void {
+    // o vapor sai no passe das unidades e objetos, célula a célula: depois das unidades da célula e antes do objeto dela (~3978)
+    const atlas = this.scorch && this.objLayer ? this.ensure("8") : undefined;
+    const live = new Set<number>();
+    if (this.scorch && this.objLayer && atlas) for (const { x, y, frame } of this.scorch.steam()) {
+      const k = y * this.scorch.w + x;
+      live.add(k);
+      let s = this.steamFx.get(k);
+      if (!s) { s = new Sprite(atlas.frame(0)); s.anchor.set(0.5); s.zIndex = (y + 1) * TILE - 7; this.objLayer.addChild(s); this.steamFx.set(k, s); }
+      s.texture = atlas.frame(frame);
+      s.position.set((x + 0.5) * TILE, (y + 0.5) * TILE - this.heightAt(x + 0.5, y + 0.5));
+      s.visible = this.isCellVisible(x + 0.5, y + 0.5);
+    }
+    for (const [k, s] of this.steamFx) if (!live.has(k)) { s.destroy(); this.steamFx.delete(k); }
+    // 0x406f43 ~4195: o objeto da célula em brasa ganha, depois dele, o sprite 15 no quadro estado / 2, centrado no centro da célula − altura
+    const fire = this.scorch && this.objLayer ? this.ensure("15") : undefined;
+    const lit = new Set<number>();
+    if (this.scorch && this.objLayer && fire) for (const { x, y, frame } of this.scorch.flames()) {
+      const k = y * this.scorch.w + x;
+      lit.add(k);
+      let s = this.flameFx.get(k);
+      if (!s) { s = new Sprite(fire.frame(0)); s.anchor.set(0.5); s.zIndex = (y + 1) * TILE - 5; this.objLayer.addChild(s); this.flameFx.set(k, s); }
+      s.texture = fire.frame(frame);
+      s.position.set((x + 0.5) * TILE, (y + 0.5) * TILE - this.heightAt(x + 0.5, y + 0.5));
+      s.visible = this.isCellVisible(x + 0.5, y + 0.5);
+    }
+    for (const [k, s] of this.flameFx) if (!lit.has(k)) { s.destroy(); this.flameFx.delete(k); }
   }
 
   /**

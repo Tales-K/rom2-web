@@ -65,9 +65,10 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   e as parábolas de 3 em 3 pontos (0x4c8069, amostra a cada 6 px), refeito se algum ponto passa de 0,15·comprimento — girado em torno do
   1.º ponto; cada ponto um sprite 28 (quadro) / 30 (quadro + cor × 5, cor = ordem do alvo % 7) centrado nele (0x46cb7b). O 0x8c (do
   ponto) cria o 0x1e com 13 passos e toca 530. A luz dos raios (0x46d0ef: quadro × 10 nas células dos pontos) não está implementada.
-- **Ordem do desenho do quadro** (0x406f43): chão (+ áreas do passe 1 + chão queimado, sprite 15 quadro valor/2) → sombras
+- **Ordem do desenho do quadro** (0x406f43): chão (+ áreas do passe 1 + o tile queimado com dirt.bmp) → sombras
   (DAT_005f17e8, vtable+0x2c) → todos os efeitos do cliente (CMap +0x27b = view+0x9ec, vtable+0x28) → áreas do passe 0 (Poison Cloud)
-  → unidades e objetos (vtable+0x28, com as partículas presas) → sobreposições (vtable+0x30). Os efeitos ficam **sob** as unidades.
+  → unidades e objetos (vtable+0x28, com as partículas presas), célula a célula: as unidades da célula, o vapor da água em brasa, o
+  objeto (+ camada B) e a chama do objeto em brasa → sobreposições (vtable+0x30). Os efeitos ficam **sob** as unidades.
 - **Sons** (data/reg/sfx.json): o de lançar é 500 + id × 2 + 8 (0x467da8); 514 (Wall of Fire), 522 (Poison Cloud) e 527 (Acid
   Stream) não existem — mudos; 513 "magic/explosion" na explosão da Fireball (0x86 ímpar); 523 "magic/blizzard" no 8º tique de cada
   meteoro (0x46c1d0, 0x20b); 90 "magic/firewall" é o som ambiente da área (0x41b311: laço com o
@@ -88,8 +89,27 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   - os sprites (unidades, objetos, sombras; a unidade selecionada sempre com 0): a paleta do nível k de 16 (0x42339e caso 2) =
     cor × 2·(16 − k)/16 — de dia (k = 3) × 1,625, de noite (k = 8) × 1, aceso (k = 0) × 2;
   - Light/Darkness também gravam o L do relevo nos 4 cantos: 0 / 0x50 (0x404910, chamado por 0x41d3b9).
-  Falta trocar a noite da vista (`mission/view.ts`) por isso. O chão em brasa da explosão da Fireball (+0xa94: sprite 15 no passe do
-  chão com o quadro valor/2, e a luz pelo estado) também não existe no nosso.
+  Falta trocar a noite da vista (`mission/view.ts`) por isso (a luz das brasas +0xa94 entra junto).
+
+### Chão queimado (exe; `mission/scorch.ts`)
+
+- Bit 0x2000 do tile da célula no mapa do cliente = célula queimada. O desenho do chão (g_400000 ~2618) copia o tile das células
+  queimadas fora da água (classe (id & 0x1fff) >> 6 de 8 a 11) e põe por cima os bytes não nulos (0x452bbd) da variante (x + 5·y) & 3
+  de `graphics/terrain/dirt.bmp` (32 × 128; índices 200 e 254 = (15,13,11) e (26,26,26), a mesma cor nas 52 paletas de tiles); não
+  depende de opção.
+- Objetos (~4017): na célula queimada, o objeto com DeadObject (def +0x44 ≠ −1; objects.reg) é desenhado como o DeadObject, quadro 0
+  do arquivo dele (def +0xc), sem animar; o centro sai do objeto original (+0x20 − +0x18/2, +0x24 − +0x1c/2) sobre o tamanho do
+  sprite queimado. 58 objetos têm DeadObject (`world.json` ganhou `dead`).
+- Brasas +0xa94 (célula → estado): 0x40c0b0 soma 1 por tique do cliente (antes de andar os efeitos) e tira no 0x16 = 22. Luz pelo
+  estado ÷ 2 (`emberLight`). Na água, com estado < 0x12, o vapor: sprite 8 ("steam", 9 quadros 64 × 96) no quadro estado >> 1,
+  centrado no centro da célula − altura (0x406f43 ~3978), só com a opção de luz DAT_005f17f0 (1 no .data do exe; o diálogo de opções
+  0x440000 ~1752 a grava, controle 0x20, e a zera se a animação DAT_005f17ec, controle 0x21, está desligada).
+- Quem queima: a explosão da Fireball (efeito 0xd, 0x46c1d0) nas 3 × 3 células em volta da dela — no contador 4 põe em brasa (estado 0)
+  as ainda não queimadas que têm objeto com DeadObject ou são água; no contador 8 queima as que não são água ou têm qualquer objeto;
+  a Wall of Fire (0x41c18c com param_5 = 3, quando o bit da área entra na célula) põe em brasa a célula não queimada com objeto
+  queimável e queima a célula (mesmo água: o chão da água não muda).
+- Objeto em brasa (0x406f43 ~4195, logo depois do objeto e da camada B, sem opção): a chama da Wall of Fire (sprite 15, 11 quadros)
+  no quadro estado / 2, centrada no centro da célula − altura — a árvore pega fogo e o quadro anda 0..10 até a brasa sair no 22.
 
 ## Correções feitas (nosso)
 
@@ -106,6 +126,10 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
 | Teleport / projéteis | quadro do Teleport pela regra padrão; o projétil começava no contador 0 | Teleport: contador − 1, 1 fase por tique; o projétil começa no contador 1 (incrementa antes do quadro) | 0x46c1d0 |
 | raios do Lightning / Prismatic Spray | um sprite 28 / 30 voando como projétil pelo tempo de voo do sim (Lightning 9 tiques, quadro pela regra padrão) | `mission/rayfx.ts`: o raio de pontos refeito a cada tique do ponto de lançar ao alvo por 13 tiques, quadros 4,3,2,1,0,1,2,1,0,1,2,3,4 (+ cor × 5 no Prismatic); m10_mage: 31–36 pontos por tique | 0x46707e, 0x46c1d0, 0x46d46a, 0x4c8863, 0x4c819d, 0x4c8069, 0x46cb7b |
 | sons de lançar | Wall of Fire 90, Blizzard 523 e outros pela tabela antiga; mais um som ao criar a área | 508 + id × 2 (500 + tipo; 514/522/527 mudos) | 0x467da8, 0x40d9b2 |
+| camada B dos objetos e estruturas (fora das magias; pedida pelo coordenador) | `worldanim.add` escondia a camada B (filha do sprite) e `setChunk` nunca a mostrava: 509 sprites B, 0 visíveis | a B segue o sprite; m10_mage: 326 B visíveis na abertura, 35 979 px mudam no quadro 0 da Fireball (bordas das árvores suavizadas). O exe desenha a B depois do sprite com a opção DAT_00622768 (1 por padrão, 0x44131d; tecla 0x4f troca, 0x400000 ~5760) pela média 50 % (vtable+0x34 = 0x424980 → 0x454656: (fundo >> 1) + (cor >> 1)), igual ao alfa 0,5 nosso; objetos g_400000 ~4160, estruturas 0x461649/0x461890. A sombra da B (vtable+0x3c com DAT_006226d0 = metade de DAT_006226cc, que mudam com a hora: 0x470000 ~4094–4151) não está no nosso: o SHADOW_ALPHA medido nas capturas já soma as duas | g_400000 ~4120–4190, 0x424980, 0x454656 |
+| camada do vapor | o vapor 8 em `Effects.layer` (sob unidades e objetos) | no contêiner ordenado, zIndex (y + 1)·32 − 7: depois das unidades da célula (centro y + 16) e antes do objeto dela (−6), como o laço por célula do exe | 0x406f43 ~3974–3995 |
+| objeto em brasa | sem chama (cad78b9 só trocava pelo DeadObject) | sprite 15 no quadro estado / 2 na frente do objeto (`Scorch.flames`, `Effects.objLayer` = o contêiner ordenado, zIndex do objeto + 1); m10_mage: explosão em (13,38) → chamas em (12,38) e (14,38), quadro 0 | 0x406f43 ~4195 |
+| chão queimado | nada: a Fireball e a Wall of Fire não deixavam marca | `mission/scorch.ts` (bit 0x2000 e brasas +0xa94); o tile com `dirt.png` (faixas 1–4 do atlas da malha; sprite por cima no terreno plano), o objeto vira o DeadObject, o vapor 8 na água; explosão em (3,2) num mapa de teste: 4 brasas no contador 4, 7 células queimadas no 8; brasa sai no tique 22, vapor até o 17 | 0x46c1d0 (0xd), 0x41c18c, 0x40c0b0, 0x406f43, 0x452bbd, g_400000 ~2618/~4017 |
 
 ## Veredito por magia
 
@@ -143,3 +167,80 @@ Pendente da captura do original (a trava `scratch/refcap.lock` de 03/12 13:12 ai
 | 27 | Shield | não capturada (original pendente) |
 | 28 | Curse | não capturada (original pendente) |
 | 29 | Slow | não capturada (original pendente); exe: o tipo 0x42 vai para +0x130 mas 0x4676de não desenha nada para ele |
+
+## Fechamento da F3.3 (inventário, 04/12)
+
+Tudo o que está abaixo foi transcrito do cliente do exe e conferido no nosso pelo despejo (`ours_spells.mjs`) e pelos testes
+(`lightmap_test`, `scorch_test`); **nenhuma magia tem veredito por pixel**: a captura do original (`orig_spells.py`, a2_diff) segue
+bloqueada pela trava `scratch/refcap.lock` de 03/12 13:12. Quando a trava sair: `orig_spells.py --spells 1`, depois todas,
+`spell_visual_compare.py --md` e os vereditos da tabela acima.
+
+Lacunas que valem para várias magias:
+
+- **L1 — ponto de partida dos efeitos do lançamento** (0x46707e): o exe cria o efeito na mão da unidade — x = +0x5c + (ShootOffset[i]
+  − def+0x34)·8, y = +0x60 + (ShootOffset[i + 1] − def+0x38)·8, i = (direção − 8) & 0xe (ShootOffset do units.reg, 16 valores = 8
+  direções × (x, y); sem ShootOffset ou no Teleport, o centro do sprite: +0x5c − def+0x34 + (def+0x8c − def+0x84)/2), z = +0x14 da
+  unidade, e anda sozinho pelos passos (distância/200, /0x180, 13…) até o chão do alvo (+0x5c/+0x60 do alvo). O nosso desenha o projétil
+  na posição do sim com a altura fixa FLY_H = 20 px [est], e o raio parte do ponto do sim + FLY_H. Afeta 1, 2, 5, 16 (projéteis), 10, 11
+  (raios). Escala e campos conferidos (só leitura, 04/12):
+  - +0x5c/+0x60 da unidade = o centro dela em 1/256 de célula (0x46025d: +0x5c = +0x2c − 0x80 + tamanho × 0x80; a tela +0x54 =
+    (+0x2c >> 3) − câmera × 32, ou seja 8 unidades por px). O efeito usa a mesma escala (+8 = +0x2c). Logo (ShootOffset − Center)·8 é um
+    deslocamento em **px** a partir do ponto do centro da unidade na tela.
+  - def+0x34 = CenterX, +0x38 = CenterY, +0x30 = Height, +0x84/+0x88 = SelectionX1/Y1, +0x8c/+0x90 = SelectionX2/Y2, +0x108 =
+    ShootOffset (carga do units.reg em 0x470000 ~7042–7225; ShootOffset vazio herda do pai). Os 16 valores = 8 pares (x, y); par
+    k = ((+0x70 − 8) & 15) >> 1, a mesma ordem das direções do sprite (+0x70 − 8) & 15 reduzida a 8.
+  - Exemplo (units.json, CenterX 64, CenterY 78): Unarmed Mage, px por par k = 0..7: (−7, −3) (−19, −12) (−20, −25) (−12, −35)
+    (4, −36) (16, −28) (17, −16) (9, −5); Human Archer: (−3, 12) (−28, 2) (−36, −20) (−24, −39) (1, −48) (21, −38) (32, −18) (23, 3).
+    O FLY_H = 20 nosso cai no meio da faixa do mago (3 a 36 px acima do centro), mas não acompanha a direção nem o x.
+  - Sem ShootOffset (ou no Teleport 0x36): x = +0x5c − CenterX + (SelectionX2 − SelectionX1)/2, y idem com +0x60/CenterY/SelectionY —
+    o exe mistura px com 1/256 de célula aqui, então dá o centro da unidade com menos de 1 px de erro.
+  - Destino: +0x8e (alvo) ≠ 0 → +0x5c/+0x60/+0x10 da unidade-alvo (o centro dela no chão); senão o ponto +0x90/+0x94/+0x98. O efeito
+    anda em linha reta da mão ao destino pelos passos (+0xa8) e é desenhado em (tela x, tela y − altitude +0x6c − z): a altura da mão
+    desce até o chão do alvo ao longo do voo.
+  - Para portar: `Effects` precisa do tipo e da direção (+0x70) de quem lançou no tique de lançar (o sim já dá `p.from`), dos
+    ShootOffset/Center do units.json e de uma interpolação própria (não a posição do sim) por dist/200 (10/0x12/0x28) ou dist/0x180 (0xc)
+    passos; os raios partem do mesmo ponto.
+- **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
+  pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
+  respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
+  luz dos projéteis de fogo/gelo/pedra (1, 2, 5, 16), da explosão (2), dos raios (10, 11), o piscar da Wall of Fire (3), as brasas, e é
+  **todo** o visual de 14 Darkness e 15 Light (o exe não tem sprite para elas).
+- **L3 — aparências estimadas**: Stone Curse = filtro de dessaturar e Invisibility = alfa × 0,5 [est] — o despejo confirma quando
+  aparecem (lista +0x20), mas o desenho do exe (paleta/blit) não foi transcrito.
+
+Por magia (o que ainda não está fiel ao exe; "—" = nada pendente além da captura do original):
+
+| id | magia | lacuna |
+|---|---|---|
+| 1 | Fire Arrow | L1 (partida e altura); L2 (luz raio 0, 0x10). Rastro, quadros e voo dist/200 = 7 tiques iguais |
+| 2 | Fireball | L1; L2 (luz do projétil raio 1 e da explosão pelo quadro; luz das brasas). Explosão 22 passos, som 513, chão queimado, chama e vapor iguais |
+| 3 | Wall of Fire | L2 (piscar 0/0xc por célula). Sprite 15 por célula, som ambiente 90, chão queimado iguais |
+| 4 | Protection from Fire | — |
+| 5 | Ice Missile | L1; L2 (luz raio 0) |
+| 6 | Poison Cloud | — |
+| 7 | Blizzard | — |
+| 8 | Protection from Water | — |
+| 9 | Acid Stream | — |
+| 10 | Lightning | L1 (o raio parte do ponto do sim + 20 px, não da mão); L2 (quadro × 10 nas células dos pontos) |
+| 11 | Prismatic Spray | L1; L2 (como o 10) |
+| 12 | Invisibility | L3 (alfa 0,5 [est]) |
+| 13 | Protection from Air | — |
+| 14 | Darkness | L2 (é todo o visual: sombra 0xc nas células e L = 0x50 no relevo) |
+| 15 | Light | L2 (é todo o visual: sombra 0 e L = 0) |
+| 16 | Stone Missile | L1; L2 (luz raio 0) |
+| 17 | Wall of Earth | — |
+| 18 | Stone Curse | L3 (dessaturar [est]) |
+| 19 | Protection from Earth | — |
+| 20 | Bless | — |
+| 21 | Haste | — (o exe não desenha o tipo 0x32; o nosso também não) |
+| 22 | Animate Dead | — (tipos 52/53 sem sprite no projectiles.reg: o exe não desenha efeito; o nosso também não) |
+| 23 | Teleport | — (21 quadros nos dois pontos) |
+| 24 | Heal | — |
+| 25 | Summon | — (tipos 58/59 sem sprite, como o 22) |
+| 26 | Drain Life | o nosso lado não lançou na cena (alvo a 6,5 células): refazer a cena antes da comparação |
+| 27 | Shield | — |
+| 28 | Curse | — |
+| 29 | Slow | — (o exe não desenha o tipo 0x42; o nosso também não) |
+
+Fora das magias, achado nesta frente e já corrigido: a camada B dos objetos/estruturas (9f8d6e3). Pendente fora das magias: a sombra da
+camada B e a força da sombra pela hora (DAT_006226cc/d0, 0x470000 ~4094–4151).
