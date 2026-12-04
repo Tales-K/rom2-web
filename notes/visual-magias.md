@@ -42,6 +42,28 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   - Shield 0x4c9144 (11, 28.0, 16.0, contador % 90): os meridianos 0x4c8f9c (círculo de raio 16 de 4 em 4 passos, girado ph × 4°,
     y × 1,75, quadro |4 − |y| × 5/28|) e dois anéis à altura 11 ± h, h = ftol(|ph/45 − 1| × 28), raio ftol(sen(acos(h/28)) × 16),
     quadro 4 − |ph − 45|/9 (círculo de ponto médio 0x4c8dd5).
+- **Duas formas do 0x86** (0x40d9b2): tipo par (id × 2 + 8) só marca o lançador (+0xa8 animação de lançar, +0xac = tipo, alvo) e o
+  som 500 + tipo toca no quadro do lançamento (0x467da8, vtable+0x60 da unidade); tipo ímpar (id × 2 + 9) com sprite cria o efeito na
+  célula com os passos do pacote +0xf e toca 500 + tipo (salvo 0x17). O 0x8b é a variante por célula e o 0x8c o tipo 0x1e.
+- **Áreas** (Wall of Fire, Poison Cloud, Wall of Earth): o servidor (0x5045a5) manda o 0x87 (origem, tamanho, máscara de células,
+  liga/desliga, tipo); o cliente (0x41c18c) põe o bit (tipo ÷ 2) − 4 = id da magia na máscara por célula view+0xa08 — o id 3 também
+  queima o chão (0x2000, contador +0x49b8) e os ids 14/15 (Darkness/Light) só mudam o mapa de luz (0x50/0), sem sprite. O desenho
+  0x40af69 (vista, x da célula + 16 relativo à câmera, y do chão, máscara, passe), só nas células de todo visíveis (névoa 0xc000):
+  bit 3 Wall of Fire sprite 15 quadro |relógio/2 + sx·sy| % 5 + 3, passe 1; bit 0x20000 Wall of Earth sprite 43, passe 1; bit 0x40
+  Poison Cloud sprite 21 quadro |relógio/2 + sx·sy| % fases, passe 0. O relógio é o contador de tiques da vista +0xa88 (0x40bcd8).
+- **Fireball** no servidor (0x5045a5, id 2): em vez do 0x87 manda um 0x86 do tipo 13 (fireexpl) com 0x16 = 22 passos.
+- **Áreas progressivas** (0x51806c, a cada 3 tiques; cada célula um 0x86 por 0x504524): Blizzard = 1 célula sorteada (±2) por pulso,
+  32 pulsos, tipo 23 (0x17) com 0x10 passos — o meteoro: enquanto o contador < 8 o quadro 8 descendo de y − 28 + 4·contador, depois os
+  quadros contador − 8 e o som 0x20b no 8; Acid Stream = as células do passo, tipo 27 com 0x12 passos.
+- **Ordem do desenho do quadro** (0x406f43): chão (+ áreas do passe 1 + chão queimado, sprite 15 quadro valor/2) → sombras
+  (DAT_005f17e8, vtable+0x2c) → todos os efeitos do cliente (CMap +0x27b = view+0x9ec, vtable+0x28) → áreas do passe 0 (Poison Cloud)
+  → unidades e objetos (vtable+0x28, com as partículas presas) → sobreposições (vtable+0x30). Os efeitos ficam **sob** as unidades.
+- **Sons** (data/reg/sfx.json): o de lançar é 500 + id × 2 + 8 (0x467da8); 514 (Wall of Fire), 522 (Poison Cloud) e 527 (Acid
+  Stream) não existem — mudos; 513 "magic/explosion" na explosão da Fireball (0x86 ímpar); 523 "magic/blizzard" no 8º tique de cada
+  meteoro (0x46c1d0, 0x20b); 90 "magic/firewall" é o som ambiente da área (0x41b311, em laço com o pan pela distância) — **não
+  implementado** no nosso.
+- **Luz dinâmica** 0x46d0ef (tipos 10, 0x12, 0x28 raio 0x10; 0xc; 0xd cresce com o quadro) e o mapa de luz de Darkness/Light: **não
+  implementados** no nosso (só anotado).
 
 ## Correções feitas (nosso)
 
@@ -50,6 +72,13 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
 | partículas presas à unidade (proteções, Poison, Bless, Curse, Heal, Drain Life, Shield) | só o Shield, 70 puffs aleatórios numa elipse 14 × 28 [est] lidos de `u.buffs` (vazio desde a porta dos efeitos: a aura não aparecia mais, s27 = 0 sprites); as outras 0 | `mission/unitfx.ts`: as funções do exe acima, 1 passo por tique, dentro do contêiner da unidade (atrás/na frente do corpo); m10_mage: o Shield do herói = 104–152 partículas por tique, o Bless + 20 | 0x4676de e folhas |
 | cadência dos quadros | projétil e efeito de uma vez: 1 fase por tique (62,5 ms) | 1 fase a cada 2 tiques pelo tique da simulação (Teleport 1 por tique) | 0x46c1d0 |
 | rastro da Fire Arrow / Fireball | nenhum | 6 pontos de smoke0/smoke1, quadro i, sobre o projétil | 0x46c1d0 +0x144, 0x46cb7b |
+| aparência do Stone Curse / Invisibility | `unitLook` lia só `u.buffs` (vazio desde a porta dos efeitos): o alvo não ficava cinza nem transparente | lê também a lista +0x20 do registro da unidade (id em +0xc, sem o bit 0x80 de +0x3d); m10_mage: o filtro cinza na unidade 13 nos tiques 36–42 | lista de efeitos do exe |
+| camadas | todos os efeitos e áreas por cima das unidades (`fx`) | `groundLayer` com o chão (Wall of Fire, Wall of Earth), `layer` (efeitos do cliente e Poison Cloud) entre as sombras e as unidades | 0x406f43 |
+| áreas | sprite pela tabela de projéteis, âncora 0,75 nos grandes, 1 a cada 2 células, quadro (relógio de 62,5 ms + desvio) % fases, som ao criar | Wall of Fire 15 / Poison Cloud 21 / Wall of Earth 43 em toda célula, centro da célula − altura, quadro |tique/2 + sx·sy| (% 5 + 3 no 15); sem som ao criar | 0x41c18c, 0x40af69 |
+| Blizzard | nada desenhado | meteoro do tipo 23 por pulso: quadro 8 caindo 4 px por tique por 8 tiques, depois quadros 0–8, som 523 no 8º | 0x51806c, 0x46c1d0, 0x46cb7b |
+| explosões da Fireball / Acid Stream | (contador ÷ 2) % fases por fases × 2 tiques | 0x16 = 22 passos (Fireball) / 0x12 = 18 (Acid); som 513 na da Fireball | 0x5045a5, 0x51806c |
+| Teleport / projéteis | quadro do Teleport pela regra padrão; o projétil começava no contador 0 | Teleport: contador − 1, 1 fase por tique; o projétil começa no contador 1 (incrementa antes do quadro) | 0x46c1d0 |
+| sons de lançar | Wall of Fire 90, Blizzard 523 e outros pela tabela antiga; mais um som ao criar a área | 508 + id × 2 (500 + tipo; 514/522/527 mudos) | 0x467da8, 0x40d9b2 |
 
 ## Veredito por magia
 
@@ -64,15 +93,15 @@ Pendente da captura do original (a trava `scratch/refcap.lock` de 03/12 13:12 ai
 | 4 | Protection from Fire | não capturada (original pendente) |
 | 5 | Ice Missile | não capturada (original pendente) |
 | 6 | Poison Cloud | não capturada (original pendente) |
-| 7 | Blizzard | não capturada (original pendente); nosso: nada desenhado |
+| 7 | Blizzard | não capturada (original pendente); nosso corrigido (meteoros pela regra do exe) |
 | 8 | Protection from Water | não capturada (original pendente) |
-| 9 | Acid Stream | não capturada (original pendente) |
+| 9 | Acid Stream | não capturada (original pendente); nosso: o pulso do sim (clientAreaPulse) só emite a 1ª célula de cada passo — anotado para a F2 |
 | 10 | Lightning | não capturada (original pendente) |
 | 11 | Prismatic Spray | não capturada (original pendente) |
 | 12 | Invisibility | não capturada (original pendente) |
 | 13 | Protection from Air | não capturada (original pendente) |
-| 14 | Darkness | não capturada (original pendente) |
-| 15 | Light | não capturada (original pendente) |
+| 14 | Darkness | não capturada (original pendente); exe: sem sprite, só o mapa de luz (não implementado no nosso) |
+| 15 | Light | não capturada (original pendente); exe: sem sprite, só o mapa de luz (não implementado no nosso) |
 | 16 | Stone Missile | não capturada (original pendente) |
 | 17 | Wall of Earth | não capturada (original pendente) |
 | 18 | Stone Curse | não capturada (original pendente) |

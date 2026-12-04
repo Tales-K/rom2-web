@@ -132,8 +132,9 @@ export class MapView {
     this.effects.isVisible = u => this.isVisible(u);
     this.effects.isCellVisible = (x, y) => this.isCellVisible(x, y);
     this.effects.unitRoot = id => { const v = this.views.get(id); return v && { root: v.root, sprite: v.sprite }; };
-    this.fx.addChild(this.effects.layer);
-    this.lit.addChild(this.terrain, this.ground, this.shadows, this.sorted, this.light);
+    // a ordem do desenho do original (0x406f43): chão com as áreas do passe 1 (Wall of Fire, Wall of Earth), sombras, os efeitos do
+    // cliente e a Poison Cloud, e só então as unidades/objetos (as partículas presas à unidade vão dentro dela)
+    this.lit.addChild(this.terrain, this.ground, this.effects.groundLayer, this.shadows, this.effects.layer, this.sorted, this.light);
     this.lit.filters = [this.litFilter];
     this.root.addChild(this.lit, this.bars, this.fx);
     // os eventos da simulação são consumidos (e esvaziados) pela cena antes do desenho: espiamos o push para os efeitos
@@ -398,7 +399,7 @@ export class MapView {
       this.updateSprite(u, v, now);
       // unidade sob o cursor fica mais clara (UnityAllods: luminosidade 0,5 → 0,75); o original não tem anel de seleção
       v.sprite.filters = u.alive && u.id === this.hoverId ? [this.hoverFilter] : null;
-      if (u.buffs.length) this.effects.unitLook(u, v.sprite);
+      this.effects.unitLook(u, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
       if (v.shadow.visible) {
         v.shadow.texture = v.sprite.texture;
         v.shadow.scale.x = v.sprite.scale.x;

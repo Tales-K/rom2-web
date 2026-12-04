@@ -15,6 +15,7 @@ import type { SimEvent } from "../sim/types";
 import type { Projectile, Unit, World } from "../sim/world";
 import { ANIM_UNIT_MS, dir16, type AnimTable } from "./animTiming";
 import { projectileSpriteId, spellSpriteId } from "./fxrules";
+import { CListPtrIter } from "../sim/exe/mfc";
 import { FX_DRAIN, FX_HEAL, crtRand, fxAttach, fxDetach, unitFxTick, type Particle, type UnitFxEntry } from "./unitfx";
 import { GridAtlas, WORLD_BASE, loadWorldJson, type PrDef, type WorldJson } from "./worldanim";
 
@@ -22,18 +23,23 @@ const TILE = 32;
 /** altura de voo dos projéteis (px acima do chão) */
 const FLY_H = 20;
 
-/** Som de lançamento da magia `id` (1..29): sfx.reg 508 + 2×id (Wall of Fire 3 usa 90 magic\firewall; Blizzard 7 → 523). */
+/** Som de lançamento da magia `id` (1..29): o pacote 0x86 de tipo par 2 × id + 8 guarda o tipo em +0xac do conjurador e o quadro de
+ *  lançamento toca sfx 500 + tipo (0x467da8) = 508 + 2 × id. Sem entrada no sfx.reg não há som: Wall of Fire (514) e Blizzard (522) são
+ *  mudas no lançamento (o 90 "magic/firewall" é o ambiente da parede, 0x41b311; o 523 "magic/blizzard", a queda de cada pedra). */
 export function spellSfx(id: number | string): number {
-  const n = Number(id);
-  if (n === 3) return 90;
-  if (n === 7) return 523;
-  return 508 + 2 * n;
+  return 508 + 2 * Number(id);
 }
 
 /** Projétil/efeito do projectiles.reg usado pela magia `id` (sem sprite → undefined). Regra em mission/fxrules.ts. */
 export function spellProjectile(id: number | string, wj?: WorldJson): string | undefined {
   return spellSpriteId(id, k => !wj || !!wj.projectiles[k]);
 }
+
+/** Ids das magias (spells.json) que mudam a aparência da unidade. */
+const STONE_CURSE = 18, INVISIBILITY = 12;
+
+/** Sprite de cada área por id de magia (0x40af69): `ground` = passe do chão. */
+const AREA_LOOK: Record<number, { id: string; ground: boolean }> = { 3: { id: "15", ground: true }, 6: { id: "21", ground: false }, 17: { id: "43", ground: true } };
 
 /** Rastro dos projéteis (0x46cb7b: tipo 10 → DAT_00622990[0] smoke0, 12 → [1] smoke1). */
 const TRAIL: Record<string, string> = { "10": "smoke0", "12": "smoke1" };
@@ -47,13 +53,17 @@ interface FlyFx {
   /** rastro +0x144 (Fire Arrow 10 → smoke0, Fireball 12 → smoke1): as posições do começo dos últimos 6 tiques e os sprites dele */
   trail?: { id: string; pts: [number, number][]; tick: number; tx: number; ty: number; sprites: Sprite[] };
 }
-interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; tpf: number; loops: number; }
+/** Efeito de uma vez (efeito do cliente parado): `steps` = passos +0xa8 (tiques de vida); `kind` = a regra do quadro de 0x46c1d0/0x46cb7b. */
+interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; steps: number; kind: "default" | "teleport" | "meteor"; x: number; y: number; baseY: number; }
 /** Partículas presas à unidade (mission/unitfx.ts): a lista +0x130, as partículas +0x11c do último tique e os sprites atrás/na frente do corpo. */
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
-interface AreaFx { sprites: { s: Sprite; off: number; cx: number; cy: number }[]; atlas: GridAtlas; def: PrDef; }
+interface AreaFx { sprites: { s: Sprite; cx: number; cy: number }[]; atlas: GridAtlas; def: PrDef; key: string; }
 
 export class Effects {
+  /** efeitos do cliente (0x406f43: depois das sombras e antes das unidades) e a Poison Cloud */
   readonly layer = new Container();
+  /** áreas do passe do chão (Wall of Fire, Wall of Earth: 0x40af69 com o passe 1, junto dos ladrilhos) */
+  readonly groundLayer = new Container();
   private wj?: WorldJson;
   private atlases = new Map<string, GridAtlas | null>();
   private loading = new Set<string>();
@@ -128,25 +138,54 @@ export class Effects {
   }
 
   /** Efeito de uma vez no ponto (células). */
-  spawn(id: string, x: number, y: number, opts: { lift?: number; tpf?: number; loops?: number } = {}): void {
+  spawn(id: string, x: number, y: number, opts: { lift?: number; steps?: number; kind?: OneShot["kind"] } = {}): void {
     const def = this.wj?.projectiles[id];
     const atlas = this.ensure(id);
     if (!def || !atlas) return;
     const s = new Sprite(atlas.frame(0));
     s.anchor.set(0.5);
-    s.position.set(x * TILE, y * TILE - (opts.lift ?? 0) - this.heightAt(x, y));
+    const baseY = y * TILE - (opts.lift ?? 0) - this.heightAt(x, y);
+    s.position.set(x * TILE, baseY);
     s.visible = this.isCellVisible(x, y);
     this.layer.addChild(s);
-    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, tpf: opts.tpf ?? 2, loops: opts.loops ?? 1 });
+    const kind = opts.kind ?? "default";
+    const steps = opts.steps ?? (kind === "teleport" ? def.count : def.count * 2);
+    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, steps, kind, x, y, baseY });
+    this.stepShot(this.shots[this.shots.length - 1]!);
+  }
+
+  /**
+   * Quadro do efeito de uma vez no tique de agora (contador +0x9c = tiques desde a criação + 1, como no primeiro tique de 0x46c1d0):
+   * padrão (contador ÷ 2) % fases; Teleport 0x36: contador − 1; Blizzard 0x17: até o contador 8 o quadro 8 caindo de 28 px, 4 px por
+   * tique (0x46cb7b), depois os quadros contador − 8, e o som 0x20b no contador 8. false = acabaram os passos.
+   */
+  private stepShot(s: OneShot): boolean {
+    const k = this.world.tick - s.born, cnt = k + 1, n = s.def.phases * Math.max(1, s.def.dirs);
+    if (k >= s.steps) return false;
+    let fr = Math.floor(cnt / 2) % n, dy = 0;
+    if (s.kind === "teleport") fr = k % n;
+    else if (s.kind === "meteor") {
+      if (cnt < 8) { fr = 8; dy = -28 + 4 * cnt; } else fr = Math.min(cnt - 8, n - 1);
+      if (cnt >= 8 && !(s as { rang?: boolean }).rang) { (s as { rang?: boolean }).rang = true; this.play(0x20b, s.x, s.y); }
+    }
+    s.sprite.texture = s.atlas.frame(fr);
+    s.sprite.y = s.baseY + dy;
+    return true;
   }
 
   /** Eventos da simulação (chamado pelo MapView). */
   onSimEvent(e: SimEvent): void {
     switch (e.type) {
       case "blast": {
-        const imp = IMPACT[Number(e.spell)];
-        if (imp) this.spawn(imp, e.x, e.y, { lift: Number(e.spell) === 2 ? 0 : 8 });
-        if (Number(e.spell) === 2) this.play(513, e.x, e.y);
+        const sp = Number(e.spell);
+        // Blizzard (Spell_AreaProgressive 0x51806c → 0x504524): um 0x86 por célula do pulso, tipo 23 (0x17), 0x10 passos, sem som na
+        // criação (0x40d9b2 pula o 0x17); o som 0x20b sai no contador 8 (0x46c1d0)
+        if (sp === 7) { this.spawn("23", e.x, e.y, { steps: 0x10, kind: "meteor" }); break; }
+        const imp = IMPACT[sp];
+        // Fireball: 0x5045a5 manda o 0x86 do tipo 13 com 0x16 passos; Acid Stream: 0x504524 com o tipo 27 e 0x12 passos
+        if (imp) this.spawn(imp, e.x, e.y, { lift: sp === 2 ? 0 : 8, steps: sp === 2 ? 0x16 : sp === 9 ? 0x12 : undefined });
+        if (sp === 2) this.play(513, e.x, e.y);
+        // (o Acid Stream tocaria 500 + 27 = 527 na criação, que não existe no sfx.reg: mudo)
         // Drain Life (clientDrain da simulação: o brilho no alvo, depois a cura de quem lançou): o efeito 0x3c chega ao alvo (0x46c1d0);
         // a cura de quem lançou não é o efeito 0x38 do Heal (o cliente só o põe pelo pacote 0x86 da magia 24)
         if (Number(e.spell) === 26) {
@@ -171,17 +210,25 @@ export class Effects {
         break;
       case "teleport":
         // tipo 0x36 (0x46c1d0): quadro = contador − 1, 1 fase por tique
-        this.spawn("54", e.fromX + 0.5, e.fromY + 0.5, { tpf: 1 });
-        this.spawn("54", e.x + 0.5, e.y + 0.5, { tpf: 1 });
+        this.spawn("54", e.fromX + 0.5, e.fromY + 0.5, { kind: "teleport" });
+        this.spawn("54", e.x + 0.5, e.y + 0.5, { kind: "teleport" });
         break;
       default:
     }
   }
 
-  /** Aparência das unidades sob efeitos (Stone Curse = cinza; Invisibility = meio transparente). */
+  /** Aparência das unidades sob efeitos (Stone Curse = cinza; Invisibility = meio transparente): a lista de efeitos do exe (+0x20 do
+   *  registro, cargas com o id da magia em +0xc, sem o bit 0x80 "acabou" de +0x3d) — só leitura — e os `buffs` do motor antigo. */
   unitLook(u: Unit, sprite: Sprite): void {
     let stone = false, invis = false;
     for (const b of u.buffs) { if (b.kind === "stone") stone = true; else if (b.kind === "invisible") invis = true; }
+    const wd = this.world.exeWorld, it = new CListPtrIter();
+    for (let a = it.first(u.rec.fx); a !== 0; a = it.next()) {
+      const e = wd.payloadAt(a);
+      if ((e.f3d & 0x80) !== 0) continue;
+      const id = (e.fc << 16) >> 16;
+      if (id === STONE_CURSE) stone = true; else if (id === INVISIBILITY) invis = true;
+    }
     if (stone) sprite.filters = [this.stone];
     if (invis) sprite.alpha *= 0.5;
   }
@@ -227,7 +274,7 @@ export class Effects {
       const dx = tx - p.x, dy = ty - p.y;
       const d = Math.hypot(dx, dy) > 0.01 ? dir16(dx, dy) : dir16(p.x - f.lastX, p.y - f.lastY);
       // 0x46c1d0 (ramo padrão): contador +0x9c + 1 a cada tique, quadro +0x74 = (contador ÷ 2) % fases — 1 fase a cada 2 tiques
-      const fr = this.frameOf(f.def, d, Math.floor((this.world.tick - f.born) / 2));
+      const fr = this.frameOf(f.def, d, Math.floor((this.world.tick - f.born + 1) / 2));
       f.sprite.texture = f.atlas.frame(fr.i);
       f.sprite.scale.x = fr.flip ? -1 : 1;
       f.sprite.position.set(p.x * TILE, p.y * TILE - FLY_H - this.heightAt(p.x, p.y));
@@ -242,25 +289,29 @@ export class Effects {
     }
     // efeitos de uma vez
     for (let i = this.shots.length - 1; i >= 0; i--) {
-      const s = this.shots[i]!;
-      const k = Math.floor((this.world.tick - s.born) / s.tpf);
-      if (k >= s.def.count * s.loops) { s.sprite.destroy(); this.shots.splice(i, 1); continue; }
-      s.sprite.texture = s.atlas.frame(k % (s.def.phases * Math.max(1, s.def.dirs)));
+      if (!this.stepShot(this.shots[i]!)) { this.shots[i]!.sprite.destroy(); this.shots.splice(i, 1); }
     }
     this.updateAreas(now);
     this.updateUnitFx();
   }
 
-  /** Áreas persistentes (Wall of Fire, Poison Cloud, Blizzard, Wall of Earth): sprite animado por célula coberta. */
-  private updateAreas(now: number): void {
+  /**
+   * Áreas persistentes pelo cliente: o pacote 0x87 (0x5045a5) marca, numa máscara por célula (view+0xa08), o bit do id da magia
+   * ((tipo ÷ 2) − 4; 0x41c18c), e o desenho do chão (0x406f43 → 0x40af69) põe em cada célula marcada e visível um sprite centrado em
+   * (centro da célula, altura do chão): Wall of Fire (bit 3) sprite 15 quadro |relógio/2 + sx·sy| % 5 + 3 e Wall of Earth (bit 0x11)
+   * sprite 43 no passe do chão, sob tudo; Poison Cloud (bit 6) sprite 21 quadro |relógio/2 + sx·sy| % fases no passe dos efeitos, antes
+   * das unidades. sx, sy = o centro da célula na tela (relativos ao canto da vista); relógio +0xa88 = tiques (0x40bcd8). Darkness/Light
+   * (bits 14/15) só mexem no mapa de luz (0x404a2a), sem sprite.
+   */
+  private updateAreas(_now: number): void {
     const live = new Set<number>();
     const w = this.world.grid.w;
+    const camX = Math.floor((this.listener.x - 424) / TILE), camY = Math.floor((this.listener.y - 384) / TILE);
     for (const a of this.world.areas) {
+      const spell = Number(a.spell), look = AREA_LOOK[spell];
+      if (!look) continue;
       live.add(a.id);
-      if (this.areas.has(a.id)) continue;
-      const id = spellProjectile(a.spell, this.wj);
-      const def = id ? this.wj?.projectiles[id] : undefined;
-      const atlas = id ? this.ensure(id) : undefined;
+      const def = this.wj?.projectiles[look.id], atlas = this.ensure(look.id);
       if (!def || !atlas) continue;
       const cells: [number, number][] = [];
       if (a.cells?.length) for (const c of a.cells) cells.push([c % w, Math.floor(c / w)]);
@@ -271,27 +322,33 @@ export class Effects {
           cells.push([Math.floor(a.x) + dx, Math.floor(a.y) + dy]);
         }
       }
-      const fx: AreaFx = { sprites: [], atlas, def };
-      // sprites grandes (128 px) cobrem mais de uma célula: um a cada 2 células
-      const step = def.cw >= 96 && !a.cells?.length ? 2 : 1;
-      for (const [cx, cy] of cells) {
-        if (step > 1 && ((cx + cy) & 1)) continue;
-        const s = new Sprite(atlas.frame(0));
-        s.anchor.set(0.5, def.ch > TILE * 1.5 ? 0.75 : 0.5);
-        s.position.set((cx + 0.5) * TILE, (cy + 0.5) * TILE - this.heightAt(cx + 0.5, cy + 0.5));
-        this.layer.addChild(s);
-        fx.sprites.push({ s, off: (cx * 7 + cy * 13) % 16, cx, cy });
+      const key = cells.map(c => c.join(",")).join(";");
+      let fx = this.areas.get(a.id);
+      if (fx && fx.key !== key) { for (const { s } of fx.sprites) s.destroy(); fx = undefined; }
+      if (!fx) {
+        fx = { sprites: [], atlas, def, key };
+        for (const [cx, cy] of cells) {
+          const s = new Sprite(atlas.frame(0));
+          s.anchor.set(0.5);
+          (look.ground ? this.groundLayer : this.layer).addChild(s);
+          fx.sprites.push({ s, cx, cy });
+        }
+        this.areas.set(a.id, fx);
       }
-      this.areas.set(a.id, fx);
-      this.play(spellSfx(a.spell), a.x, a.y, 0.8);
+      const t2 = Math.trunc(this.world.tick / 2);
+      for (const { s, cx, cy } of fx.sprites) {
+        const h = this.heightAt(cx + 0.5, cy + 0.5);
+        s.visible = this.isCellVisible(cx + 0.5, cy + 0.5);
+        const sx = (cx - camX) * TILE + 16, sy = (cy - camY) * TILE + 16 - h;
+        const ph = Math.abs(t2 + sx * sy);
+        s.texture = fx.atlas.frame(look.id === "15" ? ph % 5 + 3 : ph % fx.def.phases);
+        s.position.set((cx + 0.5) * TILE, (cy + 0.5) * TILE - h);
+      }
     }
     for (const [id, fx] of this.areas) {
-      if (!live.has(id)) { for (const { s } of fx.sprites) s.destroy(); this.areas.delete(id); continue; }
-      const k = Math.floor(now / ANIM_UNIT_MS);
-      for (const { s, off, cx, cy } of fx.sprites) {
-        s.visible = this.isCellVisible(cx + 0.5, cy + 0.5);
-        s.texture = fx.atlas.frame((k + off) % (fx.def.phases * Math.max(1, fx.def.dirs)));
-      }
+      if (live.has(id)) continue;
+      for (const { s } of fx.sprites) s.destroy();
+      this.areas.delete(id);
     }
   }
 

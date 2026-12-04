@@ -73,6 +73,13 @@ const FX_DUMP = () => {
     frames: a.sprites.slice(0, 4).map(s => fr(s.s)) });
   // partículas presas às unidades (mission/unitfx.ts): a lista +0x130 e as partículas do tique (x, y, z, sprite, quadro)
   for (const [id, a] of fx.unitFx ?? []) out.auras.push({ unit: id, image: `pr_${a.parts[0]?.sprite ?? a.list[0]?.type}.webp`, list: a.list.map(e => [e.type, e.cnt]), n: a.parts.length, parts: a.parts.map(p => [p.x, p.y, p.z, p.sprite, p.frame]) });
+  // aparência (unitLook: Stone Curse cinza, Invisibility meio transparente) e os ids dos efeitos do exe (+0x20) de cada unidade
+  out.looks = [];
+  for (const [id, v] of m.view.views ?? []) {
+    const w = m.world.get(id), fxIds = [];
+    if (w?.rec?.fx) { for (let n = w.rec.fx.head; n; n = n.next) { const e = m.world.exeWorld.payloadAt(n.data); fxIds.push(e.fc); } }
+    if (v.sprite.filters?.length || v.sprite.alpha < 1 || fxIds.length) out.looks.push({ unit: id, filters: v.sprite.filters?.length ?? 0, alpha: v.sprite.alpha, fx: fxIds });
+  }
   const u = m.hero;
   out.flags = { paused: m.paused, menu: m.menuPaused, user: m.userPaused, dialog: m.hud.dialogOpen, ended: m.ended, acc: m.acc, speed: m.gameSpeed, ready: m.ready, scene: game.scenes.name };
   out.hero = { id: u.id, x: u.x, y: u.y, hp: u.hp, mana: u.mana, state: u.state, buffs: u.buffs.map(b => b.spell ?? b.kind) };
