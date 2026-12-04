@@ -182,7 +182,24 @@ Lacunas que valem para várias magias:
   direções × (x, y); sem ShootOffset ou no Teleport, o centro do sprite: +0x5c − def+0x34 + (def+0x8c − def+0x84)/2), z = +0x14 da
   unidade, e anda sozinho pelos passos (distância/200, /0x180, 13…) até o chão do alvo (+0x5c/+0x60 do alvo). O nosso desenha o projétil
   na posição do sim com a altura fixa FLY_H = 20 px [est], e o raio parte do ponto do sim + FLY_H. Afeta 1, 2, 5, 16 (projéteis), 10, 11
-  (raios). A escala de +0x5c (px × 8?) e o def+0x34/+0x38 do humano precisam ser conferidos antes de portar.
+  (raios). Escala e campos conferidos (só leitura, 04/12):
+  - +0x5c/+0x60 da unidade = o centro dela em 1/256 de célula (0x46025d: +0x5c = +0x2c − 0x80 + tamanho × 0x80; a tela +0x54 =
+    (+0x2c >> 3) − câmera × 32, ou seja 8 unidades por px). O efeito usa a mesma escala (+8 = +0x2c). Logo (ShootOffset − Center)·8 é um
+    deslocamento em **px** a partir do ponto do centro da unidade na tela.
+  - def+0x34 = CenterX, +0x38 = CenterY, +0x30 = Height, +0x84/+0x88 = SelectionX1/Y1, +0x8c/+0x90 = SelectionX2/Y2, +0x108 =
+    ShootOffset (carga do units.reg em 0x470000 ~7042–7225; ShootOffset vazio herda do pai). Os 16 valores = 8 pares (x, y); par
+    k = ((+0x70 − 8) & 15) >> 1, a mesma ordem das direções do sprite (+0x70 − 8) & 15 reduzida a 8.
+  - Exemplo (units.json, CenterX 64, CenterY 78): Unarmed Mage, px por par k = 0..7: (−7, −3) (−19, −12) (−20, −25) (−12, −35)
+    (4, −36) (16, −28) (17, −16) (9, −5); Human Archer: (−3, 12) (−28, 2) (−36, −20) (−24, −39) (1, −48) (21, −38) (32, −18) (23, 3).
+    O FLY_H = 20 nosso cai no meio da faixa do mago (3 a 36 px acima do centro), mas não acompanha a direção nem o x.
+  - Sem ShootOffset (ou no Teleport 0x36): x = +0x5c − CenterX + (SelectionX2 − SelectionX1)/2, y idem com +0x60/CenterY/SelectionY —
+    o exe mistura px com 1/256 de célula aqui, então dá o centro da unidade com menos de 1 px de erro.
+  - Destino: +0x8e (alvo) ≠ 0 → +0x5c/+0x60/+0x10 da unidade-alvo (o centro dela no chão); senão o ponto +0x90/+0x94/+0x98. O efeito
+    anda em linha reta da mão ao destino pelos passos (+0xa8) e é desenhado em (tela x, tela y − altitude +0x6c − z): a altura da mão
+    desce até o chão do alvo ao longo do voo.
+  - Para portar: `Effects` precisa do tipo e da direção (+0x70) de quem lançou no tique de lançar (o sim já dá `p.from`), dos
+    ShootOffset/Center do units.json e de uma interpolação própria (não a posição do sim) por dist/200 (10/0x12/0x28) ou dist/0x180 (0xc)
+    passos; os raios partem do mesmo ponto.
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
