@@ -39,7 +39,7 @@
  * MORTE (etapa 8a, lote 3): a máquina chama Unit_Die 0x510a70 portada (sim/exe/death.ts): sai das células, ouro/item do modelo
  * (`tpl.arr[0x26..0x2c]` de `stats.treasure`, sorteios 0x510cbc/0x510cf3/0x510d19), saco, herói do dono (vida −50) e o 1º desgaste
  * (0x5110b8, depois 1×/s em `worldSecondTick`); mochila, loja de itens, saco, efeitos e equipamento ficam no motor antigo pelos ganchos
- * `DieHooks` (`packDrop`, `lootItem`, `packCount`, `sackDrop`, `effectsOnDie`, `onDieHuman`) e a apresentação em `died` (`consumeDeath`).
+ * `DieHooks` (`sackDrop`, `effectsOnDie`) e a apresentação em `died` (`consumeDeath`).
  * O dano de magia (Spell_Release/Spell_Apply → vtable +0x54) também é o de 0x516f6f, com a struct da magia (dano B = min + rand(max − min)
  * contra a proteção do elemento; sorteios 0x5170f8 e 0x5172b7).
  *
@@ -64,18 +64,20 @@ import { fn_0x4f8cc9, fn_0x4f8cec, fn_0x4f8d3d, fn_0x4f8d90 } from "./exe/ids";
 import { BLOCK_BORDER, BLOCK_SPELL, BLOCK_STRUCTURE, Grid, MAP_BORDER } from "./grid";
 import { skillExp, skillFromExp } from "./stats";
 import { lineOfSight } from "./los";
-import { CellStructRec, MAP_HEIGHT_OFF, MAP_WIDTH_OFF, MapRec, OccRec, UnitRec, WorldRec } from "./exe/types";
+import { CellStructRec, MAP_HEIGHT_OFF, MAP_WIDTH_OFF, MapRec, OccRec, PackRec, UnitRec, WorldRec } from "./exe/types";
 import { bookApplyKeep, listSet, scalarFields, type ExeGroupsJson } from "./exe/recio";
 import { CListPtr, CListWord, type ListPos } from "./exe/mfc";
 import { mapRecFromGrid, exeMaskOf } from "./exe/mapbuild";
 import { unitActionMachine, type MachineHooks } from "./exe/action";
 import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
+import { itemById, itemDelete } from "./exe/items";
+import { fn_0x529fb6, packAddItem, packDelete, packNew } from "./exe/sack";
 import { worldSecondTick } from "./exe/regen";
 import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
 import { DmgRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
-import type { PhantomJson, SpellObjsJson } from "./exe/recio";
+import type { ItemsJson, PhantomJson, SpellObjsJson } from "./exe/recio";
 import { fn_0x4f0832, fn_0x4f086f, fn_0x51906d, serverWorldTick, unitAddSpellToBook } from "./exe/trap";
 import { spellCasterPower, unitVt58 } from "./exe/effects";
 import { fn_0x512fcb, fn_0x5131ef, fn_0x542770, unitXpOnHit } from "./exe/xp";
@@ -254,6 +256,49 @@ export function thinkPhaseFor(t16: number): number {
  *  "Control Spirit"): levanta corpos e recusa os de tipo 82..98 [exe 0x51a9a4] — ver sim/necro.ts. */
 export const UNDEAD_TYPES = new Set([69, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);
 
+/** O mundo do exe de cada unidade posta no mundo (`World.adopt`): a mochila +0x7c e os itens dela (`WorldRec.items`) vivem nele. */
+const UNIT_WD = new WeakMap<Unit, WorldRec>();
+
+/** Os ids (+0x40, os do items.json) dos itens da mochila, na ordem dela, cada um repetido pela contagem +0x42 (empilhados). Não é do
+ *  exe: a vista que o resto do jogo (script, inventário, cena) lê em `Unit.items`. */
+export function packIds(wd: WorldRec | undefined, p: PackRec | null): string[] {
+  const out: string[] = [];
+  if (!wd || p === null) return out;
+  for (const a of p.items.values()) {
+    const it = wd.itemAt(a);
+    const id = String(it.f40 & 0xffff);
+    for (let k = Math.max(1, it.f42 & 0xffff); k > 0; k--) out.push(id);
+  }
+  return out;
+}
+
+/** A mochila passa a ter os ids dados (não é do exe: o caminho de `Unit.items =`): o que sobra sai do primeiro item de mesmo id
+ *  (0x529fb6, que parte a pilha) e é destruído; o que falta entra pelo item do id (0x4fbf01) e Pack_AddItem (0x529ac2). */
+export function packSetIds(wd: WorldRec, p: PackRec, ids: readonly string[]): void {
+  const want = new Map<string, number>(), have = new Map<string, number>();
+  for (const id of ids) want.set(id, (want.get(id) ?? 0) + 1);
+  for (const id of packIds(wd, p)) have.set(id, (have.get(id) ?? 0) + 1);
+  for (const [id, n] of have) {
+    let extra = n - (want.get(id) ?? 0);
+    while (extra > 0) {
+      let idx = 0, it: ItemRec | null = null;
+      for (const a of p.items.values()) { const x = wd.itemAt(a); if (String(x.f40 & 0xffff) === id) { it = x; break; } idx++; }
+      if (it === null) break;
+      const take = Math.min(extra, Math.max(1, it.f42 & 0xffff));
+      const out = fn_0x529fb6(wd, p, idx, take);
+      if (out !== null) itemDelete(wd, out);
+      extra -= take;
+    }
+  }
+  for (const id of ids) {
+    const n = (have.get(id) ?? 0);
+    if (n > 0) { have.set(id, n - 1); continue; }
+    const it = itemById(wd, Number(id) & 0xffff);
+    if (it === null) continue;
+    packAddItem(wd, p, it);
+  }
+}
+
 /** Endereço sintético do registro da unidade (identidade dos ponteiros u32 guardados no MapRec; o importador do oráculo troca pelo real). */
 export const unitAddr = (id: number): number => (0x10000000 + id * 0x200) >>> 0;
 
@@ -397,7 +442,14 @@ export class Unit {
   /** magias lançadas no lugar do golpe com chance % [exe 0x56acc8] (montadas em behaviors.ts) */
   procSpells: ProcSpell[] = [];
   gold = 0;
-  items: string[] = [];
+  /** Os itens que a unidade carrega: a vista da mochila +0x7c do registro (ids do items.json = o +0x40 do item, a pilha repetida pela
+   *  contagem). Escrever muda a mochila (`packSetIds`); a unidade precisa estar no mundo (`World.adopt`). */
+  get items(): readonly string[] { return packIds(UNIT_WD.get(this), this.rec.f7c); }
+  set items(ids: readonly string[]) {
+    const wd = UNIT_WD.get(this);
+    if (!wd || this.rec.f7c === null) throw new Error(`unidade ${this.id} fora do mundo: sem mochila para os itens`);
+    packSetIds(wd, this.rec.f7c, ids);
+  }
   /** efeitos temporários (Shield, Bless, Haste, Slow, Curse, Stone Curse, Invisibility, proteções, veneno...) */
   buffs: Buff[] = [];
   /** só o herói: alinhamento e experiência acumulada por habilidade (arma/escola) */
@@ -562,13 +614,11 @@ export class World {
   humanPlayer = 1;
   private nextId = 1;
   /** Saco no chão da célula (mapa/script): junta com o que já houver ali. */
-  addLoot(x: number, y: number, gold: number, items: string[]): void {
+  addLoot(x: number, y: number, gold: number, items: readonly string[]): void {
     let l = this.loot.find(s => s.x === x && s.y === y);
     if (!l) this.loot.push(l = { id: this.nextId++, x, y, gold: 0, items: [] });
     l.gold += gold; l.items.push(...items);
   }
-  /** itens sorteáveis no saque de monstro: [id, preço] (items.json, sem itens de missão) — instalado por mission/setup.ts */
-  itemPool?: [string, number][];
   /** preço (valor) de cada item, para o tamanho do saco [exe 0x52a895] — instalado por mission/setup.ts */
   itemPrice?: (id: string) => number;
   /** Valor do saco = ouro + soma dos valores dos itens [exe 0x52a895]; o desenho é o quadro min(int(log10(valor)), 5) [exe 0x4b1fa9]. */
@@ -615,6 +665,7 @@ export class World {
     this.exeWorld.allocGroupAddr = () => { const a = this.nextGroupAddr; this.nextGroupAddr = (a + 0x100) >>> 0; return a; };
     // `new` 0x401880 dos objetos de magia (Spell_Apply 0x519db8): endereços sintéticos, únicos no mundo
     this.exeWorld.allocObj = () => { const a = this.nextObjAddr; this.nextObjAddr = (a + 0x100) >>> 0; return a; };
+    this.exeWorld.allocPack = () => { const a = this.nextPackAddr; this.nextPackAddr = (a + 0x40) >>> 0; return a; };
     // a definição da magia pelo id (0x53e260; lote 5: SpellArea 0x518024): a tabela Spells de data.bin
     this.exeWorld.spellDefCol = (id, col) => { const row = this.spellTable?.[String(id)]; return row ? spellDefColumns(row)[col] ?? 0 : 0; };
     // definição+0x1c: o texto do efeito da tabela Spells (a magia da unidade-fantasma das armadilhas, 0x51906d; exe/trap.ts)
@@ -649,6 +700,7 @@ export class World {
 
   spawn(init: UnitInit): Unit {
     const u = new Unit(this.nextId++, init);
+    this.adopt(u);
     // o id do servidor (+4; exe/ids.ts): a trava `segundo % 4 == id % 4` da regeneração, a ordem do servidor e a seleção do cliente o leem
     u.rec.f04 = (init.serverId ?? fn_0x4f8d90(this.exeWorld)) & 0xffff;
     // rumo inicial do construtor de toda unidade (0x50e173, antes da colocação): andar+0 = andar+1 = Rand_Inclusive(0x80) + 0x40
@@ -682,6 +734,14 @@ export class World {
   private nextGroupAddr = 0x21000000;
   /** o próximo endereço sintético de objeto de magia (`WorldRec.allocObj`) */
   private nextObjAddr = 0x23000000;
+  /** o próximo endereço sintético de mochila (`WorldRec.allocPack`, new 0x24 do 0x5a1e92) */
+  private nextPackAddr = 0x25000000;
+  /** A unidade passa a ser do mundo do exe: a mochila +0x7c que o construtor de toda unidade cria (0x50e173: new 0x24 + 0x5299b3; a
+   *  criação portada só a cria no herói) e os itens dela em `exeWorld` (`Unit.items`). */
+  adopt(u: Unit): void {
+    UNIT_WD.set(u, this.exeWorld);
+    if (u.rec.f7c === null) u.rec.f7c = packNew(this.exeWorld);
+  }
   exePlayer(p: number): PlayerRec {
     let r = this.exePlayers.get(p);
     if (!r) {
@@ -938,6 +998,45 @@ export class World {
     }
     for (const a of j.l) w.lists.spellObjs.addTail(a);
     this.nextObjAddr = j.next;
+  }
+  /** Os itens do mundo e as mochilas das unidades (`ItemsJson`). */
+  exeItemsToJson(): ItemsJson {
+    const w = this.exeWorld, hx = (b: Uint8Array) => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+    return {
+      next: this.nextPackAddr,
+      it: [...w.items.values()].map(it => ({
+        f: scalarFields(it), m: scalarFields(it.mapObj), x: hx(it.ext), mg: it.magic.map(e => e.addr >>> 0),
+        ...(it.spell ? { sp: [it.spell.addr, it.spell.id, it.spell.range, it.spell.f0e, it.spell.f0f, it.spell.f10] } : {}),
+      })),
+      pk: this.units.flatMap(u => { const p = u.rec.f7c; return p ? [[u.id, p.addr, p.f1c, p.f20, p.items.values()] as [number, number, number, number, number[]]] : []; }),
+    };
+  }
+  /** Os itens e as mochilas de volta, depois das cargas (`exeSpellObjsFromJson`: os efeitos +0x20 dos itens são cargas). */
+  exeItemsFromJson(j: ItemsJson): void {
+    const w = this.exeWorld;
+    w.items.clear();
+    for (const x of j.it) {
+      const it = new ItemRec();
+      Object.assign(it, x.f); Object.assign(it.mapObj, x.m);
+      for (let i = 0; i < it.ext.length && 2 * i < x.x.length; i++) it.ext[i] = parseInt(x.x.substr(2 * i, 2), 16);
+      it.magic = x.mg.map(a => { const e = w.payloads.get(a >>> 0); if (!e) throw new Error(`item 0x${(it.addr >>> 0).toString(16)}: carga 0x${(a >>> 0).toString(16)} ausente`); return e; });
+      if (x.sp) {
+        const [addr, id, range, f0e, f0f, f10] = x.sp as [number, number, number, number, number, number];
+        const sp = fn_0x51906d(w, addr, id);
+        sp.range = range; sp.f0e = f0e; sp.f0f = f0f; sp.f10 = f10;
+        it.spell = sp;
+      }
+      w.items.set(it.addr >>> 0, it);
+    }
+    for (const [id, addr, f1c, f20, items] of j.pk) {
+      const u = this.get(id);
+      if (!u) continue;
+      const p = new PackRec();
+      p.addr = addr >>> 0; p.f1c = f1c; p.f20 = f20;
+      for (const a of items) p.items.addTail(a >>> 0);
+      u.rec.f7c = p;
+    }
+    this.nextPackAddr = j.next >>> 0;
   }
   exeGroupsSave(): () => void {
     const j = JSON.parse(JSON.stringify(this.exeGroupsToJson())) as ExeGroupsJson;
@@ -2451,6 +2550,7 @@ export class World {
       if (reuse !== 0) this.dropUnit(reuse);
       const u = new Unit(this.nextId++, { ...init, player: c.player });
       if (reuse !== 0) u.rec.addr = reuse >>> 0;
+      this.adopt(u);
       u.angle = (randInclusive(this.exeWorld, 0x80, 0x50e2b6) + 0x40) & 0xff;
       this.syncCombat(u);
       // a fábrica sem a criação portada (os testes com modelos do motor): o registro sai dos atributos do motor (`syncCombat`); daqui
@@ -2510,24 +2610,17 @@ export class World {
     fell: r => this.hookFell(r),
     actionDone: r => this.hookDone(r),
     thinkAfterDispatch: r => this.hookStrikeBorn(r),
-    // Unit_Die 0x510a70: mochila, loja, saco, efeitos e equipamento vivem no motor antigo
-    packDrop: r => { const u = this.unitByAddr(r.addr); if (u) { u.gold = 0; u.items = []; } },
-    lootItem: (r, min, max) => {
-      const u = this.unitByAddr(r.addr);
-      if (!u || !this.itemPool?.length) return;
-      // Shop_Init/Shop_Gen (0x5254e7/0x525f67): a loja dos itens de preço em [min, max] (máscara [est]); 1 sorteado (0x510ddf), marcado +0x42 = 1
-      const pool = this.itemPool.filter(([, price]) => price >= min && price <= max);
-      if (pool.length) u.items.push(pool[this.rng.exe(pool.length - 1, 0x510ddf)]![0]);
-    },
-    // 0x53de20: itens da mochila; o ouro que a unidade carrega no motor antigo (`gold`) também a faz não vazia [est: no exe o dinheiro
-    // carregado vive na mochila], senão o saco só caía quando o sorteio do modelo dava ouro
-    packCount: r => { const u = this.unitByAddr(r.addr); return u ? u.items.length + (u.gold > 0 ? 1 : 0) : 0; },
+    // Unit_Die 0x510a70: a mochila +0x7c, a loja do saque (exe/shop.ts) e o equipamento (exe/equip.ts) são a porta; o saco ainda é o
+    // `World.loot` do motor antigo (ids): Sack_Create 0x52acf6 (o saco se junta ao da célula, 0x52ab07) com os ids da mochila, destruída
+    // e trocada por uma nova (0x5299b3) como depois da Unit_DeathLoot; o herói morto não deixa saco no motor antigo [est]
     sackDrop: (r, gold) => {
       const u = this.unitByAddr(r.addr);
       if (!u) return;
-      // Sack_Create 0x52acf6 (o saco se junta ao da célula, 0x52ab07): o herói morto não deixa saco no motor antigo [est]
-      if (!u.isHero) { this.addLoot(u.cx, u.cy, u.gold + gold, [...u.items]); this.events.push({ type: "loot", x: u.cx, y: u.cy, gold: u.gold + gold }); }
-      u.gold = 0; u.items = [];
+      const ids = [...u.items];
+      if (!u.isHero) { this.addLoot(u.cx, u.cy, u.gold + gold, ids); this.events.push({ type: "loot", x: u.cx, y: u.cy, gold: u.gold + gold }); }
+      u.gold = 0;
+      if (r.f7c !== null) packDelete(this.exeWorld, r.f7c);
+      r.f7c = packNew(this.exeWorld);
     },
     // os bits +0x144 dos `buffs` saem com eles (o `syncCombat` não roda no meio de Unit_Die: o registro é do exe aqui)
     effectsOnDie: r => {
@@ -2567,7 +2660,6 @@ export class World {
       this.events.push({ type: "effect", unit: u.id, spell: String(id), kind: FX_KIND_BY_ID[id] ?? FX_KIND[type] ?? "absorption", on });
       if (on && id === SPELL.Shield) this.events.push({ type: "buff", unit: u.id, spell: String(id), amount: v });
     },
-    onDieHuman: () => { /* 0x512697: o equipamento já está na mochila do motor antigo */ },
     // Unit_Die de quem ainda estava de pé (desgaste das invocações em World_SecondTick): a queda da apresentação antes da morte consumada
     died: r => { const u = this.unitByAddr(r.addr); if (u) { if (u.alive) this.fall(u); this.consumeDeath(u); } },
   };
@@ -3437,7 +3529,7 @@ export class World {
       if (l.x !== u.cx || l.y !== u.cy) continue;
       u.gold += l.gold;
       this.money[u.player] = (this.money[u.player] ?? 0) + l.gold;
-      u.items.push(...l.items);
+      u.items = [...u.items, ...l.items];
       this.loot.splice(i, 1);
       this.events.push({ type: "pickup", unit: u.id, gold: l.gold, items: [...l.items] });
     }

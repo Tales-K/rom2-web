@@ -44,6 +44,7 @@ const data: MissionData = {
   templates: json("data/unit-templates.json"),
   mapTemplates: json<Record<string, { serverId: number; level: number; kind: number }[]>>("data/map-unit-templates.json")?.[String(ID)],
   items: json("data/items.json"),
+  itemTables: json("data/item-tables.json"),
   spells: json("data/spells.json"),
   classes: json("data/classes.json"),
   texts: json(`data/texts/mission${ID}.json`),
@@ -108,7 +109,8 @@ console.log("espelho Unit.items ↔ mochila:");
   const inv = new HeroInventory(h, data);
   b.hero.items = inv.mirror();
   inv.markSynced(b.hero.items);
-  check(b.hero.items.length === 4, "espelho = 2 poções + 2 vestidos");
+  // `Unit.items` é a mochila +0x7c do registro: 0x4ea6ab põe os vestidos pela vtable+0x44 (fora da mochila) e só os carregados nela
+  check(b.hero.items.length === 2 && b.hero.items.every(i => i === "3654"), `espelho = a mochila: 2 poções, sem os vestidos (${b.hero.items.join()})`);
   // saco no chão recolhido pela sim
   b.world.loot.push({ id: 9999, x: b.hero.cx, y: b.hero.cy, gold: 7, items: ["3657"] });
   (b.world as unknown as { pickupAt(u: unknown): void }).pickupAt(b.hero);

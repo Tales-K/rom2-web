@@ -370,6 +370,10 @@ async function m53(): Promise<void> {
   const trap0 = w.exeTrapCount();
   check(!w.exeTrapAt(15, 121), "armadilha ainda não armada");
   // o druida chefe anda até a armadilha (15,121)/(17,121): ao chegar, arma o teleporte
+  // Igles e Dina ficaram para trás (120,44) entre os lagartos (jogador 4) que já golpeavam o grupo (a paz do script não os para); a
+  // luta é do sorteio, e a loja do saque da morte (exe/shop.ts: Shop_Init/Shop_Gen, muitos sorteios no lugar de 1 do motor antigo) a
+  // mudou: o piloto os traz para junto do herói, como faz com o herói nos trechos teletransportados — a armadilha é o que se testa aqui
+  for (const id of [10002, 10003]) { const c = unit(r, id); if (c.alive) beside(r, c, 10001); }
   const t = run(r, TICKS_PER_SEC * 40, () => { if (w.exeTrapCount() > trap0) return true; });
   check(w.exeTrapCount() === trap0 + 1 && w.exeTrapAt(15, 121)?.[0] === 23, `druida chefe arma a armadilha de teleporte em ${(t / TICKS_PER_SEC).toFixed(0)} s (druida em ${main.cx},${main.cy})`);
   check(noUnsupported(r), "script sem ações sem suporte (Set trap incluso)");
@@ -687,7 +691,7 @@ async function m63(): Promise<void> {
   r = start(); w = r.b.world; h = r.b.hero;
   settle(r, 5); killAll(r, group(r, 12)); beside(r, h, 40); settle(r, 15 + CYC1);
   const x2 = unit(r, 40), d2 = unit(r, 10003), k2 = unit(r, 10002);
-  at(r, x2, 50, 50); at(r, h, 51, 51); h.items.push("3668"); settle(r, 25 + CYC1);
+  at(r, x2, 50, 50); at(r, h, 51, 51); h.items = [...h.items, "3668"]; settle(r, 25 + CYC1);
   check(has(r, 9), "(preparo) amuleto devolvido");
   killAll(r, group(r, 16)); at(r, k2, 80, 40); at(r, h, 60, 60); at(r, x2, 40, 19); at(r, d2, 41, 20); settle(r, 15 + CYC1);
   check(x2.player === 2 && !r.outcome || r.outcome?.ok === true, "(preparo) Xara na torre, de volta aos humanos");

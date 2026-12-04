@@ -223,7 +223,7 @@ async function m80(): Promise<void> {
   console.log("[80] Igles ou Dina com a coroa; variantes; falhas do motor");
   const withCrown = (seed: Record<number, number> | undefined, who: number): Run => {
     const q = start(seed); settle(q, 5); q.b.world.kill(unit(q, 38), q.b.hero); settle(q, 5);
-    unit(q, who).items.push(CROWN13); settle(q, 30 + CYC1);
+    { const c = unit(q, who); c.items = [...c.items, CROWN13]; } settle(q, 30 + CYC1);
     return q;
   };
   r = withCrown(undefined, 10002);
@@ -237,7 +237,7 @@ async function m80(): Promise<void> {
   for (const v of VARIANTS) {
     const hero = heroOf(v.mage, v.female);
     for (const seed of [undefined, { 777: 1 }]) {
-      r = start(seed, hero); settle(r, 5); r.b.world.kill(unit(r, 38), r.b.hero); settle(r, 5); r.b.hero.items.push(CROWN13); settle(r, 30 + CYC1);
+      r = start(seed, hero); settle(r, 5); r.b.world.kill(unit(r, 38), r.b.hero); settle(r, 5); r.b.hero.items = [...r.b.hero.items, CROWN13]; settle(r, 30 + CYC1);
       check(r.outcome?.ok === true && messagesHaveText(r, hero), `${v.label}${seed ? " (777 = 1)" : ""}: Mission Complete e falas com texto`);
     }
   }

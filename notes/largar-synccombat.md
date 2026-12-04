@@ -1592,3 +1592,32 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
   o items.json: 41, 58, 83..), livros e poções com +0x4a = 1 (o items.json: 10, 5, 2, 3), os 19 itens de missão com preço −1 (0 no
   items.json). Diferença de dados da apresentação (loja da campanha, peso no inventário), não da porta: fica para quando o inventário
   e a loja lerem o `ItemRec` (seguimento, não corrigido aqui).
+
+## Item 9, etapa 4b-2: a mochila no mundo (2026-12-03)
+
+- Toda unidade do mundo nasce com a mochila +0x7c (`World.adopt`: o 0x50e173 a cria no construtor de toda unidade, new 0x24 +
+  0x5299b3; a criação portada só a criava no herói); `WorldRec.allocPack` dá endereços sintéticos 0x25000000.. O herói nasce com a
+  do perfil (0x4ea6ab): os itens carregados do `HeroState.inventory` pelo id (0x4fbf01), um por unidade da contagem, pela
+  Pack_AddItem (empilham) — o peso +0x20 sai deles (2 poções = 2: +0x4a = 1 nas poções, o items.json diz 2); os vestidos ficam fora
+  (vtable+0x44). Sem as tabelas na partida fica o peso da ficha.
+- `Unit.items` é a vista da mochila (`packIds`: o +0x40 de cada item, repetido pela contagem +0x42). Escrever (`packSetIds`): o que
+  sobra sai do primeiro item de mesmo id pelo 0x529fb6 (o ramo do item partido portado: +0x42 −= n − 1 e a vtable+0x40) e é
+  destruído; o que falta entra pelo 0x4fbf01 + Pack_AddItem. Os 512 ids do items.json voltam iguais pelo `itemById` (o +0x40 de
+  cada um). Cena e inventário: o espelho (`HeroInventory.mirror`) é só a mochila. Save: os itens inteiros de `WorldRec.items` (campos,
+  bytes da classe, os efeitos +0x20 pelas cargas já guardadas) e a mochila de cada unidade pelos endereços (`ItemsJson`,
+  `World.exeItemsToJson`), o próximo endereço de mochila e a pilha do comparador da loja (`qsortStack`); save antigo: os ids do
+  campo `items` da unidade refazem as mochilas pelo setter.
+- Morte: sem os ganchos `packDrop`, `lootItem`, `packCount` e `onDieHuman` — o NPC perde a mochila (0x493480 + nova), o saque é a
+  loja do exe (Shop_Init/Shop_Gen, muitos sorteios no lugar do 1 do motor antigo), a contagem é a da mochila e o 0x512697 roda (os
+  lugares do corpo ainda vazios: a criação não os enche). O `sackDrop` fica: o saco do motor antigo (`World.loot`, ids) recebe os ids
+  da mochila, que é destruída e trocada por uma nova (como depois da Unit_DeathLoot).
+- Carga 0x564072 (um jogador): o item do saco com dono (+0x3c) vai para a mochila da unidade (ou é vestido pela vtable+0x44 quando
+  o u16 do item ≠ 0: nenhum dos 46 itens dos sacos dos mapas tem) e o dinheiro do saco (+0x48) só é lido no saco sem dono (Sack_Add):
+  o da unidade se perde. O único caso é o marcador 79 da 92 (10000): o prêmio larga só o item. Os 24 itens com magia do bloco 9 ainda
+  entram sem ela (seguimento: a porta do 0x564072).
+- Testes: formulas.ts (ids do items.json no lugar de "a"/"b", com as tabelas), inventory_test (o espelho = 2 poções, sem vestidos),
+  missions_70s (as runas contadas à parte das poções do perfil), missions_90s (o prêmio da 92 sem ouro), missions_druids 53 (Igles e
+  Dina, deixados entre os lagartos, vão para junto do herói antes da armadilha: a luta é do sorteio e a loja do saque o mudou);
+  saveroundtrip igual (75/75) com as mochilas e itens salvos; necro.ts e downed.ts com as tabelas no mundo sintético (o saque dos
+  monstros dos modelos é a loja), e o `kill` do downed.ts força o saco com uma espada na mochila (o ouro da unidade era o `packCount`).
+  golden 80.95 %, loadcmp 46/46, tickcmp 960/960 e as junções sem mudança (m30 2037, m96 117).

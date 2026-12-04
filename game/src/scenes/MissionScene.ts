@@ -671,7 +671,7 @@ export default class MissionScene extends Scene {
         this.consoleLog.push(`Picked up ${n} gold`, "info");   // refs/original/console/c06_gold.png
       },
       godCap: u => (u === this.hero ? heroProtCap(this.heroState.stats?.spirit ?? 0) : 100),
-      addItem: (id, n) => { for (let i = 0; i < n; i++) this.hero.items.push(id); this.syncItems(); },
+      addItem: (id, n) => { this.hero.items = [...this.hero.items, ...new Array<string>(n).fill(id)]; this.syncItems(); },
       hasSpellbook: () => this.heroState.heroClass === "mage",
       learnSpell: id => { const s = (this.heroState.spells ??= []); if (!s.map(Number).includes(id)) s.push(String(id)); },
       heroChanged,
@@ -1713,7 +1713,7 @@ export default class MissionScene extends Scene {
       clickable.push({ id: u.id, ...p, hostile: !mine(u) && (w.hostile(u.player, 1) || w.hostile(1, u.player)), own: mine(u) });
       if (clickable.length >= 30) break;
     }
-    const sorted = (a: string[]) => [...a].sort();
+    const sorted = (a: readonly string[]) => [...a].sort();
     return {
       ready: true, id: this.id, inst: this.qaInst, tick: w.tick, ended: this.ended, elapsed: this.elapsed,
       paused: { paused: this.paused, menu: this.menuPaused, user: this.userPaused, dialog: this.hud.dialogOpen },

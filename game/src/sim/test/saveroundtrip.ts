@@ -130,7 +130,7 @@ function pokes(r: Run, t: number, plan: Plan): void {
     case 34: { const g = [...host.groups].filter(([, l]) => l.length > 1 && l.every(u => u.player !== 1)).map(([k]) => k).sort((a, b) => a - b)[1]; if (g != null) host.groupCommand(g, { type: "patrol", x: hc.x + 6, y: hc.y }); break; }
     case 36: if (sc[4]) w.setDiplomacy(sc[4].player, 1, w.diplomacyValue(sc[4].player, 1) === 1 ? 0 : 1); break;
     case 38: if (sc[5] && sc[5].alive) { w.kill(sc[5], h); w.addLoot(hc.x + 1, hc.y, 10, ["3654"]); } break; // cadáver + saco
-    case 40: h.gold += 50; h.items.push("3654"); h.exp += 25; break;
+    case 40: h.gold += 50; h.items = [...h.items, "3654"]; h.exp += 25; break;
     case 42: { const ig = host.units.get(10002), di = host.units.get(10003); if (ig) ig.ai = { type: "hold" }; if (di) { di.home = { x: di.cx, y: di.cy }; di.ai = { type: "guard", range: 8 }; } break; }
     case 44: host.castSpellOnUnit(hc.x, hc.y + 2, h.scriptId, SPELL.Bless, 30); host.castSpellOnUnit(hc.x, hc.y + 2, h.scriptId, SPELL.Haste, 30); break; // buffs com duração
     case 46: if (sc[6]) host.castSpellOnUnit(hc.x, hc.y, sc[6].scriptId, SPELL.Slow, 30); break;

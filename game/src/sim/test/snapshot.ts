@@ -48,6 +48,7 @@ const data: MissionData = {
   templates: json("data/unit-templates.json"),
   mapTemplates: mapTpl?.[String(ID)],
   items: json("data/items.json"),
+  itemTables: json("data/item-tables.json"),
   spells: json("data/spells.json"),
   classes: json("data/classes.json"),
   texts: json(`data/texts/mission${ID}.json`),

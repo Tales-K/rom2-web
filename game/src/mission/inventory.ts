@@ -2,7 +2,7 @@
  * Inventário do herói na missão (lógica, sem PixiJS): mochila (`hero.inventory`), equipamento (`hero.equipment`) e ouro, sempre
  * gravados direto em `game.state.hero` (o save do meio da missão leva o herói junto do snapshot).
  *
- * Ponte com a simulação: o `Unit.items` do herói é um ESPELHO de tudo que ele carrega (mochila + vestido), porque os valores do
+ * Ponte com a simulação: o `Unit.items` do herói é a mochila +0x7c do registro (só os carregados; os vestidos ficam fora), porque os valores do
  * script ("unit has item", "Item to point") e o "Give All"/saques da sim mexem em `Unit.items`. `absorb()` traz para a mochila o que
  * a sim acrescentou (saco recolhido, Give All de Skrakan) e tira o que o script removeu; depois a cena regrava o espelho.
  *
@@ -27,7 +27,7 @@ export interface UseEffect {
 }
 
 type Bag = Map<string, number>;
-const bagOf = (ids: string[]): Bag => { const m: Bag = new Map(); for (const i of ids) m.set(i, (m.get(i) ?? 0) + 1); return m; };
+const bagOf = (ids: readonly string[]): Bag => { const m: Bag = new Map(); for (const i of ids) m.set(i, (m.get(i) ?? 0) + 1); return m; };
 
 export class HeroInventory {
   /** espelho da última sincronização com `Unit.items` */
@@ -168,22 +168,22 @@ export class HeroInventory {
   }
 
   // ------------------------------------------------------------------ espelho na simulação
-  /** todos os ids carregados (mochila expandida pelas quantidades + vestidos) */
+  /** os ids da mochila expandida pelas quantidades: o que a mochila +0x7c do herói tem (`Unit.items`); os vestidos ficam fora dela
+   *  (0x4ea6ab: os vestidos pela vtable+0x44, a mochila só com os carregados) */
   mirror(): string[] {
     const out: string[] = [];
     for (const e of this.hero.inventory) for (let k = 0; k < Math.max(1, e.count ?? 1); k++) out.push(e.id);
-    for (const id of Object.values(this.hero.equipment)) if (id) out.push(id);
     return out;
   }
 
   /** marca o espelho atual como sincronizado (depois de montar/restaurar a missão) */
-  markSynced(items: string[]): void { this.last = [...items]; }
+  markSynced(items: readonly string[]): void { this.last = [...items]; }
 
   /**
    * Compara `Unit.items` com o último espelho: o que entrou vai para a mochila (devolvido em `added`), o que saiu é tirado
    * (mochila primeiro, depois equipamento). Devolve o novo espelho para a cena gravar em `Unit.items`.
    */
-  absorb(items: string[]): { mirror: string[]; added: string[]; removed: string[] } {
+  absorb(items: readonly string[]): { mirror: string[]; added: string[]; removed: string[] } {
     const cur = bagOf(items), prev = bagOf(this.last);
     const added: string[] = [], removed: string[] = [];
     for (const [id, n] of cur) for (let k = prev.get(id) ?? 0; k < n; k++) added.push(id);

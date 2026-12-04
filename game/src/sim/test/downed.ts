@@ -11,6 +11,7 @@ import { installMissionAi, setAutocastLevel } from "../behaviors";
 import { CORPSE, corpseStage, isBleeding, isUnconscious } from "../necro";
 import { restoreWorld, snapshotWorld } from "../snapshot";
 import { TICKS_PER_SEC, type SimEvent } from "../types";
+import { exeDataFromTables, type ItemTablesJson } from "../exe/itemdata";
 
 type NodeProc = { getBuiltinModule(m: string): unknown; exitCode?: number };
 const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -27,6 +28,7 @@ function check(cond: unknown, msg: string): void {
 
 const templates = json<Record<string, TemplateJson & { template?: string }>>("data/unit-templates.json");
 const spells = json<SpellTable>("data/spells.json");
+const itemData = exeDataFromTables(json<ItemTablesJson>("data/item-tables.json"));
 const TIMING = { attackTicks: 12, hitTick: 6, attackDelay: 4, dyingTicks: 14 };
 const sec = (s: number) => Math.round(s * TICKS_PER_SEC);
 
@@ -39,6 +41,8 @@ function makeWorld(seed = 11): World {
   for (let x = 0; x < 48; x++) { g.block[x] = 8; g.block[47 * 48 + x] = 8; g.block[x * 48] = 8; g.block[x * 48 + 47] = 8; }
   const w = new World(g, 3, seed);
   w.dip[1]![2] = 1; w.dip[2]![1] = 1;
+  // as tabelas de itens do exe como na partida (mission/setup.ts): o saque da morte dos monstros dos modelos é a loja (exe/shop.ts)
+  w.exeWorld.data = itemData;
   return w;
 }
 const mon = (w: World, id: number, player: number, x: number, y: number): Unit => w.spawn(initOf(String(id), player, x, y));
@@ -285,7 +289,8 @@ console.log("\n[script] `knockOut` (vida 0 do mapa/script): inconsciente sem pas
 console.log("\n[kill] morte decretada (console, desgaste das invocações): consuma na hora");
 {
   const w = makeWorld();
-  const a = mon(w, ORC, 2, 10, 10); a.gold = 5;
+  // o saco sai da mochila +0x7c com item (0x53de20 conta os itens; o ouro do motor antigo na unidade não conta mais): uma espada nela
+  const a = mon(w, ORC, 2, 10, 10); a.items = ["260"];
   let deaths = 0;
   w.kill(a);
   run(w, 1, ev => { deaths += count(ev, "death", a.id); });

@@ -12,7 +12,7 @@ import { mapObjCellX, mapObjCellY } from "./path";
 import { fn_0x54fca8 } from "./spells";
 import { fn_0x4f8d3d, fn_0x4f8d90 } from "./ids";
 import { EXE_GLOBALS, MapObjRec, PackRec, SackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
-import { NotPorted } from "./walk_action";
+import { itemSplitOne } from "./items";
 import { mapObjSubCellCenter } from "./walk";
 import { fn_0x5538c7, fn_0x553ad1 } from "./wave";
 
@@ -85,7 +85,8 @@ export function packAddItem(wd: WorldRec, p: PackRec, item: ItemRec | null): voi
 }
 
 /** 0x529fb6 (thiscall; índice, quantos): tira o item da posição `índice` (a mochila perde o peso dele) e o devolve; 0 sem ele. Com
- *  menos do que a contagem dele, o exe parte o item (vtable+0x40, cópia): não portado (os itens de contagem 1 saem inteiros). */
+ *  menos do que a contagem dele, o exe parte o item: +0x42 −= quantos − 1 e a vtable+0x40 (`itemSplitOne`: −1 e a cópia com 1) dá a
+ *  cópia, que fica com +0x42 = quantos e é a devolvida (o peso tirado é o dela). */
 export function fn_0x529fb6(wd: WorldRec, p: PackRec, param_1: number, param_2: number): ItemRec | null {
   if ((param_1 | 0) <= p.items.getCount()) {
     const it = new CListPtrIter();
@@ -93,10 +94,16 @@ export function fn_0x529fb6(wd: WorldRec, p: PackRec, param_1: number, param_2: 
     for (let a = it.first(p.items); a !== 0; a = it.next(), local_8++) {
       if (local_8 === (param_1 | 0)) {
         const local_c = wd.itemAt(a);
-        if ((param_2 | 0) < (local_c.f42 & 0xffff)) throw new NotPorted("0x529fb6 (o item partido: vtable+0x40)");
-        p.items.remove(a);   // 0x543760: Find 0x543810 + RemoveAt 0x5437a0
-        p.f20 = (p.f20 - itemWeight(local_c)) | 0;
-        return local_c;
+        let out = local_c;
+        if ((param_2 | 0) < (local_c.f42 & 0xffff)) {
+          local_c.f42 = ((local_c.f42 - ((param_2 + -1) & 0xffff)) << 16) >> 16;
+          out = itemSplitOne(wd, local_c);
+          out.f42 = (param_2 << 16) >> 16;
+        } else {
+          p.items.remove(a);   // 0x543760: Find 0x543810 + RemoveAt 0x5437a0
+        }
+        p.f20 = (p.f20 - itemWeight(out)) | 0;
+        return out;
       }
     }
   }

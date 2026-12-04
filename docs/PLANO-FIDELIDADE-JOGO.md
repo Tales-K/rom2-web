@@ -140,9 +140,13 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
      +0x20c..+0x238, item vtable+0x3c 0x527b21/0x528581/0x529392/0x523754, 0x5237c9, 0x515746), provado em 0x512697 2/2 e Unit_Die
      7/7 nos pares synth_m10_sack, sem gancho nenhum na morte (exe_combat e exe_regen). Etapa 4, 1.ª parte feita: as tabelas de
      itens do mundo (exe/itemdata.ts, de public/data/item-tables.json = tools/data/item_tables.py da data.bin) iguais ao despejo do
-     exe nos 239 registros (exe_itemdata.ts) e postas no `WorldRec.data` da partida. Falta ligar no mundo: o item como `ItemRec`
-     (mochila, sacos, criação nos lugares do corpo, inventário, save, script) e tirar os ganchos `onDieHuman`, `packDrop`,
-     `packCount`, `sackDrop`, `lootItem`, `effectsOnDie` e o `World.loot`.
+     exe nos 239 registros (exe_itemdata.ts) e postas no `WorldRec.data` da partida; o item pelo id (0x4fbf01/0x4fbf99, 514/514).
+     2.ª parte feita (2026-12-03): a mochila +0x7c no mundo — toda unidade nasce com ela (0x50e173), o herói com a do perfil (só os
+     carregados; os vestidos fora), `Unit.items` é a vista dela (ids do +0x40) e escrever nela passa pelo 0x4fbf01/Pack_AddItem/
+     0x529fb6 (o item partido portado); a morte sem os ganchos `packDrop`, `lootItem`, `packCount` e `onDieHuman` (a loja do saque e
+     a mochila do NPC pela porta); o dinheiro do saco com dono do .alm se perde como no 0x564072; o save guarda os itens inteiros e
+     as mochilas. Falta: o saco como `SackRec` (`sackDrop` e o `World.loot`: pegar 0x5108fa, largar, "Drop all", sacos do mapa
+     0x564072 com os encantamentos do bloco 9, script 0x57800b), a criação nos lugares do corpo e o gancho `effectsOnDie`.
   10. A ponte vtable+0x58 do `syncCombat` nas unidades sem `exeBase` (as do motor antigo) e o 0x50e173 com nome (Human_Create pelo
       modelo, 0x511959: NotPorted) que as criaria pelo exe.
   11. O pensamento do motor antigo nos modos sem tratador executado: `legacyThink` (follow 0x56d638, still 0x56dafe/0x56a909),

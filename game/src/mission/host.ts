@@ -276,7 +276,7 @@ export class MissionHost implements ScriptHost {
   private setOwner(u: Unit, p: number): void { this.world.changeOwner(u, p); }
   /** "Suspend group" (0x5781a7): o grupo perde o "sempre acordado" (+0x48 = 0); as unidades não param (oráculo m110_join, T=5). */
   suspendGroup(g: number): void { this.world.exeSuspendGroup(g); }
-  addItem(ref: number, item: number): void { this.u(ref)?.items.push(gameItem(item)); }
+  addItem(ref: number, item: number): void { const u = this.u(ref); if (u) u.items = [...u.items, gameItem(item)]; }
   removeItem(ref: number, item: number): void { const id = gameItem(item), u = this.carrier(ref, id); if (u) u.items = u.items.filter(i => i !== id); }
   giveItem(from: number, to: number, item: number): void { this.removeItem(from, item); this.addItem(to, item); }
   setBuildingHealth(id: number, hp: number): void { if (this.buildingHp.has(id)) this.buildingHp.set(id, Math.max(0, hp)); }
@@ -341,7 +341,7 @@ export class MissionHost implements ScriptHost {
   giveAll(from: number, to: number): void {
     const a = this.u(from), b = this.u(to);
     if (!a || !b) return;
-    b.items.push(...a.items); a.items = [];
+    b.items = [...b.items, ...a.items]; a.items = [];
     if (a.gold) { b.gold += a.gold; a.gold = 0; }
     this.cb.giveAll(a, b);
   }

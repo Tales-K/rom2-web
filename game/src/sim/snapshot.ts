@@ -18,7 +18,7 @@
 import type { ScriptRuntimeState } from "../script";
 import type { HostState } from "../mission/host";
 import { Unit, unitAddr, type Loot, type PlayerAi, type Projectile, type SpellArea, type SpellDef, type UnitInit, type World } from "./world";
-import { mapRecFromJson, mapRecToJson, scalarFields, structsFromJson, unitCombatFromJson, unitRecFromJson, unitRecToJson, type ExeGroupsJson, type MapRecJson, type SpellObjsJson, type UnitRecJson } from "./exe/recio";
+import { mapRecFromJson, mapRecToJson, scalarFields, structsFromJson, unitCombatFromJson, unitRecFromJson, unitRecToJson, type ExeGroupsJson, type MapRecJson, type ItemsJson, type SpellObjsJson, type UnitRecJson } from "./exe/recio";
 
 export const SNAPSHOT_VERSION = 2;
 /** Menor versão que ainda sabemos ler. */
@@ -111,13 +111,15 @@ export interface WorldSnapshot {
   exe?: MapRecJson;
   /** mundo do exe: rascunho do evento (+0xbd98, hex), a lista de eventos para a IA (+0xbbec, hex por evento) e as listas de
    *  candidatos do fim de caminho (+0xa68/+0xa88, endereços) — opcional */
-  exeWorld?: { evt: string; events: string[]; cand?: number[]; dead?: number[]; friends?: number[]; foes?: number[]; dip?: string; f?: Record<string, number>;
+  exeWorld?: { qs?: number[]; evt: string; events: string[]; cand?: number[]; dead?: number[]; friends?: number[]; foes?: number[]; dip?: string; f?: Record<string, number>;
     /** ordem das listas de unidades (mundo+4 vivas; contentor [0x68d2dc] +4/+0x24/+0x44) — ausente em saves antigos: ordem de criação */
     lists?: { live: number[]; all: number[]; magic: number[]; corpses: number[] } };
   /** jogadores e grupos do exe (unidade+0x14/+0x70, comando aplicado) — ausente em saves antigos: refeitos das unidades */
   exeGroups?: ExeGroupsJson;
   /** objetos de magia do exe no mundo (projéteis/efeitos presos ao alvo em voo; Spell_Apply 0x519db8) — ausente em saves antigos: nenhum */
   spellObjs?: SpellObjsJson;
+  /** os itens do mundo e as mochilas das unidades (item 9 da F2) — ausente em saves antigos (os ids de `Unit.items` no campo da unidade) */
+  items?: ItemsJson;
   /** áreas de magia no chão (MOTOR-C) — opcional para saves antigos */
   areas?: SpellArea[];
   /** saves de antes do f85ed80 (2026-11-06): as armadilhas do "Set trap" no motor antigo. No restore viram o 0x55ba36 do MapRec
@@ -174,9 +176,11 @@ export function snapshotWorld(world: World): WorldSnapshot {
     occ,
     exe: mapRecToJson(world.exe, world.exeBase),
     exeWorld: { evt: hex(world.exeWorld.evt), events: world.exeWorld.events.values().map(hex), cand: world.exeWorld.cand.values(), dead: world.exeWorld.dead.values(), friends: world.exeWorld.friends.values(), foes: world.exeWorld.foes.values(), dip: hex(world.exeWorld.dipTable), f: scalarFields(world.exeWorld),
+      qs: [world.exeWorld.qsortStack.q1c, world.exeWorld.qsortStack.q40],
       lists: { live: world.exeWorld.liveUnits.values(), all: world.exeWorld.lists.all.values(), magic: world.exeWorld.lists.magic.values(), corpses: world.exeWorld.lists.corpses.values() } },
     exeGroups: world.exeGroupsToJson(),
     spellObjs: world.exeSpellObjsToJson(),
+    items: world.exeItemsToJson(),
     areas: world.areas.map(a => JSON.parse(JSON.stringify(a)) as SpellArea),
     asleepGroups: [...world.exeAsleepGroups],
     heroListFront: world.heroListFront,
@@ -195,6 +199,7 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
     const init = dec(su.dyn.init) as Pick<UnitInit, "stats" | "timing" | "name">;
     const u = new Unit(su.id, { kind: su.kind, typeId: su.dyn.typeId, player: 0, x: 0, y: 0, stats: init.stats, timing: init.timing, name: init.name });
     if (su.dyn.addr !== undefined) u.rec.addr = su.dyn.addr >>> 0;
+    world.adopt(u);
     world.units.push(u);
     world.byId.set(u.id, u);
   }
@@ -261,10 +266,14 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
     for (const a of s.exeWorld.dead ?? []) world.exeWorld.dead.addTail(a);
     for (const a of s.exeWorld.friends ?? []) world.exeWorld.friends.addTail(a);   // +0xaa8/+0xac8 (0x567c56)
     for (const a of s.exeWorld.foes ?? []) world.exeWorld.foes.addTail(a);
-    if (s.exeWorld.f) Object.assign(world.exeWorld, s.exeWorld.f);   // campos escalares do mundo (+0xa4c pensamentos, +0xbbe8...)
+    if (s.exeWorld.f) Object.assign(world.exeWorld, s.exeWorld.f);
+    // a pilha que o comparador da ordenação da loja lê (exe/shop.ts `QsortStack`) — ausente em saves antigos: 0/0
+    world.exeWorld.qsortStack = { q1c: s.exeWorld.qs?.[0] ?? 0, q40: s.exeWorld.qs?.[1] ?? 0 };   // campos escalares do mundo (+0xa4c pensamentos, +0xbbe8...)
   }
   if (s.exeGroups) world.exeGroupsFromJson(s.exeGroups);
   world.exeSpellObjsFromJson(s.spellObjs);
+  // os itens e as mochilas inteiros (com os encantamentos); save antigo: os ids de `Unit.items` (campo da unidade) já refizeram as mochilas
+  if (s.items) world.exeItemsFromJson(s.items);
   // a ordem das listas é a do retrato (World.exeSyncWorld a preserva entre tiques); sem ela, a de criação
   const ls = s.exeWorld?.lists;
   if (!ls) { world.exeWorld.liveUnits.removeAll(); for (const k of ["all", "magic", "corpses"] as const) world.exeWorld.lists[k].removeAll(); }

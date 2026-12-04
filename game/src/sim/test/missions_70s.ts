@@ -295,7 +295,7 @@ async function m72(): Promise<void> {
   };
   const toDina = (rune: keyof typeof RUNES): void => {
     const x = RUNES[rune];
-    h.items = h.items.filter(i => i !== x.item); dina.items.push(x.item);
+    h.items = h.items.filter(i => i !== x.item); dina.items = [...dina.items, x.item];
   };
   at(r, dina, 18, 130);
   carry("air"); settle(r);
@@ -323,7 +323,7 @@ async function m72(): Promise<void> {
   console.log("[72] ordem trocada (água primeiro) e runa direto com a Dina; falhas do motor");
   r = start(); w = r.b.world; h = r.b.hero; dina = unit(r, 10003);
   settle(r, 5);
-  for (const k of ["water", "air", "earth", "fire"] as const) dina.items.push(RUNES[k].item);
+  for (const k of ["water", "air", "earth", "fire"] as const) dina.items = [...dina.items, RUNES[k].item];
   at(r, dina, 20, 47); settle(r, 30 + CYC1);
   check(has(r, 5) && w.diplomacyValue(4, 1) === 0 && !r.outcome, "água primeiro: painel 2 abre a água, sem desfecho");
   check(has(r, 8) && sub(r, 3) === 1, "runa do ar direto com a Dina: msg 8 (v74 = 2) e subs 3/4");
@@ -332,11 +332,13 @@ async function m72(): Promise<void> {
   // a mochila do jogo ainda é só do herói: as runas ficam com ele e a Dina nos painéis basta (MissionHost.heroItemsCountForCompanions)
   r = start(); w = r.b.world; h = r.b.hero; dina = unit(r, 10003);
   settle(r, 5);
-  for (const k of ["air", "earth", "fire", "water"] as const) h.items.push(RUNES[k].item);
+  for (const k of ["air", "earth", "fire", "water"] as const) h.items = [...h.items, RUNES[k].item];
   at(r, dina, 102, 78); settle(r, 30 + CYC1);
-  check(has(r, 2) && has(r, 3) && has(r, 4) && h.items.length === 1 && h.items[0] === RUNES.water.item && dina.items.length === 0, `runas no bolso do herói: a Dina no painel 1 as usa e elas saem do herói (${h.items.join(",")})`);
+  // a mochila do herói (+0x7c) já traz a do perfil (2 poções do herói padrão, 0x4ea6ab): contam só as runas
+  const runesOf = (u: Unit) => u.items.filter(i => Object.values(RUNES).some(x => x.item === i));
+  check(has(r, 2) && has(r, 3) && has(r, 4) && runesOf(h).length === 1 && runesOf(h)[0] === RUNES.water.item && dina.items.length === 0, `runas no bolso do herói: a Dina no painel 1 as usa e elas saem do herói (${h.items.join(",")})`);
   at(r, dina, 20, 47); settle(r, 30 + CYC1);
-  check(r.outcome?.ok === true && r.gold === 500000 && h.items.length === 0, `painel 2 com a runa da água do herói: Mission Complete + 500000 (${JSON.stringify(r.outcome)})`);
+  check(r.outcome?.ok === true && r.gold === 500000 && runesOf(h).length === 0, `painel 2 com a runa da água do herói: Mission Complete + 500000 (${JSON.stringify(r.outcome)})`);
   r = start(); settle(r, 5); r.b.world.kill(unit(r, 10003)); settle(r, 30 + CYC1);
   check(failCause(r) === 4, `Dina morta (a missão depende dela): falha causa 4 (${JSON.stringify(r.outcome)})`);
   companionsFail(start, false);

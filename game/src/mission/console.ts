@@ -174,7 +174,7 @@ export function execConsoleLine(h: ConsoleHost, raw: string): ConsoleResult {
     }
     const id = findItemByName(h.items, what);
     if (!id) return { kind: "command", command: "create", code: say(6) };
-    if (h.addItem) h.addItem(id, n); else for (let i = 0; i < n; i++) hero.items.push(id);
+    if (h.addItem) h.addItem(id, n); else hero.items = [...hero.items, ...new Array<string>(n).fill(id)];
     return { kind: "command", command: "create", code: say(7) };
   }
 
@@ -234,7 +234,7 @@ export function execConsoleLine(h: ConsoleHost, raw: string): ConsoleResult {
       const l = w.loot[i]!;
       hero.gold += l.gold;
       w.money[me] = (w.money[me] ?? 0) + l.gold;
-      hero.items.push(...l.items);
+      hero.items = [...hero.items, ...l.items];
       w.loot.splice(i, 1);
       w.events.push({ type: "pickup", unit: hero.id, gold: l.gold, items: [...l.items] });
     }

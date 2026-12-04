@@ -245,7 +245,9 @@ async function m92(): Promise<void> {
   check(Math.abs(h.cx - 43) <= 3 && Math.abs(h.cy - 12) <= 3, `herói nasce no Drop Location (43,12): ${h.cx},${h.cy}`);
   check(trapper.player === 3 && talker.player === 3 && ghost.player === 4 && dragon.player === 6 && group(r, 1).length === 3 && ofPlayer(r, 2).length === 12,
     "druidas armadilheiro 55 e falante 56 (jogador 3), fantasmas (grupo 1, jogador 4), dragão 57, 12 necromantes (jogador 2)");
-  check(item.items.includes("17762") && item.gold === 10000, "unidade 79 (marcador do prêmio) leva o item 17762 e 10000 de ouro");
+  // o saco do .alm com dono (79) traz 10000 de dinheiro, mas a carga 0x564072 só lê o dinheiro (+0x48) do saco sem dono (Sack_Add): o
+  // item vai para a mochila do marcador e o dinheiro se perde
+  check(item.items.includes("17762") && item.gold === 0, "unidade 79 (marcador do prêmio) leva o item 17762 (o dinheiro do saco com dono se perde)");
   immortal(r);   // a guarda dos grupos (raio em volta do centroide, exe 0x57275f) alcança o grupo teletransportado pela cripta
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && item.phased && !r.outcome, "msg 1 e o marcador do prêmio (79) fora de fase");
@@ -301,7 +303,7 @@ async function m92(): Promise<void> {
     at(r, h, prize.x - 2, prize.y + 1);
     const g0 = h.gold;
     killAll(r, ofPlayer(r, 6).filter(u => Math.hypot(u.x - prize.x, u.y - prize.y) < 10)); // abelhas e lagartos em volta bloqueiam o caminho do herói
-    check(pickupAt(r, h, prize.x, prize.y) && h.items.includes("17762") && h.gold - g0 === 10000, `o herói pega o prêmio em (${prize.x},${prize.y}): item 17762 e 10000 de ouro`);
+    check(pickupAt(r, h, prize.x, prize.y) && h.items.includes("17762") && h.gold - g0 === 0, `o herói pega o prêmio em (${prize.x},${prize.y}): item 17762, sem ouro`);
   }
   // vitória: todos os necromantes (jogador 2) mortos
   const necros = ofPlayer(r, 2);

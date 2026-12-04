@@ -18,7 +18,9 @@ import { ANIM_BASE, timingFor, type AnimTable } from "./animTiming";
 import { MissionHost, type HostCallbacks } from "./host";
 import { applyAlmHealth, applyCreatedRec, createHeroUnit, createMapUnit, heroItem, recStats } from "./unitcreate";
 import type { ItemJsonLike } from "../sim/exe/create";
-import type { UnitRec, WorldRec } from "../sim/exe/types";
+import { NO_EXE_DATA, type ItemRec, type UnitRec, type WorldRec } from "../sim/exe/types";
+import { itemById } from "../sim/exe/items";
+import { packDelete } from "../sim/exe/sack";
 
 export interface MissionMeta {
   diplomacy: number[][];
@@ -208,10 +210,15 @@ export function createHeroRec(wd: WorldRec, hero: HeroState, data: MissionData):
     return [heroItem(j, spec)];
   });
   const packWeight = (hero.inventory ?? []).reduce((s, e) => s + (Number(data.items?.[e.id]?.weight) || 0) * Math.max(1, e.count ?? 1), 0);
+  // a mochila do perfil: os itens carregados pelo id (0x4fbf01; com as tabelas do exe), um por unidade da contagem (Pack_AddItem empilha)
+  const pack = wd.data !== NO_EXE_DATA
+    ? (hero.inventory ?? []).flatMap(e => new Array<string>(Math.max(1, e.count ?? 1)).fill(e.id)).map(id => itemById(wd, Number(id) & 0xffff))
+      .filter((it): it is ItemRec => it !== null)
+    : undefined;
   const base = heroStats(hero, data);
   const c = createHeroUnit(wd, tpl, base, {
     body: a.body, reaction: a.reaction, mind: a.mind, spirit: a.spirit, face: hero.face | 0,
-    main: names.indexOf(heroAlignment(hero)) + 1, skillExp: [0, ...names.map(k => (sx[k] ?? 0) | 0)], items, packWeight,
+    main: names.indexOf(heroAlignment(hero)) + 1, skillExp: [0, ...names.map(k => (sx[k] ?? 0) | 0)], items, packWeight, pack,
   }, skillFromExp);
   // a regeneração +0x98/+0x9e do herói (100/50 nos despejos m10_start_s1 lutador e m10_hydun_x1 maga) são os padrões do 0x50ec60: o
   // leitor do modelo humano 0x514cf2 não lê as colunas de regeneração; e a visão é a do registro (+0xa4 = visão × 256 do 0x51366b,
@@ -308,10 +315,10 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   if (data.itemTables) world.exeWorld.data = exeDataFromTables(data.itemTables);
   const host = new MissionHost(world, cb);
   host.spellTable = data.spells as SpellTable | undefined;
-  // saque de monstro e tamanho do saco (notes/combat-formulas.md §6): preço de cada item; itens de missão não são sorteados
+  // o tamanho do saco do motor antigo (`World.loot`, notes/combat-formulas.md §6): o preço de cada item (o saque da morte é a loja do
+  // exe pelas tabelas, exe/shop.ts)
   if (data.items) {
     const items = data.items as Record<string, { price?: number; kind?: string }>;
-    world.itemPool = Object.entries(items).filter(([, it]) => (it.price ?? 0) > 0 && it.kind !== "quest").map(([id, it]) => [id, it.price ?? 0]);
     world.itemPrice = id => items[id]?.price ?? 0;
   }
   const sUnits = data.script?.units ?? [];
@@ -363,7 +370,9 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
     if (group != null) host.bindGroup(group, u);
     mapUnits.push(u);
   });
-  // sacos que as unidades carregam (largados ao morrer)
+  // sacos que as unidades carregam (largados ao morrer): a carga 0x564072 (um jogador) põe cada item do saco com dono (+0x3c) na mochila
+  // da unidade (Pack_AddItem em [+0x7c]; os vestidos pela vtable+0x44: não portado [est]); o dinheiro do saco (+0x48) só é lido no saco
+  // sem dono (Sack_Add): o da unidade se perde
   for (const b of map.bags ?? []) {
     const u = b.unit ? mapUnits.find(x => x.scriptId === b.unit) : undefined;
     if (!u) {
@@ -371,8 +380,7 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
       world.addLoot(Math.floor(b.x), Math.floor(b.y), b.money ?? 0, (b.items ?? []).map(it => String(it.item)));
       continue;
     }
-    u.gold += b.money ?? 0;
-    u.items.push(...(b.items ?? []).map(it => String(it.item)));
+    u.items = [...u.items, ...(b.items ?? []).map(it => String(it.item))];
   }
   if (!host.groups.size) {
     for (const g of map.groups ?? data.script?.groups ?? []) for (const idx of g.units) { const u = mapUnits[idx]; if (u) host.bindGroup(g.id, u); }
@@ -555,7 +563,12 @@ export function refreshHero(u: Unit, hero: HeroState, data: MissionData, world?:
   // a experiência de agora; a vida, a mana, a posição e os efeitos (+0x20) ficam
   const c = u.exeBase && world ? createHeroRec(world.exeWorld, { ...hero, skillExp: { ...(u.heroInfo?.skillExp ?? {}) } } as HeroState, data) : null;
   const st = c?.stats ?? heroStats(hero, data);
-  if (c) { applyCreatedRec(u.rec, c.rec); u.rec.f7c = c.rec.f7c; }
+  if (c) {
+    applyCreatedRec(u.rec, c.rec);
+    // a mochila refeita pela ficha (o inventário da cena já absorveu o que a unidade pegou): a antiga é destruída com os itens (0x493480)
+    if (u.rec.f7c !== null && u.rec.f7c !== c.rec.f7c && world) packDelete(world.exeWorld, u.rec.f7c);
+    u.rec.f7c = c.rec.f7c;
+  }
   const hpRatio = u.maxHp > 0 ? u.hp / u.maxHp : 1, mpRatio = u.maxMana > 0 ? u.mana / u.maxMana : 1;
   u.stats = st;
   u.maxHp = Math.max(1, st.health);

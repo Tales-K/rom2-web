@@ -9,6 +9,7 @@ import { EXE_TPS, SPELL, buildSpell, prismaticRays, spellMagnitude, stoneCurseTi
 import { acidSteps, areaCells, diamondOffsets, exeDir8, wallOffsets } from "../areas";
 import { TICKS_PER_SEC } from "../types";
 import { installMissionAi } from "../behaviors";
+import { exeDataFromTables, type ItemTablesJson } from "../exe/itemdata";
 
 interface NodeProc { exitCode?: number; getBuiltinModule(name: string): unknown; }
 const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -132,18 +133,22 @@ console.log("— saque e saco [exe 0x510a70, 0x52ab07, 0x4b1fa9]");
   check(sackFrame(5) === 0 && sackFrame(10) === 1 && sackFrame(999) === 2 && sackFrame(1000) === 3 && sackFrame(12345) === 4 && sackFrame(1e7) === 5,
     "quadro do saco = min(int(log10(valor)), 5)");
   const w = world();
-  w.itemPrice = id => (id === "a" ? 300 : id === "b" ? 5000 : 0);
+  // os itens são os da mochila +0x7c (ItemRec pelo id, 0x4fbf01): as tabelas de itens do exe (exe/itemdata.ts); ids do items.json
+  // (260 Iron Long Sword, 3654 a primeira poção) com o preço do saco do motor antigo fixado aqui
+  const tables = json<ItemTablesJson>("data/item-tables.json");
+  if (tables) w.exeWorld.data = exeDataFromTables(tables);
+  w.itemPrice = id => (id === "260" ? 300 : id === "3654" ? 5000 : 0);
   const a = dummy(w, 2, 10, 10), b = dummy(w, 2, 12, 12);
-  a.gold = 40; a.items = ["a"];
+  a.gold = 40; a.items = ["260"];
   w.kill(a);
   settle(w);
-  b.cx = 10; b.cy = 10; b.items = ["b"];
+  b.cx = 10; b.cy = 10; b.items = ["3654"];
   w.kill(b);
   settle(w);
   check(w.loot.length === 1 && w.loot[0]!.items.length === 2 && w.loot[0]!.gold === 40, "dois mortos na mesma célula: UM saco com tudo (não empilha)");
   check(w.sackValue(w.loot[0]!) === 5340 && sackFrame(w.sackValue(w.loot[0]!)) === 3, "valor = ouro + valor dos itens → quadro 3");
   const npc = dummy(w, 2, 20, 10, 100, { noDrop: true });
-  npc.gold = 99; npc.items = ["a"];
+  npc.gold = 99; npc.items = ["260"];
   w.kill(npc);
   settle(w);
   check(!w.loot.some(l => l.x === 20 && l.y === 10), "template \"NPC\": não deixa saco [exe 0x510b95]");

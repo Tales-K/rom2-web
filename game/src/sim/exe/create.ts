@@ -24,7 +24,8 @@ import { vt30 } from "./vtables";
 import { fn_0x55f330 } from "./walk";
 import { aiAttackRange } from "./wave";
 import { fn_0x510745, fn_0x53bff0 } from "./combat";
-import { DefRec, DmgRec, PackRec, SpellPayloadRec, VT_EFFECT, type UnitRec, type WorldRec } from "./types";
+import { DefRec, DmgRec, PackRec, SpellPayloadRec, VT_EFFECT, type ItemRec, type UnitRec, type WorldRec } from "./types";
+import { packAddItem, packNew } from "./sack";
 import type { CombatHooks } from "./combat";
 
 const s16 = (v: number) => (v << 16) >> 16;
@@ -527,8 +528,10 @@ export interface HeroSheet {
   main: number;
   skillExp: number[];
   items: CreateItem[];
-  /** o peso da mochila (Pack_AddItem dos itens carregados: [+0x7c]+0x20) */
+  /** o peso da mochila (Pack_AddItem dos itens carregados: [+0x7c]+0x20) quando os itens não vêm (`pack` ausente: sem as tabelas) */
   packWeight: number;
+  /** os itens carregados (a mochila do perfil): cada um pela Pack_AddItem (0x529ac2) na mochila nova; o peso +0x20 sai deles */
+  pack?: ItemRec[];
 }
 
 /** 0x5105e6 (fastcall): larga a magia de item (0x510745), solta o item consumível em +0x68 sem pedido pronto e zera a ação: +0x64,
@@ -561,8 +564,13 @@ export function heroCreate(wd: WorldRec, u: UnitRec, t: CreateTemplate, sheet: H
   for (let i = 1; i < 6; i++) u.f130 = (u.f130 + u.f23c[i]!) | 0;
   unitRecompute(wd, u);   // vtable+0x58
   if (0 < s16(u.f9c)) { u.f4c = (u.f4c | 6) & 0xff; u.hasBook = true; }
-  u.f7c = new PackRec();
-  u.f7c.f20 = sheet.packWeight | 0;
+  if (sheet.pack) {
+    u.f7c = packNew(wd);
+    for (const it of sheet.pack) packAddItem(wd, u.f7c, it);
+  } else {
+    u.f7c = new PackRec();
+    u.f7c.f20 = sheet.packWeight | 0;
+  }
   let weapon: CreateItem | null = null;
   for (const it of sheet.items) if (fn_0x512573(wd, u, it, h, weapon) && it.kind === "weapon") weapon = it;
   fn_0x5105e6(u);

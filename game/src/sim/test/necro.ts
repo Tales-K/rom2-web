@@ -12,6 +12,7 @@ import { restoreWorld, snapshotWorld } from "../snapshot";
 import type { SimEvent } from "../types";
 
 import { TICKS_PER_SEC } from "../types";
+import { exeDataFromTables, type ItemTablesJson } from "../exe/itemdata";
 type NodeProc = { getBuiltinModule(m: string): unknown; exitCode?: number };
 const proc = (globalThis as unknown as { process: NodeProc }).process;
 const { readFileSync } = proc.getBuiltinModule("node:fs") as { readFileSync(p: string, enc: "utf8"): string };
@@ -27,6 +28,7 @@ function check(cond: unknown, msg: string): void {
 
 const templates = json<Record<string, TemplateJson & { template?: string }>>("data/unit-templates.json");
 const spells = json<SpellTable>("data/spells.json");
+const itemData = exeDataFromTables(json<ItemTablesJson>("data/item-tables.json"));
 const TIMING = { attackTicks: 12, hitTick: 6, attackDelay: 4, dyingTicks: 14 };
 const sec = (s: number) => Math.round(s * TICKS_PER_SEC);
 
@@ -44,6 +46,8 @@ function makeWorld(seed = 11): World {
   for (let x = 0; x < 48; x++) { g.block[x] = 8; g.block[47 * 48 + x] = 8; g.block[x * 48] = 8; g.block[x * 48 + 47] = 8; }
   const w = new World(g, 3, seed);
   w.dip[1]![2] = 1; w.dip[2]![1] = 1;
+  // as tabelas de itens do exe como na partida (mission/setup.ts): o saque da morte dos monstros dos modelos é a loja (exe/shop.ts)
+  w.exeWorld.data = itemData;
   // fábrica pelo NOME do template (a mesma regra de mission/setup.ts summonFactoryFor)
   w.summonFactory = (c, x, y, _p, name = "Squirrel") => { const id = byName.get(name); return id ? initOf(id, c.player, x, y) : undefined; };
   return w;

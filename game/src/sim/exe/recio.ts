@@ -252,6 +252,15 @@ export interface SpellObjsJson {
    *  lista +0x2c. A ação do script (0x578440/0x5783be) cria uma por lançamento, então um save depois de um lançamento as tem. */
   pd?: PhantomJson[];
 }
+/** Os itens do mundo (item 9 da F2): todo `ItemRec` de `WorldRec.items` (campos escalares, objeto de mapa, os bytes da classe +0x54..,
+ *  os endereços das cargas dos efeitos +0x20 — guardadas em `SpellObjsJson.p` — e a magia da arma +0x84 [endereço, id, +9, +0xe, +0xf,
+ *  +0x10]), a mochila +0x7c de cada unidade [id da unidade, endereço, +0x1c, +0x20, endereços dos itens na ordem] e o próximo endereço
+ *  sintético de mochila. */
+export interface ItemsJson {
+  next: number;
+  it: { f: Record<string, number>; m: Record<string, number>; x: string; mg: number[]; sp?: number[] }[];
+  pk: [number, number, number, number, number[]][];
+}
 export interface PhantomJson { u: Record<string, number>; w: Record<string, number>; a: Record<string, number>; m: Record<string, number>; sk: number[]; s: number[] }
 
 /** Os campos numéricos próprios de um registro (dados do grupo, jogador). */
