@@ -189,6 +189,10 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       (0x569cc9), sem o `heroLegacy`; o recuar é a classe 0x16 (0x56da4f: AI_FleeAction a cada pensamento), sem a célula de fuga e a
       suspensão do `PartyControl` [est]. Pares sintéticos synth_m10_groupcmds das funções de grupo escritas sem prova: 0x5709d9,
       0x570aba, 0x570c31, 0x570d26, 0x5708ff, 0x57026e, 0x56d4ba, 0x56da4f, 0x56d6b7 (replay idêntico).
+      **Parte B, magia no chão feita (2026-12-04)**: `ClientOrder.CastGround` (0xd) com 0x51941a (coluna 4 da definição == 2) sobre a
+      última magia achada na seleção, 0x57033d e 0x56d446 (classe 0xe: AI_TeleportCast no pensamento); a ordem "cast" sem alvo saiu do
+      `legacyOrder`. A ordem apresentada acaba no começo da magia (como a na unidade). Pares sintéticos synth_m10_groundcast (replay
+      idêntico). Restam pegar na célula (0x56da98 → 0x56c8da → 0x56ea24), usar (0x56d22b, 0x56ecbc) e os pergaminhos (0x13/0x14).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
   14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,

@@ -89,7 +89,19 @@ export function runWindows(imp: Imported, base: OrigState, states: Map<number, O
     const lastCast = [...spec.actions].filter(a => a.t < win.start && (a.do === "cast" || a.do === "attack" || a.do === "move" || a.do === "stop")).pop();
     // 0xd = magia na unidade, 0xe = magia no PONTO (andando até o alcance, modo 9): as duas são retomadas (GRUPO-ALAVANCAS: o herói a caminho
     // de lançar Fireball/Blizzard no começo da janela ficava ocioso no nosso lado)
-    if (hs && (hs.task === 0xd || hs.task === 0xe) && lastCast?.do === "cast" && sel[0]) { const o = orderOf(w, lastCast, sel[0], ref); if (o) { w.command(sel[0], o); sel[0].orderArmed = hs.mode !== 0; if (!sel[0].orderArmed) sel[0].orderTick = w.tick - (win.start - lastCast.t); } }
+    // A magia no ponto pelo porte (ClientOrder.CastGround: 0x57033d → 0x56d446) zera IA+8 até o pensamento: a ordem repetida aqui é só a
+    // apresentação, e os registros da classe 0xe importados do original ficam (m20_mage_s601, janela 400-480: o original anda desde ~402
+    // com a classe 0xe e IA+8 = 9; com a ordem repetida o nosso ficava parado até o pensamento em 414)
+    if (hs && (hs.task === 0xd || hs.task === 0xe) && lastCast?.do === "cast" && sel[0]) {
+      const o = orderOf(w, lastCast, sel[0], ref);
+      if (o) {
+        // (o traço traz a classe e IA+8; a célula IA+0x3c, a magia IA+0x30 e o alcance IA+0x14 são os que o 0x56d446 da ordem escreve)
+        const ai = sel[0].rec.ai, task = ai.task;
+        w.command(sel[0], o);
+        if (hs.task === 0xe && o.type === "cast" && !o.target) ai.task = task;
+        sel[0].orderArmed = hs.mode !== 0; if (!sel[0].orderArmed) sel[0].orderTick = w.tick - (win.start - lastCast.t);
+      }
+    }
     const acts = spec.actions.filter(a => a.t >= win.start && a.t < win.end).sort((a, b) => a.t - b.t);
     const frame = (step: number) => {
       const units = [];

@@ -133,6 +133,10 @@ export function castAt(r: Run, who: Unit, spell: number, power: number, x: numbe
   w.command(who, { type: "cast", spell: def.id, x, y });
   let i = 0;
   for (; i < 120 && who.order.type === "cast"; i++) run(r, 1, () => keep(r));
+  // pelo porte (0x57033d → 0x56d446, classe 0xe) a ordem apresentada acaba no COMEÇO da magia (0x56e986 → 0x56dbc6), como a magia na
+  // unidade; antes ela durava até o fim do quadro de lançamento (m103, Fireball: começo T=13, fim T=38, o mundo idêntico nos dois): a
+  // espera vai até o fim do lançamento e a magia sai nos 10 tiques seguintes, como antes
+  for (let k = 0; k < 80 && (who.state === "cast" || (who.rec.ai.sub as number) === 2); k++) run(r, 1, () => keep(r));
   run(r, 10, () => keep(r)); // a magia sai no quadro de lançamento
   who.spells = who.spells.filter(s => s !== def);
   who.suspended = susp;

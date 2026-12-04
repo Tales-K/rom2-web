@@ -8,7 +8,7 @@
 import {
   aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, fn_0x56d4ba, fn_0x56d6b7, fn_0x56da4f, fn_0x57026e, fn_0x5708ff, fn_0x570c31,
   fn_0x570d26, fn_0x5709b8, fn_0x5737ba, fn_0x52af8c, fn_0x52afd2, fn_0x52b06f, fn_0x539da0, fn_0x53d690, fn_0x5702be, fn_0x570946, fn_0x570b8b, fn_0x570e83, fn_0x56d032,
-  fn_0x56d1be, fn_0x56d3e6,
+  fn_0x56d1be, fn_0x56d3e6, fn_0x51941a, fn_0x56d446, fn_0x57033d,
 } from "../exe/orders";
 import { aiGroupMaxScanRange } from "../exe/think";
 import { PlayerRec } from "../exe/types";
@@ -70,12 +70,17 @@ const CHECKS: Record<string, Check> = {
   "0x570d26": run((c, d) => { const w = world(c, d.this); fn_0x570d26(w, G(c, A(d, 0)), A(d, 1), A(d, 2)); return null; }),
   "0x5708ff": run((c, d) => { const w = world(c, d.this); fn_0x5708ff(w, G(c, A(d, 0))); return null; }),
   "0x57026e": run((c, d) => { const w = world(c); fn_0x57026e(w, G(c, A(d, 0))); return null; }),
+  // magia no chão (o clique 0x41918e, pacote 0x1f, `case` 0xd): exec 0 no corpus, pares sintéticos synth_m10_groundcast
+  // (tools/re/oracle/synth_groundcast.py; 0x51941a é fastcall: a magia em ECX = `this`)
+  "0x57033d": run((c, d) => { const w = world(c, d.this); fn_0x57033d(w, G(c, A(d, 0)), A(d, 1), A(d, 2)); return null; }),
+  "0x51941a": run((c, d) => { world(c); return fn_0x51941a(spellFrom(c.cm, d.this)) ? 1 : 0; }, EAX),
   // por unidade
   "0x56d032": run((c, d) => { const w = world(c, d.this); fn_0x56d032(w, U(c, A(d, 0)), A(d, 1), A(d, 2)); return null; }),
   "0x56d1be": run((c, d) => { const w = world(c, d.this); fn_0x56d1be(w, U(c, A(d, 0)), U(c, A(d, 1))); return null; }),
   "0x56d3e6": run((c, d) => { const w = world(c, d.this); fn_0x56d3e6(w, U(c, A(d, 0)), U(c, A(d, 1)), spellFrom(c.cm, A(d, 2))); return null; }),
   "0x56d4ba": run((c, d) => { const w = world(c, d.this); fn_0x56d4ba(w, U(c, A(d, 0))); return null; }),
   "0x56da4f": run((c, d) => { const w = world(c, d.this); fn_0x56da4f(w, U(c, A(d, 0))); return null; }),
+  "0x56d446": run((c, d) => { const w = world(c, d.this); fn_0x56d446(w, U(c, A(d, 0)), A(d, 1), A(d, 2), spellFrom(c.cm, A(d, 3))); return null; }),
   "0x56d6b7": run((c, d) => { const w = world(c, d.this); fn_0x56d6b7(w, U(c, A(d, 0)), A(d, 1), A(d, 2)); return null; }),
 };
 

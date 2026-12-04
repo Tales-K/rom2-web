@@ -8,7 +8,8 @@
  *    sai do grupo antigo 0x52afd2 e entra no novo; +0x44 do grupo = dono), 0x510745 (cancela a magia de item), 0x53d690 (o grupo
  *    entra no fim da lista do dono). Com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell. Depois o `case` pelo tipo − 0x12:
  *    4 e 10 AI_GroupCmd_Move 0x5703c0, 6 0x570b8b (Stand ground), 7 0x570946 (atacar unidade), 9 0x570c84 (defender a unidade, alcance
- *    0 → 3; exe/tasks.ts), 0xc 0x5702be (magia em unidade); os demais (0 0x570bde, 1 0x56dafe, 2 0x570c31, 5 AI_GroupCmd_Guard, 8 0x5709b8, 0xb 0x570d26, 0xd 0x57033d, 0xf, 0x12,
+ *    0 → 3; exe/tasks.ts), 0xc 0x5702be (magia em unidade), 0xd 0x57033d (magia no chão, se 0x51941a: coluna 4 da definição == 2);
+ *    os demais (0 0x570bde, 1 0x56dafe, 2 0x570c31, 5 AI_GroupCmd_Guard, 8 0x5709b8, 0xb 0x570d26, 0xf, 0x12,
  *    0x13/0x14) têm exec 0 no corpus: NotPorted quando o seu tratador por unidade não está portado. O resto do despachante (itens,
  *    loja, chat, carga, senha...) é cliente/rede: `out`.
  *  - Comandos de grupo: 0x570e83 (reinício: 0x56dbfb em cada membro, IA+0x38 = 0, comando 0), AI_GroupCmd_Move 0x5703c0 e
@@ -17,12 +18,13 @@
  *    0x5708ff (0x11 enxame), 0x5709b8 (→ Swarm2), AI_GroupCmd_Guard 0x5709d9 e AI_GuardLoad 0x570aba (0x56d4ba em cada membro,
  *    0x57026e: raio-base = max(distância ao centroide + visão) elevado ao parâmetro ou a MinimalGuardRange mundo+0xa8b8 / 20),
  *    0x570b8b (3; AI_StandGroundAt 0x56d52b), AI_NewGroupStandGround 0x570f2b (0x570e83 + 0x570b8b), 0x570946 (AI_TargetCost 0xffffff → 0x56dba1, senão 0x56d1be), 0x5702be (unidade+0x44 →
- *    0x56d3e6, senão 0x56dba1), 0x570d26 (patrulha: 0x56d6b7), 0x570bde/0x570c31/0x570cd5 (0x56d572/0x56da4f/0x56d638: exec 0,
+ *    0x56d3e6, senão 0x56dba1), 0x570d26 (patrulha: 0x56d6b7), 0x57033d (unidade+0x44 → 0x56d446, senão 0x56dba1), 0x570bde/0x570c31/0x570cd5 (0x56d572/0x56da4f/0x56d638: exec 0,
  *    pares sintéticos); 0x570c84 (defender: 0x56d5b9) está em exe/tasks.ts.
  *  - Por unidade: 0x56d032 (andar: destino limitado à área útil mapa+0x58eb8, +0x50 = 1, IA+0xa, andar+0x90 = 0, IA+8 = 1), 0x56d1be
  *    (atacar: +0x50 = 3, IA+0xc, IA+0x14 = alcance, IA+8 = 0; a própria unidade → 0x56dba1), 0x56d3e6 (magia: +0x50 = 0xd, IA+0x28 alvo,
  *    IA+0x30 magia, IA+0x14 = alcance da magia), 0x56d4ba (guarda: +0x50 = 0xb, posto IA+0 = célula (andar+6 a meio passo)), 0x56d6b7
- *    (patrulha: +0x50 = 0xa, posto, lista IA+0xb4 = [célula, ponto], IA+2 = ponto, Vision_Compute), 0x56dafe (+0x50 = 0x1a).
+ *    (patrulha: +0x50 = 0xa, posto, lista IA+0xb4 = [célula, ponto], IA+2 = ponto, Vision_Compute), 0x56dafe (+0x50 = 0x1a), 0x56d446
+ *    (magia no chão: +0x50 = 0xe, IA+0x3c célula, IA+0x30 magia, IA+0x14 alcance).
  * Listas MFC: mfc.ts (`CListPtr`, `CListWord`, `CListPtrIter`). A tabela 0x5f8120 (índice da magia no cliente → id do livro) é do
  * cliente: a ordem já chega com o id do livro.
  */
@@ -176,6 +178,17 @@ export function fn_0x56d3e6(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, pa
   param_1.ai.f28 = param_2.addr >>> 0;
   param_1.ai.f30 = param_3.addr >>> 0;
   param_1.ai.range = param_3.range & 0xff;
+  param_1.ai.task = 0;
+}
+
+/** 0x56d446 (thiscall; unidade, x byte, y i16, magia do livro): magia no chão — 0x56dbfb, +0x50 = 0xe (no despachante: AI_TeleportCast
+ *  0x56c5d1 com a célula e a magia), IA+0x3c = y << 8 | x, IA+0x30 = magia, IA+0x14 = alcance da magia (+9), IA+8 = 0. */
+export function fn_0x56d446(wd: WorldRec, param_1: UnitRec, param_2: number, param_3: number, param_4: BookSpellRec): void {
+  fn_0x56dbfb(wd, param_1);
+  param_1.task = 0xe;
+  param_1.ai.f3c = (Math.imul(param_3, 0x100) + (param_2 & 0xff)) & 0xffff;
+  param_1.ai.f30 = param_4.addr >>> 0;
+  param_1.ai.range = param_4.range & 0xff;
   param_1.ai.task = 0;
 }
 
@@ -381,6 +394,24 @@ export function fn_0x5702be(wd: WorldRec, param_1: UnitTypeRec, param_2: UnitRec
   param_1.stats.f20 = 0;
 }
 
+/** 0x57033d (thiscall; grupo, x byte, y byte): magia no chão — por membro, sem magia escolhida (unidade+0x44 = 0) → 0x56dba1, senão
+ *  0x56d446; +0x44 volta a 0; comando 0 (o clique 0x41918e do cliente: pacote 0x1f, `case` 0xd de 0x4f515d). */
+export function fn_0x57033d(wd: WorldRec, param_1: UnitTypeRec, param_2: number, param_3: number): void {
+  fn_0x570e83(wd, param_1);
+  for (let local_8 = param_1.members.first(); local_8 !== 0; local_8 = param_1.members.nextAfter(local_8)) {
+    const u = wd.map.unitAt(local_8);
+    if ((u.f44 >>> 0) === 0) fn_0x56dba1(wd, u);
+    else fn_0x56d446(wd, u, param_2 & 0xff, param_3 & 0xff, bookSpellAt(wd, u.f44));
+    u.f44 = 0;
+  }
+  param_1.stats.f20 = 0;
+}
+
+/** 0x51941a (fastcall; magia do livro): a coluna 4 da definição (alvo) == 2, a magia no chão. */
+export function fn_0x51941a(param_1: BookSpellRec): boolean {
+  return param_1.def[4] === 2;
+}
+
 /** 0x570d26 (thiscall; grupo, x byte, y byte): patrulha — 0x56d6b7 em cada membro (o comando fica 0: tarefas por unidade). */
 export function fn_0x570d26(wd: WorldRec, param_1: UnitTypeRec, param_2: number, param_3: number): void {
   fn_0x570e83(wd, param_1);
@@ -467,12 +498,13 @@ export function clientFormation(param_1: PlayerRec, value: number): void {
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */
-export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc } as const;
+export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc, CastGround: 0xd } as const;
 
 /** O `case` 3 de Server_PacketDispatcher 0x4f515d (thiscall; a ordem do cliente para uma seleção de unidades do mesmo dono): regrupa
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
  *  id do livro (a tabela 0x5f8120 do cliente fica fora), e despacha pelo tipo − 0x12: 4/10 AI_GroupCmd_Move, 6 0x570b8b, 7 0x570946,
- *  8 0x5709b8 (enxame até a célula: o cliente 0x418d78, pacote 0x1a), 9 0x570c84 (alcance 0), 0xc 0x5702be; os demais têm exec 0 no corpus (NotPorted em 0x4f515d). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
+ *  8 0x5709b8 (enxame até a célula: o cliente 0x418d78, pacote 0x1a), 9 0x570c84 (alcance 0), 0xc 0x5702be, 0xd 0x57033d (se a
+ *  última magia achada é de chão, 0x51941a); os demais têm exec 0 no corpus (NotPorted em 0x4f515d). Devolve o grupo novo. As unidades mortas (+0x54 == 0x10) não
  *  entram (0x4f3a52 as devolve nulas); seleção vazia → nada. */
 export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: number, y: number, target: UnitRec | null, spellId: number): UnitTypeRec | null {
   const alive = units.filter(u => (u.act >>> 0) !== 0x10);
@@ -488,12 +520,14 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
     fn_0x510745(u);
   }
   fn_0x53d690(local_18.groups, local_20.addr);
-  if (sub === ClientOrder.CastAtUnit) {
+  let local_28: BookSpellRec | null = null;
+  if (sub === ClientOrder.CastAtUnit || sub === ClientOrder.CastGround) {
     for (let a = local_20.members.first(); a !== 0; a = local_20.members.nextAfter(a)) {
       const u = wd.map.unitAt(a);
       if (u.hasBook && (spellId & 0xff) !== 0) {
         const s = unitGetBookSpell(u.book, spellId & 0xff);
         u.f44 = s ? s.addr >>> 0 : 0;
+        if (s) local_28 = s;
       }
     }
   }
@@ -509,6 +543,8 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
     case ClientOrder.Swarm: fn_0x5709b8(wd, local_20, x & 0xff, y & 0xff); break;
     case ClientOrder.Defend: if (target) fn_0x570c84(wd, local_20, target, 0); break;
     case ClientOrder.CastAtUnit: if (target) fn_0x5702be(wd, local_20, target); break;
+    // local_28 = a última magia achada na seleção; sem nenhuma o exe lê +4 de nulo [est: não acontece, o cliente só manda com magia]
+    case ClientOrder.CastGround: if (local_28 && fn_0x51941a(local_28)) fn_0x57033d(wd, local_20, x & 0xff, y & 0xff); break;
     default: throw new NotPorted("0x4f515d");
   }
   return local_20;

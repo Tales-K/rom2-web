@@ -1759,3 +1759,24 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
   tarefa (ai.ts do teste: "volta ao posto" confere a célula, a classe 0xb e o posto 0x1414). Os companheiros já guardavam pelo
   comando de grupo do `AiMode` (raio 8 = MinimalGuardRange: o mesmo raio que o 0 do cliente).
 - Prova: tools/re/oracle/synth_groupcmds.py (synth_m10_groupcmds) em exe_orders.ts; a mutação do meio-passo de 0x56d4ba falha.
+
+## Item 12 (parte B): magia no chão do cliente (2026-12-04)
+
+- O clique 0x41918e (pacote 0x1f): no `case` 3 de 0x4f515d, com magia (0x1e/0x1f), unidade+0x44 = Unit_GetBookSpell por membro e
+  `local_28` = a última achada (sem nenhuma o exe lê +4 de nulo; o cliente só manda com magia). `case` 0xd: 0x51941a(local_28) (a coluna
+  4 da definição, alvo, == 2) → 0x57033d (0x570e83; por membro sem +0x44 → 0x56dba1, senão 0x56d446; +0x44 = 0; comando 0).
+  0x56d446: 0x56dbfb, +0x50 = 0xe, IA+0x3c = y << 8 | x, IA+0x30 = magia, IA+0x14 = alcance (+9), IA+8 = 0; no pensamento a classe
+  0xe é AI_TeleportCast 0x56c5d1 (tarefa 9).
+- Magias de chão (coluna 4 == 2) na data.bin: 2, 3, 6, 7, 9, 14, 15, 17, 22, 23, 25, 27.
+- Mundo: a ordem "cast" sem alvo do lado humano vai por `ClientOrder.CastGround`; o `act` não reescreve IA+8 = 9 (a classe a escreve). A
+  ordem apresentada acaba no começo da magia (0x56e986 → 0x56dbc6: a classe vira 0xc com IA+9 = 2), como a magia na unidade; antes ela
+  ia até o fim do quadro de lançamento — o mundo é o mesmo (m103, Fireball na alavanca: começo T=13, alavanca T=25, fim T=38 nos dois).
+  O `castAt` dos testes espera o fim do lançamento.
+- Os pergaminhos (`scroll:*`) ainda entram no livro espelhado com o poder de quem lança (`exeSyncBook`): o exe cria a instância à parte
+  (`case` 0x13/0x14: 0x51906d com o poder do item, Spell_Instance com +0x42) — pendente no item 12.
+- Prova: tools/re/oracle/synth_groundcast.py (synth_m10_groundcast) em exe_orders.ts: 0x51941a 28/28, 0x57033d 6/6, 0x56d446 5/5.
+- Golden (81,01 %, era 80,95 %): o `diff_window` repete a última ordem de magia no começo da janela; para a classe 0xe ele devolve o IA+8
+  importado depois do `command` (o 0x56d446 o zera). No m10_mage_s604, T=800 (Fireball com 27 de mana), o original tenta e não lança
+  (classe 12, ação 14 por um quadro, mana intacta); o caminho antigo relançava com a mana recuperada (32 → 2). A porta bate com isso, e a
+  janela 800-880, que já divergia ("task|hero|o:idle/n:cast"), agora mostra primeiro o hp do t74 (`hp|t74|ours_higher`, já resolvida no
+  histórico): o `--ci` acusa "REAPARECEU" sem a janela piorar (3 limpas no episódio, antes e depois).

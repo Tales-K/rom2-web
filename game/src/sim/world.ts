@@ -772,12 +772,12 @@ export class World {
     }
     return r;
   }
-  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — pegar/andar perto (0x22), magia no
-   *  chão (0xd), patrulha (0xb), vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5) e o recuar (2) são a porta (`clientOrder`);
-   *  o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
+  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — pegar/andar perto (0x22), patrulha
+   *  (0xb), vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5), o recuar (2) e a magia no chão (0xd) são a porta
+   *  (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
   private static legacyOrder(o: Order): boolean {
     return o.type === "pickup" || o.type === "patrol"
-      || o.type === "roam" || (o.type === "move" && !!o.near) || (o.type === "cast" && !o.target);
+      || o.type === "roam" || (o.type === "move" && !!o.near);
   }
   legacyMode(u: Unit): boolean { return !this.isAiPlayerUnit(u) && World.legacyOrder(u.order); }
   /** Um grupo novo do exe (0x52ae43: vazio, comando 0, acordado) registrado no mundo espelhado. */
@@ -1634,8 +1634,7 @@ export class World {
     // ordem nova do lado humano = a mensagem do cliente (Server_PacketDispatcher 0x4f515d, pacote 3; sim/exe/orders.ts `clientOrder`):
     // regrupa a unidade [est: seleção de uma; andar com vários selecionados: `commandGroup`] e despacha andar (4), atacar unidade (7), lançar em unidade (0xc), Stand ground (6),
     // defender a unidade (9: 0x570c84 com alcance 0 → 3; o cliente 0x418fc1 o manda no clique de Defend).
-    // As ordens sem `case` executado no corpus (andar "perto" = pegar/usar, pacote 0x22; magia no chão 0xd; guarda 5; patrulha 0xb;
-    // parado) ficam como estavam: só zeram a perseguição e o "parado" [est]
+    // As ordens sem `case` executado no corpus (andar "perto" = pegar/usar, pacote 0x22; patrulha 0xb) ficam como estavam: só zeram a perseguição e o "parado" [est]
     if (!this.isAiPlayerUnit(u) && (resend || !sameOrder(u.order, o))) {
       const wd = this.exeWorld, r = u.rec;
       let g: UnitTypeRec | null = null;
@@ -1656,6 +1655,12 @@ export class World {
           r.hasBook = u.spells.length > 0;
           if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
           if (t && s) g = clientOrder(wd, [r], ClientOrder.CastAtUnit, 0, 0, t.rec, Number(s.base ?? s.id) | 0);
+        } else if (o.type === "cast") {
+          // a magia no chão (o clique 0x41918e: pacote 0x1f → 0x51941a e 0x57033d → 0x56d446: a classe 0xe, AI_TeleportCast no pensamento)
+          const s = u.spells.find(x => x.id === o.spell);
+          r.hasBook = u.spells.length > 0;
+          if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
+          if (s) g = clientOrder(wd, [r], ClientOrder.CastGround, o.x ?? u.cx, o.y ?? u.cy, null, Number(s.base ?? s.id) | 0);
         } else if (o.type === "hold") g = clientOrder(wd, [r], ClientOrder.StandGround, 0, 0, null, 0);
         else if (o.type === "still") g = clientOrder(wd, [r], ClientOrder.Still, 0, 0, null, 0);
         // o botão Guard (cliente 0x418a02 → 0x418e51: pacote 0x17 → AI_GroupCmd_Guard com raio 0) e o Recuar (botão 8, 0x419e72: pacote 0x14
@@ -2472,13 +2477,15 @@ export class World {
         const tx = o.type === "cast" ? o.x ?? u.cx : u.cx, ty = o.type === "cast" ? o.y ?? u.cy : u.cy;
         // a do pensamento (`exe`) não é reescrita: depois do pouso do Teleport o exe deixa IA+8 = 0 até o pensamento seguinte, e reescrever 9
         // com o ponto antigo lançava outro Teleport para o mesmo lugar (0x56cb8c portado: a ordem apresentada é a da tarefa 9 do exe)
-        if (!(o.type === "cast" && o.exe)) {
+        // (a do lado humano pelo porte também não: a classe 0xe do 0x56d446 a escreve no pensamento, AI_TeleportCast)
+        if (!(o.type === "cast" && (o.exe || (u.exeTask && !this.isAiPlayerUnit(u))))) {
           r.ai.task = 9; r.ai.f3c = (((ty & 0xff) << 8) | (tx & 0xff)) & 0xffff; r.ai.range = spell!.range & 0xff; r.ai.f30 = this.spellAddr(spell!);
         }
         u.castAuto = false;
         this.machine(u);
-        // a magia começou (0x56e986: IA+9 = 2, ação 0xe): a ordem do lado humano acaba como a da magia na unidade
-        if (!this.isAiPlayerUnit(u) && (r.ai.sub as number) === 2 && (r.act & 0xff) === 0xe) u.order = { type: "none" };
+        // a magia começou (0x56e986: IA+9 = 2, ação 0xe): a ordem do lado humano acaba como a da magia na unidade (pelo porte: 0x56e986 →
+        // 0x56dbc6, Stand ground — a classe 0xe vira 0xc no mesmo tique, antes da ação 0xe)
+        if (!this.isAiPlayerUnit(u) && (r.ai.sub as number) === 2 && ((r.act & 0xff) === 0xe || (u.exeTask && (r.task & 0xff) !== 0xe))) u.order = { type: "none" };
         return;
       }
     }

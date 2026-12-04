@@ -470,7 +470,7 @@ addr	name	size	file	line	status	ts	note
 0x51906d	FUN_0051906d	119	game/g_510000.c	5873	ported	fn_0x51906d	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x51922e	FUN_0051922e	333	game/g_510000.c	5963	ported	fn_0x51922e	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x519408	FUN_00519408	18	game/g_510000.c	6045	pending		
-0x51941a	FUN_0051941a	39	game/g_510000.c	6054	pending		
+0x51941a	FUN_0051941a	39	game/g_510000.c	6054	ported	game/src/sim/exe/orders.ts:fn_0x51941a	magia no chão do cliente (pacote 0x1f, case 0xd de 0x4f515d); exec 0 no corpus, pares sintéticos synth_m10_groundcast (replay idêntico)
 0x519441	FUN_00519441	37	game/g_510000.c	6066	ported	spells.ts:fn_0x519441	pares m10_mage 9/9
 0x519466	FUN_00519466	29	game/g_510000.c	6078	ported	fn_0x519466	exe/trap.ts; pares synth_m10_trap (synth_spells.py --scene trap)
 0x519483	Spell_CasterPower	154	game/g_510000.c	6090	ported	spellCasterPower	folha de 0x51366b (0x51c3e4), provada pelos pares dele; exe/effects.ts
@@ -1618,7 +1618,7 @@ addr	name	size	file	line	status	ts	note
 0x56d22b	FUN_0056d22b	344	game/g_560000.c	8244	pending		
 0x56d393	FUN_0056d393	83	game/g_560000.c	8283	pending		
 0x56d3e6	FUN_0056d3e6	96	game/g_560000.c	8296	ported	orders.ts:fn_0x56d3e6	pares 100% (exe_orders.ts, 3 episódios)
-0x56d446	FUN_0056d446	116	game/g_560000.c	8311	pending		
+0x56d446	FUN_0056d446	116	game/g_560000.c	8311	ported	game/src/sim/exe/orders.ts:fn_0x56d446	magia no chão do cliente (pacote 0x1f, case 0xd de 0x4f515d); exec 0 no corpus, pares sintéticos synth_m10_groundcast (replay idêntico)
 0x56d4ba	FUN_0056d4ba	113	game/g_560000.c	8326	ported	orders.ts:fn_0x56d4ba	pares sintéticos synth_m10_groupcmds (tools/re/oracle/synth_groupcmds.py; replay idêntico) em exe_orders.ts
 0x56d52b	AI_StandGroundAt	71	game/g_560000.c	8349	ported	aiStandGroundAt	exe/action.ts; provada aninhada nos pares de 0x56dbc6
 0x56d572	FUN_0056d572	71	game/g_560000.c	8367	ported	orders.ts:fn_0x56d572	pares sintéticos synth_m10_follow (tools/re/oracle/synth_follow.py; replay idêntico) em exe_tasks.ts
@@ -1663,7 +1663,7 @@ addr	name	size	file	line	status	ts	note
 0x5700f3	AI_GroupThink	319	game/g_570000.c	27	ported	think.ts:aiGroupThink	pares 2-3 episódios 100% (exe_think.ts; etapa 9 lote 2)
 0x57026e	FUN_0057026e	80	game/g_570000.c	80	ported	orders.ts:fn_0x57026e	pares sintéticos synth_m10_groupcmds (tools/re/oracle/synth_groupcmds.py; replay idêntico) em exe_orders.ts
 0x5702be	FUN_005702be	127	game/g_570000.c	95	ported	orders.ts:fn_0x5702be	pares 100% (exe_orders.ts, 3 episódios)
-0x57033d	FUN_0057033d	131	game/g_570000.c	118	pending		
+0x57033d	FUN_0057033d	131	game/g_570000.c	118	ported	game/src/sim/exe/orders.ts:fn_0x57033d	magia no chão do cliente (pacote 0x1f, case 0xd de 0x4f515d); exec 0 no corpus, pares sintéticos synth_m10_groundcast (replay idêntico)
 0x5703c0	AI_GroupCmd_Move	638	game/g_570000.c	144	ported	orders.ts:aiGroupCmdMove	pares 100% (exe_orders.ts, 3 episódios)
 0x57063e	AI_GroupCmd_Swarm2	638	game/g_570000.c	222	ported	aiGroupCmdSwarm2	corpo de groupCmdWalk com o comando 5; pares m60_swarm 4/4 (herói + Dina, formação On/Off, um só)
 0x5708bc	FUN_005708bc	67	game/g_570000.c	300	pending		
