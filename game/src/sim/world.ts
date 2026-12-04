@@ -77,7 +77,7 @@ import {
   scriptGiveAll, scriptGiveItem, scriptRemoveItem, scriptRemoveItemEverybody, type MapBagItem, type MapEffectRec,
 } from "./exe/sack";
 import { worldSecondTick } from "./exe/regen";
-import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
+import { aiAutocast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
 import { DmgRec, ItemRec, SpellObjRec, SpellPayloadRec, TemplateRec } from "./exe/types";
 import type { ItemsJson, PhantomJson, SpellObjsJson } from "./exe/recio";
@@ -93,7 +93,7 @@ import { BACKTRACE_UB, fn_0x5538c7, fn_0x5539e5, fn_0x55ba36, fn_0x55be86 } from
 import { EXE_GLOBALS } from "./exe/types";
 import { VIS_COST, VIS_PARENT } from "./vision_tables";
 import { Rng, type RandSite } from "./rng";
-import { castAt, exeFlee, legacyThink, pickOffensive } from "./ai";
+import { castAt, legacyThink, pickOffensive } from "./ai";
 import {
   ClientOrder, EMPTY_GROUP, clientFormation, fn_0x5737ba, fn_0x52afd2, aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, clientOrder, fn_0x4f0568, fn_0x52ae43, fn_0x52af8c, fn_0x53d690,
   aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570cd5, fn_0x570d26,
@@ -134,6 +134,8 @@ export type AiMode =
   | { type: "hold" }
   /** "Stand still" (tecla L): não ataca nem persegue ninguém */
   | { type: "still" }
+  /** o botão Recuar (classe 0x16 do exe: AI_FleeAction a cada pensamento) */
+  | { type: "retreat" }
   | { type: "move"; x: number; y: number }
   | { type: "swarm"; x: number; y: number }
   | { type: "defend"; unit: number; range: number }
@@ -770,12 +772,12 @@ export class World {
     }
     return r;
   }
-  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — pegar/andar perto (0x22), magia no
-   *  chão (0xd), guarda (5), patrulha (0xb), recuar, vagar. O defender (9) e o parado (a tecla L: 0x570bde) são a porta (`clientOrder`);
-   *  o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
+  /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — pegar/andar perto (0x22), patrulha
+   *  (0xb), vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5), o recuar (2) e a magia no chão (0xd) são a porta
+   *  (`clientOrder`); o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
   private static legacyOrder(o: Order): boolean {
-    return o.type === "pickup" || o.type === "guard" || o.type === "patrol"
-      || o.type === "retreat" || o.type === "roam" || (o.type === "move" && !!o.near) || (o.type === "cast" && !o.target);
+    return o.type === "pickup" || o.type === "patrol"
+      || o.type === "roam" || (o.type === "move" && !!o.near);
   }
   legacyMode(u: Unit): boolean { return !this.isAiPlayerUnit(u) && World.legacyOrder(u.order); }
   /** Um grupo novo do exe (0x52ae43: vazio, comando 0, acordado) registrado no mundo espelhado. */
@@ -1344,26 +1346,9 @@ export class World {
       this.exeSyncDip();
       if (!this.exeExact) this.exeSyncGroups();
     },
-    fleeTeleport: (_w, r) => { const u = this.unitByAddr(r.addr); if (u) { exeFlee(this, u, this.enemiesInSquare(u, UNIT_GUARD_RADIUS + 5), Math.max(1, Math.floor(u.stats.sight)) + 1, UNIT_GUARD_RADIUS); this.fleeTask(u); } },
-    withdrawTeleport: (_w, r) => { const u = this.unitByAddr(r.addr); if (u) { exeFlee(this, u, this.enemiesInSquare(u, 2), Math.max(1, Math.max(1, Math.floor(u.stats.sight)) - 1)); this.fleeTask(u); } },
     fled: (_w, r) => { const u = this.unitByAddr(r.addr); if (u) { u.fledThisThink = true; if (u.order.type !== "retreat") this.events.push({ type: "flee", unit: u.id }); } },
     castTask: (_w, r) => { const u = this.unitByAddr(r.addr); if (u) u.castThisThink = true; },
   };
-
-  /** Fim da fuga por magia do motor antigo (`exeFlee`, ganchos 0x56cb8c/0x56cef3) como no exe: o Teleport no ponto é AI_TeleportCast
-   *  0x56969c (tarefa 9) e o andar é AI_MoveTo 0x56c8af (tarefa 1) — o `applyTaskOrder` os torna a ordem; sem isso a tarefa antiga
-   *  do pensamento apagava a ordem de fuga. */
-  private fleeTask(u: Unit): void {
-    const o = u.order, r = u.rec;
-    u.fledThisThink = true;
-    if (o.type === "cast" && !o.target && o.x !== undefined && o.y !== undefined) {
-      const sp = u.spells.find(x => x.id === o.spell);
-      if (!sp) return;
-      if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
-      const b = r.book.spells[Number(sp.base ?? sp.id) | 0];
-      if (b) aiTeleportCast(this.exeWorld, r, ((o.y & 0xff) << 8) | (o.x & 0xff), b, this.thinkHooks);
-    } else if (o.type === "retreat" && u.fleeX >= 0) aiMoveTo(r, ((u.fleeY & 0xff) << 8) | (u.fleeX & 0xff));
-  }
 
   get(id: number): Unit | undefined { return this.byId.get(id); }
   /** Tira do motor a unidade do registro em `addr` (o objeto desfeito que o Summon/Animate Dead reaproveita: 0x51a595/0x51a91f). */
@@ -1649,8 +1634,7 @@ export class World {
     // ordem nova do lado humano = a mensagem do cliente (Server_PacketDispatcher 0x4f515d, pacote 3; sim/exe/orders.ts `clientOrder`):
     // regrupa a unidade [est: seleção de uma; andar com vários selecionados: `commandGroup`] e despacha andar (4), atacar unidade (7), lançar em unidade (0xc), Stand ground (6),
     // defender a unidade (9: 0x570c84 com alcance 0 → 3; o cliente 0x418fc1 o manda no clique de Defend).
-    // As ordens sem `case` executado no corpus (andar "perto" = pegar/usar, pacote 0x22; magia no chão 0xd; guarda 5; patrulha 0xb;
-    // parado) ficam como estavam: só zeram a perseguição e o "parado" [est]
+    // As ordens sem `case` executado no corpus (andar "perto" = pegar/usar, pacote 0x22; patrulha 0xb) ficam como estavam: só zeram a perseguição e o "parado" [est]
     if (!this.isAiPlayerUnit(u) && (resend || !sameOrder(u.order, o))) {
       const wd = this.exeWorld, r = u.rec;
       let g: UnitTypeRec | null = null;
@@ -1671,8 +1655,18 @@ export class World {
           r.hasBook = u.spells.length > 0;
           if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
           if (t && s) g = clientOrder(wd, [r], ClientOrder.CastAtUnit, 0, 0, t.rec, Number(s.base ?? s.id) | 0);
+        } else if (o.type === "cast") {
+          // a magia no chão (o clique 0x41918e: pacote 0x1f → 0x51941a e 0x57033d → 0x56d446: a classe 0xe, AI_TeleportCast no pensamento)
+          const s = u.spells.find(x => x.id === o.spell);
+          r.hasBook = u.spells.length > 0;
+          if (r.book.src !== World.bookSig(u)) this.exeSyncBook(u);
+          if (s) g = clientOrder(wd, [r], ClientOrder.CastGround, o.x ?? u.cx, o.y ?? u.cy, null, Number(s.base ?? s.id) | 0);
         } else if (o.type === "hold") g = clientOrder(wd, [r], ClientOrder.StandGround, 0, 0, null, 0);
         else if (o.type === "still") g = clientOrder(wd, [r], ClientOrder.Still, 0, 0, null, 0);
+        // o botão Guard (cliente 0x418a02 → 0x418e51: pacote 0x17 → AI_GroupCmd_Guard com raio 0) e o Recuar (botão 8, 0x419e72: pacote 0x14
+        // → 0x570c31: a classe 0x16, AI_FleeAction a cada pensamento)
+        else if (o.type === "guard") g = clientOrder(wd, [r], ClientOrder.Guard, 0, 0, null, 0);
+        else if (o.type === "retreat") g = clientOrder(wd, [r], ClientOrder.Retreat, 0, 0, null, 0);
         else if (o.type === "defend") { const t = this.get(o.unit); if (t) g = clientOrder(wd, [r], ClientOrder.Defend, 0, 0, t.rec, 0); }
       }
       if (g) this.exeGroups.set(-u.id, g);
@@ -2353,6 +2347,8 @@ export class World {
         this.stop(u);
         return;
       case "guard":
+        // pelo porte (botão Guard: AI_GroupCmd_Guard → classe 0xb, 0x569cc9 no pensamento) a tarefa é a do exe, como no defender
+        if (u.exeTask) { this.machineUB(u); return; }
         // a IA (ai.ts) decide atacar (com volta à guarda em `resume`); sem alvo, volta ao posto [exe 0x56a5fc]
         if ((u.cx !== o.x || u.cy !== o.y) && !this.walkTo(u, o.x, o.y, 0)) this.stop(u);
         else if (u.cx === o.x && u.cy === o.y) this.stop(u);
@@ -2390,6 +2386,8 @@ export class World {
         return;
       }
       case "retreat": {
+        // pelo porte (botão 8: 0x570c31 → classe 0x16, AI_FleeAction no pensamento) a tarefa é a do exe
+        if (u.exeTask) { this.machineUB(u); return; }
         if (u.fleeX < 0) {
           const c = this.fleeCell(u, Math.max(6, this.sightOf(u)));
           if (!c) { this.command(u, { type: "none" }); this.stop(u); return; }
@@ -2477,13 +2475,17 @@ export class World {
         // magia no chão: a tarefa 9 do exe (0x56ec3f, exe/action.ts: andar até o alcance IA+0x14 de frente para a célula IA+0x3c ou começar
         // a magia, 0x56e986); a do pensamento da IA (AI_TeleportCast 0x56969c) já vem escrita, a ordem do jogador a escreve aqui
         const tx = o.type === "cast" ? o.x ?? u.cx : u.cx, ty = o.type === "cast" ? o.y ?? u.cy : u.cy;
-        if (!(o.type === "cast" && o.exe && (r.ai.task & 0xff) === 9)) {
+        // a do pensamento (`exe`) não é reescrita: depois do pouso do Teleport o exe deixa IA+8 = 0 até o pensamento seguinte, e reescrever 9
+        // com o ponto antigo lançava outro Teleport para o mesmo lugar (0x56cb8c portado: a ordem apresentada é a da tarefa 9 do exe)
+        // (a do lado humano pelo porte também não: a classe 0xe do 0x56d446 a escreve no pensamento, AI_TeleportCast)
+        if (!(o.type === "cast" && (o.exe || (u.exeTask && !this.isAiPlayerUnit(u))))) {
           r.ai.task = 9; r.ai.f3c = (((ty & 0xff) << 8) | (tx & 0xff)) & 0xffff; r.ai.range = spell!.range & 0xff; r.ai.f30 = this.spellAddr(spell!);
         }
         u.castAuto = false;
         this.machine(u);
-        // a magia começou (0x56e986: IA+9 = 2, ação 0xe): a ordem do lado humano acaba como a da magia na unidade
-        if (!this.isAiPlayerUnit(u) && (r.ai.sub as number) === 2 && (r.act & 0xff) === 0xe) u.order = { type: "none" };
+        // a magia começou (0x56e986: IA+9 = 2, ação 0xe): a ordem do lado humano acaba como a da magia na unidade (pelo porte: 0x56e986 →
+        // 0x56dbc6, Stand ground — a classe 0xe vira 0xc no mesmo tique, antes da ação 0xe)
+        if (!this.isAiPlayerUnit(u) && (r.ai.sub as number) === 2 && ((r.act & 0xff) === 0xe || (u.exeTask && (r.task & 0xff) !== 0xe))) u.order = { type: "none" };
         return;
       }
     }
@@ -2592,7 +2594,7 @@ export class World {
     // vtable+0x70 / +0x6c dos humanos (exe/xp.ts: 0x5131ef, 0x513128 → 0x5128cb); no herói, a experiência volta à `heroInfo`
     xpOnCast: (r, t, id) => this.exeXp(r, () => fn_0x5131ef(this.exeWorld, r, t, id, this.exeHooks)),
     revive: r => { const u = this.unitByAddr(r.addr); if (u && !u.alive) this.revive(u, u.hp); },
-    clientHeal: (t, amount) => { const u = this.unitByAddr(t.addr); if (u) this.events.push({ type: "heal", unit: u.id, amount }); },
+    clientHeal: (t, amount) => { const u = this.unitByAddr(t.addr); if (u) this.events.push({ type: "heal", unit: u.id, amount, spell: String(SPELL.Heal) }); },
     clientSpellHit: (a, t, dmg, id) => this.hookSpellHit(a, t, dmg, id),
     // Teleport portado (Spell_Apply 0x17): o salto na apresentação (de onde saiu; o registro já está no destino)
     clientTeleport: (r, fx, fy) => {
@@ -2652,16 +2654,17 @@ export class World {
       const u = this.unitByAddr(a.addr), v = this.unitByAddr(t.addr);
       if (v) this.events.push({ type: "blast", spell: String(SPELL.DrainLife), x: v.x, y: v.y, radius: 0.5, unit: u?.id ?? 0 });
       this.hookSpellHit(a, t, dmg, SPELL.DrainLife);
-      if (u) this.events.push({ type: "heal", unit: u.id, amount: dmg });
+      if (u) this.events.push({ type: "heal", unit: u.id, amount: dmg, spell: String(SPELL.DrainLife) });
     },
-    clientMissile: (sp, r, t, ticks) => this.hookMissile(sp, r, t, ticks),
-    clientArea: o => this.hookArea(o),
+    clientMissile: (sp, r, t, ticks, x, y) => this.hookMissile(sp, r, t, ticks, x, y),
+    clientArea: (o, on) => this.hookArea(o, on),
     // 0x51806c portado (exe/spells.ts): o passo da Blizzard/Acid Stream na apresentação e nas alavancas (`onAreaCells`, como o motor
     // antigo fazia só na Blizzard)
     clientAreaPulse: (o, cells) => {
       const id = o.fc & 0xffff, src = o.f3c ? this.unitByAddr(o.f3c) : undefined;
       if (id === 7 && this.onAreaCells) this.onAreaCells(cells, String(id));
-      this.events.push({ type: "blast", spell: String(id), x: cells[0]![0] + 0.5, y: cells[0]![1] + 0.5, radius: 0.5, unit: src?.id ?? 0 });
+      // um "blast" por célula do pacote 0x504524 (o passo do Acid Stream tem várias)
+      for (const [x, y] of cells) this.events.push({ type: "blast", spell: String(id), x: x + 0.5, y: y + 0.5, radius: 0.5, unit: src?.id ?? 0 });
     },
     // o dano no prédio (0x51e65b → 0x5201b2, exe/spells.ts): a vida do script ("Health of building") segue a do prédio do exe
     clientStructHit: s => { if (s.sid) this.onStructHp?.(s.sid, (s.hp << 16) >> 16); },
@@ -2872,8 +2875,14 @@ export class World {
   /** o projétil da magia portada (0x518d1e na lista do mundo): só o desenho, com o voo do exe (`ticks` de 16/s). */
   /** 0x5045a5 (a área ao cliente): a apresentação da SpellArea do exe `o` (`world.areas` com `exe`) são as células do quadrado do raio em
    *  que a vaga dela no registro de ocupação é ela (lidas sem mexer no registro corrente); sem células, some. */
-  private hookArea(o: SpellObjRec): void {
+  private hookArea(o: SpellObjRec, on = false): void {
     const m = this.exe, r = o.f4d & 0xff, cx = o.mapObj.x & 0xff, cy = o.mapObj.y & 0xff, tmp = new OccRec();
+    // a explosão da Fireball (SpellArea_ApplyAll 0x518833 → 0x5045a5 com 1; a classe 2 não marca células): o "blast" da apresentação
+    if (on && (o.fc & 0xffff) === SPELL.Fireball) {
+      const src = o.f3c ? this.unitByAddr(o.f3c) : undefined;
+      this.events.push({ type: "blast", spell: String(SPELL.Fireball), x: cx + 0.5, y: cy + 0.5, radius: r + 0.5, unit: src?.id ?? 0 });
+      return;
+    }
     const slot = ({ 3: 0, 6: 2, 0xe: 5, 0xf: 4, 0x11: 3 } as Record<number, number>)[o.fc & 0xffff] ?? 0;   // 0x518ba3
     const cells: number[] = [];
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -2916,7 +2925,7 @@ export class World {
     const power = ((r.dmg.sk[s.def[2]! & 0xff] ?? 0) - 30 + ((r.f88 << 16) >> 16)) | 0;
     return buildSpell(s.id & 0xff, this.spellTable?.[String(s.id & 0xff)], Math.max(0, power));
   }
-  private hookMissile(sp: number, r: UnitRec, tr: UnitRec | null, ticks: number): void {
+  private hookMissile(sp: number, r: UnitRec, tr: UnitRec | null, ticks: number, px: number, py: number): void {
     const u = this.unitByAddr(r.addr), t = tr ? this.unitByAddr(tr.addr) : undefined;
     if (!u && t) {
       // o projétil da unidade-fantasma das armadilhas: sai do ponto dela (uma unidade virtual, como a ponte `castFromPoint`)
@@ -2925,6 +2934,17 @@ export class World {
       const x = mapObjCellX(r.mapObj) + 0.5, y = mapObjCellY(r.mapObj) + 0.5;
       const virt = new Unit(0, { kind: "virtual", typeId: 0, player: 0, x, y, stats: { ...t.stats, name: "VirtualCaster" }, timing: t.timing });
       this.launch(virt, t, { ...p, flightTime: Math.max(1, ticks) / SERVER_TICKS_PER_SEC }, p.element, true);
+      return;
+    }
+    // magia no ponto (Fireball, muros, nuvens: 0x519db8 sem alvo): o projétil visual até a célula; o efeito é o da porta (a explosão
+    // 0x518833 → "blast" pelo `hookArea`)
+    if (u && !t) {
+      const s = this.spellFor(u, sp);
+      if (!s) return;
+      const tx = px + 0.5, ty = py + 0.5, ft = Math.max(1, ticks) / SERVER_TICKS_PER_SEC;
+      const p: Projectile = { id: this.nextId++, from: u.id, to: 0, x: u.x, y: u.y, speed: Math.max(1, Math.hypot(tx - u.x, ty - u.y) / ft), kind: s.element, spell: s, done: false, tx, ty, visual: true };
+      this.projectiles.push(p);
+      this.events.push({ type: "projectile", id: p.id });
       return;
     }
     if (!u || !t) return;
@@ -3154,7 +3174,7 @@ export class World {
     if (!who.active || who.stats.healthRegen === 0) return 0;
     const amount = Math.min(s.min + this.rand1(s.max - s.min, 0x51a35f), Math.max(0, who.maxHp - who.hp));
     who.hp += amount;
-    this.events.push({ type: "heal", unit: who.id, amount });
+    this.events.push({ type: "heal", unit: who.id, amount, spell: String(SPELL.Heal) });
     return amount;
   }
 
@@ -3173,7 +3193,7 @@ export class World {
     const dealt = Math.max(0, before - Math.max(t.hp, -10));
     if (u.active && dealt > 0) {
       const h = Math.min(dealt, u.maxHp - u.hp);
-      if (h > 0) { u.hp += h; this.events.push({ type: "heal", unit: u.id, amount: h }); }
+      if (h > 0) { u.hp += h; this.events.push({ type: "heal", unit: u.id, amount: h, spell: String(SPELL.DrainLife) }); }
     }
   }
 
@@ -3431,7 +3451,7 @@ export class World {
     if (up0 && t.hp > -10) this.exeXp(a.rec, () => unitXpOnHit(this.exeWorld, a.rec, t.rec, dmg, Number(spell.base ?? spell.id) | 0, this.exeHooks));
     if (spell.kind === "drain" && a.active && dealt > 0) {
       a.hp = Math.min(a.maxHp, a.hp + dealt);
-      this.events.push({ type: "heal", unit: a.id, amount: dealt });
+      this.events.push({ type: "heal", unit: a.id, amount: dealt, spell: String(SPELL.DrainLife) });
     }
   }
 

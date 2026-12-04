@@ -9,7 +9,7 @@
 import {
   aiAlliesScan, aiAutocast, aiAutocastTargetsMask, aiCastAtTarget, aiCastChosenSpell, fn_0x567c56, fn_0x56bc2e, fn_0x571e9b, fn_0x57b0e0, aiCasterShield, aiEnemiesAroundPost, aiFilterByGroupRadius, aiIdleCasterSupport, aiFleeAction, aiFleePoint, aiGroupAssignTargets, aiGroupCentroid, aiGroupFlee, aiGroupMaxScanRange,
   aiGroupThink, aiGroupVisibleEnemies, aiGuardEnterCombat, aiIdle, aiIdleAlt, aiMoveTo, aiPlayerThink, aiTargetCost, aiTaskAttack, aiWimpy,
-  aiWimpyOrWithdraw, aiWithdraw, fn_0x55aca2, fn_0x55b406, fn_0x55b507, fn_0x55b5f1, fn_0x55b879, fn_0x56b025, fn_0x56fe4d, fn_0x5713f8,
+  aiWimpyOrWithdraw, aiWithdraw, aiWithdrawAction, aiWithdrawActionAlt, fn_0x56cb8c, fn_0x55aca2, fn_0x55b406, fn_0x55b507, fn_0x55b5f1, fn_0x55b879, fn_0x56b025, fn_0x56fe4d, fn_0x5713f8,
   fn_0x5725a8, fn_0x5728fa, fn_0x572e1e, fn_0x57309d, fn_0x573159, fn_0x573198, fn_0x57375a, gridFineCoordCentroid, type ThinkHooks,
 } from "../exe/think";
 import { fn_0x553681, visionCompute } from "../exe/vision";
@@ -21,7 +21,7 @@ import {
 
 const MAP_PTR = 0x670e48, WORLD_PTR = 0x66832c;
 /** NotPorted esperado: ganchos (8b) e ramos com exec 0. */
-const HOOKED = new Set(["0x57a769", "0x56a981", "0x56cb8c", "0x56ce0f"]);
+const HOOKED = new Set(["0x57a769", "0x56a981"]);
 const H: ThinkHooks = {};
 
 /** O mundo: `this` = [0x66832c] (ou o endereço dado); o mapa de [0x670e48] ou mundo+0xa50. */
@@ -66,6 +66,10 @@ const CHECKS: Record<string, Check> = {
   "0x56cb0c": run((c, d) => { const w = world(c, d.this); return aiWimpy(w, U(c, A(d, 0))); }, EAX),
   "0x56cd11": run((c, d) => { const w = world(c, d.this); return aiWithdraw(w, U(c, A(d, 0))); }, EAX),
   "0x56c9bc": run((c, d) => { const w = world(c, d.this); aiFleeAction(w, U(c, A(d, 0)), H); return null; }),
+  // a fuga por magia (Teleport/Invisibility no livro): exec 0 no corpus, pares sintéticos synth_m10_flee (tools/re/oracle/synth_flee.py)
+  "0x56ce0f": run((c, d) => { const w = world(c, d.this); aiWithdrawAction(w, U(c, A(d, 0)), H); return null; }),
+  "0x56cb8c": run((c, d) => { const w = world(c, d.this); fn_0x56cb8c(w, U(c, A(d, 0)), H); return null; }),
+  "0x56cef3": run((c, d) => { const w = world(c, d.this); aiWithdrawActionAlt(w, U(c, A(d, 0)), H); return null; }),
   "0x56f765": run((c, d) => { const w = world(c); return aiFleePoint(w.map, ptrListFrom(c.cm, A(d, 0) + 4)); }, EAX),
   "0x558b92": run((c, d) => { const m = M(c, d.this); worldRec(c, c.cm.has(WORLD_PTR) ? c.cm.u32(WORLD_PTR) : 0, m); return gridFineCoordCentroid(m, U(c, A(d, 0)), A(d, 1) >>> 0, A(d, 2)); }, AX),
   "0x56acc8": run((c, d) => { const w = world(c, d.this); aiTaskAttack(w, U(c, A(d, 0)), U(c, A(d, 1)), H); return null; }),

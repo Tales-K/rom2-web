@@ -167,7 +167,11 @@ console.log("— fuga/recuo da IA [exe 0x573713, 0x56cb0c, 0x56cb8c, 0x558b92, 0
 {
   const w = world();
   const foe = dummy(w, 1, 20, 20);
-  const mage = dummy(w, 2, 23, 21, 100, { mana: 200, manaRegen: 50, sight: 7, spellIds: [SPELL.Teleport, SPELL.FireArrow], skills: {} });
+  // astral 30 e Mind 30 (poder 30 + 30 − 30 = 30, Spell_CasterPower 0x519483): Teleport de alcance 1 + p div 3 = 11, o ponto de fuga
+  // (8 células) fica ao alcance. Com poder 0 (alcance 1) o mago ANDA até ficar a 1 do ponto antes de lançar: 0x56cb8c/AI_TeleportCast
+  // 0x56969c portados só gravam IA+0x3c/IA+0x14, e a tarefa 9 (0x56ec3f) anda até o alcance — o ponto não é trazido para dentro do
+  // alcance (isso era o [est] do `exeFlee` do motor antigo, que a porta substituiu)
+  const mage = dummy(w, 2, 23, 21, 100, { mana: 200, manaRegen: 50, sight: 7, spellIds: [SPELL.Teleport, SPELL.FireArrow], skills: {}, magicSkills: { astral: 30 }, mind: 30 });
   (mage as { typeId: number }).typeId = 5;
   const peasant = dummy(w, 2, 25, 25, 60);
   (peasant as { typeId: number }).typeId = 1;

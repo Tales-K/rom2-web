@@ -327,8 +327,11 @@ console.log("\n[herói] comportamento automático e modos de comando");
   run(w2, sec(8), () => { if (h2.order.type === "attack") went = true; return went; });
   check(went, "Guard: herói sai do posto para atacar quem entra no raio");
   w2.kill(o2, h2);
-  run(w2, sec(10), () => h2.cx === 20 && h2.cy === 20);
-  check(h2.cx === 20 && h2.cy === 20 && h2.order.type === "guard", `Guard: volta ao posto depois (${h2.cx},${h2.cy}, ordem ${h2.order.type})`);
+  // o botão Guard é a porta (cliente 0x418e51 → pacote 0x17 → AI_GroupCmd_Guard 0x5709d9: classe +0x50 = 0xb, posto IA+0 = a célula;
+  // a tarefa 0x569cc9 no pensamento): a ordem apresentada é a da tarefa (atacar, andar de volta, nada), a guarda é a classe que fica
+  run(w2, sec(10), () => h2.cx === 20 && h2.cy === 20 && h2.order.type !== "attack");
+  check(h2.cx === 20 && h2.cy === 20 && (h2.rec.task & 0xff) === 0xb && (h2.rec.ai.f00 & 0xffff) === 0x1414,
+    `Guard: volta ao posto depois (${h2.cx},${h2.cy}, classe ${h2.rec.task & 0xff}, posto ${(h2.rec.ai.f00 & 0xffff).toString(16)})`);
   // Stand ground: não persegue
   const w3 = makeWorld();
   const h3 = heroFighter(w3, 20, 20);
