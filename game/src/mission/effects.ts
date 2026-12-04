@@ -84,8 +84,6 @@ export class Effects {
   /** tique da simulação até onde as partículas presas às unidades já andaram (0x4676de roda uma vez por tique de 16/s) */
   private fxTick = -1;
   private rand = crtRand();
-  /** quem lançou o Drain Life neste tique (o "heal" que vem depois é a cura dele, não o efeito do Heal) */
-  private drainCaster?: { unit: number; tick: number };
   private stone = (() => { const f = new ColorMatrixFilter(); f.desaturate(); return f; })();
   /** posição da câmera (centro, px do mundo) para o volume dos sons */
   listener = { x: 0, y: 0 };
@@ -201,7 +199,6 @@ export class Effects {
         if (Number(e.spell) === 26) {
           const t = this.world.units.find(u => u.alive && u.x === e.x && u.y === e.y);
           if (t) this.drainHit(t.id);
-          this.drainCaster = { unit: e.unit, tick: this.world.tick };
         }
         break;
       }
@@ -213,9 +210,10 @@ export class Effects {
         if (e.on) fxAttach(fx.list, id * 2 + 8); else fxDetach(fx.list, id * 2 + 8);
         break;
       }
-      // o efeito 0x38 do Heal chega ao alvo (0x46c1d0): `0x38 | 0x20`
+      // o efeito 0x38 do Heal chega ao alvo (0x46c1d0): `0x38 | 0x20`; a cura de quem lançou o Drain Life (26) e as curas sem magia
+      // (reviver) não têm o efeito
       case "heal":
-        if (this.drainCaster?.unit === e.unit && this.drainCaster.tick === this.world.tick) break;
+        if (e.spell !== "24") break;
         fxAttach(this.fxOf(e.unit).list, FX_HEAL, 0x20);
         break;
       case "teleport":

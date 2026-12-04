@@ -70,10 +70,16 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   → unidades e objetos (vtable+0x28, com as partículas presas) → sobreposições (vtable+0x30). Os efeitos ficam **sob** as unidades.
 - **Sons** (data/reg/sfx.json): o de lançar é 500 + id × 2 + 8 (0x467da8); 514 (Wall of Fire), 522 (Poison Cloud) e 527 (Acid
   Stream) não existem — mudos; 513 "magic/explosion" na explosão da Fireball (0x86 ímpar); 523 "magic/blizzard" no 8º tique de cada
-  meteoro (0x46c1d0, 0x20b); 90 "magic/firewall" é o som ambiente da área (0x41b311, em laço com o pan pela distância) — **não
-  implementado** no nosso.
-- **Luz dinâmica** 0x46d0ef (tipos 10, 0x12, 0x28 raio 0x10; 0xc; 0xd cresce com o quadro) e o mapa de luz de Darkness/Light: **não
-  implementados** no nosso (só anotado).
+  meteoro (0x46c1d0, 0x20b); 90 "magic/firewall" é o som ambiente da área (0x41b311: laço com o
+  volume da célula de fogo mais perto e o pan médio, varrendo 3 × 3 vistas) — já igual no nosso (`mission/ambient.ts`, as células das
+  Walls of Fire pela `MissionScene.updateAmbience`).
+- **Luz** — o mapa de sombra por célula do cliente (não existe no nosso: a noite é um sprite de multiplicar sobre a vista,
+  `mission/daynight.ts`): 0x40403b refaz a cada quadro a luz por vértice view+0xa8 (0xff = sem luz) com as luzes das unidades
+  (vtable+0x40), dos efeitos do cliente (0x46d0ef: 10/0x12/0x28 raio 0 valor 0x10; 0xc raio 1; 0xd raio e valor pelo quadro; 0x1c/0x1e
+  quadro × 10 nas células dos pontos) e do chão queimado (+0xa94, valor pelo estado ÷ 2) por 0x40631e (círculo pela tabela 0x6218c0, só
+  com a opção DAT_005f17f0); 0x404a2a faz a sombra por célula view+0xb0 (maior = mais escuro): o ambiente DAT_006226c4 >> 2 (0xe..0x20
+  pela hora), Light (bit 0x8000) → 0, Darkness (0x4000) → 0xc, Wall of Fire (bit 8) pisca 0/0xc, e as células com luz ficam com
+  min(ambiente, Σ(cantos − 0x20) >> 4). **Não implementado** no nosso (decisão de escopo pedida ao coordenador).
 
 ## Correções feitas (nosso)
 
@@ -99,20 +105,20 @@ Pendente da captura do original (a trava `scratch/refcap.lock` de 03/12 13:12 ai
 | id | magia | veredito |
 |---|---|---|
 | 1 | Fire Arrow | não capturada (original pendente) |
-| 2 | Fireball | não capturada (original pendente); nosso: lançada no ponto não desenha nada (sem projétil nem explosão) |
+| 2 | Fireball | não capturada (original pendente); nosso: no ponto desenha o projétil 12 e a explosão 13 por 22 tiques (d7dbe4b da F2) |
 | 3 | Wall of Fire | não capturada (original pendente) |
 | 4 | Protection from Fire | não capturada (original pendente) |
 | 5 | Ice Missile | não capturada (original pendente) |
 | 6 | Poison Cloud | não capturada (original pendente) |
 | 7 | Blizzard | não capturada (original pendente); nosso corrigido (meteoros pela regra do exe) |
 | 8 | Protection from Water | não capturada (original pendente) |
-| 9 | Acid Stream | não capturada (original pendente); nosso: o pulso do sim (clientAreaPulse) só emite a 1ª célula de cada passo — anotado para a F2 |
+| 9 | Acid Stream | não capturada (original pendente); nosso: um efeito 27 por célula do passo (d7dbe4b da F2) |
 | 10 | Lightning | não capturada (original pendente) |
 | 11 | Prismatic Spray | não capturada (original pendente) |
 | 12 | Invisibility | não capturada (original pendente) |
 | 13 | Protection from Air | não capturada (original pendente) |
-| 14 | Darkness | não capturada (original pendente); exe: sem sprite, só o mapa de luz (não implementado no nosso) |
-| 15 | Light | não capturada (original pendente); exe: sem sprite, só o mapa de luz (não implementado no nosso) |
+| 14 | Darkness | não capturada (original pendente); exe: sem sprite, só a sombra 0xc nas células (mapa de luz, não implementado no nosso) |
+| 15 | Light | não capturada (original pendente); exe: sem sprite, só a sombra 0 nas células (mapa de luz, não implementado no nosso) |
 | 16 | Stone Missile | não capturada (original pendente) |
 | 17 | Wall of Earth | não capturada (original pendente) |
 | 18 | Stone Curse | não capturada (original pendente) |
