@@ -12,7 +12,8 @@ import type { HeroState } from "../core/state";
 import { Grid, type MapLike, type TerrainTable } from "../sim/grid";
 import { heroDerived, heroStartSkillExp, skillFromExp, statsFor, type HeroAttrs, type HeroItem, type StatsTable, type TemplateJson } from "../sim/stats";
 import { TICKS_PER_SEC, weaponWaitTicks, type UnitStats } from "../sim/types";
-import { World, type SpellDef, type Unit } from "../sim/world";
+import { World, type SpellDef, type Unit, type WorldStructLoad } from "../sim/world";
+import { almStructRecs, type AlmStructInput } from "../sim/exe/structs";
 import { buildSpell, type BuffKind, type SpellJsonLike, type SpellTable } from "../sim/spells";
 import { ANIM_BASE, timingFor, type AnimTable } from "./animTiming";
 import { MissionHost, type HostCallbacks } from "./host";
@@ -63,7 +64,8 @@ export interface MissionData {
   id: number;
   map: MapJson;
   objects: Record<string, { name: string; w: number; h: number }>;
-  structures: Record<string, { name: string; w: number; h: number; tw: number; th: number }>;
+  /** `db` = as 6 colunas da linha de Buildings de data.bin (tools/export_structures.py; a carga 0x561422 as lê) */
+  structures: Record<string, { name: string; w: number; h: number; tw: number; th: number; db?: number[] }>;
   unitsStatic: Record<string, { name: string; w: number; h: number; cx: number; cy: number }>;
   anim: AnimTable;
   terrain?: TerrainTable;
@@ -300,7 +302,16 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   const grid = Grid.fromMap(map, data.terrain, data.objects, data.structures);
   // semente do rand() (LCG do CRT, sim/rng.ts): o original semeia com timeGetTime() (0x51f9f8); aqui é fixa por missão para que os
   // pilotos de teste (sensíveis à sequência sorteada) sejam reprodutíveis — a telemetria do LAB grava a semente nos dois lados
-  const world = new World(grid, map.players.length, opts.seed ?? 0x2a11d052 + data.id);
+  // as estruturas do .alm pela carga portada 0x561422 (exe/structs.ts): objetos na lista [[0x6044c4]+0x7c]+0 e no mapa (0x5599df)
+  const db = Object.entries(data.structures).filter(([, v]) => v.db).map(([k, v]) => [Number(k), v.db!] as const);
+  const mapX = map as MapJson & { shops?: AlmStructInput["shops"]; taverns?: AlmStructInput["taverns"] };
+  const structs: WorldStructLoad = {
+    alm: { recs: almStructRecs(map.structures), shops: mapX.shops ?? [], taverns: mapX.taverns ?? [], signposts: map.signposts ?? [],
+      actionKinds: (data.script?.actionList ?? []).map(a => a.kind) },
+    players: map.players.map(p => p.id), buildingDef: t => data.structures[String(t)]?.db ?? null,
+    buildingCount: db.reduce((m, [k]) => Math.max(m, k), 0),
+  };
+  const world = new World(grid, map.players.length, opts.seed ?? 0x2a11d052 + data.id, structs);
   // missão nova: o herói entra DEPOIS das unidades do mapa na lista [0x68d2dc]+4 (pacote 4: 0x4f2c83 → 0x52b22a AddTail; m110_join,
   // herói em 259 de 260); a carga de save mantém a regra dos saves (herói à frente: despejos m10/m20) — `restoreMission`
   world.heroListFront = false;

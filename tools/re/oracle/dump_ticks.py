@@ -86,6 +86,26 @@ def _spell_objs(o) -> list:
     return [_spell_obj(o, a) for a in _ptrs(o, cont + 4)] if cont else []
 
 
+#: tamanho do objeto de estrutura pela vtable (0x561422: new 0x6c prédio 0x51fd8c, 0x70 placa 0x5672c0, 0xc4 loja 0x520ee6, 0xec taverna 0x52f635)
+STRUCT_SIZE = {0x5D1268: 0x6C, 0x5D1228: 0x70, 0x5D12E8: 0xC4, 0x5D1920: 0xEC}
+
+
+def _struct_objs(o) -> list:
+    """F2 item 12 D0: os objetos de estrutura da carga 0x561422, na ordem da lista [[0x6044c4]+0x7c]+0 (CList: +4 cabeça; 0x52c1be
+    AddTail) — bytes crus do objeto (tamanho pela vtable), do objeto de mapa +0x10 (0xc) e o id (+4, short) do jogador dono +0x14."""
+    reg = o.u32(o.u32(GLOBAL_PTR) + 0x7C)
+    lst = o.u32(reg) if reg else 0
+    out = []
+    for a in (_ptrs(o, lst) if lst else []):
+        vt = o.u32(a)
+        b = bytes(o.read(a, STRUCT_SIZE.get(vt, 0x6C)))
+        mo, pl = struct.unpack_from("<II", b, 0x10)
+        out.append({"a": a, "b": b.hex(), "mo": bytes(o.read(mo, 0xC)).hex() if mo else "",
+                    "pl": struct.unpack("<h", bytes(o.read(pl + 4, 2)))[0] if pl else None,
+                    "pl8": o.u32(pl + 8) if pl else None})
+    return out
+
+
 def _ptrs(o, hdr: int) -> list:
     """Dados (ponteiros) de um CList<void*> em `hdr` (+4 cabeça; nó: +0 próximo, +8 dado), na ordem da lista."""
     out, p, n = [], o.u32(hdr + 4), 0

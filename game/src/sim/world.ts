@@ -68,6 +68,7 @@ import { CellStructRec, MAP_HEIGHT_OFF, MAP_WIDTH_OFF, MapObjRec, MapRec, OccRec
 import { bookApplyKeep, listSet, scalarFields, type ExeGroupsJson } from "./exe/recio";
 import { CListPtr, CListWord, type ListPos } from "./exe/mfc";
 import { mapRecFromGrid, exeMaskOf } from "./exe/mapbuild";
+import { fn_0x51680d, structLoad, type AlmStructInput } from "./exe/structs";
 import { unitActionMachine, type MachineHooks } from "./exe/action";
 import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
@@ -124,6 +125,9 @@ export interface AnimTiming {
 
 /** Jogador do despejo do oráculo (tools/re/oracle/dump_ticks.py: `exe.world.players`): endereço, id, +0x2c, +0x32, +0x38 e os grupos
  *  (endereço, dados do comando em hex, membros = endereços das unidades, já traduzidos pelo importador). */
+/** O que a carga das estruturas (0x561422) recebe: o arquivo do mapa (exe/structs.ts `AlmStructInput`), os ids dos jogadores do .alm e a
+ *  tabela Buildings de data.bin (linha pelo tipo; `buildingCount` = 0x543490). */
+export interface WorldStructLoad { alm: AlmStructInput; players: number[]; buildingDef: (type: number) => number[] | null; buildingCount: number }
 export interface ExePlayerSpec { a: number; id: number; f2c: number; f32: number; f38: number; groups: { a: number; data: string; units: number[] }[] }
 
 /** Comportamento padrão dado pelo script (comando de grupo), pelo mapa ou pela cena (mercenários). */
@@ -672,7 +676,8 @@ export class World {
    *  campos da tarefa que o estado já traz, e `dispatch` não sincroniza os campos que o motor antigo ainda calcula; vale um `step` */
   exeExact = false;
 
-  constructor(grid: Grid, players: number, seed = 1234) {
+  /** `structs`: as estruturas do .alm para a carga portada 0x561422 (exe/structs.ts; buildMission) — sem ela o mapa fica sem estruturas */
+  constructor(grid: Grid, players: number, seed = 1234, structs?: WorldStructLoad) {
     this.grid = grid;
     this.exe = mapRecFromGrid(grid);
     this.exeWorld = this.exe.world!;
@@ -700,6 +705,7 @@ export class World {
       if (d) return this.bookSpellRec(d, a >>> 0);
       throw new Error(`magia 0x${(a >>> 0).toString(16)} fora dos livros espelhados`);
     };
+    if (structs) this.exeLoadStructures(structs);
     this.exeBase = this.exe.mem.slice();
     for (const a of this.exe.occ.table ?? []) for (let p = a; p; p = p.next) this.exeBaseOcc.push([p.key, p.value.b.slice()]);
     this.exeBaseStructs.push(...this.exe.structs);
@@ -708,6 +714,17 @@ export class World {
     this.dip = Array.from({ length: players + 1 }, () => new Array(players + 1).fill(0));
     this.money = new Array(players + 1).fill(0);
     this.playerAi = Array.from({ length: players + 1 }, () => ({ retreat: 0, autocast: 0x18 | 1 }));
+  }
+
+  /** A carga das estruturas (0x561422, exe/structs.ts) no MapRec ainda sem unidades: os jogadores do .alm antes (o exe os cria antes;
+   *  0x51680d acha o dono na lista), a tabela Buildings e os objetos em endereços sintéticos 0x20000000 + k × 0x100 (k = ordem do `new`). */
+  private exeLoadStructures(sl: WorldStructLoad): void {
+    const w = this.exeWorld;
+    w.buildingDef = sl.buildingDef;
+    w.buildingCount = sl.buildingCount;
+    for (const p of sl.players) this.exePlayer(p);
+    let k = 0;
+    structLoad(w, sl.alm, { alloc: () => (0x20000000 + (k++) * 0x100) >>> 0 });
   }
 
   // ------------------------------------------------------------------------------------------- unidades
@@ -760,7 +777,7 @@ export class World {
     let r = this.exePlayers.get(p);
     if (!r) {
       r = new PlayerRec();
-      r.addr = (0x30000000 + p * 0x1000) >>> 0; r.f04 = p; r.f32 = (1 << p) & 0xffff; r.f2c = p === this.humanPlayer ? 0 : 1;
+      r.addr = (0x30000000 + p * 0x1000) >>> 0; r.f04 = p; r.f08 = p; r.f32 = (1 << p) & 0xffff; r.f2c = p === this.humanPlayer ? 0 : 1;
       this.exePlayers.set(p, r);
       this.exeWorld.playersByAddr.set(r.addr, r);
       // lista de jogadores na ordem do número (o exe: ordem de criação = a do mapa)
@@ -962,6 +979,7 @@ export class World {
     this.groupCmdApplied.clear(); for (const [k, v] of j.ap) this.groupCmdApplied.set(k, v);
     this.humanScriptCmd.clear(); for (const [k, v] of j.hs ?? []) this.humanScriptCmd.set(k, v);
     this.nextGroupAddr = j.next;
+    this.exeRelinkStructOwners();
   }
   /** Retrato dos jogadores e grupos do exe (o golden reaproveita o mundo entre janelas: `resetWorld` volta a ele antes do restore). */
   /** Os objetos de magia do mundo (lista [[0x6044c4]+0x7c]+4, os registros e as cargas presas) e o próximo endereço sintético. */
@@ -1109,7 +1127,7 @@ export class World {
     const byUnit = new Map<number, UnitTypeRec>();
     for (const p of players) {
       const pr = new PlayerRec();
-      pr.addr = p.a >>> 0; pr.f04 = p.id; pr.f2c = p.f2c >>> 0; pr.f32 = p.f32 & 0xffff; pr.f38 = p.f38 >>> 0;
+      pr.addr = p.a >>> 0; pr.f04 = p.id; pr.f08 = p.id; pr.f2c = p.f2c >>> 0; pr.f32 = p.f32 & 0xffff; pr.f38 = p.f38 >>> 0;
       for (const g of p.groups) {
         const gr = new UnitTypeRec();
         gr.addr = g.a >>> 0;
@@ -1137,6 +1155,7 @@ export class World {
       const pr = this.exePlayers.get(r.owner.f04);
       if (pr) r.owner = pr;
     }
+    this.exeRelinkStructOwners();
     this.nextGroupAddr = 0x21000000;
     // o comando de grupo que o `AiMode` pede já está nos grupos importados (o original o aplicou): marcado como aplicado, senão o 1.º
     // passo fora do tique importado o reaplicava (Stand ground 0x570b8b zera IA+8 — m20_start, corrida sem reimportar, T=1)
@@ -1490,6 +1509,13 @@ export class World {
   exeRestoreStructs(): void {
     this.exe.structs.clear();
     for (const [a, s] of this.exeBaseStructs) this.exe.structs.set(a, s);
+    this.exeRelinkStructOwners();
+  }
+
+  /** O dono +0x14 dos objetos de estrutura volta a apontar para o registro de jogador vivo (os jogadores refeitos pelo restore ou pelo
+   *  estado importado são objetos novos): o mesmo id +8 pela lista (0x51680d); sem ele fica o de antes. */
+  private exeRelinkStructOwners(): void {
+    for (const s of this.exe.structs.values()) if (s.owner) s.owner = fn_0x51680d(this.exeWorld, s.owner.f08) ?? s.owner;
   }
 
   /** Refaz a ocupação do exe a partir das unidades (save antigo sem o estado do MapRec; estado importado sem o despejo do exe): mapa
@@ -2690,7 +2716,7 @@ export class World {
       for (const [x, y] of cells) this.events.push({ type: "blast", spell: String(id), x: x + 0.5, y: y + 0.5, radius: 0.5, unit: src?.id ?? 0 });
     },
     // o dano no prédio (0x51e65b → 0x5201b2, exe/spells.ts): a vida do script ("Health of building") segue a do prédio do exe
-    clientStructHit: s => { if (s.sid) this.onStructHp?.(s.sid, (s.hp << 16) >> 16); },
+    clientStructHit: s => { if (s.f08) this.onStructHp?.(s.f08, (s.hp << 16) >> 16); },
     clientHit: (a, t, dmg) => this.hookHit(a, t, dmg),
     xpOnHit: (a, t, dmg, p3) => this.exeXp(a, () => unitXpOnHit(this.exeWorld, a, t, dmg, p3, this.exeHooks)),
     fell: r => this.hookFell(r),

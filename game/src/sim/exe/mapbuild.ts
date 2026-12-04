@@ -2,18 +2,18 @@
  * Montagem do `MapRec` (objeto de mapa/caminho do servidor) a partir da `Grid` da missão, para o andar portado rodar no jogo.
  * NÃO é porta: o carregador de mapa do exe não está portado. As regras abaixo foram medidas contra a imagem do tique 0 das
  * missões 10 e 20 (refs/oracle/ticks, `exe.mem`): custo por célula (+0x0) e altura (+0x944f4) iguais à `Grid` em 100 % das
- * células; a máscara (+0x10000) é função dos bits de bloqueio (borda → 0x1f, terreno → 1, objeto/estrutura → 5; estrutura com
- * registro de ocupação → 0x25) e a grade dinâmica (+0x20000) começa igual a ela. Estruturas com máscara de passagem: um registro
- * de ocupação (OccRec) por célula do pé, como no tique 0 do original (r[0] = passo do tile, r[1] = máscara de antes, +0xc = a
- * estrutura, +0x3a = a célula; máscara 0x20 nas células livres, 0x25 nas bloqueadas), que 0x550a96 reaplica quando uma pegada passa (passo
- * padrão 6 nas livres). [est] Objetos não ganham registro; os sacos entram pela World (0x5538c7, `exeSyncBags`).
+ * células; a máscara (+0x10000) é função dos bits de bloqueio de antes das estruturas (`Grid.block0`: borda → 0x1f, terreno → 1,
+ * objeto → 5) e a grade dinâmica (+0x20000) começa igual a ela. As estruturas não entram aqui: a carga portada 0x561422 (exe/structs.ts,
+ * chamada pela World) as põe por 0x5599df/0x559890 — um registro de ocupação por célula do pé (r[0] = passo, r[1] = máscara de antes,
+ * +0xc = a estrutura), reaplicado por 0x550a96 (0x25 nas bloqueadas, 0x20 e o passo padrão 6 nas livres). [est] Objetos não ganham
+ * registro; os sacos entram pela World (0x5538c7, `exeSyncBags`).
  * Constantes do objeto (+0x50000.. +0x58e98): iguais nas 3 imagens do oráculo. Lote 3 da 9b (46 despejos do tique 0, `npm run loadcmp`):
  * o passo vem do tile pela classe 0x55494d e as tabelas do construtor 0x54d2d9 (0x553d51, 0x554626, 0x5536a4 → 0x552244) entram aqui.
  */
 import { BLOCK_BORDER, BLOCK_OBJECT, BLOCK_SPELL, BLOCK_STRUCTURE, BLOCK_TERRAIN, MAP_BORDER, type Grid } from "../grid";
 import { VIS_COST, VIS_PARENT } from "../vision_tables";
 import {
-  CellStructRec, OccRec, FLAGS_OFF, MAP_ALT_OFF, MAP_DEFAULT_COST_OFF, MAP_DIR_CELL_OFF, MAP_DIR_DX_OFF, MAP_DIR_DY_OFF, MAP_DYN_LEN_OFF, MAP_DYN_NEAR_OFF,
+  FLAGS_OFF, MAP_ALT_OFF, MAP_DEFAULT_COST_OFF, MAP_DIR_CELL_OFF, MAP_DIR_DX_OFF, MAP_DIR_DY_OFF, MAP_DYN_LEN_OFF, MAP_DYN_NEAR_OFF,
   MAP_DYN_TICKS_OFF, MAP_HEIGHT_OFF, MAP_MASK_OFF, MAP_PATH_STATIC_N_OFF, MAP_SPEED_MUL_OFF, MAP_WAVES_DYNAMIC_OFF, MAP_WAVES_STATIC_OFF,
   MAP_RECT_OFF, MAP_VISION_OFF, MAP_WIDTH_OFF, MapRec, VIS_COST_OFF, VIS_PARENT_OFF, VIS_SHIFT_OFF, WorldRec,
 } from "./types";
@@ -141,37 +141,14 @@ export function mapRecFromGrid(g: Grid): MapRec {
   for (let y = 0; y < g.h && y < 256; y++) {
     for (let x = 0; x < g.w && x < 256; x++) {
       const i = g.idx(x, y), c = y * 256 + x;
-      const mk = exeMaskOf(g.block[i]!);
+      // a máscara de antes das estruturas (terreno, objetos, borda): a carga 0x561422 as põe depois (exe/structs.ts, 0x5599df)
+      const mk = exeMaskOf((g.block0 ?? g.block)[i]!);
       m.mem[c] = g.tile ? tilePasso(m, g.tile[i]!) : g.cost[i]! & 0xff;
       m.mem[MAP_MASK_OFF + c] = mk;
       m.mem[FLAGS_OFF + c] = mk;
       m.mem[MAP_ALT_OFF + c] = g.alt[i]! & 0xff;
     }
   }
-  // registros de ocupação das estruturas (endereço sintético por estrutura: identidade do ponteiro OccRec+0xc)
-  g.structs.forEach((s, k) => {
-    if (s.n === 0) return;
-    const addr = (0x20000000 + k * 0x100) >>> 0;
-    const st = new CellStructRec();
-    st.mapObj.x = s.x & 0xff; st.mapObj.y = s.y & 0xff; st.mapObj.cell = ((s.y & 0xff) << 8) | (s.x & 0xff);
-    st.width = s.w & 0xff; st.cellMask = s.pass >>> 0;
-    st.hpMax = ((s.hpMax ?? 0) << 16) >> 16; st.hp = ((s.hp ?? st.hpMax) << 16) >> 16; st.sid = s.sid ?? 0;   // 0x51ff33 (+0x44, +0x42)
-    m.structs.set(addr, st);
-    for (let dy = 0; dy < s.h; dy++) for (let dx = 0; dx < s.w; dx++) {
-      if (dy * s.w + dx >= s.n) break;   // colocação interrompida (Grid.fromMap, 0x5599df)
-      const x = s.x + dx, y = s.y + dy;
-      if (x < 0 || y < 0 || x >= g.w || y >= g.h || x > 255 || y > 255) continue;
-      const c = y * 256 + x, under = exeMaskOf(s.under[dy * s.w + dx]!) & 0x1f;
-      const r = new OccRec();
-      r.b[0] = m.mem[c]!; r.b[1] = under;
-      r.b[0xc] = addr & 0xff; r.b[0xd] = (addr >>> 8) & 0xff; r.b[0xe] = (addr >>> 16) & 0xff; r.b[0xf] = (addr >>> 24) & 0xff;
-      r.b[0x3a] = c & 0xff; r.b[0x3b] = (c >> 8) & 0xff;
-      m.occ.setAt(c, r);
-      // célula livre do pé: 0x550a96 tira o bloqueio e põe o passo padrão (+0x5414b, CostCracked = 6) — os 46 despejos do tique 0
-      if (((s.pass >>> (dy * s.w + dx)) & 1) === 0) { m.mem[MAP_MASK_OFF + c] = 0x20; m.mem[FLAGS_OFF + c] = 0x20; m.mem[c] = m.mem[MAP_DEFAULT_COST_OFF]!; }
-      else { m.mem[MAP_MASK_OFF + c] = 0x25; m.mem[FLAGS_OFF + c] = 0x25; }
-    }
-  });
   // objeto de visão (0x552c28, sim/exe/vision.ts): tabelas fixas da janela 41×41 (pai e custo, vision_tables.ts, [x × 0x80 + y × 2]),
   // deslocamento do orçamento 7 e a área útil (+0x58eb8: 8..largura−9, 8..altura−9 — iguais nas imagens do oráculo)
   for (let x = 0; x < 41; x++) {

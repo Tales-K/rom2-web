@@ -36,11 +36,13 @@ export class Grid {
   readonly classes: string[];
   /** altura por célula (map.alt; o exe guarda a mesma em `[0x670e48]+0x944f4`): acelera a descida / freia a subida do andar */
   /** estruturas com máscara de passagem (data.bin Buildings.Passability), na ordem do mapa: canto, largura, altura, máscara (bit
-   *  dy×w + dx = bloqueia) e o bloqueio que cada célula do pé tinha antes da estrutura — o exe guarda um registro de ocupação por
-   *  célula do pé (sim/exe/mapbuild.ts) */
-  /** `sid` = id da estrutura no script; `hp`/`hpMax` = a vida do prédio do exe (+0x42/+0x44; 0x51ff33: máx. = data.bin Buildings[3]) */
-  readonly structs: { x: number; y: number; w: number; h: number; pass: number; under: Uint8Array; n: number; sid?: number; hp?: number; hpMax?: number }[] = [];
+   *  dy×w + dx = bloqueia), o bloqueio que cada célula do pé tinha antes da estrutura e quantas células ela tomou (a 1.ª já tomada
+   *  encerra) — só o bloqueio do motor antigo (`block`); os objetos e os registros de ocupação do exe são da carga 0x561422 (exe/structs.ts) */
+  readonly structs: { x: number; y: number; w: number; h: number; pass: number; under: Uint8Array; n: number }[] = [];
   readonly alt: Int16Array;
+  /** o bloqueio de antes das estruturas (terreno, objetos, borda; só na grade de um mapa): a base do MapRec, em que a carga portada
+   *  0x561422 põe as estruturas (sim/exe/mapbuild.ts, exe/structs.ts) */
+  block0: Uint8Array | null = null;
   /** id cru do tile por célula (map.tiles; só na grade de um mapa): o passo do MapRec sai dele pela classe 0x55494d (sim/exe/mapbuild.ts) */
   tile: Uint16Array | null = null;
   minCost = 6;
@@ -115,6 +117,7 @@ export class Grid {
     // para na 1.ª que já tem outro (0x559890 → 0), ficando com as que já pôs — m30 (casa #37 sobre a cabana #27: nenhuma célula), m40
     // (ferraria #43 sem a última linha); as células que sobraram ficam como estavam
     const owner = new Int32Array(map.w * map.h);
+    g.block0 = g.block.slice();
     for (const s of map.structures) {
       // ponte de madeira de tamanho variável (tipo 0x21, com ou sem o bit 0x1000000; +8 bytes no .alm = largura, altura): o tabuleiro
       // inteiro passa sobre a água [est: a máscara de 1×1 do data.bin não cobre o tamanho variável; travessias da missão 76]
@@ -140,10 +143,7 @@ export class Grid {
       if (!def) continue;
       const x0 = Math.floor(s.x), y0 = Math.floor(s.y);
       const bridge = /bridge/i.test(def.name);
-      // vida: máx. = Buildings[3] de data.bin; a do mapa é a porcentagem dela (medido na imagem da m10: casa 100/100 com 100, 0/100 com 0;
-      // casa dos ogros 500/500 com 100; esfinge/torre 0/0)
-      const hpMax = def.health ?? 0, hp0 = Math.trunc(hpMax * (s.hp ?? 100) / 100);
-      const rec = def.pass !== undefined ? { x: x0, y: y0, w: def.tw, h: def.th, pass: def.pass >>> 0, under: new Uint8Array(def.tw * def.th), n: def.tw * def.th, sid: s.id ?? 0, hp: hp0, hpMax } : null;
+      const rec = def.pass !== undefined ? { x: x0, y: y0, w: def.tw, h: def.th, pass: def.pass >>> 0, under: new Uint8Array(def.tw * def.th), n: def.tw * def.th } : null;
       if (rec) g.structs.push(rec);
       cells: for (let dy = 0; dy < def.th; dy++) for (let dx = 0; dx < def.tw; dx++) {
         const x = x0 + dx, y = y0 + dy;

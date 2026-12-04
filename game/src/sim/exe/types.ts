@@ -194,6 +194,7 @@ export class AiRec {
 export class PlayerRec {
   addr = 0;       // endereço no exe (identidade)
   f04 = 0;        // +0x04 i16 id do jogador (índice na tabela de diplomacia do mundo, 0x57994d; byte em 0x57977a)
+  f08 = 0;        // +0x08 i32 id do jogador (= +4 nos 46 despejos da carga; 0x51680d acha o dono da estrutura por ele)
   /** +0x28 ptr → CList<void*> (cabeçalho 0x1c) dos grupos de IA do jogador (0x570087: 0x57b140/0x57b160; 0x55b879) */
   groups = new CListPtr();
   f2c = 0;        // +0x2c u32 0 → 0x54d76e testa Path_TargetFree (onda estática de 1000); ≠ 0 = jogador de IA (0x57977a não avisa o cliente)
@@ -516,17 +517,42 @@ export function newPathRec(): PathRec {
   return { cost: new Uint16Array(256 * 256), ringStep: new Int8Array(PATH_RING_STEP_N * 2) };
 }
 
-/** Estrutura apontada por OccRec+0xc (objeto fixo na célula; lido por 0x550a96). */
+/** vtables dos objetos de estrutura da carga 0x561422 (o `new` de cada classe): prédio 0x51fd8c (0x6c bytes), placa de uso 0x5672c0
+ *  (0x70; tipos 0x46..0x4b; CRuntimeClass 0x5f90b0), loja 0x520ee6 (0xc4; CRuntimeClass 0x5f90e0) e taverna 0x52f635 (0xec; 0x5f91b8). */
+export const VT_BUILDING = 0x5d1268, VT_SIGNPOST = 0x5d1228, VT_SHOP = 0x5d12e8, VT_INN = 0x5d1920;
+
+/** Objeto de estrutura (prédio, placa, loja, taverna): criado pela carga 0x561422, posto na lista [[0x6044c4]+0x7c]+0 (`WorldRec.structList`)
+ *  e apontado por OccRec+0xc nas células do pé (0x559890; lido por 0x550a96). Base 0x50d549 (+0x14, objeto de mapa, 0x50d6ae), +0x20
+ *  CList vazio (0x541de0) e o bloco de defesa +0x4a zerado (0x5155c7). */
 export class CellStructRec {
-  vtbl = 0x5d1268;                     // +0x00 vtable do prédio (0x51fd8c; 0x5d1228 só difere em +0x54): +0x1c 0x541fe0 (lado 1), +0x20 0x541ff0
-                                       //       (0), +0x2c 0x542010 (0: não é unidade), +0x34 0x543390 (1: leva dano, 0x5201b2)
-  mapObj: MapObjRec = new MapObjRec(); // +0x10 ptr objeto de mapa (canto)
-  hp = 0;                              // +0x42 i16 vida (0x51ff33: = +0x44; dano 0x5201b2 via 0x51e65b)
-  hpMax = 0;                           // +0x44 i16 vida máxima (data.bin, Buildings coluna 3; 0 = indestrutível: 0x5201b2 dá 0)
-  /** não é do exe: o id da estrutura no script ("Health of building": `MissionHost.buildingHp`) */
-  sid = 0;
-  width = 0;                           // +0x60 u8  largura em células
-  cellMask = 0;                        // +0x64 u32 bit (dy*largura+dx): célula ocupada pela estrutura
+  /** endereço no exe (identidade do ponteiro OccRec+0xc e da lista); a World dá endereços sintéticos */
+  addr = 0;
+  vtbl = VT_BUILDING;                  // +0x00 vtable (VT_*): +0x1c 0x541fe0 (lado 1), +0x20 0x541ff0 (0), +0x2c 0x542010 (0: não é unidade),
+                                       //       +0x34 0x543390 (1: leva dano, 0x5201b2)
+  f04 = 0;                             // +0x04 u32 id do servidor = +8 + 0x6000 (0x52c1be; o pacote 0x24 do cliente o manda)
+  f08 = 0;                             // +0x08 u32 id da estrutura no .alm (registro +0x10; o "Health of building" do script a acha por ele)
+  fe = 0;                              // +0x0e u16 tipo (= +0x40; 0x51ff33)
+  mapObj: MapObjRec = new MapObjRec(); // +0x10 ptr objeto de mapa (canto; 0x54f971 → cópia 0x54feae)
+  owner: PlayerRec | null = null;      // +0x14 ptr jogador dono (0x51680d pelo registro +8; 0 = "Building without owner")
+  f18 = 0;                             // +0x18 u16 0 (0x50d6ae)
+  f1c = 0;                             // +0x1c u32 0 (0x50d6ae)
+  /** +0x3c ptr linha da tabela Buildings de data.bin ([0x68f5b8], 0x4a65d0 pelo tipo; 0 sem tipo válido): as 6 colunas (0x41e7e0) */
+  def: number[] | null = null;
+  f40 = 0;                             // +0x40 u8  tipo (o do .alm; fontes 0xf/0x10 no caso 0xf da máquina 0x50f12c)
+  hp = 0;                              // +0x42 i16 vida (0x51ff33: = +0x44; 0 se o .alm diz 0, 0x561422; dano 0x5201b2 via 0x51e65b; alavancas 1/0)
+  hpMax = 0;                           // +0x44 i16 vida máxima (Buildings coluna 3; 0 = indestrutível: 0x5201b2 dá 0)
+  f48 = 0;                             // +0x48 u8  Buildings coluna 2
+  width = 0;                           // +0x60 u8  largura em células (Buildings coluna 0, ou a do .alm na ponte de tamanho variável)
+  height = 0;                          // +0x61 u8  altura (coluna 1)
+  cellMask = 0;                        // +0x64 u32 bit (dy*largura+dx): célula bloqueada pela estrutura (coluna 4; 0 na ponte variável)
+  placeMask = 0;                       // +0x68 u32 bit (dy*largura+dx): célula com registro de ocupação (coluna 5; 0xffffffff na ponte; 0x5599df)
+  /** +0x6c placa (0x70 B): i32 −1 (0x5672c0) ou, ligada no .alm, quantas das primeiras `actionIndex` ações do script têm tipo < 0x10002
+   *  (0x561422); loja: ptr do objeto da loja (0x522289, não portado: 0) [est]; taverna: CArray (0x548530, não portado) [est] */
+  f6c = 0;
+  /** loja (0xc4 B): +0x70..+0xbc as prateleiras do .alm (4 × 5 dwords, 0x561422) e +0xc0 = 10000000 (0x520ee6) */
+  shop: Int32Array | null = null;
+  /** taverna (0xec B): +0xc4/+0xc8/+0xcc/+0xd0 bits 0x10/0x20/0x40/4 das flags do .alm, +0xd4 i16 item (flags & 2), +0xd8 0 (0x52f635) */
+  inn: Int32Array | null = null;
 }
 
 /** vtables dos objetos de magia (GetRuntimeClass no slot 0): carga "Effect" (0x51ca4d/0x51caa0) e "Effect_DirectDamage" (0x51e505);
@@ -779,6 +805,13 @@ export class WorldRec {
   /** [[0x6044c4]+0x7c]+0x2c CList<void*> das unidades-fantasma que lançam pelas armadilhas (0x4f06ac; exe/trap.ts): Server_WorldTick
    *  0x4f04cf anda cada uma com a máquina 0x50f12c e a tira com +0x136 ≠ 0. Os registros ficam em `map.units` pelo endereço. */
   phantoms = new CListPtr();
+  /** [[0x6044c4]+0x7c]+0 CObList dos objetos de estrutura (endereços; `map.structs` os registros), na ordem da carga 0x561422 (0x52c1be
+   *  AddTail): 0x52bfe7 acha nela a 1.ª perto da célula (caso 0xf da máquina 0x50f12c), 0x52bfa3 pelo id (pacote 0x24). */
+  structList = new CListPtr();
+  /** não é do exe: a linha da tabela Buildings de data.bin ([0x68f5b8]: 0x4a65d0 pelo tipo; as 6 colunas que 0x41e7e0 lê) e
+   *  0x543490 (o tamanho da tabela − 1: os tipos válidos são 1..N); a World lê data/structures.json (`db`) */
+  buildingDef: (type: number) => number[] | null = () => null;
+  buildingCount = 0;
   /** [[0x6044c4]+0x7c]+0x10 CObList dos objetos que lançam magia em quem chega perto (0x57a47d; +0x40 → [magia, poder, x, y], +0x3c
    *  raio, +0x14). Nenhum código do exe acrescenta a ela: só o construtor 0x4f01ce, o RemoveAll 0x4f02a0/0x4f03e9, o Serialize do save
    *  (0x4ec95e/0x4eced5: devolve a lista salva, também vazia), o Remove do 0x5201b2 e o laço do 0x57a47d a tocam (varredura do .text por

@@ -205,6 +205,21 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       do `legacyOrder`; a lista [A, B] e o ponto corrente importados por cima. Golden: m20_mage_s401 (24613) com as posições iguais ao
       original quadro a quadro de T=720 em diante; resta o `target` que o diff_window tira da ordem (o original mantém o alvo de IA na
       classe 0xa). Resta vagar (`roam`) e usar (parte D: plano D0–D3).
+      **Parte D0 feita (2026-12-04)**: a carga dos objetos de estrutura pelo exe (exe/structs.ts): 0x561422 (a classe pelo tipo; a placa
+      0x46..0x4b com +0x6c = quantas das `actionIndex` primeiras ações do script têm tipo < 0x10002; o dono +0x14 por 0x51680d; +8 = id
+      do .alm, +4 = id + 0x6000 e a lista [[0x6044c4]+0x7c]+0 por 0x52c1be), 0x51fd8c/0x51ff33 (a linha de Buildings de data.bin, colunas
+      em structures.json `db`: +0xe, +0x3c, +0x40, +0x42/+0x44, +0x48, +0x60/+0x61, +0x64, +0x68; a ponte de tamanho variável com +0x64 = 0
+      e +0x68 = −1), 0x5672c0 (placa, vtable 0x5d1228) e a colocação 0x5599df/0x559890, que substitui a montagem das estruturas da `Grid`
+      em mapbuild.ts (o MapRec parte do bloqueio de antes delas, `Grid.block0`). A vida sai do exe: a máxima, ou 0 se o .alm diz 0 (a
+      porcentagem da `Grid` saiu). Prova: o despejo da carga ganhou os objetos (`exe.struct_objs`, load_mission.py) e o loadcmp os
+      compara campo a campo (`est.*`: 1721 objetos, 13 placas, 11 pontes) — 46/46. Loja (0x520ee6) e taverna (0x52f635) só no estado do
+      objeto, em `review`: nenhuma das 46 missões as tem; os sub-objetos (0x522289, os contentores da taverna) e o objeto das missões da
+      taverna (0x57e5b0, lista 0x68d360) ficam para a D3. **D1** (alavancas, a ordem "usar" pelo exe): 0x52bfa3 (a estrutura pelo id +4 na
+      lista), 0x56d22b (classe 0xf: alvo, célula, alcance +0x14), 0x56ecbc (tarefa 0xf: Unit_WalkNear e virar, 0x55539a), o caso 0xf da
+      máquina 0x50f12c (0x52c129/0x52bfe7: a 1.ª da lista a Chebyshev ≤ 2 de (ux − 1, uy − 1); tipos 28/29/76/77 alternam +0x42; a placa
+      dispara a ação +0x6c do script; 0x503672 e os pacotes 0x83/0x84 são do cliente) e o `ClientOrder` do pacote 0x24; saem
+      `structOrder/useTarget/useFrom` e `WalkThenUse` do host. O estado importado do tickcmp ainda põe só [x, y, largura, máscara] nas
+      estruturas (import_state.ts): para D1 o despejo por tique precisa dos objetos (ou ligar os do original aos nossos pelo id).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
       Feito: o alerta (raio 6) e o cone (±30°) saíram, os dois já sem efeito: `alertTarget`/`alertTick` não eram lidos por ninguém

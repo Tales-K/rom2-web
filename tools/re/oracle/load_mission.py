@@ -229,6 +229,8 @@ def snapshot(o: Oracle, mission: int) -> dict:
         if u["id"] in recs:
             u["exe"] = recs[u["id"]]
     st["exe"] = ex
+    # F2 item 12 D0: os objetos de estrutura na ordem da lista [[0x6044c4]+0x7c]+0 (load_compare.mts: campos `est.*`)
+    ex["struct_objs"] = D._struct_objs(o)
     st["load_rand"] = getattr(o, "load_rand", None)
     return {"t": 0, **st}
 

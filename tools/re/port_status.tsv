@@ -127,10 +127,12 @@ addr	name	size	file	line	status	ts	note
 0x4a6430	FUN_004a6430	46	game/g_4a0000.c	3501	pending		
 0x4a6460	FUN_004a6460	23	game/g_4a0000.c	3514	pending		
 0x4a6480	Add	43	game/g_4a0000.c	3524	pending		
+0x4a6510	FUN_004a6510	17	game/g_4a0000.c	3562	pending		
 0x4a6530	FUN_004a6530	25	game/g_4a0000.c	3571	pending		
 0x4a6570	FUN_004a6570	25	game/g_4a0000.c	3590	pending		
 0x4a6590	FUN_004a6590	20	game/g_4a0000.c	3600	pending		
 0x4a65b0	FUN_004a65b0	25	game/g_4a0000.c	3609	pending		
+0x4a65d0	FUN_004a65d0	25	game/g_4a0000.c	3619	out		tabela de data.bin pela linha: WorldRec.buildingDef (structures.json db)
 0x4a65f0	FUN_004a65f0	56	game/g_4a0000.c	3629	pending		
 0x4a6670	FUN_004a6670	25	game/g_4a0000.c	3657	pending		
 0x4a6690	FUN_004a6690	25	game/g_4a0000.c	3666	pending		
@@ -138,6 +140,7 @@ addr	name	size	file	line	status	ts	note
 0x4a66c0	FUN_004a66c0	17	game/g_4a0000.c	3684	pending		
 0x4a66e0	FUN_004a66e0	17	game/g_4a0000.c	3693	pending		
 0x4a6700	FUN_004a6700	27	game/g_4a0000.c	3702	pending		
+0x4a6720	FUN_004a6720	27	game/g_4a0000.c	3711	pending		
 0x4e174f	FUN_004e174f	836	game/g_4e0000.c	1169	pending		
 0x4e2445	FUN_004e2445	114	game/g_4e0000.c	1649	pending		
 0x4e26c9	FUN_004e26c9	129	game/g_4e0000.c	1796	pending		
@@ -430,6 +433,7 @@ addr	name	size	file	line	status	ts	note
 0x5162f6	FUN_005162f6	726	game/g_510000.c	3743	pending		
 0x5165dd	FUN_005165dd	489	game/g_510000.c	3830	pending		
 0x5167c6	FUN_005167c6	71	game/g_510000.c	3899	pending		
+0x51680d	FUN_0051680d	68	game/g_510000.c	3918	ported	fn_0x51680d	structs.ts: dono +0x14 (jogador +8 = +4 nos despejos); loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
 0x516851	Server_FindPlayerByName	162	game/g_510000.c	3937	pending		
 0x5168f3	FUN_005168f3	79	game/g_510000.c	3978	pending		
 0x516942	FUN_00516942	81	game/g_510000.c	3997	pending		
@@ -509,8 +513,11 @@ addr	name	size	file	line	status	ts	note
 0x51fa25	Rand_Inclusive	41	game/g_510000.c	9891	ported	rand.ts:randInclusive	pares 3 episódios 100% (exe_combat.ts; etapa 8a lote 1) (346)
 0x51fa4e	Rand_One	23	game/g_510000.c	9913	ported	randOne	pares 0x51fa4e.jsonl 100% - 3; exe/rand.ts
 0x51fb4d	FUN_0051fb4d	28	game/g_510000.c	10003	pending		
+0x51fd8c	FUN_0051fd8c	137	game/g_510000.c	10169	ported	fn_0x51fd8c	structs.ts: loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
+0x51ff33	FUN_0051ff33	394	game/g_510000.c	10247	ported	fn_0x51ff33	structs.ts: loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0) (inclui a ponte de tamanho variável: +0x64 = 0, +0x68 = 0xffffffff)
 0x520137	FUN_00520137	123	game/g_520000.c	31	pending		raiz extra: executada no corpus sem chamador no callgraph (vtable/ponteiro)
 0x5201b2	FUN_005201b2	234	game/g_520000.c	50	ported	spells.ts:fn_0x5201b2	pares synth_m10_bldg 19/19 (dano > 0 em todos; a vida +0x42 conferida em 0x51e65b 22/22); a lista [[0x6044c4]+0x7c]+0x10 não é espelhada (PONTE)
+0x520ee6	FUN_00520ee6	171	game/g_520000.c	711	review	fn_0x520ee6	structs.ts: só o estado do objeto (+0xc0, prateleiras da carga); 0x522289 (objeto da loja, +0x6c) não portado; nenhuma loja nas 46 missões: sem prova (D3)
 0x521083	Shop_RegenerateMsg3f	22	game/g_520000.c	806	pending		
 0x521099	FUN_00521099	48	game/g_520000.c	818	pending		
 0x5210c9	FUN_005210c9	66	game/g_520000.c	831	pending		
@@ -534,6 +541,7 @@ addr	name	size	file	line	status	ts	note
 0x521fd1	FUN_00521fd1	264	game/g_520000.c	1663	pending		
 0x5220d9	FUN_005220d9	178	game/g_520000.c	1708	pending		
 0x52218b	FUN_0052218b	36	game/g_520000.c	1739	pending		
+0x522289	FUN_00522289	219	game/g_520000.c	1787	pending		
 0x522470	FUN_00522470	119	game/g_520000.c	1866	pending		
 0x5224e7	FUN_005224e7	436	game/g_520000.c	1895	pending		
 0x52269b	FUN_0052269b	90	game/g_520000.c	1958	pending		
@@ -635,6 +643,7 @@ addr	name	size	file	line	status	ts	note
 0x52c0c1	FUN_0052c0c1	104	game/g_520000.c	8729	pending		
 0x52c129	FUN_0052c129	83	game/g_520000.c	8752	out		objeto do mapa na célula (caso 0xf de 0x50f12c): exec 0; NotPorted
 0x52c17c	FUN_0052c17c	66	game/g_520000.c	8773	pending		
+0x52c1be	FUN_0052c1be	43	game/g_520000.c	8791	ported	fn_0x52c1be	structs.ts: ordem da lista e +4; loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
 0x52c1e9	FUN_0052c1e9	34	game/g_520000.c	8802	pending		
 0x52c279	FUN_0052c279	353	game/g_520000.c	8843	ported	fn_0x52c279	exe_spells.ts: pares 100% (m10_mage) 958/958 (+2 Shield em gancho); Server_WorldTick antes das unidades
 0x52c3da	FUN_0052c3da	25	game/g_520000.c	8891	pending		
@@ -643,6 +652,7 @@ addr	name	size	file	line	status	ts	note
 0x52d5cb	FUN_0052d5cb	28	game/g_520000.c	9443	pending		
 0x52dba5	FUN_0052dba5	121	game/g_520000.c	9725	pending		
 0x52de35	FUN_0052de35	140	game/g_520000.c	9864	pending		
+0x52dec1	FUN_0052dec1	133	game/g_520000.c	9893	pending		
 0x52e07e	FUN_0052e07e	70	game/g_520000.c	9962	pending		
 0x52e0c4	FUN_0052e0c4	94	game/g_520000.c	9978	pending		
 0x52e122	FUN_0052e122	27	game/g_520000.c	10000	pending		
@@ -650,8 +660,10 @@ addr	name	size	file	line	status	ts	note
 0x52e198	FUN_0052e198	122	game/g_520000.c	10029	pending		
 0x52e212	FUN_0052e212	107	game/g_520000.c	10051	pending		
 0x52e27d	FUN_0052e27d	163	game/g_520000.c	10072	pending		
+0x52e320	FUN_0052e320	44	game/g_520000.c	10107	pending		
 0x52e34c	FUN_0052e34c	159	game/g_520000.c	10118	pending		
 0x52e91e	FUN_0052e91e	155	game/g_520000.c	10329	pending		
+0x52f635	FUN_0052f635	218	game/g_520000.c	10875	review	fn_0x52f635	structs.ts: só +0xc4..+0xd8; os contentores +0x6c/+0x88/+0xa4 (0x548530/0x5487d0/0x52b19a) não espelhados; nenhuma taverna nas 46 missões: sem prova (D3)
 0x52f813	FUN_0052f813	207	game/g_520000.c	10946	pending		
 0x52f8e2	FUN_0052f8e2	2791	game/g_520000.c	10977	pending		
 0x5303ed	FUN_005303ed	8705	game/g_530000.c	3	pending		
@@ -1001,12 +1013,14 @@ addr	name	size	file	line	status	ts	note
 0x5432a0	FUN_005432a0	25	game/g_540000.c	3305	out		MFC: CList/CArray/CMap (0x53a000-0x544fff)
 0x543300	FUN_00543300	43	game/g_540000.c	3334	ported	deleteSpellObj	vtable+4 da carga Effect
 0x543330	FUN_00543330	43	game/g_540000.c	3347	ported	deleteSpellObj	vtable+4 da carga de dano (0x52c279)
+0x543490	FUN_00543490	20	game/g_540000.c	3448	ported	fn_0x51ff33	WorldRec.buildingCount (tamanho de Buildings − 1), lido em fn_0x51ff33
 0x5434b0	FUN_005434b0	14	game/g_540000.c	3457	pending		
 0x5434c0	FUN_005434c0	67	game/g_540000.c	3466	pending		
 0x543510	FUN_00543510	41	game/g_540000.c	3486	pending		
 0x543540	FUN_00543540	39	game/g_540000.c	3503	pending		
 0x543570	FUN_00543570	67	game/g_540000.c	3516	pending		
 0x5435c0	FUN_005435c0	89	game/g_540000.c	3530	pending		
+0x543690	FUN_00543690	25	game/g_540000.c	3579	pending		
 0x5436e0	Add	43	game/g_540000.c	3602	pending		
 0x543710	FUN_00543710	23	game/g_540000.c	3625	pending		
 0x543760	FUN_00543760	50	game/g_540000.c	3648	pending		
@@ -1017,9 +1031,13 @@ addr	name	size	file	line	status	ts	note
 0x543940	FUN_00543940	22	game/g_540000.c	3749	pending		
 0x543960	FUN_00543960	27	game/g_540000.c	3758	pending		
 0x543980	FUN_00543980	19	game/g_540000.c	3767	pending		
+0x5439a0	FID_conflict:CArray<int,int_const&>	71	game/g_540000.c	3777	pending		
+0x5439f0	FUN_005439f0	23	game/g_540000.c	3802	pending		
 0x543b30	FUN_00543b30	538	game/g_540000.c	3874	pending		
 0x543d50	FUN_00543d50	36	game/g_540000.c	3948	pending		
 0x543dc0	FUN_00543dc0	71	game/g_540000.c	3982	pending		
+0x543e40	FUN_00543e40	42	game/g_540000.c	4010	pending		
+0x543e70	FUN_00543e70	20	game/g_540000.c	4024	pending		
 0x543e90	FUN_00543e90	17	game/g_540000.c	4033	pending		
 0x543eb0	FUN_00543eb0	25	game/g_540000.c	4042	pending		
 0x543ed0	FUN_00543ed0	25	game/g_540000.c	4052	pending		
@@ -1079,13 +1097,14 @@ addr	name	size	file	line	status	ts	note
 0x545b50	FUN_00545b50	206	game/g_540000.c	5757	out		MFC: exe/mfc.ts:CMapU32.index
 0x545c20	scanset_storage<2>	24	game/g_540000.c	5786	pending		
 0x545c40	FUN_00545c40	92	game/g_540000.c	5802	pending		
-0x545dd0	FUN_00545dd0	87	game/g_540000.c	5887	pending		
+0x545dd0	FUN_00545dd0	87	game/g_540000.c	5887	out		MFC: exe/mfc.ts:CListPtr.addTail (0x52c1be)
 0x545e70	FUN_00545e70	211	game/g_540000.c	5926	pending		
 0x545f50	FUN_00545f50	71	game/g_540000.c	5957	pending		
 0x545fa0	FUN_00545fa0	19	game/g_540000.c	5972	pending		
 0x545fe0	FUN_00545fe0	78	game/g_540000.c	5992	pending		
 0x546030	FUN_00546030	39	game/g_540000.c	6019	pending		
 0x546060	FUN_00546060	27	game/g_540000.c	6032	pending		
+0x546080	FUN_00546080	25	game/g_540000.c	6041	out		MFC: exe/mfc.ts:CListPtr.addTail (0x52c1be)
 0x5460a0	FUN_005460a0	24	game/g_540000.c	6051	pending		
 0x5460c0	FUN_005460c0	92	game/g_540000.c	6061	pending		
 0x5462b0	FUN_005462b0	175	game/g_540000.c	6175	pending		
@@ -1105,16 +1124,23 @@ addr	name	size	file	line	status	ts	note
 0x546d20	FUN_00546d20	92	game/g_540000.c	6830	pending		
 0x546e80	FUN_00546e80	87	game/g_540000.c	6902	pending		
 0x546ee0	FUN_00546ee0	92	game/g_540000.c	6922	pending		
+0x546fa0	FUN_00546fa0	186	game/g_540000.c	6962	pending		
+0x547160	SetAt	30	game/g_540000.c	7029	pending		
 0x547210	FUN_00547210	133	game/g_540000.c	7092	pending		
 0x5472a0	FUN_005472a0	36	game/g_540000.c	7115	pending		
 0x547310	FUN_00547310	115	game/g_540000.c	7149	pending		
 0x547390	FUN_00547390	211	game/g_540000.c	7170	pending		
+0x5474b0	FUN_005474b0	133	game/g_540000.c	7220	pending		
 0x547540	FUN_00547540	112	game/g_540000.c	7243	pending		
+0x5475b0	FUN_005475b0	36	game/g_540000.c	7268	pending		
 0x547620	FUN_00547620	115	game/g_540000.c	7302	pending		
 0x5476a0	FUN_005476a0	206	game/g_540000.c	7323	pending		
 0x547770	FUN_00547770	36	game/g_540000.c	7352	pending		
 0x5477a0	FUN_005477a0	71	game/g_540000.c	7367	pending		
+0x5477f0	FUN_005477f0	115	game/g_540000.c	7382	pending		
+0x547870	FUN_00547870	206	game/g_540000.c	7403	pending		
 0x547940	FUN_00547940	71	game/g_540000.c	7432	pending		
+0x547990	FUN_00547990	71	game/g_540000.c	7447	pending		
 0x547a10	FUN_00547a10	21	game/g_540000.c	7475	pending		
 0x547a30	FUN_00547a30	186	game/g_540000.c	7484	pending		
 0x547af0	IsEmpty	25	game/g_540000.c	7518	pending		
@@ -1138,7 +1164,9 @@ addr	name	size	file	line	status	ts	note
 0x5484d0	FUN_005484d0	17	game/g_540000.c	8320	pending		
 0x5484f0	FUN_005484f0	25	game/g_540000.c	8329	pending		
 0x548510	FUN_00548510	25	game/g_540000.c	8338	pending		
+0x548530	FUN_00548530	92	game/g_540000.c	8347	pending		
 0x5487b0	SetAt	30	game/g_540000.c	8454	pending		
+0x5487d0	FUN_005487d0	92	game/g_540000.c	8478	pending		
 0x548990	SetAt	30	game/g_540000.c	8558	pending		
 0x548a10	FUN_00548a10	133	game/g_540000.c	8608	pending		
 0x548aa0	FUN_00548aa0	112	game/g_540000.c	8631	pending		
@@ -1238,8 +1266,8 @@ addr	name	size	file	line	status	ts	note
 0x54c560	FUN_0054c560	56	game/g_540000.c	11626	pending		
 0x54c5a0	FUN_0054c5a0	56	game/g_540000.c	11639	pending		
 0x54c5e0	FUN_0054c5e0	56	game/g_540000.c	11652	pending		
-0x54c620	FUN_0054c620	97	game/g_540000.c	11665	pending		
-0x54c690	FUN_0054c690	101	game/g_540000.c	11684	pending		
+0x54c620	FUN_0054c620	97	game/g_540000.c	11665	ported	almStructRecs	structs.ts: o registro do bloco 4 do .alm a partir do JSON do mapa (0x534ad4); provado pelo loadcmp est.*
+0x54c690	FUN_0054c690	101	game/g_540000.c	11684	ported	almStructRecs	structs.ts: o registro da ponte de tamanho variável (+0xa/+0xc); provado pelo loadcmp est.* (as 11 pontes)
 0x54c700	FUN_0054c700	71	game/g_540000.c	11703	pending		
 0x54c750	FUN_0054c750	20	game/g_540000.c	11718	pending		
 0x54c770	FUN_0054c770	23	game/g_540000.c	11727	pending		
@@ -1381,6 +1409,8 @@ addr	name	size	file	line	status	ts	note
 0x559536	FUN_00559536	114	game/g_550000.c	5396	ported	vision.ts:visionSeen	laço interno da visão (etapa 9 lote 2)
 0x5595e5	FUN_005595e5	156	game/g_550000.c	5433	pending		
 0x5596ff	FUN_005596ff	401	game/g_550000.c	5503	pending		
+0x559890	FUN_00559890	202	game/g_550000.c	5568	ported	fn_0x559890	structs.ts: loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
+0x5599df	FUN_005599df	208	game/g_550000.c	5636	ported	fn_0x5599df	structs.ts: substitui a montagem das estruturas da Grid em mapbuild.ts; loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
 0x559b7f	Map_ObjectAtCell	44	game/g_550000.c	5704	ported	fn_0x5184bf	0x559bc9 na célula y×0x100+x (em linha em 0x5184bf)
 0x559bc9	FUN_00559bc9	95	game/g_550000.c	5729	ported	wave.ts:fn_0x559bc9	exe_wave.ts: pares 100% (3 episódios) (objeto de mapa inteiro byte a byte + CMap)
 0x559c28	SpellArea_FireExtra2	139	game/g_550000.c	5755	review	spellAreaFireExtra2	traduzido, sem par: só com carga Effect_DirectDamage +0x5c ≠ 0 (Wall of Fire), fora do lote 5
@@ -1480,6 +1510,7 @@ addr	name	size	file	line	status	ts	note
 0x5604c0	FUN_005604c0	46	game/g_560000.c	204	out		destrutor/stub sem estado (só chama destrutor vazio ou retorna)
 0x5604f0	FUN_005604f0	105	game/g_560000.c	217	ported	occRecArrayInit	exe_walk.ts: pares 100% (3 episódios)
 0x560613	FUN_00560613	151	game/g_560000.c	277	pending		
+0x561422	FUN_00561422	2007	game/g_560000.c	795	ported	structLoad	structs.ts: loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0); sem loja/taverna nas 46 (ramos 0x520ee6/0x52f635 sem prova); objeto das missões da taverna (0x57e5b0, 0x52dec1/0x52e320) stub: D3
 0x562274	FUN_00562274	248	game/g_560000.c	1219	pending		
 0x56236c	FUN_0056236c	428	game/g_560000.c	1267	pending		
 0x562518	FUN_00562518	283	game/g_560000.c	1352	pending		
@@ -1549,6 +1580,7 @@ addr	name	size	file	line	status	ts	note
 0x567170	FUN_00567170	105	game/g_560000.c	4313	pending		
 0x5671e0	FUN_005671e0	105	game/g_560000.c	4333	pending		
 0x567250	FUN_00567250	105	game/g_560000.c	4353	pending		
+0x5672c0	FUN_005672c0	59	game/g_560000.c	4373	ported	fn_0x5672c0	structs.ts: as 13 placas (+0x6c pelas ações do script); loadcmp 46/46 (campos est.* dos 1721 objetos de estrutura e os bytes do MapRec no tique 0)
 0x567300	FUN_00567300	53	game/g_560000.c	4386	pending		
 0x567618	Cheat_LookupCommand	168	game/g_560000.c	4539	pending		
 0x567911	FUN_00567911	52	game/g_560000.c	4681	ported	tasks.ts:fn_0x567911	pares 100% (exe_tasks.ts, cenário sintético m60_defend: join_pairs.py 60 1 400 ... --extra defend; exec 0 no corpus)

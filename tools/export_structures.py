@@ -52,6 +52,19 @@ def health(sid: int):
     return v[3] if len(v) > 3 else None
 
 
+def databin_row(sid: int):
+    """As 6 colunas da linha da estrutura na tabela Buildings de data.bin (linha = ID − 1): largura, altura, +0x48, vida máxima, máscara de
+    bloqueio, máscara das células com registro de ocupação — 0x51ff33 as copia para +0x60, +0x61, +0x48, +0x44/+0x42, +0x64, +0x68 do
+    prédio (F2 item 12 D0; sim/exe/structs.ts). Lê data/databin_raw.json (tools/data/databin.py)."""
+    global _DBH
+    if _DBH is None:
+        p = os.path.join(ROOT, "data", "databin_raw.json")
+        _DBH = json.load(open(p, encoding="utf-8"))["buildings"] if os.path.exists(p) else []
+    if not (0 < sid <= len(_DBH)):
+        return None
+    return list(_DBH[sid - 1]["values"])
+
+
 def main():
     a = sys.argv[1:]
     extracted = a[a.index("--extracted") + 1] if "--extracted" in a else r"C:\Users\TALES K\Games\allods2-extracted"
@@ -89,6 +102,9 @@ def main():
         hp = health(o["ID"])
         if hp is not None:
             table[o["ID"]]["health"] = hp
+        db = databin_row(o["ID"])
+        if db is not None:
+            table[o["ID"]]["db"] = db
     with open(os.path.join(WEB, "data", "structures.json"), "w", encoding="utf-8") as fh:
         json.dump(table, fh, separators=(",", ":"))
     print("estruturas exportadas:", len(table), " ignorados:", skipped[:8], "...", len(skipped))

@@ -8,7 +8,8 @@
  *  - o registro do exe por unidade: campos de andar (+0x1c0) e de IA (+0x1c4) pelos offsets de exe/recio.ts (+ IA+0x10/+0x20), os
  *    campos da unidade que o despejo traz (+0x43, +0x49, +0x4a, +0x50, +0x54, +0x8c, +0x94, +0x9a, +0x12c, regeneração, +0x138), o
  *    tipo (+0x20/+0x44/+0x45), o dono (+0x2c) e o livro (ids). Ponteiros viram `u<id>` (unidade), `s<id>` (magia do livro) ou `ptr`;
- *  - os bytes do MapRec ([0x670e48], 0xa4570 B): contagem por faixa (passo, máscara estática, dinâmica, resto).
+ *  - os bytes do MapRec ([0x670e48], 0xa4570 B): contagem por faixa (passo, máscara estática, dinâmica, resto);
+ *  - os objetos de estrutura da carga 0x561422 (exe/structs.ts) na ordem da lista [[0x6044c4]+0x7c]+0: campos `est.*|s<id>`.
  * Unidades casadas por id: original = 0x6000 + id do .alm (o nosso `scriptId`); o herói pelo `hero` do despejo.
  *
  *   npm run loadcmp                       (na pasta game)  todas as missões com despejo
@@ -162,6 +163,47 @@ function mapRuns(st: Any, w: World, max = 40): string[] {
   return out;
 }
 
+// ------------------------------------------------------------------------------------------------ estruturas (F2 item 12 D0)
+/** Os objetos de estrutura da carga 0x561422 (exe/structs.ts) na ordem da lista [[0x6044c4]+0x7c]+0, campo a campo: chave
+ *  `est.<campo>|s<id>` (id = +8, o do .alm). Ponteiros: o dono +0x14 pelo id do jogador, a linha de Buildings +0x3c só presente/ausente. */
+function structsOrig(st: Any): Map<string, number | string> {
+  const out = new Map<string, number | string>(), list: Any[] = st.exe?.struct_objs ?? [];
+  out.set("est.count|", list.length);
+  list.forEach((o, i) => {
+    const b = Buffer.from(o.b, "hex"), mo = Buffer.from(o.mo ?? "", "hex"), id = b.readUInt32LE(8), k = `|s${id}`;
+    const f: Record<string, number | string> = {
+      ord: i, vt: b.readUInt32LE(0), f04: b.readUInt32LE(4), fe: b.readUInt16LE(0xe), pl: o.pl ?? 0, f18: b.readUInt16LE(0x18), f1c: b.readUInt32LE(0x1c),
+      def: b.readUInt32LE(0x3c) ? 1 : 0, f40: b[0x40]!, hp: b.readInt16LE(0x42), hpMax: b.readInt16LE(0x44), f48: b[0x48]!, w: b[0x60]!, h: b[0x61]!,
+      f64: b.readUInt32LE(0x64), f68: b.readUInt32LE(0x68),
+      "mo.x": mo[0] ?? -1, "mo.y": mo[1] ?? -1, "mo.cell": mo.length >= 4 ? mo.readUInt16LE(2) : -1, "mo.fx": mo[4] ?? -1, "mo.fy": mo[5] ?? -1,
+    };
+    if (b.length >= 0x70) f.f6c = b.readInt32LE(0x6c);
+    if (b.length >= 0xc4) for (let j = 0x70; j < 0xc4; j += 4) f[`shop${j.toString(16)}`] = b.readInt32LE(j);
+    if (b.length >= 0xec) { for (let j = 0xc4; j < 0xd4; j += 4) f[`inn${j.toString(16)}`] = b.readInt32LE(j); f.innd4 = b.readInt16LE(0xd4); f.innd8 = b.readInt32LE(0xd8); }
+    for (const [n, v] of Object.entries(f)) out.set(`est.${n}${k}`, v);
+  });
+  return out;
+}
+function structsOurs(w: World): Map<string, number | string> {
+  const out = new Map<string, number | string>(), list = w.exeWorld.structList.values();
+  out.set("est.count|", list.length);
+  list.forEach((a, i) => {
+    const s = w.exe.structs.get(a >>> 0);
+    if (!s) { out.set(`est.ord|a${a}`, i); return; }
+    const k = `|s${s.f08 >>> 0}`, mo = s.mapObj;
+    const f: Record<string, number | string> = {
+      ord: i, vt: s.vtbl >>> 0, f04: s.f04 >>> 0, fe: s.fe & 0xffff, pl: s.owner ? (s.owner.f04 << 16) >> 16 : 0, f18: s.f18 & 0xffff, f1c: s.f1c >>> 0,
+      def: s.def ? 1 : 0, f40: s.f40 & 0xff, hp: (s.hp << 16) >> 16, hpMax: (s.hpMax << 16) >> 16, f48: s.f48 & 0xff, w: s.width & 0xff, h: s.height & 0xff,
+      f64: s.cellMask >>> 0, f68: s.placeMask >>> 0, "mo.x": mo.x, "mo.y": mo.y, "mo.cell": mo.cell, "mo.fx": mo.fx, "mo.fy": mo.fy,
+    };
+    if (s.vtbl !== 0x5d1268) f.f6c = s.f6c | 0;
+    if (s.shop) for (let j = 0x70; j < 0xc4; j += 4) f[`shop${j.toString(16)}`] = s.shop[(j - 0x70) / 4]!;
+    if (s.inn) { for (let j = 0xc4; j < 0xd4; j += 4) f[`inn${j.toString(16)}`] = s.inn[(j - 0xc4) / 4]!; f.innd4 = s.inn[4]!; f.innd8 = s.inn[5]!; }
+    for (const [n, v] of Object.entries(f)) out.set(`est.${n}${k}`, v);
+  });
+  return out;
+}
+
 // ------------------------------------------------------------------------------------------------ uma missão
 interface Result { m: number; pairs: number; diffs: Diff[]; units: number; matched: number }
 
@@ -197,6 +239,8 @@ async function one(m: number, opt: Opts): Promise<Result> {
     for (const [k, v] of Object.entries(exeOrig(o, c))) vo.set(`${k}|${o.id}`, v);
     for (const [k, v] of Object.entries(exeOurs(u, c))) vn.set(`${k}|${o.id}`, v);
   }
+  // os objetos de estrutura (despejos com `struct_objs`; F2 item 12 D0)
+  if (st.exe?.struct_objs) { for (const [k, v] of structsOrig(st)) vo.set(k, v); for (const [k, v] of structsOurs(w)) vn.set(k, v); }
   // o herói não é do carregador: o servidor novo de 0x48ab76 não o tem (o cliente o junta depois de 0x4eb715) — o nosso fica fora
   vn.delete(`alive|n${r.b.hero.id}`);
   // sorteios da carga: os do original (load_mission.py conta) × os nossos até o fim do startRun, menos o do nosso herói (1, World.spawn),

@@ -2670,6 +2670,42 @@
    "name": "Unit_RecomputeStats",
    "desc": "vtable+0x58 dos humanos: atributos derivados (Body/Reaction/Mind/Spirit, nivel, bonus)",
    "source": "notes/magias.md"
+  },
+  {
+   "va": "0x561422",
+   "name": "Map_LoadStructures",
+   "desc": "Carga dos objetos de estrutura do .alm: classe pelo tipo, placa +0x6c, dono, id, lista [[0x6044c4]+0x7c]+0",
+   "source": "game/src/sim/exe/structs.ts"
+  },
+  {
+   "va": "0x51fd8c",
+   "name": "Building_Create",
+   "desc": "Construtor do predio (0x6c B): base 0x50d549, vtable 0x5d1268, tipo +0x40, 0x51ff33",
+   "source": "game/src/sim/exe/structs.ts"
+  },
+  {
+   "va": "0x51ff33",
+   "name": "Building_InitFromDef",
+   "desc": "Linha Buildings de data.bin: +0xe, +0x3c, +0x42/+0x44, +0x48, +0x60/+0x61, +0x64, +0x68; poe no mapa (0x5599df)",
+   "source": "game/src/sim/exe/structs.ts"
+  },
+  {
+   "va": "0x5672c0",
+   "name": "Signpost_Create",
+   "desc": "Placa de uso (tipos 0x46..0x4b): predio, vtable 0x5d1228, +0x6c = -1",
+   "source": "game/src/sim/exe/structs.ts"
+  },
+  {
+   "va": "0x5599df",
+   "name": "Map_PlaceStructure",
+   "desc": "Celulas do pe com o bit de +0x68 no registro de ocupacao (0x559890); para na 1a recusada",
+   "source": "game/src/sim/exe/structs.ts"
+  },
+  {
+   "va": "0x559890",
+   "name": "Map_OccSetStructure",
+   "desc": "Estrutura em OccRec+0xc da celula (cria 0x5508a0 e reaplica 0x550a53); 0 se ja tem",
+   "source": "game/src/sim/exe/structs.ts"
   }
  ]
 }
