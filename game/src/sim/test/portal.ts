@@ -75,12 +75,43 @@ console.log("— origem vazia: 0, nada acontece");
 
 console.log("— unidade morta ou fora de fase na origem não conta");
 {
-  const { w, host } = setup(5, 5, 20, 22);
-  const u = dummy(w, 1, 5, 5);
+  const { w, host } = setup(10, 10, 20, 22);
+  const u = dummy(w, 1, 10, 10);
   w.phaseOut(u);
-  check(host.teleportation(5, 5, 20, 22) === 0 && u.cx === 5, "fora de fase: 0, não é teleportada");
+  check(host.teleportation(10, 10, 20, 22) === 0 && u.cx === 10, "fora de fase: 0, não é teleportada");
   w.phaseIn(u);
-  check(host.teleportation(5, 5, 20, 22) === 1 && u.cx === 20, "de volta à fase: 1 e teleportada");
+  check(host.teleportation(10, 10, 20, 22) === 1 && u.cx === 20, "de volta à fase: 1 e teleportada");
+}
+
+console.log("— Phase in (0x5103ae): 0x510089 com raio 0 e depois 3; sem lugar, a unidade fica fora");
+{
+  const { w } = setup(10, 10, 20, 22);
+  const u = dummy(w, 1, 12, 12);
+  w.phaseOut(u);
+  const all = () => w.exeWorld.lists.all.values();
+  check((u.rec.f4c & 8) !== 0 && !all().includes(u.rec.addr >>> 0), "fora: bit 8 de +0x4c e fora do contentor [0x68d2dc]+4");
+  // célula livre: raio 0 (Rand_Inclusive(0) não sorteia), fica na mesma célula
+  const seed0 = (w.rng as unknown as { s: number }).s;
+  check(w.phaseIn(u) && u.cx === 12 && u.cy === 12 && (w.rng as unknown as { s: number }).s === seed0, "célula livre: volta nela sem sorteio");
+  check((u.rec.f4c & 8) === 0 && all().at(-1) === (u.rec.addr >>> 0) && w.grid.occ[w.grid.idx(12, 12)] === u.id, "bit 8 apagado, fim do contentor, célula ocupada");
+  // célula tomada: o raio 0 falha e o raio 3 sorteia y e depois x em (c − 1) + Rand_Inclusive(3) (0x51010c, 0x510134)
+  w.phaseOut(u);
+  const b = dummy(w, 1, 12, 12);
+  check(b.cx === 12 && b.cy === 12, "outra unidade tomou a célula");
+  const r = new (w.rng.constructor as new (s: number) => { raw(): number })((w.rng as unknown as { s: number }).s);
+  let want: { x: number; y: number } | null = null;
+  for (let i = 0; i <= 5 && !want; i++) {
+    const y = 11 + ((r.raw() * 4) >> 15), x = 11 + ((r.raw() * 4) >> 15);
+    if (x !== 12 || y !== 12) want = { x, y };
+  }
+  check(want !== null && w.phaseIn(u) && u.cx === want.x && u.cy === want.y, `célula tomada: o 1.º sorteio livre do raio 3 (${want?.x},${want?.y}) = (${u.cx},${u.cy})`);
+  check(Math.abs(u.x - (u.cx + 0.5)) < 1e-9 && Math.abs(u.y - (u.cy + 0.5)) < 1e-9, "no centro da célula (0x54fca8: fino 0x80)");
+  // sem lugar nos sorteios nem no quadrado 3×3: "Unit can't return to map - no free…" e continua fora
+  w.phaseOut(u);
+  const [ux, uy] = [u.cx, u.cy];
+  for (let x = ux - 1; x <= ux + 2; x++) for (let y = uy - 1; y <= uy + 2; y++) if (!w.units.some(o => o !== u && o.alive && o.cx === x && o.cy === y)) dummy(w, 1, x, y);
+  check(w.grid.occ[w.grid.idx(ux, uy)] !== 0 && w.grid.occ[w.grid.idx(ux - 1, uy - 1)] !== 0 && w.grid.occ[w.grid.idx(ux + 2, uy + 2)] !== 0, "o quadrado dos sorteios e da varredura tomado");
+  check(!w.phaseIn(u) && u.phased && (u.rec.f4c & 8) !== 0 && !all().includes(u.rec.addr >>> 0), "sem célula livre: 0x5103ae devolve 0, a unidade fica fora");
 }
 
 console.log("— destino ocupado: sem busca de célula livre; a condição continua valendo 1");

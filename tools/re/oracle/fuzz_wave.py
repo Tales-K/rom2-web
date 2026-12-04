@@ -6,12 +6,13 @@ ramo de alcance 0x556f56/0x56ac5b), caminho de volta com mais de 1000 passos, m�
 Cada caso monta o objeto de mapa (grades de passo/máscara estática/dinâmica numa janela; fora dela passo 1 e máscaras 0xff),
 põe outras unidades e a própria no mapa de ocupação com 0x55be86 (modo 1), estruturas com registro de ocupação (0x55f430 +
 0x550a53), listas de caminho com conteúdo prévio (0x55f170), e chama 0x54d76e. `operator new` 0x5a1e92 / `delete` 0x5a1ece
-em HLE (heap de avanço), Server_SendMsg92 0x5052d2 vira nada (cliente). Grava refs/oracle/fuzz/0x54d76e.jsonl: uma linha por
+em HLE (heap de avanço), o envio 0x505347 de Server_SendMsg92 0x5052d2 vira nada (cliente). Grava refs/oracle/fuzz/0x54d76e.jsonl: uma linha por
 caso com a entrada (o suficiente para a porta remontar o mesmo estado) e a saída: CRC32 do objeto de mapa inteiro (0xa4570
 bytes, sem o cabeçalho do CMap em +0x54084..+0x540a0), as associações do CMap em ordem de balde/cadeia, as duas listas,
 andar+0x80 e IA+0x16. E refs/oracle/fuzz/0x556f56.jsonl ([a, b, lado, AL] por caso). Lidos por game/src/sim/test/exe_wave.ts.
 
     .venv/Scripts/python.exe tools/re/oracle/fuzz_wave.py [--n 600] [--seed 1]
+    .venv/Scripts/python.exe tools/re/oracle/fuzz_wave.py --far --n 400 --seed 7   (alvo fora da área útil: 0x54d76e_far.jsonl)
 """
 from __future__ import annotations
 
@@ -54,14 +55,17 @@ def i32(v: int) -> int:
 
 
 class Fuzz:
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, far: bool = False):
         self.rnd = random.Random(seed)
+        self.far = far                                    # alvo fora da área útil (o backtrace com a pilha não inicializada)
         e = self.emu = A2Emu()
         e.uc.mem_map(DHEAP, DHEAP_SIZE)
         self.hp = DHEAP
         e.hook(0x5A1E92, self._new)                   # operator new (cdecl)
         e.hook(0x5A1ECE, lambda _e: 0)                # operator delete (cdecl)
-        e.hook(0x5052D2, lambda _e: 0, ret_bytes=0xC)  # Server_SendMsg92 (thiscall, 3 args): cliente
+        # Server_SendMsg92 0x5052d2 roda de verdade (os empurrões dele ficam na pilha que o backtrace 0x54e58c lê sem inicializar);
+        # o envio 0x505347 (thiscall, 4 args) que ele chama é o cliente
+        e.hook(0x505347, lambda _e: 0, ret_bytes=0x10)
         self.map = e.alloc(MAP_SIZE)
         self.units = [e.alloc(0x200) for _ in range(8)]
         self.mobj = [e.alloc(0x10) for _ in range(8)]
@@ -202,6 +206,9 @@ class Fuzz:
             if r.random() < 0.2:
                 tx, ty = (fx + r.randint(-3, 3)), (fy + r.randint(-3, 3))
                 tx, ty = min(max(tx, lo), hi), min(max(ty, lo), hi)
+        if self.far:
+            tx, ty = r.choice(((0, 0), (r.randint(0, 7), r.randint(0, 255)), (r.randint(0, 255), r.randint(0, 7)),
+                               (r.randint(W + 9, 255), r.randint(0, 255)), (r.randint(0, 255), r.randint(W + 9, 255))))
         if shape == "enclosed":
             for d in range(-2, size + 2):
                 for (xx, yy) in ((tx + d, ty - 2), (tx + d, ty + size + 1), (tx - 2, ty + d), (tx + size + 1, ty + d)):
@@ -253,7 +260,7 @@ class Fuzz:
         sts = []
         for s in range(r.choice((0, 0, 1, 2))):
             sx, sy, sw = r.randint(lo, hi), r.randint(lo, hi), r.randint(1, 3)
-            if r.random() < 0.5 and s == 0:
+            if r.random() < 0.5 and s == 0 and not self.far:
                 sx, sy = tx, ty
             smk = r.randrange(1 << 9)
             sa = self.structs[s]
@@ -339,12 +346,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=600)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--far", action="store_true", help="só alvos fora da área útil, em 0x54d76e_far.jsonl (sem o 0x556f56)")
     a = ap.parse_args()
-    fz = Fuzz(a.seed)
+    fz = Fuzz(a.seed, a.far)
     out_dir = os.path.join(ROOT, "refs", "oracle", "fuzz")
     os.makedirs(out_dir, exist_ok=True)
     tot: dict[str, int] = {}
-    with open(os.path.join(out_dir, "0x%x.jsonl" % WAVE), "w", encoding="utf-8") as out:
+    with open(os.path.join(out_dir, "0x%x%s.jsonl" % (WAVE, "_far" if a.far else "")), "w", encoding="utf-8") as out:
         for k in range(a.n):
             c = fz.case(k)
             for n in c["out"]["cov"]:
@@ -353,6 +361,8 @@ def main() -> None:
             if k % 100 == 0:
                 print(k, c["in"]["shape"], "lista s/d", len(c["out"]["s"]["v"]), len(c["out"]["d"]["v"]), flush=True)
     print("cobertura (casos):", json.dumps(dict(sorted(tot.items()))), flush=True)
+    if a.far:
+        return
     rnd = random.Random(a.seed + 1)
     with open(os.path.join(out_dir, "0x556f56.jsonl"), "w", encoding="utf-8") as out:
         for _ in range(20000):

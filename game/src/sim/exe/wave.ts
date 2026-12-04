@@ -21,7 +21,7 @@
  */
 import { cellIdxOff00000, cellIdxOff10000, cellIdxOff20000, cellIndex, cellOff00000, cellOff10000, cellOff20000, cellFlagMark40, fn_0x55f330,
   gridChebyshevDist, mapObjCellOf, occRecClear, occRecCopy, occRecIsEmpty, orMaskInto, unitPassMaskAnd } from "./walk";
-import { mapObjCellX, mapObjCellY, pathCostCellOff, pathUnlabeledTargetRing, unitApproachCell, vtGetSize } from "./path";
+import { mapObjCellX, mapObjCellY, pathCostCellOff, pathUnlabeledTargetRing, unitApproachCell, vtGetSize, type LeftStack } from "./path";
 import {
   EXE_GLOBALS, MAP_DEFAULT_COST_OFF, MAP_FOOT_OFF, MAP_DYN_LEN_OFF, MAP_DYN_NEAR_OFF, MAP_HEIGHT_OFF, MAP_MASK_OFF, MAP_OCC_UNIT3_OFF,
   MAP_OCC_KIND_OFF, MAP_OCC_UNIT_OFF, MAP_QA_N_OFF, MAP_QA_OFF, MAP_QA_X_OFF, MAP_QA_Y_OFF, MAP_QB_N_OFF, MAP_QB_OFF, MAP_QB_X_OFF, MAP_QB_Y_OFF,
@@ -197,30 +197,35 @@ export function fn_0x55cdf0(m: MapRec, u: UnitRec, x: number, y: number): void {
 
 /** Prefixo da exceção do caso indefinido do backtrace (deslocamento lido de locais não inicializados). */
 export const BACKTRACE_UB = "0x54e886/0x54e58c: lixo de pilha";
+/** Quantas vezes o backtrace andou pela pilha (`stack`) no 1º passo (contagem para os testes). */
+export const BACKTRACE_STACK_USES = { n: 0 };
 
 /**
  * Corpo de 0x54e886/0x54e58c: do alvo (tx,ty) à origem (x0,y0) pelo vizinho de menor custo, pondo cada célula na CABEÇA da
  * lista (a lista fica origem → alvo). Vizinhos dentro de [8, largura+8]×[8, altura+8], dx por fora e dy por dentro, (0,0)
  * incluído. Ortogonal: custo(viz) + passo da célula ATUAL [tipo 1] ou + 2, aceita com ≤ (o último empate fica); diagonal:
  * custo(viz) + passo(atual) + passo(atual)>>1 [tipo 1] ou + 3, aceita com <. Custo 0xffff = não alcançado (pula). Mais de
- * 1000 passos: esvazia a lista; senão tira a cabeça (a própria origem). Se no 1º passo nenhum vizinho serve, o exe anda
- * pelo conteúdo não inicializado de [ebp-0xc]/[ebp-0x10] (lixo da pilha das chamadas anteriores): indefinido, não reproduzível
- * aqui; a porta lança `BACKTRACE_UB` (nos pares do corpus não ocorre; na varredura, só com o alvo alternativo fora da borda).
+ * 1000 passos: esvazia a lista; senão tira a cabeça (a própria origem). Se no 1º passo nenhum vizinho serve, o exe soma a
+ * (x, y) os bytes não inicializados de [ebp-0xc]/[ebp-0x10] (54eb18/54eb21; só escritos na escolha, 54eb02/54eb08): o que a
+ * chamada anterior deixou na pilha. `stack` dá esses bytes quando são conhecidos (o caminho dinâmico sem alvo de 0x54d76e: ver
+ * `pathBacktraceDynamic`); sem ele a porta lança `BACKTRACE_UB`.
  */
-function backtrace(m: MapRec, u: UnitRec, list: CListWord, x0: number, y0: number, tx: number, ty: number): void {
+function backtrace(m: MapRec, u: UnitRec, list: CListWord, x0: number, y0: number, tx: number, ty: number, stack?: LeftStack): void {
   let steps = 0;                                  // word [ebp-0x24]
   list.addHead(cellIndex(tx, ty));
   let cx = tx & 0xff;                             // byte [ebp-0x14]
   let cy = ty & 0xff;                             // byte [ebp-0x1c]
-  let bdx = 0, bdy = 0;                           // [ebp-0xc], [ebp-0x10]: não inicializados no exe até a 1ª escolha
+  let bdx = (stack?.a ?? 0) & 0xff, bdy = (stack?.b ?? 0) & 0xff; // byte [ebp-0xc], byte [ebp-0x10]: não inicializados até a 1ª escolha
   let chosen = false;
   while (cx !== (x0 & 0xff) || cy !== (y0 & 0xff)) {
     let best = 0xffff;                            // word [ebp-4]
     steps = (steps + 1) & 0xffff;
     if (steps > 1000) break;
     if (steps === 2 && !chosen) {
-      // Nenhum vizinho no 1º passo (alvo fora de [8, lado+8] e vizinhos não alcançados): o exe soma lixo de pilha a (x,y).
-      throw new Error(`${BACKTRACE_UB}: (${tx},${ty}) sem vizinho no 1º passo`);
+      // Nenhum vizinho no 1º passo (alvo fora de [8, lado+8] e vizinhos não alcançados): o exe somou a (x,y) os bytes da pilha.
+      if (!stack) throw new Error(`${BACKTRACE_UB}: (${tx},${ty}) sem vizinho no 1º passo`);
+      BACKTRACE_STACK_USES.n++;
+      chosen = true;
     }
     for (let dx = -1; dx < 2; dx++) {             // char [ebp-0x18]
       for (let dy = -1; dy < 2; dy++) {           // char [ebp-0x20]
@@ -252,15 +257,28 @@ function backtrace(m: MapRec, u: UnitRec, list: CListWord, x0: number, y0: numbe
   else list.removeHead();
 }
 
-/** 0x54e886 Path_BacktraceDynamic (thiscall, ret 0x14): volta para a lista dinâmica (unidade+0x1e4). */
-export function pathBacktraceDynamic(m: MapRec, u: UnitRec, x0: number, y0: number, tx: number, ty: number): void {
-  backtrace(m, u, u.pathDynamic, x0, y0, tx, ty);
+/** 0x54e886 Path_BacktraceDynamic (thiscall, ret 0x14): volta para a lista dinâmica (unidade+0x1e4). `stack`: o que a chamada de logo
+ *  antes deixou em esp0−40/esp0−44 (`LeftStack`; 0x54e356 → 0x54e390 e 0x54e320 → 0x54e390, sem chamada no meio): o anel 0x5585f4
+ *  (4 argumentos contra 5: o ebp do backtrace fica 4 abaixo do dele; [ebp-0xc] do backtrace = word [ebp-0x10] do anel, [ebp-0x10] =
+ *  word [ebp-0x14]) ou a aproximação 0x557f08 (2 argumentos: os dwords [ebp-0x18]/[ebp-0x1c] dela). */
+export function pathBacktraceDynamic(m: MapRec, u: UnitRec, x0: number, y0: number, tx: number, ty: number, stack?: LeftStack): void {
+  backtrace(m, u, u.pathDynamic, x0, y0, tx, ty, stack);
 }
 
-/** 0x54e58c Path_BacktraceStatic (thiscall, ret 0x14): volta para a lista estática (unidade+0x1c8). */
-export function pathBacktraceStatic(m: MapRec, u: UnitRec, x0: number, y0: number, tx: number, ty: number): void {
-  backtrace(m, u, u.pathStatic, x0, y0, tx, ty);
+/** 0x54e58c Path_BacktraceStatic (thiscall, ret 0x14): volta para a lista estática (unidade+0x1c8). `stack`: os bytes que a
+ *  chamada de 0x54e305 encontra em [ebp-0xc]/[ebp-0x10] (endereços esp0−40/esp0−44 do chamador 0x54d76e), escritos pela última
+ *  chamada que desceu até lá: o anel 0x5585f4 (word [ebp-0x10] / [ebp-0x14], como no dinâmico) se nada mais desceu — 0x559bc9
+ *  (1 argumento, 8 de locais) só desce com o bit 0x20 da célula, a 0x55f3e0 (dword [ebp-4] = a associação achada ou 0 e [ebp-8] = o
+ *  balde que 0x55ff70 sempre escreve); 0x558fe9 e o abs 0x582c40 param em esp0−36 —, ou o
+ *  envio 0x5052d2 (3 argumentos e push ecx): o 4.º empurrado para 0x505347 (0x92) em esp0−40 e o retorno 0x5052f2 em esp0−44
+ *  (`SEND92_STACK`); no ramo de alcance (tipo 0x12, tarefa 5) os locais Δx/Δy de 0x556f56 ou, com IA+0x78 ≠ 0, os de 0x51c391.
+ *  Sem `stack` (o que não foi decifrado), `BACKTRACE_UB`. */
+export function pathBacktraceStatic(m: MapRec, u: UnitRec, x0: number, y0: number, tx: number, ty: number, stack?: LeftStack): void {
+  backtrace(m, u, u.pathStatic, x0, y0, tx, ty, stack);
 }
+
+/** Os bytes que o envio 0x5052d2 deixa em esp0−40/esp0−44 do 0x54d76e: `push 0x92` (5052e5) e o retorno de `call 0x505347` (0x5052f2). */
+const SEND92_STACK: LeftStack = { a: 0x92, b: 0x5052f2 };
 
 // ------------------------------------------------------------------------------------------------ pegada e ocupação
 
@@ -570,6 +588,12 @@ export function aiTeleportTargetDist(a: number, b: number): number {
  * eixo), o maior dos dois eixos; devolve AL.
  */
 export function fn_0x556f56(a: number, b: number, size: number): number {
+  const [dx, dy] = fn_0x556f56Deltas(a, b, size);
+  return dx > dy ? dx & 0xff : dy & 0xff;
+}
+
+/** Os locais dword [ebp-0x14] (Δx) e [ebp-0x18] (Δy) de 0x556f56, que ficam na pilha ao voltar (ver `pathBacktraceStatic`). */
+export function fn_0x556f56Deltas(a: number, b: number, size: number): [number, number] {
   const ax = a & 0xff, bx = b & 0xff;
   const ay = ((a & 0xffff) >> 8) & 0xff, by = ((b & 0xffff) >> 8) & 0xff;
   let dx: number, dy: number;
@@ -581,7 +605,7 @@ export function fn_0x556f56(a: number, b: number, size: number): number {
     dy = (by - ay - (size & 0xff) + 1) | 0;
     if (dy < 0) dy = 0;
   } else dy = ay - by;
-  return dx > dy ? dx & 0xff : dy & 0xff;
+  return [dx, dy];
 }
 
 /** 0x51c391 Unit_GetBookSpell (thiscall, ret 4): magia `idx` do livro (null se fora ou vazia); guarda `idx` em +0x18. */
@@ -706,22 +730,38 @@ export function pathWaveSearch(m: MapRec, u: UnitRec, fx: number, fy: number, tx
   }
   if (isStatic !== 0) {
     const to = ((p5 << 8) + p4) & 0xffff;              // word [ebp-0x10]
-    const alt = pathUnlabeledTargetRing(m, u, 0, to, (uVar15 >> 2) + 4) & 0xffff; // word [ebp-0x1c]
+    let stack: LeftStack | undefined = { a: 0, b: 0 };
+    const alt = pathUnlabeledTargetRing(m, u, 0, to, (uVar15 >> 2) + 4, stack) & 0xffff; // word [ebp-0x1c]
+    // a pilha que o backtrace lê (ver `pathBacktraceStatic`): a do anel, a do 0x55f3e0 (só com o bit 0x20 da célula) ou a do envio;
+    // com a associação achada, [ebp-4] é o endereço dela no heap: não decifrado (sem envio, BACKTRACE_UB)
+    if ((m.mem[(to & 0xffff) + MAP_MASK_OFF] & 0x20) !== 0) {
+      const out = { hash: 0 };
+      stack = m.occ.getAssocAt(to, out) === null ? { a: 0, b: out.hash } : undefined;
+    }
     if (fn_0x559bc9(m, to) !== 0) {
-      if (aiTeleportTargetDist(alt, to) > 2) { /* stub: cliente (0x5052d2 Server_SendMsg92(0x6831a8, 1, 0, dono)) */ }
-    } else if (aiTeleportTargetDist(alt, to) > 1) { /* stub: cliente (0x5052d2 Server_SendMsg92(0x6831a8, 1, 0, dono)) */ }
+      if (aiTeleportTargetDist(alt, to) > 2) { stack = SEND92_STACK; /* stub: cliente (0x5052d2 Server_SendMsg92(0x6831a8, 1, 0, dono)) */ }
+    } else if (aiTeleportTargetDist(alt, to) > 1) { stack = SEND92_STACK; /* stub: cliente (0x5052d2 Server_SendMsg92(0x6831a8, 1, 0, dono)) */ }
     if ((u.type.stats.f20 & 0xff) === 0x12 && (u.ai.task & 0xff) === 5) {
+      // 0x556f56 (3 argumentos, 0x1c de locais) escreve os dois sempre: dword [ebp-0x14] = Δx e [ebp-0x18] = Δy em esp0−40/esp0−44;
+      // 0x56ac5b com IA+0x78 ≠ 0 desce a 0x51c391: o índice empurrado para 0x543280 em esp0−40 e o retorno (0x51c3bb; 0x51c3dc na
+      // 2.ª chamada, com a magia) em esp0−44 — com o índice fora do livro, esp0−44 é o ebp salvo por 0x543260 (endereço da pilha):
+      // indefinido (BACKTRACE_UB)
+      const [dx, dy] = fn_0x556f56Deltas(alt, to, vtGetSize(u));
+      stack = { a: dx, b: dy };
+      const slot = u.ai.spellSlot & 0xff;
+      if (slot !== 0) stack = slot < u.book.spells.length ? { a: slot, b: u.book.spells[slot] === null ? 0x51c3bb : 0x51c3dc } : undefined;
       const d = fn_0x556f56(alt, to, vtGetSize(u)) & 0xff;
       if (d > (aiAttackRange(u) & 0xff)) u.ai.f16 = EXE_GLOBALS.w6044c4;
     }
     if (alt === 0) u.pathStatic.removeAll();
-    else pathBacktraceStatic(m, u, p2, p3, alt & 0xff, (alt >> 8) & 0xff);
+    else pathBacktraceStatic(m, u, p2, p3, alt & 0xff, (alt >> 8) & 0xff, stack);
     return;
   }
   let alt: number;
-  if (target === null) alt = pathUnlabeledTargetRing(m, u, 0, ((p5 << 8) + p4) & 0xffff, 8) & 0xffff;
-  else alt = unitApproachCell(m, u, target) & 0xffff;
-  if (alt !== 0) pathBacktraceDynamic(m, u, p2, p3, alt & 0xff, (alt >> 8) & 0xff);
+  const stack: LeftStack = { a: 0, b: 0 };
+  if (target === null) alt = pathUnlabeledTargetRing(m, u, 0, ((p5 << 8) + p4) & 0xffff, 8, stack) & 0xffff;
+  else alt = unitApproachCell(m, u, target, stack) & 0xffff;
+  if (alt !== 0) pathBacktraceDynamic(m, u, p2, p3, alt & 0xff, (alt >> 8) & 0xff, stack);
 }
 
 /** Faixa apagada da onda de 1 célula: custo ← 0xffff em [max(o−d,0), min(o+d,0x10000)) com d = lim*0x100 + lim + 0x200. */

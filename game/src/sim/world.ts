@@ -90,6 +90,7 @@ import { vt30 } from "./exe/vtables";
 import { NotPorted, dirFromDelta16, unitPlaceOnCells, unitRemoveFromCells, unitTurnStep, unitWalkNear } from "./exe/walk_action";
 import { mapObjInit, mapObjSetFine, mapObjSubCellCenter } from "./exe/walk";
 import { mapObjCellX, mapObjCellY } from "./exe/path";
+import { fn_0x510089 } from "./exe/spells";
 import { BACKTRACE_UB, fn_0x5538c7, fn_0x5539e5, fn_0x55ba36, fn_0x55be86 } from "./exe/wave";
 import { EXE_GLOBALS } from "./exe/types";
 import { VIS_COST, VIS_PARENT } from "./vision_tables";
@@ -102,7 +103,7 @@ import { fn_0x570c84 } from "./exe/tasks";
 import { canRevive, healDying, onFell, raiseDead, summonCreature, CORPSE } from "./necro";
 import { selectedSpellRange } from "./spellattack";
 import {
-  EXE_TPS, SPELL, SPHERE_INDEX, buildSpell, isOffensive, powerScale, prismaticRays, spellDefColumns, spellKey, spellLayer, stoneCurseTicksMax, type BuffKind,
+  EXE_TPS, SPELL, SPHERE_INDEX, buildSpell, isOffensive, powerScale, spellDefColumns, spellKey, spellLayer, stoneCurseTicksMax, type BuffKind,
   type SpellDef, type SpellEffect, type SpellTable,
 } from "./spells";
 import { BLIZZARD_PULSES, PULSE_EXE_TICKS, acidSteps, areaCells, exeDir8 } from "./areas";
@@ -1392,15 +1393,20 @@ export class World {
     if (u.state !== "dead" && u.state !== "dying") this.setState(u, "idle");
   }
 
-  /** "Phase in unit" (instante 17 → 0x578236 → 0x5103ae): a colocação (0x510089, aqui a célula livre mais perto [est]), volta ao fim do
-   *  contentor [0x68d2dc]+4 (0x52b22a, AddTail) e apaga o bit 8 de +0x4c. */
-  phaseIn(u: Unit): void {
-    if (!u.phased) return;
+  /** "Phase in unit" (instante 17 → 0x578236 → 0x5103ae): a colocação 0x510089 na célula do +0x10 com raio 0 e, se falhar, raio 3 (os
+   *  sorteios 0x51010c/0x510134 e a varredura do quadrado); falhando as duas, o Server_Log "Unit can't return to map - no free…" e a unidade
+   *  continua fora (bit 8, fora do contentor). Senão volta ao fim do contentor [0x68d2dc]+4 (0x52b22a, AddTail) e apaga o bit 8 de +0x4c;
+   *  os pacotes ao cliente (0x504007, Server_Event, 0x5053a8) são stub. Devolve o retorno de 0x5103ae. */
+  phaseIn(u: Unit): boolean {
+    if (!u.phased) return false;
+    const m = u.rec.mapObj;
+    if (fn_0x510089(this.exeWorld, u.rec, mapObjCellX(m), mapObjCellY(m), 0) === 0
+      && fn_0x510089(this.exeWorld, u.rec, mapObjCellX(m), mapObjCellY(m), 3) === 0) return false;
     u.phased = false;
-    if ((u.rec.f4c & 8) !== 0) { u.rec.f4c = u.rec.f4c & 0xf7; if (!this.exeWorld.lists.all.values().includes(u.rec.addr >>> 0)) this.exeWorld.lists.all.addTail(u.rec.addr); }
-    const c = this.grid.nearestFree(u.cx, u.cy, u.flying, 12, u.id) ?? { x: u.cx, y: u.cy };
-    u.x = c.x + 0.5; u.y = c.y + 0.5;
-    this.occupy(u);
+    if (!this.exeWorld.lists.all.values().includes(u.rec.addr >>> 0)) this.exeWorld.lists.all.addTail(u.rec.addr);
+    u.rec.f4c = u.rec.f4c & 0xf7;
+    this.grid.occ[this.grid.idx(u.cx, u.cy)] = u.id;   // a posição (0x54fca8: célula, fino 0x80) e a pegada já vêm da 0x510089
+    return true;
   }
 
   /** Põe a unidade EXATAMENTE na posição contínua (x, y) da célula (cx, cy), sem buscar célula livre (importação de estado do
@@ -2346,13 +2352,8 @@ export class World {
         // a tarefa de andar é a do exe (0x56d032, 0x573198): o motor antigo não reescreve IA+8/IA+0xa. Com IA+8
         // largada pelo pensamento e a classe +0x50 ainda 1 (`applyTaskOrder`), parado como a ordem "none" (medido: herói da
         // m10_start_s16, T=44–50: IA+8 = 0 até o pensamento, sem voltar a andar)
-        // [est] destino fora da área útil (a fuga de 0x5728fa para IA+0x9c = 0): no exe, lixo de pilha no backtrace 0x54e886; como no
-        // `walkTo`, a célula limitada à área útil (medido: m20_mage_s404, 24639, T=288: o original anda para oeste)
-        if (r.ai.task === 1 && !this.exeExact) {
-          const x = r.ai.f0a & 0xff, y = (r.ai.f0a >> 8) & 0xff;
-          const cx = Math.max(MAP_BORDER, Math.min(this.grid.w - MAP_BORDER - 1, x)), cy = Math.max(MAP_BORDER, Math.min(this.grid.h - MAP_BORDER - 1, y));
-          if (cx !== x || cy !== y) r.ai.f0a = ((cy & 0xff) << 8) | (cx & 0xff);
-        }
+        // destino fora da área útil (ex.: a fuga de 0x5728fa para IA+0x9c = 0): sem limite, o backtrace 0x54e58c anda pela pilha que o
+        // anel 0x5585f4 ou o envio 0x5052d2 deixaram (exe/wave.ts `pathBacktraceStatic`)
         if (r.ai.task !== 1 && r.ai.task !== 6 && r.ai.task !== 0xb) this.stop(u);
         else if (!this.machineUB(u)) { u.order = { type: "none" }; this.stop(u); return; }
         // o despachante acabou a tarefa de andar (fim do caminho 0x56dc24 → Stand ground 0x56dba1, classe 0xc; medido: herói da
@@ -2919,8 +2920,9 @@ export class World {
    *  exe IA+8 = 1 até a célula IA+0xa (0x56dca2 → Unit_WalkNear 0x56e4ac, perto 0); com `near` > 0, o ramo de andar da tarefa 9
    *  (0x56ec3f: Unit_WalkNear até IA+0x3c parando a IA+0x14). Devolve false quando desiste: 20 tiques no fim do caminho estático
    *  (andar+0x90) sem chegar a `near` (alvo inalcançável). */
-  /** A máquina de ação; false no caso indefinido do exe (lixo de pilha no backtrace 0x54e886) [est]: o alvo alternativo caiu fora da
-   *  borda — ex.: a fuga de 0x5728fa para IA+0x9c = 0 de quem nunca foi golpeado. Tratado como destino inalcançável. */
+  /** A máquina de ação; false nos casos do backtrace (0x54e58c/0x54e886) em que a pilha lida tem endereços (`BACKTRACE_UB`: o alvo
+   *  alcançado direto fora da área, depois de 0x55be86; a associação achada de 0x55f3e0 sem envio; a magia IA+0x78 fora do livro no
+   *  ramo de alcance) [est]: tratado como destino inalcançável. Na bateria inteira não ocorre. */
   private machineUB(u: Unit): boolean {
     try { this.machine(u); }
     catch (e) {
@@ -3019,7 +3021,6 @@ export class World {
         if (t && t.active) this.drainLife(u, t, s);
         return;
       case "bolt":
-        if (id === SPELL.PrismaticSpray) { this.prismatic(u, t, s); return; }
         if (t && t.active) this.launch(u, t, s, s.element);
         return;
       case "ball":
@@ -3027,10 +3028,9 @@ export class World {
         else this.launchAt(u, x, y, s);
         return;
       case "cone":
-        // Prismatic Spray: n alvos com dano cheio [exe 0x519c04]; Acid Stream: área progressiva a partir do alvo [exe 0x51806c] (só as
-        // duas são "cone", spells.ts; o leque de ±30° do motor antigo [est] saiu)
-        if (id === SPELL.PrismaticSpray) this.prismatic(u, t, s);
-        else this.createArea(u, s, t ? t.cx : x, t ? t.cy : y);
+        // Acid Stream: área progressiva a partir do alvo [exe 0x51806c]. O Prismatic Spray (o outro "cone") não chega aqui: Spell_Release
+        // 0x519d7f o manda a 0x519c04 (os alvos 0x579ddf, exe/spells.ts), não a Spell_Apply
+        this.createArea(u, s, t ? t.cx : x, t ? t.cy : y);
         return;
       case "field":
       case "wall":
@@ -3115,17 +3115,6 @@ export class World {
     if (ticks <= 0) { this.events.push({ type: "message", text: "The spell has no effect" }); return false; }
     this.applyBuffs(u, t, { ...s, duration: ticks / EXE_TPS });
     return true;
-  }
-
-  /** Prismatic Spray [exe 0x519c04]: até min(p div 20 + 2, 7) alvos no alcance recebem o dano cheio (projéteis de 5 tiques). A escolha dos alvos
-   *  (0x579ddf) não foi decifrada: [est] o alvo e os inimigos mais próximos dele dentro do alcance de quem lança. */
-  private prismatic(u: Unit, t: Unit | undefined, s: SpellDef): void {
-    const n = prismaticRays(Math.min(255, s.power ?? 0));
-    const ox = t ? t.x : u.x, oy = t ? t.y : u.y;
-    const cand = this.unitsInRadius(u.x, u.y, s.range + 0.5, v => v !== u && v !== t && this.isEnemy(u, v) && this.canSee(u, v))
-      .sort((a, b) => Math.hypot(a.x - ox, a.y - oy) - Math.hypot(b.x - ox, b.y - oy));
-    const targets = [...(t && t.active ? [t] : []), ...cand].slice(0, n);
-    for (const v of targets) this.launch(u, v, s, s.element);
   }
 
   private launch(u: Unit, t: Unit, spell: SpellDef | null, kind: string, visual = false): void {

@@ -28,7 +28,7 @@ import type { MissionHost } from "../mission/host";
 import { Hud, PANEL_X, VIEW_H, VIEW_W, buildDoll, dollLayers, type CommandName, type DollLayer, type InfoText } from "../mission/hud";
 import { pickLines } from "../mission/messages";
 import { PartyControl, isOwn, partyMembers } from "../mission/party";
-import { pickupText, sackAtCell } from "../mission/pickup";
+import { PICKUP_MESSAGE_MS, pickupGoldText, pickupItemText, sackAtCell } from "../mission/pickup";
 import { GroupBook, SelectionSet, centroid } from "../mission/selection";
 import { OPTION_MSG_MS, applyOptionKey, type OptionKey } from "../mission/optionkeys";
 import { SPEED_MSG_BASE, SPEED_NORMAL, SPEED_TEXT, migrateSpeedFactor, speedFactor, speedLevel, stepSpeed } from "../mission/gamespeed";
@@ -678,7 +678,7 @@ export default class MissionScene extends Scene {
       items: this.data.items as ConsoleHost["items"],
       addGold: n => {
         this.world.money[this.hero.player] = (this.world.money[this.hero.player] ?? 0) + n;   // Cheat_CreateGold (+0x3c)
-        this.consoleLog.push(`Picked up ${n} gold`, "info");   // refs/original/console/c06_gold.png
+        this.consoleLog.push(pickupGoldText(n, this.mainLines), "info", PICKUP_MESSAGE_MS);   // o 0x67 com +0xe = 0; refs/original/console/c06_gold.png
       },
       godCap: u => (u === this.hero ? heroProtCap(this.heroState.stats?.spirit ?? 0) : 100),
       addItem: (id, n) => { this.hero.items = [...this.hero.items, ...new Array<string>(n).fill(id)]; this.syncItems(); },
@@ -1669,12 +1669,18 @@ export default class MissionScene extends Scene {
       case "buff": { const u = w.get(e.unit); if (u) this.view.floatText(u, `Shield +${e.amount}`, 0x9fd0ff); break; }
       case "pickup": {
         const u = w.get(e.unit);
-        // o ouro recolhido (também por um aliado) já está no dinheiro do jogador (+0x3c, Cheat_CreateGold em Sack_PickupAll 0x5108fa)
-        if (u && e.gold) this.view.floatText(u, `+${e.gold} gold`, 0xffd84a);   // o original não toca som ao recolher ouro
-        // aviso do que foi recolhido (ouro e/ou itens, ex.: a coroa da missão 80) para o herói e os aliados
-        if (u && isOwn(this.hero, u)) {
-          const msg = pickupText(e, id => itemDefOf(this.data.items, id)?.name ?? `item ${id}`);
-          if (msg) this.hud.say(msg, 3000);
+        if (!u) break;
+        // o ouro recolhido já está no dinheiro do dono (+0x3c, Cheat_CreateGold em Sack_PickupAll 0x5108fa): o comando 0x67 só vai a ele
+        // e o cliente avisa na lista do console (sem número sobre a unidade nem som)
+        if (e.gold > 0 && u.player === this.hero.player) this.consoleLog.push(pickupGoldText(e.gold, this.mainLines), "info", PICKUP_MESSAGE_MS);
+        // um aviso por pilha que entrou na mochila, com a pilha depois [est: a pilha = os itens do mesmo id; o bit 0x40 posto pelo servidor
+        // na pilha recolhida; só as unidades do jogador]
+        if (isOwn(this.hero, u)) {
+          const have = u.items;
+          for (const id of new Set(e.items ?? [])) {
+            const name = itemDefOf(this.data.items, id)?.name ?? `item ${id}`;
+            this.consoleLog.push(pickupItemText(name, have.filter(x => x === id).length, this.mainLines), "info", PICKUP_MESSAGE_MS);
+          }
         }
         break;
       }

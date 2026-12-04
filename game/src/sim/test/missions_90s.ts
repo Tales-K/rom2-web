@@ -23,7 +23,7 @@ import {
   keep, killAll, makeImmortal, messagesHaveText, noUnsupported, offeredBy, ofPlayer, pickupAt, settle, sub, summary, unit, unstone, VARIANTS,
 } from "./pilot";
 import { healDying } from "../necro";
-import { pickupText, sackAtCell } from "../../mission/pickup";
+import { pickupGoldText, pickupItemText, sackAtCell } from "../../mission/pickup";
 import { switchAtCell } from "../../mission/interact";
 import { fn_0x52c129 } from "../exe/structs";
 import { mapObjInit } from "../exe/walk";
@@ -1151,8 +1151,9 @@ async function pickupUi(): Promise<void> {
   }
   check(!!seen && seen.includes("3665") && hasItemId(h.items, "3665") && !w.loot.some(l => l.x === sx && l.y === sy), `o herói anda até o saco e pega a coroa; evento pickup com ${JSON.stringify(seen)}`);
   const nm = (id: string): string => data.items?.[id]?.name ?? `item ${id}`;
-  check(pickupText({ gold: 0, items: ["3665"] }, nm) === `Picked up ${nm("3665")}`, `aviso do item: "${pickupText({ gold: 0, items: ["3665"] }, nm)}"`);
-  check(pickupText({ gold: 120, items: ["3665", "3665"] }, id => "Crown") === "Picked up 120 gold, Crown x2" && pickupText({ gold: 0, items: [] }, nm) === undefined, "aviso com ouro e itens repetidos; saco vazio não avisa");
+  check(pickupItemText(nm("3665"), 1) === `Picked up ${nm("3665")}`, `aviso do item (cliente 0x411815 "%s %s"): "${pickupItemText(nm("3665"), 1)}"`);
+  check(pickupItemText("Crown", 2) === "Picked up Crown (now 2 pieces)" && pickupGoldText(120) === "Picked up 120 gold",
+    "pilha ≥ 2 (0x4117e9 \"%s %s (%s %d %s)\") e o ouro (0x414a29 \"%s %d %s\")");
   // missão 80: com a coroa na mão o script termina (777 = 0)
   settle(r, 30 + CYC1);
   check(r.outcome?.ok === true, `com a coroa pega pela ordem pickup o script da 80 termina (${JSON.stringify(r.outcome)})`);

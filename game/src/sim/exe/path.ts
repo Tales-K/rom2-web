@@ -114,7 +114,7 @@ export function dirSector16(p1: UnitRec, p2: UnitRec): number {
  * em float) cruza o lado voltado ao atacante e anda pelo anel nos dois sentidos, guardando a célula de menor custo da onda
  * (`cost` < melhor, primeiro achado no empate). Devolve (y<<8)+x da célula, ou AX=0 se nenhum anel tem custo < 0xffff.
  */
-export function unitApproachCell(p: PathRec, attacker: UnitRec, target: UnitRec): number {
+export function unitApproachCell(p: PathRec, attacker: UnitRec, target: UnitRec, stk?: LeftStack): number {
   let best = 0xffff;   // [ebp-0xc]
   let ring = 0;        // [ebp-0x44]
   let bx = 0, by = 0;  // [ebp-0x14], [ebp-0x1c]
@@ -122,6 +122,7 @@ export function unitApproachCell(p: PathRec, attacker: UnitRec, target: UnitRec)
   let x1 = (mapObjCellX(target.mapObj) & 0xff) + (vtGetSize(target) & 0xff);     // [ebp-0x3c] → [ebp-0x60]
   let y1 = (mapObjCellY(target.mapObj) & 0xff) + (vtGetSize(target) & 0xff);     // [ebp-0x4c] → [ebp-0x70]
   let x0 = (mapObjCellX(target.mapObj) & 0xff) - (vtGetSize(attacker) & 0xff);   // [ebp-0x18] → [ebp-0x40]
+  if (stk) stk.a = x0;   // dword [ebp-0x18]: só escrito aqui (o laço anda pela cópia [ebp-0x40])
   let y0 = (mapObjCellY(target.mapObj) & 0xff) - (vtGetSize(attacker) & 0xff);   // [ebp-0x5c] → [ebp-0x50]
   const sector = dirSector16(target, attacker) & 0xff;                            // [ebp-0x64]
   const q = ((sector + 2) & 0xc) >> 2;
@@ -204,6 +205,7 @@ export function unitApproachCell(p: PathRec, attacker: UnitRec, target: UnitRec)
     y1 = (y1 + 1) | 0;
   }
   void meet;
+  if (stk) stk.b = by;   // dword [ebp-0x1c]
   if (best !== 0xffff) return ((by << 8) + bx) | 0;
   return 0; // `xor ax, ax`: só AX é definido
 }
@@ -219,15 +221,16 @@ export function pathCostIdxOff(_p: PathRec, idx: number): number {
  * primeiro anel que achou algo. Devolve o índice (AX) ou 0. `_param2` não é lido. O exe testa `lado == 2` e tem dois ramos
  * idênticos instrução a instrução (conferido no assembly: 0x55862e e 0x5587df); a cópia única abaixo é o mesmo fluxo.
  */
-export function pathUnlabeledTargetRing(p: PathRec, unit: UnitRec, _param2: number, center: number, rings: number): number {
+export function pathUnlabeledTargetRing(p: PathRec, unit: UnitRec, _param2: number, center: number, rings: number, stk?: LeftStack): number {
   const size = vtGetSize(unit) & 0xff;   // [ebp-8]
   const c0 = center & 0xffff;            // word [ebp-0xc]
   let best = 0xffff;                     // word [ebp-4]
   let found = 0;                         // word [ebp-0x14]
+  let c = 0;                             // word [ebp-0x10]
   void size;
   for (let r = 1; r < (rings & 0xffff); r++) {     // [ebp-0x18]
     for (let j = -r; j < r + 1; j++) {             // [ebp-0x1c]
-      let c = ((r << 8) + (c0 + j)) & 0xffff;      // word [ebp-0x10]
+      c = ((r << 8) + (c0 + j)) & 0xffff;
       if (costAt(p, pathCostIdxOff(p, c)) < best) { best = costAt(p, pathCostIdxOff(p, c)); found = c; }
       c = (Math.imul(r, -0x100) + (c0 + j)) & 0xffff;
       if (costAt(p, pathCostIdxOff(p, c)) < best) { best = costAt(p, pathCostIdxOff(p, c)); found = c; }
@@ -238,6 +241,12 @@ export function pathUnlabeledTargetRing(p: PathRec, unit: UnitRec, _param2: numb
     }
     if (best < 0xffff) break;
   }
+  if (stk) { stk.a = c; stk.b = found; }   // word [ebp-0x10], word [ebp-0x14]
   if (best === 0xffff) return 0;   // `xor ax, ax`
   return found;
 }
+
+/** Os dois valores que uma chamada feita por 0x54d76e deixa na pilha onde o backtrace chamado depois (0x54e58c/0x54e886) lê os seus
+ *  [ebp-0xc]/[ebp-0x10] sem inicializar (esp0−40 e esp0−44, esp0 = o esp do chamador antes dos argumentos): `a` e `b`, lidos pelo byte
+ *  baixo. 0x5585f4: o último candidato (c0 + (r << 8) − r do anel achado) e o achado; 0x557f08: [ebp-0x18] e [ebp-0x1c]. */
+export interface LeftStack { a: number; b: number }

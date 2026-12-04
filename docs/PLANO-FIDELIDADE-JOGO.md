@@ -417,6 +417,25 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       no `act`, a guarda/andar/recuar/patrulha andando pelo `walkTo` com o `fleeCell` e o `nearestEnemy`, o `patrolAdvance`, `fleeX/fleeY`;
       com eles a linha de visão de estruturas [est] (`nearestEnemy` e `hasLos`, sim/los.ts): o exe não testa linha de visão (o filtro
       0x567a16 só olha diplomacia e Invisibility). world.ts: 3760 → 3609 linhas. Golden, junções e tickcmp iguais aos da HEAD.
+      **Parte B (2026-12-04)**: (1) Phase in (0x5103ae): a colocação é a 0x510089 na célula do +0x10 com raio 0 e, falhando, raio 3
+      (sorteios 0x51010c/0x510134 e a varredura do quadrado); falhando as duas, a unidade fica fora (bit 8, fora do contentor) — antes
+      a célula livre mais perto [est]. Teste: sim/test/portal.ts (célula livre sem sorteio; célula tomada = o 1.º sorteio livre do raio 3;
+      sem lugar = continua fora). (2) O alvo do Prismatic Spray (0x579ddf): `World.prismatic` saiu — nunca alcançado (instrumentado na
+      bateria): Spell_Release 0x519d7f manda a magia a 0x519c04 (portado com 0x579ddf, pares m110_prism/synth_m10_prism), não a
+      Spell_Apply. (3) Lixo de pilha do backtrace (0x54e58c/0x54e886): o 1.º passo sem vizinho soma a (x, y) os bytes de [ebp-0xc]/
+      [ebp-0x10], que são esp0−40/esp0−44 do 0x54d76e, escritos pela última chamada que desceu até lá: o anel 0x5585f4 (o último
+      candidato e o achado), a aproximação 0x557f08 ([ebp-0x18] = x do alvo − lado, [ebp-0x1c] = y achado), o envio 0x5052d2 (0x92 e o
+      retorno 0x5052f2), 0x55f3e0 com o bit 0x20 (0 e o balde), o ramo de alcance (Δx/Δy de 0x556f56, ou o índice e o retorno de
+      0x51c391). Com isso sai o limite do destino à área útil no `case "move"` [est] (a fuga de 0x5728fa para IA+0x9c = 0): a m30_join
+      deixa de divergir (2037 → nenhum). Prova: fuzz_wave.py no Unicorn com o 0x5052d2 de verdade (só o envio 0x505347 é stub) 800/800
+      (os 4 casos antes "indefinidos" iguais) e o modo `--far` (alvo fora da área útil) 352/400 iguais, 29 pela pilha não inicializada.
+      Fica `BACKTRACE_UB` (o `machineUB` trata como inalcançável; não ocorre na bateria) no alvo alcançado direto fora da área (a última
+      chamada é 0x55be86, cujo [ebp-0x18] é o endereço do mapa), na associação achada de 0x55f3e0 sem envio e na magia IA+0x78 fora do
+      livro (endereços da pilha/heap). (4) A linha de visão de estruturas já saiu na parte A. world.ts: 3609 → 3598 linhas.
+      Polimento: o ouro recolhido não mostra "+N gold" sobre a unidade; o cliente avisa no console pelo comando 0x67 (0x4149b3:
+      `"%s %d %s"`, main.txt 88/89, 3000 ms, só com o +0xe = 0, que Sack_PickupAll e o #create Gold mandam) e cada pilha nova pela lista
+      de itens (0x411774: `"%s %s"` ou `"%s %s (%s %d %s)"` com main.txt 85/86/87) [est: a pilha contada pelo id]. A rampa do dono no
+      0x73 (0x61fac8, montada em 0x470000 a partir das paletas 0x6229b0 + k × 0x400 por 0x42339e/0x41e650 +0x148) ficou para depois.
   14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,
       0x56d572, 0x56c8da, 0x56af23, 0x569857, 0x569638, 0x553ab3, 0x53ddf0, 0x52c129, 0x52b321, 0x5201b2, 0x51c29e (fora da
       fantasma), 0x516ea0, 0x5131ef, 0x513128, 0x510534 e os `case` restantes do 0x4f515d. Sem par no corpus: cada uma pede um

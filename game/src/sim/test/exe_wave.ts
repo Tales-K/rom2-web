@@ -17,7 +17,7 @@
  * refs/ não vai para o git: sem os pares, o teste avisa e passa.
  */
 import {
-  BACKTRACE_UB, aiAttackRange, aiTeleportTargetDist, fn_0x54d72d, fn_0x550966, fn_0x550a53, fn_0x550a96, fn_0x5508a0, fn_0x551edb, fn_0x5563ca,
+  BACKTRACE_STACK_USES, BACKTRACE_UB, aiAttackRange, aiTeleportTargetDist, fn_0x54d72d, fn_0x550966, fn_0x550a53, fn_0x550a96, fn_0x5508a0, fn_0x551edb, fn_0x5563ca,
   fn_0x556f56, fn_0x559bc9, fn_0x55be86, fn_0x55c1fe, fn_0x55c2ce, fn_0x55cd50, pathBacktraceDynamic, pathBacktraceStatic,
   pathRefreshDynamic, pathTargetFree, pathWaveDynamicAtoB, pathWaveDynamicBtoA, pathWaveSearch, pathWaveStaticAtoB,
   pathWaveStaticBtoA, unitFootprintCheck, unitGetBookSpell,
@@ -339,10 +339,12 @@ function fzDump(m: MapRec, me: UnitRec): Omit<FzCase["out"], "cov"> {
            foot: me.walk.footCell, ai16: (me.ai.f16 << 16) >> 16 };
 }
 
-const FUZZ_WAVE = join(PAIRS, "..", "fuzz", "0x54d76e.jsonl");
-if (existsSync(FUZZ_WAVE) && (!only || only.includes("fuzz"))) {
+for (const [file, label] of [["0x54d76e.jsonl", "0x54d76e"], ["0x54d76e_far.jsonl", "0x54d76e (alvo fora da área útil)"]] as const) {
+  const FUZZ_WAVE = join(PAIRS, "..", "fuzz", file);
+  if (!existsSync(FUZZ_WAVE) || (only && !only.includes("fuzz"))) continue;
   let n = 0, bad = 0, first = "", ub = 0;
   const cov = new Map<string, number>();
+  const stack0 = BACKTRACE_STACK_USES.n;
   for (const line of readFileSync(FUZZ_WAVE, "utf8").split("\n")) {
     if (!line) continue;
     const f = JSON.parse(line) as FzCase;
@@ -362,7 +364,8 @@ if (existsSync(FUZZ_WAVE) && (!only || only.includes("fuzz"))) {
     if (err) { bad++; if (!first) first = `caso ${n} (${f.in.shape}): ${err}`; }
   }
   if (bad) failures++;
-  console.log(`  ${bad ? "FALHOU" : "ok  "} unicorn 0x54d76e: ${n - bad - ub}/${n} iguais, ${ub} indefinidos no exe (backtrace com lixo de pilha)` +
+  console.log(`  ${bad ? "FALHOU" : "ok  "} unicorn ${label}: ${n - bad - ub}/${n} iguais (${BACKTRACE_STACK_USES.n - stack0} pela pilha não ` +
+    `inicializada do backtrace), ${ub} com a pilha não decifrada (BACKTRACE_UB)` +
     ` (${[...cov].map(([k, v]) => `${k} ${v}`).join(", ")})${first ? "  " + first : ""}`);
 }
 
