@@ -3,7 +3,9 @@
  *   0x5299b3 mochila nova, 0x493480 mochila destruída (com os itens: 0x5299dd → 0x544c20), 0x5234c2 o item empilha?,
  *   0x529ac2 Pack_AddItem → 0x529ae2, 0x529fb6 tira um item da mochila, 0x529e5b junta uma mochila na outra,
  *   0x52a683/0x52a71d construtores do saco → 0x52a780, 0x52a7fc destrutor, 0x52a895 Sack_UpdateValue, 0x52ad3d põe o saco no mapa,
- *   0x52ab07 Sack_Add, 0x52acf6 Sack_Create, 0x5109f5 Unit_DeathLoot e a ação "Drop all" do script 0x578330.
+ *   0x52ab07 Sack_Add, 0x52acf6 Sack_Create, 0x5109f5 Unit_DeathLoot e a ação "Drop all" do script 0x578330; o pegar: 0x553ab3 (o saco
+ *   da célula do objeto de mapa), o caso 2 da máquina de ação 0x50f12c (`unitPickupHere`), 0x5108fa Sack_PickupAll e 0x516238
+ *   Cheat_CreateGold.
  * A memória nova: o saco é `new 0x50` (0x401880, `WorldRec.allocObj`), a mochila `new 0x24` (0x5a1e92, `WorldRec.allocPack`).
  * Provas: tools/re/oracle/synth_sacks.py (pares synth_m10_sack) em game/src/sim/test/exe_sacks.ts.
  */
@@ -14,7 +16,11 @@ import { fn_0x4f8d3d, fn_0x4f8d90 } from "./ids";
 import { EXE_GLOBALS, MapObjRec, PackRec, SackRec, type ItemRec, type UnitRec, type WorldRec } from "./types";
 import { itemSplitOne } from "./items";
 import { mapObjSubCellCenter } from "./walk";
-import { fn_0x5538c7, fn_0x553ad1 } from "./wave";
+import { fn_0x5538c7, fn_0x5539e5, fn_0x553ad1 } from "./wave";
+import { fn_0x50f065 } from "./create";
+import type { CombatHooks } from "./combat";
+import { vt30 } from "./vtables";
+import type { PlayerRec } from "./types";
 
 const s16 = (v: number) => (v << 16) >> 16;
 
@@ -231,6 +237,67 @@ export function sackAdd(wd: WorldRec, param_1: MapObjRec, param_2: PackRec | nul
 export interface SackHooks {
   /** 0x503672 (o saco ao cliente): o saco mudou (Sack_Add/Sack_Create) */
   clientSack?(s: SackRec): void;
+  /** 0x505347 (mensagem 0x67 ao cliente: o dinheiro do jogador mudou), depois do +0x3c somado (Cheat_CreateGold) */
+  clientGold?(p: PlayerRec, gold: number): void;
+}
+
+/** 0x553ab3 (thiscall; mapa, objeto de mapa): o saco da célula do objeto (Obj_CellOf + 0x553ad1), ou 0. */
+export function fn_0x553ab3(wd: WorldRec, param_1: MapObjRec): number {
+  return fn_0x553ad1(wd.map, param_1.cell & 0xffff);
+}
+
+/** 0x516238 Cheat_CreateGold (thiscall; jogador, ouro, 2.º): o dinheiro do jogador +0x3c cresce; 0x505347 avisa o cliente (gancho). */
+export function cheatCreateGold(p: PlayerRec, param_1: number, h: SackHooks = {}): void {
+  p.f3c = (p.f3c + param_1) | 0;
+  h.clientGold?.(p, param_1);   // stub: cliente (0x505347, mensagem 0x67)
+}
+
+/** O que o Server_Event 0x502019 (unidade, jogador 0, 0x282000, 0xffb, 0, 0) do Sack_PickupAll escreve nos registros no jogo local: o
+ *  envio é do cliente (stub), mas a vez do dono (o laço de [0x68d2c4] chama de novo com cada jogador de +0x43 ≠ 0 e com o dono +0x14)
+ *  passa pelo 0x503236 (0x200000 e dono = jogador), que manda a mochila +0x7c inteira (0x20 < modelo +0xe < 0x40) item a item pelo
+ *  0x5241bf: o item com +8 ≠ 0 vai com o bit 0x40 ("novo") e fica com +8 = 0. A máscara 0x800000db (vtable+0x30 = 0, id +4 < 0x6000 e
+ *  +0x14c > 0x14) tira o 0x200000. [est] No multijogador ([0x6044c4]+0x74) a vez do dono com +0x1a4 & jogador+0x30 = 0 só acumula os
+ *  bits (sem o 0x503236); o +0x18 |= jogador+0x30 do 0x50d947 fica de fora como nas outras chamadas do Server_Event (stub de cliente). */
+function serverEventPackSent(wd: WorldRec, u: UnitRec): void {
+  if ((EXE_GLOBALS.f74 | 0) !== 0) return;   // [est] multijogador: não portado (acima)
+  if (vt30(u) === 0 && (u.f04 & 0xffff) < 0x6000 && 0x14 < (u.f14c & 0xffff)) return;
+  const m = u.f0e & 0xffff;
+  if (!(0x20 < m && m < 0x40)) return;
+  const it = new CListPtrIter();
+  for (let a = it.first(u.f7c!.items); a !== 0; a = it.next()) {
+    const x = wd.itemAt(a);
+    if ((x.f08 >>> 0) !== 0) x.f08 = 0;   // 0x5241bf: o bit 0x40 do item no pacote (stub) e +8 = 0
+  }
+}
+
+/** 0x5108fa Sack_PickupAll (thiscall; unidade, saco): o ouro do saco +0x3c > 0 vai para o dono (Cheat_CreateGold no +0x14 da unidade);
+ *  com mochila, cada item ganha +8 = 1, a mochila do saco entra na da unidade (0x529e5b), +0x40 = 0 e o peso refeito (0x50f065 com 0);
+ *  o saco sai dos clientes (0x504b3a: stub) e é destruído (vtable+4: 0x52a7fc); Server_Event 0x282000 (o envio é stub; o +8 = 0 dos
+ *  itens da mochila que ele faz no 0x5241bf: `serverEventPackSent`). */
+export function sackPickupAll(wd: WorldRec, u: UnitRec, param_1: SackRec | null, h: SackHooks & CombatHooks = {}): void {
+  if (param_1 === null) return;
+  if (0 < (param_1.f3c | 0)) cheatCreateGold(u.owner, param_1.f3c | 0, h);
+  if (param_1.pack !== null) {
+    for (const a of param_1.pack.items.values()) wd.itemAt(a).f08 = 1;
+    fn_0x529e5b(wd, u.f7c!, param_1.pack);
+    param_1.pack = null;
+    fn_0x50f065(wd, u, 0, h);
+  }
+  // stub: cliente (0x504b3a: o saco some para quem o vê)
+  sackDelete(wd, param_1);
+  serverEventPackSent(wd, u);   // Server_Event 0x282000: o envio é stub de cliente; o +8 = 0 dos itens enviados (0x503236 → 0x5241bf)
+}
+
+/** O caso 2 (pegar) da máquina de ação 0x50f12c: o saco da célula da unidade (0x553ab3) sai da célula (0x5539e5), do contentor
+ *  [[0x6044c4]+0x7c]+8 (0x53cbf0) e é recolhido (Sack_PickupAll). */
+export function unitPickupHere(wd: WorldRec, u: UnitRec, h: SackHooks & CombatHooks = {}): void {
+  const local_38 = fn_0x553ab3(wd, u.mapObj) >>> 0;
+  if (local_38 !== 0) {
+    const s = wd.sackAt(local_38);
+    fn_0x5539e5(wd.map, s.mapObj.cell & 0xffff);
+    wd.sacks.remove(local_38);
+    sackPickupAll(wd, u, s, h);
+  }
 }
 
 /** 0x52acf6 Sack_Create (thiscall; contentor, objeto de mapa, mochila, ouro, do herói): Sack_Add e, se pôs, o saco da célula ao cliente

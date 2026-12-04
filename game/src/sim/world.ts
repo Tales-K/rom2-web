@@ -38,8 +38,8 @@
  *
  * MORTE (etapa 8a, lote 3): a máquina chama Unit_Die 0x510a70 portada (sim/exe/death.ts): sai das células, ouro/item do modelo
  * (`tpl.arr[0x26..0x2c]` de `stats.treasure`, sorteios 0x510cbc/0x510cf3/0x510d19), saco, herói do dono (vida −50) e o 1º desgaste
- * (0x5110b8, depois 1×/s em `worldSecondTick`); mochila, loja de itens, saco, efeitos e equipamento ficam no motor antigo pelos ganchos
- * `DieHooks` (`sackDrop`, `effectsOnDie`) e a apresentação em `died` (`consumeDeath`).
+ * (0x5110b8, depois 1×/s em `worldSecondTick`); mochila +0x7c, equipamento (exe/equip.ts), loja (exe/shop.ts) e saco (exe/sack.ts,
+ * `WorldRec.sacks`) pelo exe; os `buffs` do motor antigo pelo gancho `effectsOnDie` e a apresentação em `died` (`consumeDeath`).
  * O dano de magia (Spell_Release/Spell_Apply → vtable +0x54) também é o de 0x516f6f, com a struct da magia (dano B = min + rand(max − min)
  * contra a proteção do elemento; sorteios 0x5170f8 e 0x5172b7).
  *
@@ -64,7 +64,7 @@ import { fn_0x4f8cc9, fn_0x4f8cec, fn_0x4f8d3d, fn_0x4f8d90 } from "./exe/ids";
 import { BLOCK_BORDER, BLOCK_SPELL, BLOCK_STRUCTURE, Grid, MAP_BORDER } from "./grid";
 import { skillExp, skillFromExp } from "./stats";
 import { lineOfSight } from "./los";
-import { CellStructRec, MAP_HEIGHT_OFF, MAP_WIDTH_OFF, MapRec, OccRec, PackRec, UnitRec, WorldRec } from "./exe/types";
+import { CellStructRec, MAP_HEIGHT_OFF, MAP_WIDTH_OFF, MapObjRec, MapRec, OccRec, PackRec, SackRec, UnitRec, WorldRec } from "./exe/types";
 import { bookApplyKeep, listSet, scalarFields, type ExeGroupsJson } from "./exe/recio";
 import { CListPtr, CListWord, type ListPos } from "./exe/mfc";
 import { mapRecFromGrid, exeMaskOf } from "./exe/mapbuild";
@@ -72,7 +72,7 @@ import { unitActionMachine, type MachineHooks } from "./exe/action";
 import { unitPhysicalDamage, unitStrikeBegin } from "./exe/combat";
 import { corpseDecay, unitDie } from "./exe/death";
 import { itemById, itemDelete } from "./exe/items";
-import { fn_0x529fb6, packAddItem, packDelete, packNew } from "./exe/sack";
+import { fn_0x529fb6, fn_0x553ab3, packAddItem, packNew, sackAdd, sackDelete, sackPickupAll, sackUpdateValue, scriptDropAll } from "./exe/sack";
 import { worldSecondTick } from "./exe/regen";
 import { aiAutocast, aiCastAtTarget, aiIdleAlt, aiMoveTo, aiTeleportCast, aiIdleCasterSupport, fn_0x56fe4d, type ThinkHooks } from "./exe/think";
 import { BookSpellRec, PlayerRec, SpellBookRec, UnitStatsRec, UnitTypeRec } from "./exe/types";
@@ -84,7 +84,7 @@ import { fn_0x512fcb, fn_0x5131ef, fn_0x542770, unitXpOnHit } from "./exe/xp";
 import { randInclusive } from "./exe/rand";
 import { vt30 } from "./exe/vtables";
 import { NotPorted, dirFromDelta16, unitPlaceOnCells, unitRemoveFromCells, unitTurnStep, unitWalkNear } from "./exe/walk_action";
-import { mapObjSetFine, mapObjSubCellCenter } from "./exe/walk";
+import { mapObjInit, mapObjSetFine, mapObjSubCellCenter } from "./exe/walk";
 import { mapObjCellX, mapObjCellY } from "./exe/path";
 import { BACKTRACE_UB, fn_0x5538c7, fn_0x5539e5, fn_0x55ba36, fn_0x55be86 } from "./exe/wave";
 import { EXE_GLOBALS } from "./exe/types";
@@ -575,7 +575,9 @@ export interface SpellArea {
   exe?: number;
 }
 
-export interface Loot { id: number; x: number; y: number; gold: number; items: string[]; }
+/** Vista de um saco do exe (`SackRec` em [[0x6044c4]+0x7c]+8): endereço, célula, ouro +0x3c, ids da mochila +0x40 e o valor +0x1c
+ *  (Sack_UpdateValue 0x52a895: o quadro do desenho, 0x4b1fa9). */
+export interface Loot { readonly id: number; readonly x: number; readonly y: number; readonly gold: number; readonly items: readonly string[]; readonly value: number; }
 export interface GroupGuardState { base: number; radius: number; combat: boolean; cmd12?: boolean }
 
 /** Quadro do desenho do saco pelo valor (ouro + valor dos itens): min(int(log10(valor)), n−1) [exe 0x4b1fa9]; valor < 1 → 0. */
@@ -598,7 +600,14 @@ export class World {
   readonly byId = new Map<number, Unit>();
   readonly projectiles: Projectile[] = [];
   readonly areas: SpellArea[] = [];
-  readonly loot: Loot[] = [];
+  /** os sacos no chão: a vista do contentor do exe ([[0x6044c4]+0x7c]+8, `WorldRec.sacks`), na ordem dele */
+  get loot(): readonly Loot[] {
+    const w = this.exeWorld;
+    return w.sacks.values().map(a => {
+      const s = w.sackAt(a);
+      return { id: s.addr >>> 0, x: s.mapObj.x, y: s.mapObj.y, gold: s.f3c | 0, items: packIds(w, s.pack), value: s.f1c | 0 };
+    });
+  }
   readonly events: SimEvent[] = [];
   readonly rng: Rng;
   /** dip[a][b] = bits de diplomacia de a para b (1-based) */
@@ -613,16 +622,23 @@ export class World {
   /** jogador humano (o do herói): suas unidades usam autocast/Retreat Mode em vez da IA de conjurador */
   humanPlayer = 1;
   private nextId = 1;
-  /** Saco no chão da célula (mapa/script): junta com o que já houver ali. */
+  /** Saco no chão da célula (carga dos sacos do mapa 0x564072, a cena, o console): uma mochila nova (0x5299b3) com os itens pelo id
+   *  (0x4fbf01 + Pack_AddItem) e Sack_Add (0x52ab07: junta com o saco que já houver na célula; 4.º argumento 0). */
   addLoot(x: number, y: number, gold: number, items: readonly string[]): void {
-    let l = this.loot.find(s => s.x === x && s.y === y);
-    if (!l) this.loot.push(l = { id: this.nextId++, x, y, gold: 0, items: [] });
-    l.gold += gold; l.items.push(...items);
+    const w = this.exeWorld, pack = packNew(w);
+    packSetIds(w, pack, items);
+    const mo = new MapObjRec();
+    mapObjInit(mo, x & 0xff, y & 0xff, w.map.addr);   // 0x54f971 → 0x54f9b9
+    sackAdd(w, mo, pack, gold | 0, 0, this.exeHooks);
   }
-  /** preço (valor) de cada item, para o tamanho do saco [exe 0x52a895] — instalado por mission/setup.ts */
-  itemPrice?: (id: string) => number;
-  /** Valor do saco = ouro + soma dos valores dos itens [exe 0x52a895]; o desenho é o quadro min(int(log10(valor)), 5) [exe 0x4b1fa9]. */
-  sackValue(l: Loot): number { return l.gold + l.items.reduce((s, i) => s + (this.itemPrice?.(i) ?? 0), 0); }
+  /** Os itens do saco `id` (endereço) passam a ser `items` (o script tira um item de todos: `removeItemFromEverybody`). */
+  sackSetItems(id: number, items: readonly string[]): void {
+    const w = this.exeWorld, s = w.sackObjs.get(id >>> 0);
+    if (!s) return;
+    if (s.pack === null) s.pack = packNew(w);
+    packSetIds(w, s.pack, items);
+    sackUpdateValue(w, s);
+  }
   /** tabela de magias (data/spells.json) — instalada por behaviors.ts `installMissionAi` */
   spellTable?: SpellTable;
   /** cria a unidade de um template do data.bin pelo nome (`template`: "Squirrel.2", "F_Zombie.1", "Ghost"...) para Summon e Animate Dead
@@ -1009,6 +1025,11 @@ export class World {
         ...(it.spell ? { sp: [it.spell.addr, it.spell.id, it.spell.range, it.spell.f0e, it.spell.f0f, it.spell.f10] } : {}),
       })),
       pk: this.units.flatMap(u => { const p = u.rec.f7c; return p ? [[u.id, p.addr, p.f1c, p.f20, p.items.values()] as [number, number, number, number, number[]]] : []; }),
+      sk: [...w.sackObjs.values()].map(s => ({
+        f: scalarFields(s), m: scalarFields(s.mapObj),
+        pk: s.pack ? [s.pack.addr, s.pack.f1c, s.pack.f20, s.pack.items.values()] as [number, number, number, number[]] : null,
+      })),
+      sl: w.sacks.values(),
     };
   }
   /** Os itens e as mochilas de volta, depois das cargas (`exeSpellObjsFromJson`: os efeitos +0x20 dos itens são cargas). */
@@ -1036,7 +1057,31 @@ export class World {
       for (const a of items) p.items.addTail(a >>> 0);
       u.rec.f7c = p;
     }
+    // os sacos (a célula deles está no MapRec salvo); save sem eles: `exeLootFromOld`
+    w.sackObjs.clear(); w.sacks.removeAll();
+    for (const x of j.sk ?? []) {
+      const s = new SackRec();
+      Object.assign(s, x.f); Object.assign(s.mapObj, x.m);
+      if (x.pk) {
+        const [addr, f1c, f20, items] = x.pk, p = new PackRec();
+        p.addr = addr >>> 0; p.f1c = f1c; p.f20 = f20;
+        for (const a of items) p.items.addTail(a >>> 0);
+        s.pack = p;
+      }
+      w.sackObjs.set(s.addr >>> 0, s);
+    }
+    for (const a of j.sl ?? []) w.sacks.addTail(a >>> 0);
     this.nextPackAddr = j.next >>> 0;
+  }
+  /** Save de antes dos sacos do exe (`WorldSnapshot.loot` com ids de items.json): os registros de saco das células saem (0x5539e5) e cada
+   *  saco volta pelo `addLoot` (mochila nova, Sack_Add), na ordem salva. */
+  exeLootFromOld(loot: readonly { x: number; y: number; gold: number; items: readonly string[] }[]): void {
+    const w = this.exeWorld, m = this.exe, cells: number[] = [];
+    for (const a of m.occ.table ?? []) for (let p = a; p; p = p.next) if (p.value.u32(0x10) !== 0) cells.push(p.key & 0xffff);
+    for (const c of cells) fn_0x5539e5(m, c);
+    for (const s of [...w.sackObjs.values()]) sackDelete(w, s);
+    w.sacks.removeAll();
+    for (const l of loot) this.addLoot(l.x, l.y, l.gold, l.items);
   }
   exeGroupsSave(): () => void {
     const j = JSON.parse(JSON.stringify(this.exeGroupsToJson())) as ExeGroupsJson;
@@ -1400,7 +1445,6 @@ export class World {
     for (const [p, r] of this.exePlayers) r.autocast = (this.playerAi[p]?.autocast ?? 0) & 0xff;
     if (this.exeExact) { for (const u of this.units) { u.rec.owner.f04 = u.player; u.rec.owner.f38 = heroOf.get(u.player) ?? 0; } return; }
     this.exeSyncGroups();
-    this.exeSyncBags();
     for (const [p, r] of this.exePlayers) { r.f04 = p; r.f38 = heroOf.get(p) ?? 0; r.f2c = p === this.humanPlayer ? 0 : 1; }
     // ordem de criação do exe: o herói ANTES das unidades do mapa (despejos m10/m20: [0x68d2dc]+4 começa no herói; o nosso o cria depois
     // do mapa) — 0x52b459 roda a unidade inteira (pensar, golpe, passo) na ordem da lista: com o herói por último, quem o persegue media a
@@ -1441,20 +1485,6 @@ export class World {
     }
   }
 
-  /** Os sacos no MapRec (registro de ocupação +0x10, máscara 0x20): cada saco de `loot` (também o vazio do mapa: m93 13,16) posto na célula dele (0x5538c7, como a
-   *  carga 0x564072 e a queda os põem), o registro de quem sumiu ou esvaziou tirado (0x5539e5). O saco do nosso jogo vive em `loot` e é
-   *  mexido por vários lados (recolher, cena, script): aqui o MapRec o acompanha, na ordem de `loot`. Endereço sintético pelo id. */
-  private exeSyncBags(): void {
-    const m = this.exe, have = new Set<number>(), want = new Map<number, number>();
-    for (const a of m.occ.table ?? []) for (let p = a; p; p = p.next) if (p.value.u32(0x10) !== 0) have.add(p.key & 0xffff);
-    for (const l of this.loot) {
-      const c = ((l.y & 0xff) << 8) | (l.x & 0xff);
-      if (!want.has(c)) want.set(c, (0x30000000 + (l.id & 0xffffff) * 0x10) >>> 0);
-    }
-    for (const c of have) if (!want.has(c)) fn_0x5539e5(m, c);
-    for (const [c, a] of want) if (!have.has(c)) fn_0x5538c7(m, a, c);
-  }
-
   /** As estruturas do mapa (alvo dos ponteiros OccRec+0xc) de volta (o estado importado do oráculo usa as do original). */
   exeRestoreStructs(): void {
     this.exe.structs.clear();
@@ -1483,6 +1513,8 @@ export class World {
       if (u.phased || !u.alive || r.ai.sub !== 3) continue;
       fn_0x55be86(this.exe, r, cur === (r.walk.stepFrom & 0xffff) ? r.walk.nextCell & 0xffff : r.walk.stepFrom & 0xffff, 0);
     }
+    // os sacos de volta às células (0x5538c7, como o 0x52ad3d os pôs)
+    for (const a of this.exeWorld.sacks.values()) fn_0x5538c7(this.exe, a >>> 0, this.exeWorld.sackAt(a).mapObj.cell & 0xffff);
   }
 
   /**
@@ -1737,6 +1769,7 @@ export class World {
   rebuildIds(): void {
     fn_0x4f8cc9(this.exeWorld);
     for (const u of this.units) if ((u.rec.f04 & 0xffff) !== 0) fn_0x4f8cec(this.exeWorld, u.rec.f04);
+    for (const s of this.exeWorld.sackObjs.values()) fn_0x4f8cec(this.exeWorld, s.f04);   // os sacos também (0x52cf8d)
   }
   /** unidades na ordem do servidor do exe: jogador e, dentro dele, o id +4 */
   serverOrder(): Unit[] {
@@ -2610,18 +2643,6 @@ export class World {
     fell: r => this.hookFell(r),
     actionDone: r => this.hookDone(r),
     thinkAfterDispatch: r => this.hookStrikeBorn(r),
-    // Unit_Die 0x510a70: a mochila +0x7c, a loja do saque (exe/shop.ts) e o equipamento (exe/equip.ts) são a porta; o saco ainda é o
-    // `World.loot` do motor antigo (ids): Sack_Create 0x52acf6 (o saco se junta ao da célula, 0x52ab07) com os ids da mochila, destruída
-    // e trocada por uma nova (0x5299b3) como depois da Unit_DeathLoot; o herói morto não deixa saco no motor antigo [est]
-    sackDrop: (r, gold) => {
-      const u = this.unitByAddr(r.addr);
-      if (!u) return;
-      const ids = [...u.items];
-      if (!u.isHero) { this.addLoot(u.cx, u.cy, u.gold + gold, ids); this.events.push({ type: "loot", x: u.cx, y: u.cy, gold: u.gold + gold }); }
-      u.gold = 0;
-      if (r.f7c !== null) packDelete(this.exeWorld, r.f7c);
-      r.f7c = packNew(this.exeWorld);
-    },
     // os bits +0x144 dos `buffs` saem com eles (o `syncCombat` não roda no meio de Unit_Die: o registro é do exe aqui)
     effectsOnDie: r => {
       const u = this.unitByAddr(r.addr);
@@ -3523,17 +3544,26 @@ export class World {
 
   private autoPickup(u: Unit): void { if (u.isHero) this.pickupAt(u); }
 
-  private pickupAt(u: Unit): void {
-    for (let i = this.loot.length - 1; i >= 0; i--) {
-      const l = this.loot[i]!;
-      if (l.x !== u.cx || l.y !== u.cy) continue;
-      u.gold += l.gold;
-      this.money[u.player] = (this.money[u.player] ?? 0) + l.gold;
-      u.items = [...u.items, ...l.items];
-      this.loot.splice(i, 1);
-      this.events.push({ type: "pickup", unit: u.id, gold: l.gold, items: [...l.items] });
-    }
+  /** Pegar o saco da célula da unidade: o caso 2 da máquina de ação (0x553ab3, 0x5539e5, o contentor, Sack_PickupAll 0x5108fa;
+   *  exe/sack.ts). [est] o gatilho é o do motor antigo (o herói pisa na célula; a ordem de pegar 0x22 do exe é o item 12). O ouro vai
+   *  para o dono (+0x3c) e, no motor antigo, para o `money` do jogador e a bolsa da unidade (`gold`). */
+  pickupAt(u: Unit): void {
+    const a = fn_0x553ab3(this.exeWorld, u.rec.mapObj) >>> 0;
+    if (a !== 0) this.pickupSack(u, a);
   }
+  /** O saco `a` recolhido pela unidade como no caso 2 (0x5539e5, fora do contentor, Sack_PickupAll); também o "#pickup all". */
+  pickupSack(u: Unit, a: number): void {
+    const w = this.exeWorld, s = w.sackObjs.get(a >>> 0);
+    if (!s) return;
+    const gold = s.f3c | 0, items = packIds(w, s.pack);
+    fn_0x5539e5(this.exe, s.mapObj.cell & 0xffff);
+    w.sacks.remove(a >>> 0);
+    sackPickupAll(w, u.rec, s, this.exeHooks);
+    if (gold > 0) { u.gold += gold; this.money[u.player] = (this.money[u.player] ?? 0) + gold; }
+    this.events.push({ type: "pickup", unit: u.id, gold, items });
+  }
+  /** Ação "Drop all" do script (0x578330): a mochila inteira num saco na célula da unidade (sempre, mesmo vazia; ouro 0). */
+  scriptDropAll(u: Unit): void { scriptDropAll(this.exeWorld, u.rec, this.exeHooks); }
 
   // ------------------------------------------------------------------------------------------- consultas
 

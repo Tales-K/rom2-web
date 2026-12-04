@@ -10,6 +10,7 @@ import { acidSteps, areaCells, diamondOffsets, exeDir8, wallOffsets } from "../a
 import { TICKS_PER_SEC } from "../types";
 import { installMissionAi } from "../behaviors";
 import { exeDataFromTables, type ItemTablesJson } from "../exe/itemdata";
+import { itemById } from "../exe/items";
 
 interface NodeProc { exitCode?: number; getBuiltinModule(name: string): unknown; }
 const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -134,10 +135,11 @@ console.log("— saque e saco [exe 0x510a70, 0x52ab07, 0x4b1fa9]");
     "quadro do saco = min(int(log10(valor)), 5)");
   const w = world();
   // os itens são os da mochila +0x7c (ItemRec pelo id, 0x4fbf01): as tabelas de itens do exe (exe/itemdata.ts); ids do items.json
-  // (260 Iron Long Sword, 3654 a primeira poção) com o preço do saco do motor antigo fixado aqui
+  // (260 Iron Long Sword, 3654 a primeira poção). O saco é o SackRec do exe (Sack_Add 0x52ab07): o ouro dele é só o sorteado do modelo
+  // (a bolsa `gold` do motor antigo não cai: Unit_Die só passa o local_14) e o valor +0x1c = ouro + Σ preço +0x1c dos itens (0x52a895)
   const tables = json<ItemTablesJson>("data/item-tables.json");
   if (tables) w.exeWorld.data = exeDataFromTables(tables);
-  w.itemPrice = id => (id === "260" ? 300 : id === "3654" ? 5000 : 0);
+  const price = (id: string) => itemById(w.exeWorld, Number(id))!.f1c | 0;
   const a = dummy(w, 2, 10, 10), b = dummy(w, 2, 12, 12);
   a.gold = 40; a.items = ["260"];
   w.kill(a);
@@ -145,8 +147,10 @@ console.log("— saque e saco [exe 0x510a70, 0x52ab07, 0x4b1fa9]");
   b.cx = 10; b.cy = 10; b.items = ["3654"];
   w.kill(b);
   settle(w);
-  check(w.loot.length === 1 && w.loot[0]!.items.length === 2 && w.loot[0]!.gold === 40, "dois mortos na mesma célula: UM saco com tudo (não empilha)");
-  check(w.sackValue(w.loot[0]!) === 5340 && sackFrame(w.sackValue(w.loot[0]!)) === 3, "valor = ouro + valor dos itens → quadro 3");
+  check(w.loot.length === 1 && w.loot[0]!.items.length === 2 && w.loot[0]!.gold === 0, "dois mortos na mesma célula: UM saco com tudo (não empilha)");
+  const v = price("260") + price("3654");
+  check(w.loot[0]!.value === v && sackFrame(w.loot[0]!.value) === Math.min(Math.trunc(Math.log10(v)), 5),
+    `valor = ouro + preço dos itens (${w.loot[0]!.value} = ${v}) → quadro ${sackFrame(w.loot[0]!.value)}`);
   const npc = dummy(w, 2, 20, 10, 100, { noDrop: true });
   npc.gold = 99; npc.items = ["260"];
   w.kill(npc);

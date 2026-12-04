@@ -1212,12 +1212,7 @@ export default class MissionScene extends Scene {
   private dropOnGround(ids: string[], gold: number): void {
     if (!ids.length && gold <= 0) return;
     const h = this.hero;
-    const here = this.world.loot.find(l => l.x === h.cx && l.y === h.cy);
-    if (here) { here.items.push(...ids); here.gold += gold; }
-    else {
-      const w = this.world as unknown as { nextId: number };
-      this.world.loot.push({ id: w.nextId++, x: h.cx, y: h.cy, gold, items: [...ids] });
-    }
+    this.world.addLoot(h.cx, h.cy, gold, ids);   // Sack_Add: junta com o saco da célula
     this.audio.ui("drop");
   }
 

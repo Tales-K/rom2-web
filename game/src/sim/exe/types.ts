@@ -205,6 +205,7 @@ export class PlayerRec {
    *  (Heal/Shield), 0x10 nível 2 (Bless/Haste), 0x20 nível 3 (proteções/Invisibility) */
   autocast = 0;
   f38 = 0;        // +0x38 u32 unidade-herói do jogador (endereço; 0x50f12c, 0x510a70)
+  f3c = 0;        // +0x3c i32 dinheiro do jogador (Cheat_CreateGold 0x516238, do saco recolhido 0x5108fa)
   f40 = 0;        // +0x40 u8  (0x510a70: id do modelo − 0x13)
   fa54 = 0;       // +0xa54 i32 contagem de mortes do herói (0x510a70)
   fa5c = 0;       // +0xa5c i32 % da mana máxima que vira +0xa0 da unidade (0x51366b)

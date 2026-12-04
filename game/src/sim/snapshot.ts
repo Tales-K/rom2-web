@@ -19,6 +19,7 @@ import type { ScriptRuntimeState } from "../script";
 import type { HostState } from "../mission/host";
 import { Unit, unitAddr, type Loot, type PlayerAi, type Projectile, type SpellArea, type SpellDef, type UnitInit, type World } from "./world";
 import { mapRecFromJson, mapRecToJson, scalarFields, structsFromJson, unitCombatFromJson, unitRecFromJson, unitRecToJson, type ExeGroupsJson, type MapRecJson, type ItemsJson, type SpellObjsJson, type UnitRecJson } from "./exe/recio";
+import { fn_0x5538c7 } from "./exe/wave";
 
 export const SNAPSHOT_VERSION = 2;
 /** Menor versão que ainda sabemos ler. */
@@ -171,7 +172,7 @@ export function snapshotWorld(world: World): WorldSnapshot {
       const known = !!p.spell && findSpell(src, p.spell.id) === p.spell;
       return { ...p, spell: p.spell?.id ?? null, ...(p.spell && !known ? { spellDef: { ...p.spell } } : {}) };
     }),
-    loot: world.loot.map(l => ({ ...l, items: [...l.items] })),
+    loot: world.loot.map(l => ({ ...l, items: [...l.items] })),   // só leitura (a carga usa `items.sk`)
     knockOutAtFirstStep: [...world.knockOutAtFirstStep],
     occ,
     exe: mapRecToJson(world.exe, world.exeBase),
@@ -233,8 +234,6 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
     world.projectiles.push({ ...rest, spell });
   }
   world.knockOutAtFirstStep = [...(s.knockOutAtFirstStep ?? [])];
-  world.loot.length = 0;
-  for (const l of s.loot) world.loot.push({ ...l, items: [...l.items] });
   world.grid.occ.fill(0);
   for (const [i, id] of s.occ) if (i >= 0 && i < world.grid.occ.length) world.grid.occ[i] = id;
   for (const a of world.areas) if (a.kind === "wall") world.applyWall(a, false);
@@ -274,6 +273,9 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
   world.exeSpellObjsFromJson(s.spellObjs);
   // os itens e as mochilas inteiros (com os encantamentos); save antigo: os ids de `Unit.items` (campo da unidade) já refizeram as mochilas
   if (s.items) world.exeItemsFromJson(s.items);
+  // os sacos: os do ItemsJson (a célula vem do MapRec salvo; sem ele, postos de novo); save antigo: de `loot` pelo addLoot
+  if (s.items?.sk) { if (!s.exe) for (const a of world.exeWorld.sacks.values()) fn_0x5538c7(world.exe, a >>> 0, world.exeWorld.sackAt(a).mapObj.cell & 0xffff); }
+  else world.exeLootFromOld(s.loot ?? []);
   // a ordem das listas é a do retrato (World.exeSyncWorld a preserva entre tiques); sem ela, a de criação
   const ls = s.exeWorld?.lists;
   if (!ls) { world.exeWorld.liveUnits.removeAll(); for (const k of ["all", "magic", "corpses"] as const) world.exeWorld.lists[k].removeAll(); }

@@ -280,17 +280,15 @@ export class MissionHost implements ScriptHost {
   removeItem(ref: number, item: number): void { const id = gameItem(item), u = this.carrier(ref, id); if (u) u.items = u.items.filter(i => i !== id); }
   giveItem(from: number, to: number, item: number): void { this.removeItem(from, item); this.addItem(to, item); }
   setBuildingHealth(id: number, hp: number): void { if (this.buildingHp.has(id)) this.buildingHp.set(id, Math.max(0, hp)); }
-  /** "Drop all": larga ouro e itens num saco na célula da unidade. */
+  /** "Drop all" (0x578330): a mochila da unidade num saco na célula dela (sempre; ouro 0). */
   dropAll(ref: number): void {
     const u = this.u(ref);
-    if (!u || (!u.items.length && !u.gold)) return;
-    this.world.addLoot(u.cx, u.cy, u.gold, u.items);
-    u.items = []; u.gold = 0;
+    if (u) this.world.scriptDropAll(u);
   }
   removeItemFromEverybody(item: number): void {
     const id = gameItem(item);
     for (const u of this.world.units) if (u.items.includes(id)) u.items = u.items.filter(i => i !== id);
-    for (const l of this.world.loot) if (l.items.includes(id)) l.items = l.items.filter(i => i !== id);
+    for (const l of this.world.loot) if (l.items.includes(id)) this.world.sackSetItems(l.id, l.items.filter(i => i !== id));
   }
   /** "Polymorph unit": a forma verdadeira (p0) sai e a forma polimorfada (p1; escondida desde o início da missão por
    *  buildMission) entra no lugar dela, com a mesma proporção de vida. */

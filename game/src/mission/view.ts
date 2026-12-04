@@ -568,7 +568,7 @@ export class MapView {
     for (const l of this.world.loot) {
       alive.add(l.id);
       const n = this.sackFrames.a.length;
-      const fr = sackFrame(this.world.sackValue(l), n || 6);
+      const fr = sackFrame(l.value, n || 6);   // o valor +0x1c do saco (Sack_UpdateValue 0x52a895)
       let c = this.lootGfx.get(l.id);
       if (c && (c as Container & { frame?: number }).frame === fr) continue;
       c?.destroy({ children: true });

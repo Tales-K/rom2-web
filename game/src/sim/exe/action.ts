@@ -33,6 +33,7 @@ import { mapObjFineX, mapObjFineY } from "./path";
 import { randInclusive } from "./rand";
 import { vt30, vt74 } from "./vtables";
 import { unitDie, type DieHooks } from "./death";
+import { unitPickupHere } from "./sack";
 import { spellApply, spellRelease, spellSpendMana, type SpellHooks } from "./spells";
 import { unitEffectsTick } from "./effects";
 import {
@@ -617,7 +618,8 @@ export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}
       u.f58 = 0;
       break;
     case 2:
-      throw new NotPorted("0x553ab3");   // saque no chão (0x553ab3, 0x5539e5, 0x53cbf0, 0x5108fa Sack_PickupAll): exec 0
+      unitPickupHere(wd, u, h);   // saque no chão (0x553ab3, 0x5539e5, 0x53cbf0, 0x5108fa Sack_PickupAll; exe/sack.ts): exec 0
+      break;
     case 3: case 0xd: case 0xe: {
       const iVar24 = u.f58 | 0;
       if (iVar24 === 0) {

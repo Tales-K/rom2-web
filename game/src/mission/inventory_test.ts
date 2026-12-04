@@ -112,7 +112,7 @@ console.log("espelho Unit.items ↔ mochila:");
   // `Unit.items` é a mochila +0x7c do registro: 0x4ea6ab põe os vestidos pela vtable+0x44 (fora da mochila) e só os carregados nela
   check(b.hero.items.length === 2 && b.hero.items.every(i => i === "3654"), `espelho = a mochila: 2 poções, sem os vestidos (${b.hero.items.join()})`);
   // saco no chão recolhido pela sim
-  b.world.loot.push({ id: 9999, x: b.hero.cx, y: b.hero.cy, gold: 7, items: ["3657"] });
+  b.world.addLoot(b.hero.cx, b.hero.cy, 7, ["3657"]);
   (b.world as unknown as { pickupAt(u: unknown): void }).pickupAt(b.hero);
   let r = inv.absorb(b.hero.items); b.hero.items = r.mirror;
   check(r.added.join() === "3657" && h.inventory.some(e => e.id === "3657") && b.hero.gold === 7, "saco recolhido vai para a mochila (ouro no herói da sim)");

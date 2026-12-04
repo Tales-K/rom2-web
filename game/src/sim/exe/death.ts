@@ -4,7 +4,7 @@
  * invocada (+0x148) → vida −10000; tarefa e ação 0x10; sai das células (0x553891) e volta ao centro (0x5551d6); itens +0x78/+0x74 para a
  * mochila (vtable+0x48, exe/equip.ts; exec 0); vtable +0x4c (humanos: 0x512697, exe/equip.ts); modelo com "NPC" no nome ou +0x1a0 → mochila nova vazia (0x493480 + 0x5299b3); monstro (modelo ≥ 0x40)
  * sem +0x1a0 → ouro (rand(100) < modelo[0x26] → modelo[0x27] + rand(modelo[0x28])) e item (rand(100) < modelo[0x29] → loja de
- * [0x2a]..[0x2b] com máscara [0x2c] (exe/shop.ts), 1 sorteado); mochila com itens ou ouro → saco (0x5109f5 Unit_DeathLoot, exe/sack.ts; gancho `sackDrop`: o saco do motor antigo) e mochila
+ * [0x2a]..[0x2b] com máscara [0x2c] (exe/shop.ts), 1 sorteado); mochila com itens ou ouro → saco (0x5109f5 Unit_DeathLoot → Sack_Create, exe/sack.ts) e mochila
  * nova; efeitos da lista +0x20 expiram (gancho); herói do dono (+0x38) → mortes +0xa54, evento, perfil (0x4e9e97: arquivo, stub), vida
  * −50; jogo não local com dono humano e modelo 0x21..0x3f → dono+0x40 (stub de envio); 0x5110b8 Corpse_Decay.
  * 0x5110b8 Corpse_Decay (também 1×/s em World_SecondTick para cada corpo): com vida > −10001, no segundo par ([[0x6044c4]+0]) vida −1
@@ -24,10 +24,8 @@ import { fn_0x512697, unitVt48 } from "./equip";
 import { packAddItem, packDelete, packNew, unitDeathLoot, type SackHooks } from "./sack";
 import { shopDelete, shopGen, shopInit, shopNew } from "./shop";
 
-/** Ganchos da morte para o que vive no motor antigo (o saco, efeitos) e para a apresentação. Sem gancho → a porta. */
+/** Ganchos da morte para o que vive no motor antigo (efeitos) e para a apresentação. Sem gancho → a porta. */
 export interface DieHooks extends SackHooks {
-  /** 0x5109f5 Unit_DeathLoot → 0x52acf6 Sack_Create: a mochila e o ouro viram um saco na célula; a mochila nasce vazia (0x5299b3). */
-  sackDrop?(u: UnitRec, gold: number, heroOwner: number): void;
   /** laço dos efeitos +0x20 na morte: os com flags 0x5d07e0/0x5d07e4 (0x51cc53) expiram (+0x42 = 1, vtable+0x38, 0x542540 → tira). */
   effectsOnDie?(u: UnitRec): void;
   /** Server_Event 0x2400000 (herói do dono morreu) e 0x4e9e97 (perfil em arquivo): stub de cliente com gancho para a apresentação. */
@@ -113,9 +111,9 @@ export function unitDie(wd: WorldRec, u: UnitRec, h: DieHooks = {}): void {
   const iVar3 = u.f7c !== null ? u.f7c.items.getCount() : 0;   // 0x53de20 (m_nCount)
   if (0 < iVar3 || local_14 !== 0) {
     const local_d0 = (u.owner.f38 >>> 0) === 0 || (u.owner.f38 >>> 0) !== (u.addr >>> 0) ? 0 : 1;
-    // Unit_DeathLoot 0x5109f5 com a mochila e a unidade fica com uma nova (0x5299b3); o gancho é o motor antigo (`World.loot`)
-    if (h.sackDrop) h.sackDrop(u, local_14, local_d0);
-    else { unitDeathLoot(wd, u, u.f7c, local_14, local_d0, h); u.f7c = packNew(wd); }
+    // Unit_DeathLoot 0x5109f5 com a mochila e a unidade fica com uma nova (0x5299b3)
+    unitDeathLoot(wd, u, u.f7c, local_14, local_d0, h);
+    u.f7c = packNew(wd);
   }
   unitEffectsOnDie(wd, u, h as CombatHooks);   // laço dos efeitos +0x20 (exe/effects.ts): +0x42 = 1 e um tique em cada
   h.effectsOnDie?.(u);   // não é do exe: os `buffs` do motor antigo

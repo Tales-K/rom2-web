@@ -1,17 +1,20 @@
 /**
  * Prova da porta sim/exe/sack.ts (item 9 da F2: a mochila e o saco) contra os pares sintéticos de tools/re/oracle/synth_sacks.py
- * (pasta refs/oracle/pairs/synth_m10_sack), com o arnês de exe_recon.ts: retorno, sorteios, as unidades tocadas, a mochila +0x7c, os
+ * (pasta refs/oracle/pairs/synth_m10_sack) e, do pegar (o caso 2 da 0x50f12c e o "#pickup all"), de tools/re/oracle/synth_pickup.py
+ * (synth_m10_pickup), com o arnês de exe_recon.ts: retorno, sorteios, as unidades tocadas, a mochila +0x7c, os
  * sacos (campos, objeto de mapa, mochila), os itens, o contentor [[0x6044c4]+0x7c]+8, o mapa de bits dos ids e o registro de ocupação
  * da célula (o saco em +0x10). Rodar em game/:
  *   npx tsx src/sim/test/exe_sacks.ts            (EXE_SACKS_ONLY=0x52ab07,... para só algumas)
  */
 import {
-  fn_0x529ae2, fn_0x529e5b, fn_0x52a780, sackAdd, sackCreate, sackNewWithPack, sackUpdateValue, scriptDropAll, unitDeathLoot,
+  cheatCreateGold, fn_0x529ae2, fn_0x529e5b, fn_0x52a780, fn_0x553ab3, sackAdd, sackCreate, sackNewWithPack, sackPickupAll,
+  sackUpdateValue, scriptDropAll, unitDeathLoot,
 } from "../exe/sack";
+import { fn_0x5539e5 } from "../exe/wave";
 import { fn_0x512697 } from "../exe/equip";
 import type { WorldRec } from "../exe/types";
 import {
-  A, EAX, M, U, ctx, done, mapObjFrom, packFrom, runPairs, worldRec, type Check, type Ctx, type Pair,
+  A, EAX, M, U, ctx, done, mapObjFrom, packFrom, playerFrom, runPairs, worldRec, type Check, type Ctx, type Pair,
 } from "./exe_recon";
 
 /** Mapa do exe: [0x670e48]; mundo: [0x66832c]. */
@@ -24,6 +27,11 @@ const world = (c: Ctx, mo = 0): WorldRec =>
 const run = (f: (c: Ctx, d: Pair, w: WorldRec) => number | null, ret?: (v: number) => number, mo?: (c: Ctx, d: Pair) => number): Check =>
   (d, cm) => {
   const c = ctx(d, cm), w = world(c, mo ? mo(c, d) : 0);
+  return done(c, f(c, d, w), ret);
+};
+/** `run` das funções do mapa (thiscall: o mapa no `this`) */
+const onMap = (f: (c: Ctx, d: Pair, w: WorldRec) => number | null, ret?: (v: number) => number): Check => (d, cm) => {
+  const c = ctx(d, cm), w = worldRec(c, c.cm.u32(WORLD_PTR), M(c, d.this));
   return done(c, f(c, d, w), ret);
 };
 const packArg = (c: Ctx, w: WorldRec, a: number) => {
@@ -75,6 +83,21 @@ const CHECKS: Record<string, Check> = {
     scriptDropAll(w, u);
     return null;
   }),
+  // 0x553ab3 (thiscall; mapa; objeto de mapa): o saco da célula (0x553ad1); o mapa é o `this`
+  "0x553ab3": onMap((c, d, w) => fn_0x553ab3(w, mapObjFrom(c.cm, A(d, 0))), EAX),
+  // 0x5539e5 (thiscall; mapa; saco): o saco sai do registro da célula do objeto de mapa dele (+0x10); a porta recebe a célula
+  "0x5539e5": onMap((_c, d, w) => fn_0x5539e5(w.map, w.sackAt(A(d, 0)).mapObj.cell & 0xffff), EAX),
+  // Sack_PickupAll (thiscall; unidade; saco fora da célula e do contentor)
+  "0x5108fa": run((c, d, w) => {
+    const u = U(c, d.this);
+    if (u.f7c) for (const x of u.f7c.items.values()) if (x !== 0) w.itemAt(x);
+    const s = A(d, 0) === 0 ? null : w.sackAt(A(d, 0));
+    if (s?.pack) for (const x of s.pack.items.values()) if (x !== 0) w.itemAt(x);
+    sackPickupAll(w, u, s);
+    return null;
+  }),
+  // Cheat_CreateGold (thiscall; jogador; ouro, _): +0x3c += ouro (o aviso ao cliente 0x505347 é stub)
+  "0x516238": run((c, d) => { cheatCreateGold(playerFrom(c.cm, d.this), A(d, 0) | 0); return null; }),
 };
 
 runPairs("exe_sacks", CHECKS, new Set(), "EXE_SACKS_ONLY");

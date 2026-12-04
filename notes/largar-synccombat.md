@@ -1621,3 +1621,34 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
   saveroundtrip igual (75/75) com as mochilas e itens salvos; necro.ts e downed.ts com as tabelas no mundo sintético (o saque dos
   monstros dos modelos é a loja), e o `kill` do downed.ts força o saco com uma espada na mochila (o ouro da unidade era o `packCount`).
   golden 80.95 %, loadcmp 46/46, tickcmp 960/960 e as junções sem mudança (m30 2037, m96 117).
+
+## Item 9, etapa 4b-3: o saco do exe no mundo (2026-12-03)
+
+- `World.loot` é a vista do contentor [[0x6044c4]+0x7c]+8 (`WorldRec.sacks`, na ordem dele): id = endereço do `SackRec`, x/y = célula
+  do objeto de mapa +0x10, ouro +0x3c, itens = ids da mochila +0x40, `value` = +0x1c (Sack_UpdateValue: ouro + Σ preço +0x1c; a cena
+  desenha o quadro por ele). Saiu o saco do motor antigo (`addLoot` com ids e `World.exeSyncBags`, que punha endereços falsos
+  0x30000000.. nas células): `addLoot` (cena, console, sacos do chão da carga) é mochila nova + itens pelo id + Sack_Add (junta com o
+  saco da célula), `sackSetItems` (o "tirar de todos" do script) reescreve a mochila e refaz o valor, o "Drop all" do script é a porta
+  0x578330 e o `exeResync` repõe os sacos nas células (0x5538c7). Saem também `World.itemPrice`/`sackValue`.
+- Morte sem o gancho `sackDrop`: Unit_DeathLoot → Sack_Create. O saco leva o ouro sorteado do modelo (local_14 da Unit_Die), não a
+  bolsa `gold` do motor antigo; o herói morto deixa saco (+0x44 = 1).
+- Pegar (`World.pickupAt`/`pickupSack`, o "#pickup all"): o caso 2 da 0x50f12c — o saco da célula 0x553ab3, fora da célula 0x5539e5,
+  fora do contentor 0x53cbf0 e Sack_PickupAll 0x5108fa: ouro > 0 → Cheat_CreateGold 0x516238 no dono (+0x3c, campo novo
+  `PlayerRec.f3c`; o aviso 0x505347 é cliente), cada item com +8 = 1, a mochila do saco na da unidade (0x529e5b), o peso (0x50f065),
+  o saco destruído (vtable+4 0x52a7fc: o id volta ao mapa de bits). O "#pickup all" do cheat 0x4f3d68 faz o mesmo para cada saco do
+  contentor com o herói. O gatilho do pegar continua o do motor antigo (o herói pisa na célula; a ordem 0x22 é o item 12); o ouro
+  recolhido ainda vai também para `money`/`gold` do motor antigo (a loja da campanha lê o deles).
+- Achado do Server_Event 0x502019 (unidade, 0, 0x282000) no fim do Sack_PickupAll: o envio é do cliente, mas na vez do dono o
+  0x503236 (0x200000, dono = jogador, modelo +0xe em 0x21..0x3f) manda a mochila inteira pelo 0x5241bf, que põe o bit 0x40 ("novo")
+  no pacote e +8 = 0 no item. Os pares mostram +8: 0 → 1 → 0 na mesma chamada; a porta faz o +8 = 0 (`serverEventPackSent`, com a
+  máscara 0x800000db da vtable+0x30 = 0). [est] no multijogador a vez do dono pode só acumular os bits (+0x1a4 & jogador+0x30 = 0) e o
+  +0x18 |= jogador+0x30 (0x50d947) fica de fora, como nas outras chamadas do Server_Event.
+- Prova: tools/re/oracle/synth_pickup.py (pasta synth_m10_pickup; o 0x553ab3 → 0x5539e5 → 0x53cbf0 → 0x5108fa do caso 2, um saco só
+  de ouro do aliado e o "#pickup all" de dois sacos; replay 20/20 idêntico) em exe_sacks.ts: 0x553ab3 11/11, 0x5539e5 4/4, 0x5108fa
+  4/4, 0x516238 2/2 (o `PLAYER_FIELDS` do exe_recon passa a conferir o +0x3c).
+- Save: `ItemsJson.sk` (campos, objeto de mapa e mochila de cada saco) e `sl` (a ordem do contentor); a célula vem do MapRec salvo.
+  Save antigo (sem `sk`): os registros de saco das células saem (0x5539e5) e cada `loot` volta pela `addLoot`. O mapa de bits dos ids
+  refeito na carga (0x52cf8d) marca também os sacos.
+- Testes: formulas.ts (o saco de dois mortos na mesma célula com ouro 0 — a bolsa não cai — e o valor = Σ preço do exe dos itens),
+  missions_90s 80 (a vista é refeita a cada leitura: o saco se compara pelo endereço). golden 80.95 %, loadcmp 46/46, tickcmp
+  960/960 e as junções sem mudança (m30 2037, m96 117).

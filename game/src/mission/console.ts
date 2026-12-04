@@ -230,14 +230,8 @@ export function execConsoleLine(h: ConsoleHost, raw: string): ConsoleResult {
   }
 
   if (text.startsWith("#pickup all")) {
-    for (let i = w.loot.length - 1; i >= 0; i--) {
-      const l = w.loot[i]!;
-      hero.gold += l.gold;
-      w.money[me] = (w.money[me] ?? 0) + l.gold;
-      hero.items = [...hero.items, ...l.items];
-      w.loot.splice(i, 1);
-      w.events.push({ type: "pickup", unit: hero.id, gold: l.gold, items: [...l.items] });
-    }
+    // cada saco do contentor (do fim para o começo, como antes) recolhido pelo herói (Sack_PickupAll 0x5108fa)
+    for (const l of [...w.loot].reverse()) w.pickupSack(hero, l.id);
     h.afterPickup?.();
     return { kind: "command", command: "pickup", code: say(7) };
   }

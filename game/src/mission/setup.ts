@@ -315,12 +315,6 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   if (data.itemTables) world.exeWorld.data = exeDataFromTables(data.itemTables);
   const host = new MissionHost(world, cb);
   host.spellTable = data.spells as SpellTable | undefined;
-  // o tamanho do saco do motor antigo (`World.loot`, notes/combat-formulas.md §6): o preço de cada item (o saque da morte é a loja do
-  // exe pelas tabelas, exe/shop.ts)
-  if (data.items) {
-    const items = data.items as Record<string, { price?: number; kind?: string }>;
-    world.itemPrice = id => items[id]?.price ?? 0;
-  }
   const sUnits = data.script?.units ?? [];
   const mapUnits: Unit[] = [];
   map.units.forEach((mu, i) => {

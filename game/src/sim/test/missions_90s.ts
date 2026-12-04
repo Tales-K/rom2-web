@@ -1115,17 +1115,19 @@ async function pickupUi(): Promise<void> {
   const sack = w.loot.find(l => l.items.includes("3665"));
   check(!!sack, "o xamã morto larga a coroa 13 (3665) no chão");
   const sx = sack!.x, sy = sack!.y;
-  check(sackAtCell(w, sx, sy, h) === sack && !sackAtCell(w, sx + 3, sy, h), "sackAtCell: o saco só vale na própria célula");
+  // `World.loot` é a vista dos SackRec do exe (WorldRec.sacks), refeita a cada leitura: o saco se compara pelo endereço (`id`)
+  const sackId = (l: ReturnType<typeof sackAtCell>) => l?.id;
+  check(sackId(sackAtCell(w, sx, sy, h)) === sack!.id && !sackAtCell(w, sx + 3, sy, h), "sackAtCell: o saco só vale na própria célula");
   // um orc do bando em volta (célula vizinha): o clique no saco continua sendo do saco
   const orc = group(r, 9).find(u => u.alive && u !== shaman)!;
   at(r, orc, sx + 1, sy);
-  check(sackAtCell(w, sx, sy, h) === sack, "com um orc da célula vizinha o saco continua com prioridade sobre a unidade (antes o clique virava ataque)");
+  check(sackId(sackAtCell(w, sx, sy, h)) === sack!.id, "com um orc da célula vizinha o saco continua com prioridade sobre a unidade (antes o clique virava ataque)");
   // alguém em cima do saco: o clique é nele
   at(r, orc, sx, sy);
   check(w.unitAtCell(sx, sy) === orc && sackAtCell(w, sx, sy, h) === undefined, "um orc EM CIMA do saco: o clique é nele (sackAtCell vazio)");
-  check(sackAtCell(w, sx, sy, orc) === sack, "o próprio ocupante pode recolher o que está debaixo dele");
+  check(sackId(sackAtCell(w, sx, sy, orc)) === sack!.id, "o próprio ocupante pode recolher o que está debaixo dele");
   w.kill(orc, h);
-  check(sackAtCell(w, sx, sy, h) === sack, "orc morto não ocupa a célula: o saco volta a valer");
+  check(sackId(sackAtCell(w, sx, sy, h)) === sack!.id, "orc morto não ocupa a célula: o saco volta a valer");
   // a ordem pickup anda até o saco e recolhe; o evento "pickup" traz os itens (aviso da interface)
   at(r, h, sx - 3, sy + 1);
   w.command(h, { type: "pickup", x: sx, y: sy });
