@@ -35,11 +35,18 @@ export function spellProjectile(id: number | string, wj?: WorldJson): string | u
   return spellSpriteId(id, k => !wj || !!wj.projectiles[k]);
 }
 
+/** Rastro dos projéteis (0x46cb7b: tipo 10 → DAT_00622990[0] smoke0, 12 → [1] smoke1). */
+const TRAIL: Record<string, string> = { "10": "smoke0", "12": "smoke1" };
+
 /** Efeito de impacto/explosão por magia. */
 const IMPACT: Record<number, string> = { 2: "13", 9: "27", 11: "30", 23: "54" };
 
 /** `born` = tique da simulação em que o efeito nasceu (o contador +0x9c do efeito do cliente conta os tiques desde então) */
-interface FlyFx { sprite: Sprite; def: PrDef; atlas: GridAtlas; born: number; lastX: number; lastY: number; spell?: string; g?: Graphics; }
+interface FlyFx {
+  sprite: Sprite; def: PrDef; atlas: GridAtlas; born: number; lastX: number; lastY: number; spell?: string; g?: Graphics;
+  /** rastro +0x144 (Fire Arrow 10 → smoke0, Fireball 12 → smoke1): as posições do começo dos últimos 6 tiques e os sprites dele */
+  trail?: { id: string; pts: [number, number][]; tick: number; tx: number; ty: number; sprites: Sprite[] };
+}
 interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; tpf: number; loops: number; }
 /** Partículas presas à unidade (mission/unitfx.ts): a lista +0x130, as partículas +0x11c do último tique e os sprites atrás/na frente do corpo. */
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
@@ -196,6 +203,8 @@ export class Effects {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
           f = { sprite: s, def, atlas, born: this.world.tick, lastX: p.x, lastY: p.y, spell: p.spell?.id };
+          const smoke = TRAIL[id!];
+          if (smoke) { this.ensure(smoke); f.trail = { id: smoke, pts: [], tick: this.world.tick - 1, tx: p.x, ty: p.y, sprites: [] }; }
         } else {
           // sem sprite no jogo (onda sônica do morcego, tipos desconhecidos): desenho simples
           const g = new Graphics();
@@ -223,9 +232,11 @@ export class Effects {
       f.sprite.scale.x = fr.flip ? -1 : 1;
       f.sprite.position.set(p.x * TILE, p.y * TILE - FLY_H - this.heightAt(p.x, p.y));
       f.lastX = p.x; f.lastY = p.y;
+      if (f.trail) this.drawTrail(f.trail, p.x, p.y, f.sprite.visible);
     }
     for (const [id, f] of this.flying) {
       if (alive.has(id)) continue;
+      for (const s of f.trail?.sprites ?? []) s.destroy();
       (f.g ?? f.sprite).destroy();
       this.flying.delete(id);
     }
@@ -281,6 +292,29 @@ export class Effects {
         s.visible = this.isCellVisible(cx + 0.5, cy + 0.5);
         s.texture = fx.atlas.frame((k + off) % (fx.def.phases * Math.max(1, fx.def.dirs)));
       }
+    }
+  }
+
+  /**
+   * Rastro (0x46c1d0 tipos 10 e 12: a cada tique, antes de andar, a posição entra no fim da lista +0x144 e, com mais de 5, a primeira sai;
+   * 0x46cb7b desenha cada ponto i com o quadro i do smoke, depois do projétil, na altura de agora do projétil).
+   */
+  private drawTrail(tr: NonNullable<FlyFx["trail"]>, x: number, y: number, visible: boolean): void {
+    const tick = this.world.tick;
+    if (tick > tr.tick) {
+      // a posição do começo do tique = onde o projétil estava no tique anterior
+      for (let k = tr.tick; k < tick; k++) { if (tr.pts.length > 5) tr.pts.shift(); tr.pts.push([tr.tx, tr.ty]); }
+      tr.tick = tick; tr.tx = x; tr.ty = y;
+    }
+    const atlas = this.ensure(tr.id);
+    if (!atlas) return;
+    for (let i = 0; i < tr.pts.length; i++) {
+      let s = tr.sprites[i];
+      if (!s) { s = new Sprite(); s.anchor.set(0.5); this.layer.addChild(s); tr.sprites[i] = s; }
+      const [px, py] = tr.pts[i]!;
+      s.texture = atlas.frame(i);
+      s.position.set(px * TILE, py * TILE - FLY_H - this.heightAt(x, y));
+      s.visible = visible;
     }
   }
 
