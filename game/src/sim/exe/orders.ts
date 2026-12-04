@@ -18,7 +18,7 @@
  *    0x57026e: raio-base = max(distância ao centroide + visão) elevado ao parâmetro ou a MinimalGuardRange mundo+0xa8b8 / 20),
  *    0x570b8b (3; AI_StandGroundAt 0x56d52b), AI_NewGroupStandGround 0x570f2b (0x570e83 + 0x570b8b), 0x570946 (AI_TargetCost 0xffffff → 0x56dba1, senão 0x56d1be), 0x5702be (unidade+0x44 →
  *    0x56d3e6, senão 0x56dba1), 0x570d26 (patrulha: 0x56d6b7), 0x570bde/0x570c31/0x570cd5 (0x56d572/0x56da4f/0x56d638: exec 0,
- *    NotPorted); 0x570c84 (defender: 0x56d5b9) está em exe/tasks.ts.
+ *    pares sintéticos); 0x570c84 (defender: 0x56d5b9) está em exe/tasks.ts.
  *  - Por unidade: 0x56d032 (andar: destino limitado à área útil mapa+0x58eb8, +0x50 = 1, IA+0xa, andar+0x90 = 0, IA+8 = 1), 0x56d1be
  *    (atacar: +0x50 = 3, IA+0xc, IA+0x14 = alcance, IA+8 = 0; a própria unidade → 0x56dba1), 0x56d3e6 (magia: +0x50 = 0xd, IA+0x28 alvo,
  *    IA+0x30 magia, IA+0x14 = alcance da magia), 0x56d4ba (guarda: +0x50 = 0xb, posto IA+0 = célula (andar+6 a meio passo)), 0x56d6b7
@@ -425,11 +425,19 @@ export function fn_0x56d638(wd: WorldRec, param_1: UnitRec, param_2: UnitRec, pa
   }
 }
 
-/** 0x570c31 (thiscall; grupo): 0x56da4f em cada membro (exec 0: NotPorted); comando 0. */
+/** 0x570c31 (thiscall; grupo): recuar — 0x570e83 e 0x56da4f em cada membro; comando 0 (o botão 8 do cliente, 0x418a02 → 0x419e72:
+ *  pacote 0x14, `case` 2 de 0x4f515d). */
 export function fn_0x570c31(wd: WorldRec, param_1: UnitTypeRec): void {
   fn_0x570e83(wd, param_1);
-  if (param_1.members.first() !== 0) throw new NotPorted("0x56da4f");
+  for (let local_8 = param_1.members.first(); local_8 !== 0; local_8 = param_1.members.nextAfter(local_8)) fn_0x56da4f(wd, wd.map.unitAt(local_8));
   param_1.stats.f20 = 0;
+}
+
+/** 0x56da4f (thiscall; unidade): 0x56dbfb, +0x50 = 0x16 (no despachante: AI_FleeAction 0x56c9bc a cada pensamento), IA+8 = 0. */
+export function fn_0x56da4f(wd: WorldRec, param_1: UnitRec): void {
+  fn_0x56dbfb(wd, param_1);
+  param_1.task = 0x16;
+  param_1.ai.task = 0;
 }
 
 /** A magia do livro com o endereço dado (o exe guarda o ponteiro; `WorldRec.spellAt` o resolve). */
@@ -459,7 +467,7 @@ export function clientFormation(param_1: PlayerRec, value: number): void {
 // ---------------------------------------------------------------------------------------------------------- a ordem do cliente
 
 /** Os `case` do pacote 3 de Server_PacketDispatcher 0x4f515d (tipo − 0x12). */
-export const ClientOrder = { Still: 0, Pickup: 1, Walk: 4, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc } as const;
+export const ClientOrder = { Still: 0, Pickup: 1, Retreat: 2, Walk: 4, Guard: 5, StandGround: 6, AttackUnit: 7, Swarm: 8, Defend: 9, DefendLocation: 10, CastAtUnit: 0xc } as const;
 
 /** O `case` 3 de Server_PacketDispatcher 0x4f515d (thiscall; a ordem do cliente para uma seleção de unidades do mesmo dono): regrupa
  *  (0x52b06f → 0x52af8c + 0x510745 por unidade → 0x53d690), com magia (pacotes 0x1e/0x1f) unidade+0x44 = Unit_GetBookSpell 0x51c391 do
@@ -493,7 +501,9 @@ export function clientOrder(wd: WorldRec, units: UnitRec[], sub: number, x: numb
     case ClientOrder.Still: fn_0x570bde(wd, local_20); break;
     // a tecla P: 0x56dafe só na ÚLTIMA unidade procurada da seleção (a variável do laço de 0x4f3a19 fica com ela; morta = nula: nada [est])
     case ClientOrder.Pickup: { const last = units[units.length - 1]!; if ((last.act >>> 0) !== 0x10) fn_0x56dafe(wd, last); break; }
+    case ClientOrder.Retreat: fn_0x570c31(wd, local_20); break;
     case ClientOrder.Walk: case ClientOrder.DefendLocation: aiGroupCmdMove(wd, local_20, x & 0xff, y & 0xff); break;
+    case ClientOrder.Guard: aiGroupCmdGuard(wd, local_20, 0); break;
     case ClientOrder.StandGround: fn_0x570b8b(wd, local_20); break;
     case ClientOrder.AttackUnit: if (target) fn_0x570946(wd, local_20, target); break;
     case ClientOrder.Swarm: fn_0x5709b8(wd, local_20, x & 0xff, y & 0xff); break;

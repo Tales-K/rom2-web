@@ -181,7 +181,14 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
       `pickOffensive` do `legacyThink` e o `rollProc` do golpe nas unidades fora do `exeTask`) só vale nos modos de `legacyOrder`:
       sai com o item 12.
   12. As ordens do lado humano sem `case` executado no corpus (0x4f515d; `legacyOrder`): pegar/andar perto (0x22/0x21), guarda (5),
-      patrulha (0xb), recuar, vagar, usar (0x24: 0x56d22b/0x56ecbc) e magia no chão (0xd: 0x57033d).
+      patrulha (0xb), recuar, vagar, usar (0x24: 0x56d22b/0x56ecbc) e magia no chão (0xd: 0x57033d). O mapa do cliente: botões 0x418a02
+      (3 Guard → 0x418e51 pacote 0x17 → `case` 5 AI_GroupCmd_Guard(g, 0); 8 Recuar → 0x419e72 pacote 0x14 → `case` 2 0x570c31), cliques
+      0x4175c7 (0x4190be pacote 0x1d patrulha `case` 0xb; 0x41918e 0x1f magia no chão `case` 0xd; 0x419d8e 0x21 pegar na célula `case`
+      0xf: 0x553a87 → 0x56da98; 0x41a0b5 0x24 usar `case` 0x12: 0x52bfa3 → 0x56d22b), pergaminhos 0x25/0x26 (`case` 0x13/0x14).
+      **Parte A feita (2026-12-04)**: Guard e Recuar pelo exe (`ClientOrder.Guard`/`Retreat`): o herói guarda pela classe 0xb
+      (0x569cc9), sem o `heroLegacy`; o recuar é a classe 0x16 (0x56da4f: AI_FleeAction a cada pensamento), sem a célula de fuga e a
+      suspensão do `PartyControl` [est]. Pares sintéticos synth_m10_groupcmds das funções de grupo escritas sem prova: 0x5709d9,
+      0x570aba, 0x570c31, 0x570d26, 0x5708ff, 0x57026e, 0x56d4ba, 0x56da4f, 0x56d6b7 (replay idêntico).
   13. Os [est] soltos do `world.ts`: o alerta dos companheiros (raio 6), a linha de visão de estruturas, o cone de ±30° do jato, o
       alvo do 0x579ddf, a colocação do "Phase in unit" (0x510089) e os ramos de lixo de pilha de 0x54e886.
   14. As funções do servidor com exec 0 no corpus (NotPorted): 0x56f71a, 0x56f492, 0x56ecbc, 0x56eb2d, 0x56ea24, 0x56da4f,

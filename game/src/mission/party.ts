@@ -65,9 +65,10 @@ export class PartyControl {
         world.command(u, o, true);
         break;
       case "retreat":
+        // o botão 8 do cliente (0x419e72 → pacote 0x14 → 0x570c31: a classe 0x16 em cada membro, AI_FleeAction a cada pensamento — foge
+        // dos inimigos à volta enquanto houver, senão Stand ground) pela porta; a classe fica até a ordem seguinte
+        u.ai = { type: "retreat" };
         world.command(u, o, true);
-        u.suspended = true;
-        this.retreating.add(u.id);
         break;
       case "cast":
         if (u.ai.type === "move" || u.ai.type === "swarm" || u.ai.type === "patrol") { u.home = cell; u.ai = { type: "guard", range: MINIMAL_GUARD_RANGE }; }

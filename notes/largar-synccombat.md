@@ -1745,3 +1745,17 @@ herói, o "Drop all") e a mochila/saco espelhados com os pares de Sack_Add/Sack_
 - Prova: tools/re/oracle/synth_flee.py (synth_m10_flee: livro do herói, de um conjurador da IA e do aliado com Teleport/Invisibility
   postos; o herói chega aos monstros de (27, 38..42)) em exe_think.ts; mutações pegas: bits 0xc → 4, ramo da Invisibility → andar,
   visão + 1.
+
+## Item 12 (parte A): Guard e Recuar do cliente (2026-12-04)
+
+- Os botões do cliente (0x418a02, modo 1..8; 9 e 10 viram 5): 3 → 0x418e51 (pacote 0x17: `case` 5 de 0x4f515d, AI_GroupCmd_Guard(g, 0)),
+  7 → 0x418f09 (0x18, Stand ground), 8 → 0x419e72 (0x14: `case` 2, 0x570c31). Os cliques no mapa (0x4175c7): 0x4190be (0x1d, patrulha),
+  0x41918e (0x1f, magia no chão), 0x419d8e (0x21, pegar na célula), 0x41a0b5 (0x24, usar).
+- Recuar: 0x570c31 = 0x570e83 e 0x56da4f em cada membro (0x56dbfb, +0x50 = 0x16, IA+8 = 0), comando 0. No despachante 0x569321 a
+  classe 0x16 é AI_FleeAction 0x56c9bc a cada pensamento: foge dos inimigos a ≤ andar+8+5 (com Teleport pagável, 0x56cb8c); sem
+  nenhum, AI_Idle 0. A classe fica até a ordem seguinte — o motor antigo andava para uma célula de fuga e devolvia a unidade ao Guard
+  (`PartyControl.retreating`, [est]); a party não suspende mais a unidade (o `AiMode` "retreat" não tem comando de grupo).
+- Guard do herói: a classe 0xb (0x569cc9) no pensamento ataca quem entra no raio e volta ao posto IA+0; a ordem apresentada é a da
+  tarefa (ai.ts do teste: "volta ao posto" confere a célula, a classe 0xb e o posto 0x1414). Os companheiros já guardavam pelo
+  comando de grupo do `AiMode` (raio 8 = MinimalGuardRange: o mesmo raio que o 0 do cliente).
+- Prova: tools/re/oracle/synth_groupcmds.py (synth_m10_groupcmds) em exe_orders.ts; a mutação do meio-passo de 0x56d4ba falha.

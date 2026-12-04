@@ -134,6 +134,8 @@ export type AiMode =
   | { type: "hold" }
   /** "Stand still" (tecla L): não ataca nem persegue ninguém */
   | { type: "still" }
+  /** o botão Recuar (classe 0x16 do exe: AI_FleeAction a cada pensamento) */
+  | { type: "retreat" }
   | { type: "move"; x: number; y: number }
   | { type: "swarm"; x: number; y: number }
   | { type: "defend"; unit: number; range: number }
@@ -771,11 +773,11 @@ export class World {
     return r;
   }
   /** Ordens do lado humano sem `case` executado no corpus (0x4f515d): ficam no motor antigo [est] — pegar/andar perto (0x22), magia no
-   *  chão (0xd), guarda (5), patrulha (0xb), recuar, vagar. O defender (9) e o parado (a tecla L: 0x570bde) são a porta (`clientOrder`);
+   *  chão (0xd), patrulha (0xb), vagar. O defender (9), o parado (a tecla L: 0x570bde), a guarda (5) e o recuar (2) são a porta (`clientOrder`);
    *  o "Follow" do script é o comando de grupo 0x570cd5 (`exeApplyGroupCmd`). */
   private static legacyOrder(o: Order): boolean {
-    return o.type === "pickup" || o.type === "guard" || o.type === "patrol"
-      || o.type === "retreat" || o.type === "roam" || (o.type === "move" && !!o.near) || (o.type === "cast" && !o.target);
+    return o.type === "pickup" || o.type === "patrol"
+      || o.type === "roam" || (o.type === "move" && !!o.near) || (o.type === "cast" && !o.target);
   }
   legacyMode(u: Unit): boolean { return !this.isAiPlayerUnit(u) && World.legacyOrder(u.order); }
   /** Um grupo novo do exe (0x52ae43: vazio, comando 0, acordado) registrado no mundo espelhado. */
@@ -1656,6 +1658,10 @@ export class World {
           if (t && s) g = clientOrder(wd, [r], ClientOrder.CastAtUnit, 0, 0, t.rec, Number(s.base ?? s.id) | 0);
         } else if (o.type === "hold") g = clientOrder(wd, [r], ClientOrder.StandGround, 0, 0, null, 0);
         else if (o.type === "still") g = clientOrder(wd, [r], ClientOrder.Still, 0, 0, null, 0);
+        // o botão Guard (cliente 0x418a02 → 0x418e51: pacote 0x17 → AI_GroupCmd_Guard com raio 0) e o Recuar (botão 8, 0x419e72: pacote 0x14
+        // → 0x570c31: a classe 0x16, AI_FleeAction a cada pensamento)
+        else if (o.type === "guard") g = clientOrder(wd, [r], ClientOrder.Guard, 0, 0, null, 0);
+        else if (o.type === "retreat") g = clientOrder(wd, [r], ClientOrder.Retreat, 0, 0, null, 0);
         else if (o.type === "defend") { const t = this.get(o.unit); if (t) g = clientOrder(wd, [r], ClientOrder.Defend, 0, 0, t.rec, 0); }
       }
       if (g) this.exeGroups.set(-u.id, g);
@@ -2336,6 +2342,8 @@ export class World {
         this.stop(u);
         return;
       case "guard":
+        // pelo porte (botão Guard: AI_GroupCmd_Guard → classe 0xb, 0x569cc9 no pensamento) a tarefa é a do exe, como no defender
+        if (u.exeTask) { this.machineUB(u); return; }
         // a IA (ai.ts) decide atacar (com volta à guarda em `resume`); sem alvo, volta ao posto [exe 0x56a5fc]
         if ((u.cx !== o.x || u.cy !== o.y) && !this.walkTo(u, o.x, o.y, 0)) this.stop(u);
         else if (u.cx === o.x && u.cy === o.y) this.stop(u);
@@ -2373,6 +2381,8 @@ export class World {
         return;
       }
       case "retreat": {
+        // pelo porte (botão 8: 0x570c31 → classe 0x16, AI_FleeAction no pensamento) a tarefa é a do exe
+        if (u.exeTask) { this.machineUB(u); return; }
         if (u.fleeX < 0) {
           const c = this.fleeCell(u, Math.max(6, this.sightOf(u)));
           if (!c) { this.command(u, { type: "none" }); this.stop(u); return; }

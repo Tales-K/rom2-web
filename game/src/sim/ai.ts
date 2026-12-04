@@ -1,23 +1,19 @@
 /**
  * O que SOBROU do motor antigo da IA depois da porta do pensamento (etapa 9: sim/exe/think.ts, tasks.ts, orders.ts — grupos, tarefas
  * por unidade e ordens do cliente/script, 1×/s). Aqui ficam:
- *  - `legacyThink`: as ordens do lado humano sem `case` executado no corpus (guarda do herói, pegar/andar perto, patrulha, recuar,
- *    vagar, magia no chão; `World.legacyOrder`). O "defend" (classe 8, 0x570c84), o "Follow" do script (0x570cd5 → tarefa 0x11 0x569857)
- *    e o parado da tecla L (0x570bde → tarefa 0x17) já são o exe (exe/orders.ts, exe/tasks.ts). Aproximações nossas; a `World` os marca
- *    `legacyMode` (comando 0 no grupo, fora do despachante 0x569321).
+ *  - `legacyThink`: as ordens do lado humano sem `case` executado no corpus (pegar/andar perto, patrulha, vagar, magia no chão;
+ *    `World.legacyOrder`). O "defend" (classe 8, 0x570c84), o "Follow" do script (0x570cd5 → tarefa 0x11 0x569857), o parado da tecla L
+ *    (0x570bde → tarefa 0x17), o Guard (botão 3: AI_GroupCmd_Guard 0x5709d9) e o recuar (botão 8: 0x570c31 → classe 0x16) já são o exe
+ *    (exe/orders.ts, exe/tasks.ts). Aproximações nossas; a `World` os marca `legacyMode` (comando 0 no grupo, fora do despachante 0x569321).
  *  - as magias que a etapa 8b ainda não portou, chamadas pelos ganchos do pensamento portado: `pickOffensive` (AI_CasterOffensiveSpell
  *    0x57a769, que o pensamento portado já chama pela porta: aqui só para os modos do `legacyThink`); a fuga por magia (0x56cb8c/0x56cef3)
  *    já é a porta (exe/think.ts); AI_IdleCasterSupport 0x56c592 e `World.exeAutocast`
  *    (AI_Autocast 0x56bc7b, CTRL+U) já são a porta (sim/exe/think.ts), pelos adaptadores da World.
  *  - `guardRadius`: a regra do raio do Guard (AI_GroupCmd_Guard 0x5709d9 → 0x57026e), usada pelos testes.
  */
-import { canRevive } from "./necro";
 import { MINIMAL_GUARD_RANGE, type Unit, type World } from "./world";
-import { SPELL, type SpellDef } from "./spells";
-import { TICKS_PER_SEC, type Order } from "./types";
-
-const sid = (s: SpellDef) => Number(s.id);
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+import type { SpellDef } from "./spells";
+import type { Order } from "./types";
 
 /** Raio de guarda do GRUPO [exe 0x5709d9 → 0x57026e → 0x56f850]: a geometria do grupo dá `max(distância ao centroide + scanRange)`
  *  de cada unidade (`grupo+0x3c +0x2c`; unidade sozinha = o próprio scanRange, `+0xa5` = visão truncada); o comando Guard sobe isso
@@ -26,36 +22,6 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 export function guardRadius(r: number | undefined, sight = 0): number {
   const scan = Math.max(0, Math.floor(sight));
   return r && r > 0 ? Math.max(r, scan) : Math.max(MINIMAL_GUARD_RANGE, scan);
-}
-
-function recentAttacker(w: World, u: Unit, secs: number): Unit | undefined {
-  if (!u.lastAttacker || w.tick - u.lastHurtTick > secs * TICKS_PER_SEC) return undefined;
-  const a = w.get(u.lastAttacker);
-  return a && a.active && a.player !== u.player && w.canSee(u, a) ? a : undefined;
-}
-
-function alerted(w: World, u: Unit): Unit | undefined {
-  if (!u.alertTarget || w.tick - u.alertTick > 5 * TICKS_PER_SEC) return undefined;
-  const a = w.get(u.alertTarget);
-  return a && a.active && w.isEnemy(u, a) && w.canSee(u, a) ? a : undefined;
-}
-
-/** Ataca `t` (com `resume` = ordem a retomar depois). Conjuradores de IA podem trocar o golpe por magia [exe 0x57a769]. */
-export function engage(w: World, u: Unit, t: Unit, resume: Order | null = null): void {
-  // unidade do jogador invisível não parte para a briga sozinha (atacar desfaz a invisibilidade; só uma ordem do jogador o faz) — missão 77: o ritual dos necromantes
-  if (u.player === 1 && !u.isHero && w.invisible(u)) return;
-  const s = t.active ? pickOffensive(w, u, t) : null;   // em quem caiu só o golpe da arma (a ordem de magia em alvo caído é cancelada)
-  if (s) w.command(u, castAt(u, s, t));
-  else w.command(u, { type: "attack", target: t.id });
-  u.resume = resume;
-  // decisão da própria IA (não mensagem do cliente): vale no próximo pensamento 1×/s, sem a regra do "mesmo tique" (World.step)
-  u.orderTick = -1e9;
-}
-
-/** Ordem de Heal em quem ainda está morrendo (pode levantar) [exe 0x51a2b8] — não cancela a ordem. */
-function healsDying(w: World, u: Unit, spell: string, target: number): boolean {
-  const t = w.get(target), s = u.spells.find(x => x.id === spell);
-  return !!t && !!s && s.kind === "heal" && canRevive(w, u, t);
 }
 
 /** Ordem de lançar `s` "no alvo" da IA: Summon sai em quem lança (alcance 0; a criatura nasce perto dele) [exe 0x51a595]. */
@@ -92,7 +58,9 @@ function isHumanSide(w: World, u: Unit): boolean { return u.player === w.humanPl
  *  still/follow do herói. Aproximações nossas (alerta de grupo, revide, formação). A fuga
  *  (Wimpy/Withdraw) é a do pensamento portado (AI_GroupFlee 0x57377d) para todas. */
 export function legacyThink(w: World, u: Unit): void {
-  if (u.isHero) { heroLegacy(w, u); return; }
+  // o herói nas ordens do motor antigo (pegar, andar perto, magia no chão, sem alvo): a ordem do jogador manda; a guarda (botão Guard)
+  // é a porta desde o item 12 (AI_GroupCmd_Guard → classe 0xb)
+  if (u.isHero) return;
   const human = isHumanSide(w, u);
   if ((u.state === "attack" || u.state === "cast") && human) return;
   const ai = u.ai;
@@ -111,39 +79,4 @@ export function legacyThink(w: World, u: Unit): void {
     }
   }
   void ai;
-}
-
-/** O herói nas ordens still/follow/guarda (sem tratador portado): a ordem do jogador manda. */
-function heroLegacy(w: World, u: Unit): void {
-  if (u.state === "attack" || u.state === "cast") return;
-  const o = u.order;
-  if (o.type === "attack" && !w.validTarget(u, o.target)) w.resumeOrNone(u);
-  if (o.type === "cast" && o.target && o.target !== u.id && !w.validTarget(u, o.target) && !healsDying(w, u, o.spell, o.target)) w.resumeOrNone(u);
-  const order = u.order;
-  const busy = order.type === "attack" && !!u.target;
-  const resume = u.resume;
-  if (busy) {
-    const t = w.get(u.target)!;
-    if (resume?.type === "guard" && dist(t, { x: resume.x + 0.5, y: resume.y + 0.5 }) > guardRadius(resume.range) + 0.5) w.resumeOrNone(u);
-    // ataque corpo a corpo: autocast entre golpes [exe 0x56aee2]
-    else if (w.attackRange(u) < 2 && u.cooldown <= 0 && u.mana >= 5 && u.spells.length) w.exeAutocast(u);
-    void t;
-    return;
-  }
-  switch (order.type) {
-    case "guard": {
-      // Guard do herói (pacote 5: sem `case` executado no corpus) [est]: alvos no raio em volta do posto, revide de quem bateu há < 3 s
-      const r = guardRadius(order.range);
-      const post = { x: order.x, y: order.y };
-      const e = w.nearestEnemy(u, r, undefined, post) ?? (() => {
-        const a = recentAttacker(w, u, 3);
-        return a && dist(a, { x: post.x + 0.5, y: post.y + 0.5 }) <= r + w.sightOf(u) ? a : undefined;
-      })();
-      if (e) { engage(w, u, e, { ...order }); return; }
-      if (u.cx === post.x && u.cy === post.y) w.exeAutocast(u);
-      return;
-    }
-    default:
-      return;
-  }
 }
