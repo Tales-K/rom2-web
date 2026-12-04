@@ -359,6 +359,10 @@ def export_objects(ext, world):
             # recorte sem deslocamento (ex.: cactos mortos): base no centro da célula + 12 px (como o visualizador antigo)
             ax, ay = ox + w // 2, oy + h - 12
         objs[str(oid)] = {"name": o.get("DescText", ""), "file": fidx, "frames": seq, "times": times, "ax": ax, "ay": ay}
+        dead = o.get("DeadObject")
+        if isinstance(dead, int) and 0 <= dead < 0x80000000:
+            # DeadObject (def +0x44): o objeto queimado que o cliente desenha, quadro 0, na célula com o bit 0x2000 (g_400000 ~4017)
+            objs[str(oid)]["dead"] = dead
     world["objects"] = objs
     world["objectFiles"] = ofiles
     print("objetos:", len(objs), "arquivos:", len(ofiles), "animados:", sum(1 for v in objs.values() if len(v["frames"]) > 1))

@@ -4,15 +4,21 @@
  * a altitude dos 4 cantos (o exe estica cada coluna de pixels entre as bordas interpoladas, 0x4575fe), com o brilho do vértice
  * (96 − L)/32 interpolado. As 52 colunas de tiles (graphics/terrain/tileN-MM) vão para um atlas único (1664×512) amostrado
  * sem filtro; a água troca só as coordenadas de textura (4 quadros, MapView). Só WebGL: sem ele a vista usa os sprites planos.
+ * Chão queimado (mission/scorch.ts; g_400000 ~2618): com a máscara dirt.png, o atlas ganha 4 faixas embaixo, cada uma com todos os
+ * tiles e a variante k da máscara por cima (os bytes não nulos, 0x452bbd); `burn` troca as coordenadas da célula para a faixa
+ * 1 + (x + 5·y) & 3, fora da água.
  */
 import { Buffer, BufferUsage, Container, Geometry, Mesh, Shader, Texture, TextureSource } from "pixi.js";
 import { type Relief, TILE_PX as TILE } from "./relief";
+import { burnVariant, isWaterTile } from "./scorch";
 
 const CHUNK = 16;
 /** faixas por célula: a interpolação por coluna do exe fica a ≤ 1 px nas células mais tortas */
 const STRIPS = 4;
 const VPC = (STRIPS + 1) * 2;   // vértices por célula
 const IPC = STRIPS * 6;          // índices por célula
+/** altura de uma faixa do atlas (16 linhas de tiles) */
+const BAND = 16 * TILE;
 
 const VERT = `
 in vec2 aPosition;
@@ -55,14 +61,17 @@ export class TerrainMesh {
   private atlasW = 0;
   private atlasH = 0;
   private shader?: Shader;
+  /** o atlas tem as faixas queimadas (dirt.png carregou) */
+  private burnable = false;
 
   /**
    * @param tiles ids de tile por célula (bloco 1 do .alm)
    * @param files colunas de tiles (52 arquivos, 16 linhas de 32 px)
    * @param scale divisor do ganho (o mundo inteiro já recebe o ganho WORLD_GAIN do filtro)
    */
-  constructor(private readonly relief: Relief, private readonly tiles: number[], files: Texture[], scale: number) {
-    const atlas = buildAtlas(files);
+  constructor(private readonly relief: Relief, private readonly tiles: number[], files: Texture[], scale: number, dirt?: Texture) {
+    const atlas = buildAtlas(files, dirt);
+    this.burnable = atlas.height > BAND;
     this.atlasW = atlas.width; this.atlasH = atlas.height;
     const src = TextureSource.from(atlas);
     src.scaleMode = "nearest";
@@ -76,9 +85,9 @@ export class TerrainMesh {
     for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < this.chunkCols; cx++) this.buildChunk(cx, cy);
   }
 
-  private uvOf(id: number): [number, number] {
+  private uvOf(id: number, band = 0): [number, number] {
     const f = id >> 4, r = id & 15;
-    return [f * TILE, r * TILE];
+    return [f * TILE, r * TILE + band * BAND];
   }
 
   private buildChunk(cx: number, cy: number): void {
@@ -152,8 +161,8 @@ export class TerrainMesh {
   }
 
   /** Coordenadas de textura das STRIPS+1 colunas da célula (atlas normalizado; meio texel para dentro nas bordas). */
-  private writeUV(uv: Float32Array, v0: number, id: number): void {
-    const [u0, t0] = this.uvOf(id);
+  private writeUV(uv: Float32Array, v0: number, id: number, band = 0): void {
+    const [u0, t0] = this.uvOf(id, band);
     const W = this.atlasW, H = this.atlasH;
     for (let k = 0; k <= STRIPS; k++) {
       const u = (u0 + Math.min(TILE - 0.01, Math.max(0.01, k * TILE / STRIPS))) / W;
@@ -186,14 +195,31 @@ export class TerrainMesh {
     this.visible = vis;
   }
 
+  /** A célula (x, y) queimou (bit 0x2000): o tile com a máscara (x + 5·y) & 3; a água fica como está. */
+  burn(x: number, y: number): void {
+    const { w, h } = this.relief;
+    if (!this.burnable || x < 0 || y < 0 || x >= w || y >= h) return;
+    const id = (this.tiles[y * w + x] ?? 0) & 0x1fff;
+    if (isWaterTile(id)) return;
+    const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
+    const x0 = cx * CHUNK, y0 = cy * CHUNK, x1 = Math.min(w, x0 + CHUNK);
+    const buf = this.uvBufs[cy * this.chunkCols + cx];
+    if (!buf) return;
+    this.writeUV(buf.data as Float32Array, ((y - y0) * (x1 - x0) + (x - x0)) * VPC, id, 1 + burnVariant(x, y));
+    buf.update();
+  }
+
   destroy(): void { this.root.destroy({ children: true }); this.shader?.destroy(); }
 }
 
-/** Atlas das colunas de tiles: arquivo f em x = 32·f; tile ausente = magenta (como antes). */
-function buildAtlas(files: Texture[]): HTMLCanvasElement {
+/** Atlas das colunas de tiles: arquivo f em x = 32·f; tile ausente = magenta (como antes). Com a máscara `dirt` (32 × 128), mais 4
+ *  faixas: a faixa 1 + k = a faixa 0 com a variante k repetida por cima de cada tile. */
+function buildAtlas(files: Texture[], dirt?: Texture): HTMLCanvasElement {
   const cv = document.createElement("canvas");
+  const dres = (dirt?.source as unknown as { resource?: CanvasImageSource } | undefined)?.resource;
+  const bands = dres && dirt!.height >= 4 * TILE ? 5 : 1;
   cv.width = Math.max(1, files.length) * TILE;
-  cv.height = 16 * TILE;
+  cv.height = BAND * bands;
   const ctx = cv.getContext("2d")!;
   ctx.fillStyle = "#ff00ff";
   ctx.fillRect(0, 0, cv.width, cv.height);
@@ -201,7 +227,16 @@ function buildAtlas(files: Texture[]): HTMLCanvasElement {
   files.forEach((t, f) => {
     const res = (t.source as unknown as { resource?: CanvasImageSource }).resource;
     if (!res || !t.width) return;
-    try { ctx.clearRect(f * TILE, 0, TILE, Math.min(cv.height, t.height)); ctx.drawImage(res, 0, 0, TILE, Math.min(cv.height, t.height), f * TILE, 0, TILE, Math.min(cv.height, t.height)); } catch { /* imagem não legível */ }
+    try { ctx.clearRect(f * TILE, 0, TILE, Math.min(BAND, t.height)); ctx.drawImage(res, 0, 0, TILE, Math.min(BAND, t.height), f * TILE, 0, TILE, Math.min(BAND, t.height)); } catch { /* imagem não legível */ }
   });
+  for (let k = 0; k + 1 < bands; k++) {
+    const y = (k + 1) * BAND;
+    ctx.drawImage(cv, 0, 0, cv.width, BAND, 0, y, cv.width, BAND);
+    const pc = document.createElement("canvas");
+    pc.width = pc.height = TILE;
+    pc.getContext("2d")!.drawImage(dres!, 0, k * TILE, TILE, TILE, 0, 0, TILE, TILE);
+    ctx.fillStyle = ctx.createPattern(pc, "repeat")!;
+    ctx.fillRect(0, y, cv.width, BAND);
+  }
   return cv;
 }

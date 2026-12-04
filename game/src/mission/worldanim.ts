@@ -29,7 +29,8 @@ const SHADOW_SY = 1 / Math.cos(SHADOW_SKEW);
  *  OBJ_LIFT fica só como sobra constante (0 = nenhuma). */
 export const OBJ_LIFT = 0;
 
-export interface ObjDef { name: string; file: number; frames: number[]; times: number[]; ax: number; ay: number; }
+/** `dead` = DeadObject (objects.reg, def +0x44): o objeto desenhado na célula queimada (mission/scorch.ts) */
+export interface ObjDef { name: string; file: number; frames: number[]; times: number[]; ax: number; ay: number; dead?: number; }
 export interface ObjFile { image: string; imageB?: string; cw: number; ch: number; cols: number; count: number; sizes: [number, number][]; }
 export interface StDef {
   name: string; image: string; imageB?: string; w: number; h: number; count: number; tw: number; th: number; fh: number;
@@ -127,6 +128,31 @@ export class WorldAnim {
     return p;
   }
 
+  /** objetos por célula (y·w + x) com o DeadObject, para `burn` */
+  private burnable = new Map<number, { it: Item; def: ObjDef; fe: ObjFile }>();
+  private objFiles = new Map<number, [GridAtlas | undefined, GridAtlas | undefined]>();
+  private wj?: WorldJson;
+
+  /**
+   * A célula (x, y) queimou (bit 0x2000): o objeto com DeadObject vira o objeto queimado, quadro 0 do arquivo dele, parado (g_400000
+   * ~4017: o sprite def+0xc do DeadObject e o quadro 0; o centro sai do objeto original, +0x20 − +0x18/2 e +0x24 − +0x1c/2, sobre o
+   * tamanho do sprite queimado).
+   */
+  burn(x: number, y: number): void {
+    const k = y * this.data.map.w + x, e = this.burnable.get(k);
+    if (!e) return;
+    this.burnable.delete(k);
+    const dd = this.wj?.objects[String(e.def.dead)], fd = dd ? this.wj?.objectFiles[String(dd.file)] : undefined;
+    const [atlas, atlasB] = dd ? this.objFiles.get(dd.file) ?? [] : [];
+    if (!dd || !fd || !atlas) return;
+    const ax = (fd.cw / 2 + (e.def.ax - e.fe.cw / 2)) / fd.cw, ay = (fd.ch / 2 + (e.def.ay - e.fe.ch / 2)) / fd.ch;
+    const { it } = e;
+    it.atlas = atlas; it.atlasB = atlasB; it.frames = [0]; it.times = []; it.cur = 0;
+    it.sprite.texture = atlas.frame(0); it.sprite.anchor.set(ax, ay);
+    if (it.b) { if (atlasB) { it.b.texture = atlasB.frame(0); it.b.anchor.set(ax, ay); } else it.b.visible = false; }
+    if (it.shadow) { it.shadow.texture = it.sprite.texture; it.shadow.anchor.set(ax, ay); }
+  }
+
   /** estruturas estáticas por id do mapa (quadro "vivo" e quadro "destruída" = `dead` de structures.reg): alavancas ligadas mostram o 2º quadro */
   private byStructure = new Map<number, { it: Item; alive: number; dead: number }>();
 
@@ -156,8 +182,10 @@ export class WorldAnim {
     const map = this.data.map;
     this.chunkCols = Math.ceil(map.w / CHUNK);
     // --- objetos
-    const files = new Map<number, [GridAtlas | undefined, GridAtlas | undefined]>();
-    const used = [...new Set(map.objs.map(o => wj.objects[String(o[2])]?.file).filter((f): f is number => f !== undefined))];
+    this.wj = wj;
+    const files = this.objFiles;
+    const ids = map.objs.map(o => wj.objects[String(o[2])]).flatMap(d => (d ? [d, wj.objects[String(d.dead)]] : []));
+    const used = [...new Set(ids.map(d => d?.file).filter((f): f is number => f !== undefined))];
     await Promise.all(used.map(async f => {
       const fe = wj.objectFiles[String(f)];
       if (!fe) return;
@@ -197,6 +225,7 @@ export class WorldAnim {
       this.sorted.addChild(s);
       const it: Item = { sprite: s, b, shadow: sh, atlas, atlasB, frames: def.frames, times: def.times, offset, cur: k0 };
       this.add(ox, oy, it);
+      if (def.dead !== undefined) this.burnable.set(oy * map.w + ox, { it, def, fe });
       this.stats.objects++;
       if (def.frames.length > 1) this.stats.animated++;
     }

@@ -17,9 +17,10 @@ import { type BarKind, barFill, drawBar, hpKind } from "./bars";
 import { Effects } from "./effects";
 import { loadPaletted } from "./palette";
 import { Relief, lightParamsAt } from "./relief";
+import { Scorch, burnVariant, isWaterTile } from "./scorch";
 import type { MissionData } from "./setup";
 import { TerrainMesh } from "./terrainmesh";
-import { SHADOW_ALPHA, WorldAnim, makeShadow } from "./worldanim";
+import { SHADOW_ALPHA, WorldAnim, loadWorldJson, makeShadow } from "./worldanim";
 
 export const TILE = 32;
 const CHUNK = 16;
@@ -87,6 +88,8 @@ export class MapView {
   private ballTex: Texture = Texture.EMPTY;
   private hoverFilter = (() => { const f = new ColorMatrixFilter(); f.brightness(1.5, false); return f; })();
   private chunks: Container[] = [];
+  /** as 4 variantes da máscara do chão queimado (dirt.png) para o terreno plano */
+  private dirtTex: Texture[] = [];
   private chunkCols = 0;
   private tileTex: Texture[] = [];
   private sheets = new Map<string, UnitSheet>();
@@ -162,13 +165,15 @@ export class MapView {
         this.tileTex[f * 16 + r] = r < rows ? new Texture({ source: base.source, frame: new Rectangle(0, r * TILE, TILE, TILE) }) : Texture.WHITE;
       }
     });
+    const dirt = await this.game.data.texture("assets/terrain/dirt.png").catch(() => undefined);
+    if (dirt?.width) for (let k = 0; k < 4; k++) this.dirtTex.push(new Texture({ source: dirt.source, frame: new Rectangle(0, k * TILE, TILE, TILE) }));
     this.tileColor = computeTileColors(files);
     this.updateTerrainLight(true);
     // terreno com relevo: malha por bloco (só WebGL); mapa plano ou outro renderizador: sprites por célula
     const webgl = (this.game.app.renderer as unknown as { name?: string }).name === "webgl";
     if (webgl && !this.relief.flat) {
       try {
-        this.terrainMesh = new TerrainMesh(this.relief, map.tiles, files, WORLD_GAIN);
+        this.terrainMesh = new TerrainMesh(this.relief, map.tiles, files, WORLD_GAIN, dirt?.width ? dirt : undefined);
         this.terrain.addChild(this.terrainMesh.root);
       } catch (e) { console.warn("[view] terreno com relevo indisponível:", e); this.terrainMesh = undefined; }
     }
@@ -201,6 +206,13 @@ export class MapView {
     try { animated = await this.worldAnim.load(this.smoothing); } catch (e) { console.warn("[view] objetos animados indisponíveis:", e); }
     if (!animated) { this.worldAnim = undefined; await this.loadStaticWorld(); }
     await this.effects.load().catch(() => undefined);
+    // chão queimado (mission/scorch.ts): a explosão da Fireball e a Wall of Fire queimam; a vista troca o tile e o objeto
+    const wj = await loadWorldJson(this.game);
+    const objAt = new Map<number, number>();
+    for (const [ox, oy, id] of map.objs) objAt.set(oy * map.w + ox, id);
+    const scorch = new Scorch(map.w, map.h, map.tiles, (x, y) => objAt.get(y * map.w + x), id => wj?.objects[String(id)]?.dead);
+    scorch.onBurn = (x, y) => { this.terrainMesh?.burn(x, y); this.worldAnim?.burn(x, y); this.burnFlat(x, y); };
+    this.effects.scorch = scorch;
     await this.loadSackFrames();
     // folhas de animação das unidades presentes
     onProgress?.("units");
@@ -209,6 +221,15 @@ export class MapView {
   }
 
   /** Estrutura do mapa (id do script) mostrada "destruída"/ligada (quadro `dead` de structures.reg): alavancas. */
+  /** Terreno plano (sem a malha): a variante da máscara por cima do tile da célula queimada, fora da água. */
+  private burnFlat(x: number, y: number): void {
+    const map = this.data.map, c = this.chunks[Math.floor(y / CHUNK) * this.chunkCols + Math.floor(x / CHUNK)];
+    if (this.terrainMesh || !c || !this.dirtTex.length || isWaterTile(map.tiles[y * map.w + x] ?? 0)) return;
+    const s = new Sprite(this.dirtTex[burnVariant(x, y)]);
+    s.position.set(x * TILE, y * TILE);
+    c.addChild(s);
+  }
+
   setStructureDead(id: number, dead: boolean): void { this.worldAnim?.setStructureDead(id, dead); }
 
   /** Objetos/estruturas estáticos (assets/objects, assets/structures) — reserva quando world.json falta. */

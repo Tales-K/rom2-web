@@ -88,8 +88,25 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   - os sprites (unidades, objetos, sombras; a unidade selecionada sempre com 0): a paleta do nível k de 16 (0x42339e caso 2) =
     cor × 2·(16 − k)/16 — de dia (k = 3) × 1,625, de noite (k = 8) × 1, aceso (k = 0) × 2;
   - Light/Darkness também gravam o L do relevo nos 4 cantos: 0 / 0x50 (0x404910, chamado por 0x41d3b9).
-  Falta trocar a noite da vista (`mission/view.ts`) por isso. O chão em brasa da explosão da Fireball (+0xa94: sprite 15 no passe do
-  chão com o quadro valor/2, e a luz pelo estado) também não existe no nosso.
+  Falta trocar a noite da vista (`mission/view.ts`) por isso (a luz das brasas +0xa94 entra junto).
+
+### Chão queimado (exe; `mission/scorch.ts`)
+
+- Bit 0x2000 do tile da célula no mapa do cliente = célula queimada. O desenho do chão (g_400000 ~2618) copia o tile das células
+  queimadas fora da água (classe (id & 0x1fff) >> 6 de 8 a 11) e põe por cima os bytes não nulos (0x452bbd) da variante (x + 5·y) & 3
+  de `graphics/terrain/dirt.bmp` (32 × 128; índices 200 e 254 = (15,13,11) e (26,26,26), a mesma cor nas 52 paletas de tiles); não
+  depende de opção.
+- Objetos (~4017): na célula queimada, o objeto com DeadObject (def +0x44 ≠ −1; objects.reg) é desenhado como o DeadObject, quadro 0
+  do arquivo dele (def +0xc), sem animar; o centro sai do objeto original (+0x20 − +0x18/2, +0x24 − +0x1c/2) sobre o tamanho do
+  sprite queimado. 58 objetos têm DeadObject (`world.json` ganhou `dead`).
+- Brasas +0xa94 (célula → estado): 0x40c0b0 soma 1 por tique do cliente (antes de andar os efeitos) e tira no 0x16 = 22. Luz pelo
+  estado ÷ 2 (`emberLight`). Na água, com estado < 0x12, o vapor: sprite 8 ("steam", 9 quadros 64 × 96) no quadro estado >> 1,
+  centrado no centro da célula − altura (0x406f43 ~3978), só com a opção de luz DAT_005f17f0 (1 no .data do exe; o diálogo de opções
+  0x440000 ~1752 a grava, controle 0x20, e a zera se a animação DAT_005f17ec, controle 0x21, está desligada).
+- Quem queima: a explosão da Fireball (efeito 0xd, 0x46c1d0) nas 3 × 3 células em volta da dela — no contador 4 põe em brasa (estado 0)
+  as ainda não queimadas que têm objeto com DeadObject ou são água; no contador 8 queima as que não são água ou têm qualquer objeto;
+  a Wall of Fire (0x41c18c com param_5 = 3, quando o bit da área entra na célula) põe em brasa a célula não queimada com objeto
+  queimável e queima a célula (mesmo água: o chão da água não muda).
 
 ## Correções feitas (nosso)
 
@@ -106,6 +123,7 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
 | Teleport / projéteis | quadro do Teleport pela regra padrão; o projétil começava no contador 0 | Teleport: contador − 1, 1 fase por tique; o projétil começa no contador 1 (incrementa antes do quadro) | 0x46c1d0 |
 | raios do Lightning / Prismatic Spray | um sprite 28 / 30 voando como projétil pelo tempo de voo do sim (Lightning 9 tiques, quadro pela regra padrão) | `mission/rayfx.ts`: o raio de pontos refeito a cada tique do ponto de lançar ao alvo por 13 tiques, quadros 4,3,2,1,0,1,2,1,0,1,2,3,4 (+ cor × 5 no Prismatic); m10_mage: 31–36 pontos por tique | 0x46707e, 0x46c1d0, 0x46d46a, 0x4c8863, 0x4c819d, 0x4c8069, 0x46cb7b |
 | sons de lançar | Wall of Fire 90, Blizzard 523 e outros pela tabela antiga; mais um som ao criar a área | 508 + id × 2 (500 + tipo; 514/522/527 mudos) | 0x467da8, 0x40d9b2 |
+| chão queimado | nada: a Fireball e a Wall of Fire não deixavam marca | `mission/scorch.ts` (bit 0x2000 e brasas +0xa94); o tile com `dirt.png` (faixas 1–4 do atlas da malha; sprite por cima no terreno plano), o objeto vira o DeadObject, o vapor 8 na água; explosão em (3,2) num mapa de teste: 4 brasas no contador 4, 7 células queimadas no 8; brasa sai no tique 22, vapor até o 17 | 0x46c1d0 (0xd), 0x41c18c, 0x40c0b0, 0x406f43, 0x452bbd, g_400000 ~2618/~4017 |
 
 ## Veredito por magia
 
