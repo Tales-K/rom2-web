@@ -170,8 +170,8 @@ export class WorldAnim {
     const k = Math.floor(cy / CHUNK) * this.chunkCols + Math.floor(cx / CHUNK);
     (this.chunks[k] ??= []).push(it);
     if (it.frames.length > 1) (this.animated[k] ??= []).push(it);
+    // a camada B é filha do sprite: aparece e some com ele (antes ficava escondida aqui e setChunk não a mostrava)
     it.sprite.visible = false;
-    if (it.b) it.b.visible = false;
     if (it.shadow) it.shadow.visible = false;
   }
 
