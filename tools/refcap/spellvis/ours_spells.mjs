@@ -63,11 +63,12 @@ const FX_DUMP = () => {
   const scr = s => { const p = s.getGlobalPosition(); return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; };
   const fr = s => { const t = s.texture, f = t?.frame; return f ? { x: f.x, y: f.y, w: f.width, h: f.height } : null; };
   const img = d => d?.image ?? null;
-  const out = { cam: [cam.x, cam.y], zoom: z, tick: m.world.tick, flying: [], shots: [], areas: [], auras: [], layer: fx.layer.parent?.label ?? null };
+  const out = { cam: [cam.x, cam.y], zoom: z, tick: m.world.tick, flying: [], shots: [], rays: [], areas: [], auras: [], layer: fx.layer.parent?.label ?? null };
   for (const [id, f] of fx.flying) {
     const s = f.g ?? f.sprite;
     out.flying.push({ id, image: img(f.def), pos: scr(s), frame: f.g ? null : fr(f.sprite), flip: s.scale.x < 0, visible: s.visible, spell: f.spell ?? null });
   }
+  for (const r of fx.rays ?? []) out.rays.push({ image: `pr_${r.id}.webp`, frame: r.frame, color: r.color, n: r.pts.length, first: r.pts[0] ?? null, last: r.pts[r.pts.length - 1] ?? null, pos: r.sprites[0] ? scr(r.sprites[0]) : null, visible: !!r.sprites[0]?.visible });
   for (const s of fx.shots) out.shots.push({ image: img(s.def), pos: scr(s.sprite), frame: fr(s.sprite), visible: s.sprite.visible });
   for (const [id, a] of fx.areas) out.areas.push({ id, image: img(a.def), n: a.sprites.length, cells: a.sprites.map(s => [s.cx, s.cy]),
     frames: a.sprites.slice(0, 4).map(s => fr(s.s)) });
@@ -185,7 +186,7 @@ async function main() {
         meta.frames = frames;
         meta.errors = errors.splice(0);
         fs.writeFileSync(path.join(dir, "log.json"), JSON.stringify(meta, null, 1));
-        const kinds = new Set(frames.flatMap(f => [...f.flying.map(x => x.image), ...f.shots.map(x => x.image), ...f.areas.map(x => x.image), ...f.auras.map(x => x.image)]));
+        const kinds = new Set(frames.flatMap(f => [...f.flying.map(x => x.image), ...f.shots.map(x => x.image), ...(f.rays ?? []).map(x => x.image), ...f.areas.map(x => x.image), ...f.auras.map(x => x.image)]));
         summary[key] = { images: [...kinds], errors: meta.errors.length };
         console.log(key, JSON.stringify(summary[key]));
       } catch (e) {
