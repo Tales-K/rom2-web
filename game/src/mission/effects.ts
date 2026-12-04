@@ -16,6 +16,7 @@ import type { Projectile, Unit, World } from "../sim/world";
 import { ANIM_UNIT_MS, dir16, type AnimTable } from "./animTiming";
 import { projectileSpriteId, spellSpriteId } from "./fxrules";
 import { CListPtrIter } from "../sim/exe/mfc";
+import { RAY_STEPS, rayFrame, rayPath } from "./rayfx";
 import { FX_DRAIN, FX_HEAL, crtRand, fxAttach, fxDetach, unitFxTick, type Particle, type UnitFxEntry } from "./unitfx";
 import { GridAtlas, WORLD_BASE, loadWorldJson, type PrDef, type WorldJson } from "./worldanim";
 
@@ -57,6 +58,12 @@ interface FlyFx {
 interface OneShot { sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; steps: number; kind: "default" | "teleport" | "meteor"; x: number; y: number; baseY: number; }
 /** Partículas presas à unidade (mission/unitfx.ts): a lista +0x130, as partículas +0x11c do último tique e os sprites atrás/na frente do corpo. */
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
+/** Raio do Lightning (0x1c, sprite 28) / Prismatic Spray (0x1e, sprite 30, cor i % 7) (mission/rayfx.ts): parado no ponto de lançar (px do
+ *  mundo, `lift` acima do chão), até a unidade `to`; os pontos do último tique e os sprites deles. */
+interface RayFx { id: string; atlas: GridAtlas; born: number; tick: number; frame: number; color: number; from: number; x: number; y: number; lift: number; to: number; pts: [number, number][]; sprites: Sprite[]; }
+/** Projéteis desenhados como raio (id da magia → sprite): o efeito do cliente 0x1c/0x1e (0x46707e). */
+const RAYS: Record<number, string> = { 10: "28", 11: "30" };
+
 interface AreaFx { sprites: { s: Sprite; cx: number; cy: number }[]; atlas: GridAtlas; def: PrDef; key: string; }
 
 export class Effects {
@@ -69,6 +76,9 @@ export class Effects {
   private loading = new Set<string>();
   private flying = new Map<number, FlyFx>();
   private shots: OneShot[] = [];
+  private rays: RayFx[] = [];
+  /** projéteis do sim já trocados por um raio (Lightning, Prismatic Spray) */
+  private rayed = new Set<number>();
   private areas = new Map<number, AreaFx>();
   private unitFx = new Map<number, UnitFx>();
   /** tique da simulação até onde as partículas presas às unidades já andaram (0x4676de roda uma vez por tique de 16/s) */
@@ -239,6 +249,8 @@ export class Effects {
     const alive = new Set<number>();
     for (const p of this.world.projectiles) {
       if (p.done) continue;
+      const ray = RAYS[Number(p.spell?.id)];
+      if (ray) { if (!this.rayed.has(p.id) && this.addRay(p, ray)) this.rayed.add(p.id); continue; }
       alive.add(p.id);
       let f = this.flying.get(p.id);
       if (!f) {
@@ -291,8 +303,58 @@ export class Effects {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       if (!this.stepShot(this.shots[i]!)) { this.shots[i]!.sprite.destroy(); this.shots.splice(i, 1); }
     }
+    if (this.rayed.size) {
+      const live = new Set(this.world.projectiles.map(p => p.id));
+      for (const id of this.rayed) if (!live.has(id)) this.rayed.delete(id);
+    }
+    this.updateRays();
     this.updateAreas(now);
     this.updateUnitFx();
+  }
+
+  /** O raio do projétil `p` (0x46707e: efeito 0x1c/0x1e parado no ponto de lançar, 13 passos); false = o atlas ainda está carregando. */
+  private addRay(p: Projectile, id: string): boolean {
+    const atlas = this.ensure(id);
+    if (!atlas) return false;
+    const tick = this.world.tick;
+    // Prismatic Spray: um efeito com todos os alvos (+0xb0), cada raio com a cor = a ordem do alvo % 7 (0x46d46a)
+    const color = id === "30" ? this.rays.filter(r => r.id === id && r.from === p.from && r.born === tick).length % 7 : 0;
+    this.rays.push({ id, atlas, born: tick, tick: tick - 1, frame: 0, color, from: p.from, x: p.x * TILE, y: p.y * TILE, lift: FLY_H + this.heightAt(p.x, p.y), to: p.to, pts: [], sprites: [] });
+    return true;
+  }
+
+  /**
+   * Os raios, um passo por tique da simulação (0x46c1d0 e vtable+0x50 = 0x46d46a): contador = tiques desde a criação + 1, quadro em vaivém
+   * (rayFrame) e os pontos refeitos de novo (rayPath, com o rand do cliente) do ponto de lançar ao centro da unidade-alvo; sem o alvo, ficam
+   * os do tique anterior. Cada ponto: o sprite centrado nele (0x46cb7b: x − 8, y − 8 no quadro de 16 × 16), quadro + cor × 5.
+   */
+  private updateRays(): void {
+    const tick = this.world.tick;
+    const camX = Math.floor((this.listener.x - 424) / TILE) * TILE, camY = Math.floor((this.listener.y - 384) / TILE) * TILE;
+    for (let i = this.rays.length - 1; i >= 0; i--) {
+      const r = this.rays[i]!;
+      if (tick - r.born >= RAY_STEPS) { for (const s of r.sprites) s.destroy(); this.rays.splice(i, 1); continue; }
+      for (let k = Math.max(r.tick + 1, tick - 63); k <= tick; k++) {
+        r.frame = rayFrame(k - r.born + 1, r.frame);
+        const t = r.to ? this.world.get(r.to) : undefined;
+        if (!t) continue;
+        // na tela (relativo ao canto da vista, como +0x54/+0x58 do exe), e de volta ao mundo
+        const x0 = r.x - camX, y0 = r.y - r.lift - camY;
+        const x1 = t.x * TILE - camX, y1 = t.y * TILE - this.heightAt(t.x, t.y) - camY;
+        r.pts = rayPath(x0, y0, x1, y1, this.rand).map(([x, y]) => [x + camX, y + camY]);
+      }
+      r.tick = tick;
+      const vis = this.isCellVisible(r.x / TILE, r.y / TILE) || (!!r.to && !!this.world.get(r.to) && this.isVisible(this.world.get(r.to)!));
+      const tex = r.atlas.frame(r.frame + r.color * 5);
+      while (r.sprites.length < r.pts.length) { const s = new Sprite(tex); s.anchor.set(0.5); this.layer.addChild(s); r.sprites.push(s); }
+      r.sprites.forEach((s, j) => {
+        const pt = r.pts[j];
+        s.visible = vis && !!pt;
+        if (!pt) return;
+        s.texture = tex;
+        s.position.set(pt[0], pt[1]);
+      });
+    }
   }
 
   /**

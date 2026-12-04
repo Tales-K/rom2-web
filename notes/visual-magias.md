@@ -55,6 +55,16 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
 - **Áreas progressivas** (0x51806c, a cada 3 tiques; cada célula um 0x86 por 0x504524): Blizzard = 1 célula sorteada (±2) por pulso,
   32 pulsos, tipo 23 (0x17) com 0x10 passos — o meteoro: enquanto o contador < 8 o quadro 8 descendo de y − 28 + 4·contador, depois os
   quadros contador − 8 e o som 0x20b no 8; Acid Stream = as células do passo, tipo 27 com 0x12 passos.
+- **Efeito criado no quadro de lançar** (0x46707e, depois do 0x86 par / 0x8a): parte da mão da unidade (+0x108 da definição por direção)
+  e os passos +0xa8 são: 10/0x12/0x28 (Fire Arrow, Ice Missile, Stone Missile) distância/200, 0xc (Fireball) distância/0x180, 0x1c/0x1e
+  (Lightning, Prismatic Spray) 0xd = 13, 0x36 (Teleport) 0x15 = 21 (e uma cópia no destino, 0x46c154), 0x38/0x3c 1, o resto 0.
+- **Raios** (Lightning 0x1c, Prismatic Spray 0x1e): o efeito fica parado no ponto de lançar; quadro em vaivém pelo contador 1..13 =
+  4,3,2,1,0,1,2,1,0,1,2,3,4; no fim de cada tique vtable+0x50 = 0x46d46a refaz os pontos +0x11c até o centro da unidade-alvo
+  (+0x64, +0x68 − +0x6c − +0x10) por 0x4c8863: 0x4c819d deitado no comprimento (_hypot) — pontos de controle com desvio D ∈ [−3, 3] ×
+  0,03·comprimento (rand % 7 com o sinal alternando, aceito se |·| > 2 e o passo rand % 50 × 0,01 > 0,15, até t ≥ 0,7), os pontos médios
+  e as parábolas de 3 em 3 pontos (0x4c8069, amostra a cada 6 px), refeito se algum ponto passa de 0,15·comprimento — girado em torno do
+  1.º ponto; cada ponto um sprite 28 (quadro) / 30 (quadro + cor × 5, cor = ordem do alvo % 7) centrado nele (0x46cb7b). O 0x8c (do
+  ponto) cria o 0x1e com 13 passos e toca 530. A luz dos raios (0x46d0ef: quadro × 10 nas células dos pontos) não está implementada.
 - **Ordem do desenho do quadro** (0x406f43): chão (+ áreas do passe 1 + chão queimado, sprite 15 quadro valor/2) → sombras
   (DAT_005f17e8, vtable+0x2c) → todos os efeitos do cliente (CMap +0x27b = view+0x9ec, vtable+0x28) → áreas do passe 0 (Poison Cloud)
   → unidades e objetos (vtable+0x28, com as partículas presas) → sobreposições (vtable+0x30). Os efeitos ficam **sob** as unidades.
@@ -78,6 +88,7 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
 | Blizzard | nada desenhado | meteoro do tipo 23 por pulso: quadro 8 caindo 4 px por tique por 8 tiques, depois quadros 0–8, som 523 no 8º | 0x51806c, 0x46c1d0, 0x46cb7b |
 | explosões da Fireball / Acid Stream | (contador ÷ 2) % fases por fases × 2 tiques | 0x16 = 22 passos (Fireball) / 0x12 = 18 (Acid); som 513 na da Fireball | 0x5045a5, 0x51806c |
 | Teleport / projéteis | quadro do Teleport pela regra padrão; o projétil começava no contador 0 | Teleport: contador − 1, 1 fase por tique; o projétil começa no contador 1 (incrementa antes do quadro) | 0x46c1d0 |
+| raios do Lightning / Prismatic Spray | um sprite 28 / 30 voando como projétil pelo tempo de voo do sim (Lightning 9 tiques, quadro pela regra padrão) | `mission/rayfx.ts`: o raio de pontos refeito a cada tique do ponto de lançar ao alvo por 13 tiques, quadros 4,3,2,1,0,1,2,1,0,1,2,3,4 (+ cor × 5 no Prismatic); m10_mage: 31–36 pontos por tique | 0x46707e, 0x46c1d0, 0x46d46a, 0x4c8863, 0x4c819d, 0x4c8069, 0x46cb7b |
 | sons de lançar | Wall of Fire 90, Blizzard 523 e outros pela tabela antiga; mais um som ao criar a área | 508 + id × 2 (500 + tipo; 514/522/527 mudos) | 0x467da8, 0x40d9b2 |
 
 ## Veredito por magia
