@@ -20,7 +20,7 @@ frente F2 abaixo.
 | Menu, opções | cenários `menu_*`, overlay de cliques 100 % | visual verificado; a maioria das opções não tem efeito (#28) |
 | Criação de personagem | 39 cenários `chargen_*` (SSIM ≥ 0,997) | verificado; mínimos e efeito da dificuldade estimados |
 | Mapa global | 54 cenários `gm_*` | parcial (âncoras das bandeiras) |
-| Cidades | 96 cenários `town_*` (SSIM médio 0,96) | quase; animações a mais/a menos, ritmo medido e não lido do exe, marca de hover |
+| Cidades | 96 cenários `town_*` (55 fixos: SSIM médio 0,975 em 05/12) | quase; janela de dica medida (F4 parte 1); justificação do texto, falas, animações e ritmo do exe, marca de hover |
 | Taverna | `inn_*`, `inn_ssim.py` | parcial (taverna dos druidas, regra dos nomes) |
 | Loja | `shop_*`, `shop_hit_compare.py` | parcial (clique × arrastar #14, rótulos, encantar #13/#15) |
 | HUD da missão | 65 cenários (SSIM de região 0,76 → 0,92) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; telas da missão fora do overlay de cliques) |
@@ -565,6 +565,22 @@ Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em 
 encantar #13/#15, som do livro/olho #16), taverna dos druidas e regra dos nomes, escola de magia. Pronto quando: SSIM ≥ 0,98 nas
 cenas fixas e mesmas regiões de clique (overlay 100 %).
 
+**Plano (2026-12-05).** Linha de base nova (o nosso de 05/12 × `refs/original`, 55 cenários `town_*` fixos): SSIM médio 0,975; as
+cenas paradas e os hovers já estão em 0,984–0,994; os piores são as telas com a janela de dica (0,89–0,95) e as falas (0,955–0,975).
+Partes, cada uma medida nas capturas do original (casamento de molde, bordas) antes e depois (notes/compare.md, seção F4):
+1. Janela de dica (cidade, taverna, loja, criação): moldura, caixa, rótulo, botão. **Feita.**
+2. Texto justificado do corpo das dicas e das falas (a regra de espaçamento do original; as falas de Kaarg divergem ~19 %).
+3. Falas das cidades (janela, posição, botão Ok) em Kaarg e no acampamento.
+4. Animações e ritmo da cidade pelo exe (#40, #41) e a marca de hover.
+5. Loja (#14, #13/#15, #16, rótulos e preços dos pergaminhos); taverna dos druidas e regra dos nomes.
+
+**Parte 1 (2026-12-05): a janela de dica.** A caixa "Show tips next time" é o quadro pequeno do `radiob.256` (`radio_05`/`radio_04`,
+16×16), casado com erro 0,1 nas 5 telas (o nosso era um quadrado desenhado); o rótulo começa 21 px à direita dela, 2 px abaixo, com
+8 px visíveis entre as palavras; na cidade e na taverna a moldura tem 304×192 (não 308), 1 px mais à direita, e o CLOSE em
+(w − 111, h − 31). Erro médio dentro da janela: cidade 21,8 → 9,8, taverna 25,9 → 11,5, criação 13,5 → 12,3 e 5,5 → 4,2, loja
+27,8 → 26,1; fora dela igual. SSIM: `town_tip` 0,950 → 0,973, `inn_tip` 0,916 → 0,945, `town_press_inn` 0,916 → 0,944,
+`town_kaarg_press_inn` 0,891 → 0,919, `shop_tip` 0,924 → 0,926, `mp_chargen_a/b_tip` 0,985/0,969 → 0,988/0,972.
+
 ### F5 — Scripts de missão no original (1–2 sessões) — fechada
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões
 com eventos de script comparando o tique de cada gatilho com o nosso. Pronto quando: as inferências viram leitura do exe e os
@@ -783,8 +799,22 @@ Igles/Dina leva o corpo e a mochila (0x4ebd5f guarda a unidade inteira; o corpo 
 Igles o alcança no caminho; vitória real da 32 para os 4 heróis. A 60 (Dina na cratera a ≤ 3,5 da (47,69), dentro do ≤ 4 do T4) ainda
 falha por morte do Igles/Dina ou do herói. Vitórias reais: guerreiro 10/20/21/32; guerreira, mago e maga 10/20/21/30/32.
 Não medido: um herói forte no meio da campanha — não há save de jogo real além do começo (os saves de Kaarg/druidas são derivados do
-herói do New Game) e a vitória do original só enche vida e mana (0x4ebd5f), sem experiência. Observado: num save derivado o Igles só
-nasce ao entrar na estalagem; o nosso `joinFromInn` o junta ao entrar na cidade (conferir num save de vitória real da 21).
+herói do New Game) e a vitória do original só enche vida e mana (0x4ebd5f), sem experiência.
+
+**Parte 9 (2026-12-05): o Igles entra ao abrir a taverna.** O 0x48b885 (mensagem 0x42b) é a abertura da taverna — põe as telas
++0x104/+0x108/+0x10c (tavernas 0x49a428, 0x49bd95, 0x49e187) e manda o ScenarioEnterInn ao Server_InnNpcCreate 0x4f312a —, não a
+entrada na cidade; o outro chamador do 0x4f312a é a volta da vitória (0x4852d8, vars[773]). No original (harness, kaarg_30): no load,
+no mapa e de volta a Kaarg pelo mapa só o npc 21 no jogador do herói; com a taverna aberta, 21 e 22. `joinFromInn` saiu do
+`enterTown` para o `enterInn` (InnScene, e2e); o oráculo do DLL compara o grupo em cada passo. Teste: run.ts.
+
+**Fechamento (2026-12-05).** Conferido contra o original: o estado da campanha contra o Scenario.dll em 20 traços (vars, locais,
+local atual, lojas, frequentadores, vídeos e grupo iguais em todos os passos); as regras do exe portadas e medidas (estoque 0x522767,
+troca de mapa 0x4ebd5f com registro, corpo e mochila, Stand ground no começo, Igles na taverna); o fluxo inteiro (e2e) com recarga em
+cada ponto de salvamento idêntica; vitórias reais guerreiro 10/20/21/32, guerreira, mago e maga 10/20/21/30/32. Em aberto (o piloto
+para aqui; o resto segue forçado no e2e; lista em notes/campaign.md):
+1. Herói forte no meio da campanha medido no original (pede um save de jogo real em 31/41 ou uma sessão longa pelo harness).
+2. Vitórias reais de 31 e das 40–110: caem por morte do herói ou do Igles/Dina (causas 3/4) e pela causa 5 da 52 — força do grupo.
+3. Planos do piloto para 53 e 63–110.
 
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos
