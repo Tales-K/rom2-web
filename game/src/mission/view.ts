@@ -3,7 +3,7 @@
  * sombras, objetos/estruturas animados (worldanim.ts) e unidades num único container ordenado por Y, efeitos e projéteis
  * (effects.ts), luz do dia/noite (relief.ts + a sombra por célula de lightmap.ts), sacos de loot, barras de vida e números de dano.
  * Unidades (frente MOTOR-B): atlas indexados com a paleta do nível do monstro (palette.ts), camada B de suavização
- * (Settings.smoothing), sombra inclinada como nas capturas do original, tempos das animações em 1/16 s (units.reg).
+ * (Settings.smoothing), sombra inclinada pelo sol da hora (worldanim.ts `SUN`), tempos das animações em 1/16 s (units.reg).
  */
 import { ColorMatrixFilter, Container, Graphics, Rectangle, Sprite, Texture, type Text } from "pixi.js";
 import type { Game } from "../core/game";
@@ -17,11 +17,11 @@ import { AREA_DARKNESS, AREA_LIGHT, AREA_WALL_OF_FIRE, VertexLight, areaReliefLi
 import { type BarKind, barFill, drawBar, hpKind } from "./bars";
 import { Effects } from "./effects";
 import { loadPaletted } from "./palette";
-import { Relief, lightParamsAt } from "./relief";
+import { Relief, lightParamsAt, shadowShear } from "./relief";
 import { Scorch, burnVariant, isWaterTile } from "./scorch";
 import type { MissionData } from "./setup";
 import { TerrainMesh } from "./terrainmesh";
-import { SHADOW_ALPHA, WorldAnim, loadWorldJson, makeShadow } from "./worldanim";
+import { SUN, WorldAnim, loadWorldJson, makeShadow, setSun } from "./worldanim";
 
 export const TILE = 32;
 const CHUNK = 16;
@@ -37,7 +37,7 @@ function lowPassZ(cx: number, cy: number, sack: boolean): number {
 const WORLD_GAIN = 1.55;
 /** O ganho do filtro do mundo: a paleta de nível k = 0 das 16 do sprite (0x42339e caso 2: cor × 2·(16 − k)/16). O sprite com sombra
  *  (unidades, objetos, estruturas, sacos) leva o tint (16 − k)/16 do nível da célula (mission/lightmap.ts `cellShade`: de dia k = 3
- *  → × 1,625, de noite k = 8 → × 1, a unidade selecionada k = 0 → × 2); o terreno tem o seu (a malha divide por este ganho) e o que
+ *  → × 1,625, de noite k = 8 → × 1, a unidade sob o cursor k = 0 → × 2); o terreno tem o seu (a malha divide por este ganho) e o que
  *  não tem nível (terreno plano, efeitos) fica no ganho medido `WORLD_GAIN` [est]. */
 const PALETTE_GAIN = 2;
 const gray = (f: number): number => { const c = Math.max(0, Math.min(255, Math.round(255 * f))); return (c << 16) | (c << 8) | c; };
@@ -107,7 +107,6 @@ export class MapView {
   readonly bars = new Container();
   readonly effects: Effects;
   private ballTex: Texture = Texture.EMPTY;
-  private hoverFilter = (() => { const f = new ColorMatrixFilter(); f.brightness(1.5, false); return f; })();
   private chunks: Container[] = [];
   /** as 4 variantes da máscara do chão queimado (dirt.png) para o terreno plano */
   private dirtTex: Texture[] = [];
@@ -443,16 +442,16 @@ export class MapView {
       const side = u.stats.size ?? 1;
       v.root.zIndex = u.state === "dead" ? lowPassZ(Math.floor(u.x + (side - 1) / 2), Math.floor(u.y + (side - 1) / 2), false) : py + (u.flying ? 64 : 0);
       this.updateSprite(u, v, now);
-      // o nível de sombra da célula (0x404a2a); a unidade selecionada sempre com 0 (0x42339e caso 2)
-      v.root.tint = SHADE_TINT[this.selectedOwn.has(u.id) || u.id === this.selectedId || this.selectedExtra.has(u.id) ? 0 : this.shadeAt(u.cx, u.cy)]!;
-      // unidade sob o cursor fica mais clara (UnityAllods: luminosidade 0,5 → 0,75); o original não tem anel de seleção
-      v.sprite.filters = u.alive && u.id === this.hoverId ? [this.hoverFilter] : null;
+      // o nível de sombra da célula (0x404a2a, view+0xb0 → 3.º argumento do desenho 0x4632a1, vtable+0x28); só a unidade sob o cursor
+      // vai a 0 (0x4632a1: view+0x994 == this e sem item na mão app+0x3f4 → nível 0; aqui `hoverId` já é 0 ao arrastar); a selecionada não
+      v.root.tint = SHADE_TINT[u.id === this.hoverId ? 0 : this.shadeAt(u.cx, u.cy)]!;
+      v.sprite.filters = null;
       this.effects.unitLook(u, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
       if (v.shadow.visible) {
         v.shadow.texture = v.sprite.texture;
         v.shadow.scale.x = v.sprite.scale.x;
         v.shadow.position.set(px, gy);
-        v.shadow.alpha = SHADOW_ALPHA * Math.min(1, v.sprite.alpha);
+        v.shadow.alpha = SUN.alpha * Math.min(1, v.sprite.alpha);
       }
       if (v.bar.visible) this.drawBars(u, v);
     }
@@ -494,6 +493,8 @@ export class MapView {
     const lp = lightParamsAt(slot * 20, dayNight);
     this.relief.computeLight(lp);
     this.applyTint(lp.tint, lp.b);
+    // as sombras pelo sol da mesma chamada (0x4a5dd2 guarda o ângulo no relevo +0x20; 0x4a4429 + tan) e o nível DAT_006226cc
+    setSun(shadowShear(lp.angle), lp.sh / 16, this.shadows);
     // 0x404910 depois do 0x4a5dd2 (0x41d3b9): as áreas de Light/Darkness voltam ao L (0 / 0x50; Light antes de Darkness)
     const mask = this.areaMask, w = this.relief.w;
     if (mask) for (let i = 0; i < mask.length; i++) {
@@ -505,7 +506,7 @@ export class MapView {
 
   /** A cor da hora (0x474d98 DAT_006226c0..c2) somada à paleta antes do nível (0x42339e): o sprite com nível k fica (cor + tint)·2(16 − k)/16.
    *  Aqui o filtro do mundo soma tint·2(16 − k)/16 com o k do ambiente (b >> 2) a tudo o que é desenhado — exato no ambiente, um pouco
-   *  menos azul nas células acesas e na unidade selecionada [est] —, e o terreno desconta isso e soma o tint antes do brilho (exato). */
+   *  menos azul nas células acesas e na unidade sob o cursor [est] —, e o terreno desconta isso e soma o tint antes do brilho (exato). */
   private applyTint(tint: readonly [number, number, number], b: number): void {
     const k = Math.min(16, b >> 2), f = (2 * (16 - k)) / 16;
     const off = [tint[0] * f / 255, tint[1] * f / 255, tint[2] * f / 255] as const;

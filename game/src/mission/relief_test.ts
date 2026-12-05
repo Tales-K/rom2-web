@@ -3,7 +3,7 @@
  * Valores conferidos com as fórmulas do allods2.exe (notes/altitude.md) e com as capturas do original (herói da missão 20 a 47 px).
  */
 import { json, proc } from "../sim/test/loader";
-import { DAY_LIGHT, Relief, lightParamsAt } from "./relief";
+import { DAY_LIGHT, Relief, lightParamsAt, shadowShear } from "./relief";
 import { gameMinutes } from "./daynight";
 import { markVisible } from "./sight";
 
@@ -50,6 +50,11 @@ function check(ok: boolean, msg: string): void { if (!ok) { fails++; console.err
   // a hora do exe (0x41d3b9): 6:00 + relógio de 16/s >> 4, sem o startTime do .alm
   check(gameMinutes(0) === 360 && gameMinutes(15) === 360 && gameMinutes(16) === 361 && gameMinutes(16 * 60 * 18) === 0 && gameMinutes(0, 1025) === 1385,
     "hora: 6:00 + relógio/16");
+  // as sombras pelo sol (0x4a4429 + tan; DAT_006226cc): 6:00 para a esquerda tan(−π/6), meio-dia quase em pé (±0,05), 23:05 para a direita
+  const near = (x: number, y: number) => Math.abs(x - y) < 1e-9;
+  check(near(shadowShear(p6.angle), Math.tan(-Math.PI / 6)) && near(shadowShear(lightParamsAt(725, true).angle), Math.tan(0.05))
+    && near(shadowShear(-0.01), Math.tan(-0.05)) && shadowShear(0) === 0 && shadowShear(lightParamsAt(1385, true).angle) > 0.2
+    && p6.sh === 4 && p6.shB === 2 && p23.sh === 8 && lightParamsAt(1230, true).sh === 6 && DAY_LIGHT.sh === 4, "sombras pelo sol");
   // a cor da hora (DAT_006226c0..c2, 0x474d98): nada de dia, azul de noite, transições pelos minutos do bloco de 2 h
   const t = (m: number) => lightParamsAt(m, true).tint.join(",");
   check(t(720) === "0,0,0" && t(23 * 60) === "0,12,48" && t(1230) === "18,3,18" && t(150) === "6,12,36" && t(270) === "18,9,0" && t(1110) === "6,0,2"

@@ -86,7 +86,7 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
     tique, nos vértices x1 − 1 + R … x2 + R;
   - o círculo de 0x40631e: i² + j² < r·(r + 1) (tabela 0x6218c0 = i² + j², montada na partida, 0x470000+);
   - o chão (0x405cf4, só com alguma luz e a opção): a luz do vértice = min(L do relevo, luz) — L menor = mais claro;
-  - os sprites (unidades, objetos, sombras; a unidade selecionada sempre com 0): a paleta do nível k de 16 (0x42339e caso 2) =
+  - os sprites (unidades, objetos, sombras; a unidade sob o cursor com 0 — 0x4632a1, view+0x994; a selecionada não): a paleta do nível k de 16 (0x42339e caso 2) =
     cor × 2·(16 − k)/16 — de dia (k = 3) × 1,625, de noite (k = 8) × 1, aceso (k = 0) × 2;
   - Light/Darkness também gravam o L do relevo nos 4 cantos: 0 / 0x50 (0x404910, chamado por 0x41d3b9).
   Na vista desde 04–05/12 (L2 partes 1–3, abaixo): a sombra por célula nos sprites, as luzes por vértice a cada quadro e o chão com
@@ -190,6 +190,14 @@ Lacunas que valem para várias magias:
   - def+0x34 = CenterX, +0x38 = CenterY, +0x30 = Height, +0x84/+0x88 = SelectionX1/Y1, +0x8c/+0x90 = SelectionX2/Y2, +0x108 =
     ShootOffset (carga do units.reg em 0x470000 ~7042–7225; ShootOffset vazio herda do pai). Os 16 valores = 8 pares (x, y); par
     k = ((+0x70 − 8) & 15) >> 1, a mesma ordem das direções do sprite (+0x70 − 8) & 15 reduzida a 8.
+  - **O def do herói (05/12, lido):** o def é DAT_00622978[unidade+0x24] (o mapa por ID do units.reg: 0x47eee0(ID, def) na carga). O
+    cliente põe em +0x24 o tipo do servidor (0x4699d2, pacote +0xe); o herói (tipo 0x20..0x3f) vira 1 com as bandeiras do tipo − 0x21
+    (bit 1 → +0x1b8 |= 4, bit 2 → |= 2 = mago) em 0x46a0cd, e 0x46a215 troca pelo nome da pasta do sprite (+0x1c8: o nome da arma da
+    tabela DAT_00621430 pelo tipo da arma +0x188 − 1, "_" com escudo +0x18c, o mago desarmado "mage", a classe +0x8c = 6 "unarmed"/
+    "mage_st"): unarmed 1, unarmed_ 2, swordsman 3, swordsman_ 4, swordsman2h 5, axeman 7, axeman_ 8, axeman2h 9, clubman 10, clubman_ 11,
+    pikeman 12, pikeman_ 13, archer/bowman 14, xbowman 15, mage_st 0x18, mage 0x17. Ou seja: o ShootOffset/CenterX/Y do herói é o do
+    humano comum da mesma pasta (hero_mage → 23 Unarmed Mage, que tem ShootOffset; hero_mage_st → 24) — a chave hero_* do nosso
+    units.json mapeia direto pelo sufixo. A sprite vem de heroes\<nome> (ou heroes_l\ pelo +0x1a4), só o def é o do humano.
   - Exemplo (units.json, CenterX 64, CenterY 78): Unarmed Mage, px por par k = 0..7: (−7, −3) (−19, −12) (−20, −25) (−12, −35)
     (4, −36) (16, −28) (17, −16) (9, −5); Human Archer: (−3, 12) (−28, 2) (−36, −20) (−24, −39) (1, −48) (21, −38) (32, −18) (23, 3).
     O FLY_H = 20 nosso cai no meio da faixa do mago (3 a 36 px acima do centro), mas não acompanha a direção nem o x.
@@ -209,7 +217,7 @@ Lacunas que valem para várias magias:
   **Plano do passo 3 (04/12):** (1) **feita** — `MapView.updateShade`: a sombra por célula (`cellShade`) com o ambiente
   DAT_006226c4 = o `b` de `lightParamsAt` (14 de dia → k = 3, 32 de noite → k = 8; refeita a cada 20 minutos do jogo, como o terreno)
   e as áreas Light (k = 0) / Darkness (k = 0xc); o filtro do mundo passou a ×2 (a paleta k = 0) e cada sprite com nível leva o tint
-  (16 − k)/16: unidades (pela célula; a selecionada sempre k = 0, como no exe — o herói selecionado da m10 fica tão claro quanto na
+  (16 − k)/16: unidades (pela célula; a selecionada k = 0 [errado: no exe é a sob o cursor, corrigido em 05/12] — o herói selecionado da m10 ficava tão claro quanto na
   captura do original), objetos e estruturas do worldanim (a célula do objeto; a estrutura pelo meio da linha de baixo da pegada
   [est]) e os sacos; o que não tem nível conhecido (efeitos, pontes e objetos rasos, terreno plano sem a malha) fica no ganho medido
   1,55 [est]. Saiu a camada de multiplicar da noite e a reescala do terreno para o plano de dia (`Relief.shade` = (96 − L)/32 com o L
@@ -265,6 +273,16 @@ Lacunas que valem para várias magias:
   | 14 | 5,83 / 25,7 / +18,4 | 5,77 / 25,7 / +18,4 | 4,56 / 13,3 / +2,9 | 4,54 / 13,0 / +2,6 |
   | 15 | 8,02 / 45,6 / −43,9 | 8,10 / 46,0 / −43,9 | 6,11 / 27,5 / −21,7 | 6,04 / 26,9 / −22,2 |
 
+  **Depois (05/12, p4 = cursor/sombras):** noite base 4,09; 1 4,15 / 26,3 / −15,2; 2 5,19 / 34,8 / −14,9; 3 6,02 / 45,0 / −22,6; 14 4,24 /
+  15,1 / +2,8; 15 7,31 / 41,1 / −35,7. Dia base 4,47; 1 4,53 / 26,8 / −14,8; 2 5,08 / 30,1 / −12,5; 3 5,94 / 42,6 / −22,1; 14 4,42 / 13,1 /
+  +2,9; 15 5,77 / 25,7 / −20,6. O que mudou: (a) o nível 0 é da unidade sob o cursor (0x4632a1: view+0x994 == a unidade e app+0x3f4 = 0,
+  sem item na mão), não da selecionada; (b) as sombras pelo sol: inclinação tan(0x4a4429(DAT_006226d8)) — o ângulo / 1,5, com ±0,05 perto
+  de 0 — por px acima do pé (blits 0x45506f/0x456021 com tan·65536 por linha; objetos 0x406f43 ~0x408d38, unidades 0x464487, estruturas
+  0x461890 pela linha ShadowY), escurecendo pela tabela k = DAT_006226cc (cor·(16 − k)/16; 4 de dia, 8 de noite, 6 no crepúsculo; a
+  camada B com DAT_006226d0 = k/2, ainda fora [est]). Ao meio-dia a sombra some sob a árvore e às 23:05 inclina para a direita, como nas
+  capturas. (c) Wall of Fire com 1 coluna e Light mais curta: é a cena, não o desenho — o nosso herói para em (20,5; 42,5) e o do
+  original em (21,5; 42,5) (andando até `hero_to` e parando no tique 150), e a borda da névoa fica 31 px à esquerda: a coluna 27 da
+  parede (células 26–27 × 40–44, iguais) e a borda da área de Light ficam sob a névoa. Falta igualar a parada do herói na cena.
   A parte 2 mexe pouco no número (só os sprites das células acesas; o chão aceso é a parte 3). O que sobra: o nosso ainda mais escuro
   na luz (a área de Light do original acende mais células; o fogo e a explosão iluminam um raio maior), a Wall of Fire do original com 2
   colunas de chama (a nossa com 1), o herói selecionado (k = 0) estourado no nosso e normal no original, e a partida do projétil (L1).

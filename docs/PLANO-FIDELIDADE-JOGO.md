@@ -529,7 +529,7 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
 Pronto quando: cenários novos da missão com SSIM de região ≥ 0,95 ou diferença explicada, e as sequências com o mesmo quadro por tique.
 
 **F3.3 L2 (mapa de luz do cliente, passo 3), parte 1 feita (2026-12-04)**: a sombra por célula dos sprites (0x404a2a) na vista — ambiente
-pela hora, Light/Darkness, a unidade selecionada com 0 — com o filtro do mundo na paleta k = 0 (×2) e o tint (16 − k)/16 por sprite;
+pela hora, Light/Darkness, a unidade selecionada com 0 [a sob o cursor, corrigido abaixo] — com o filtro do mundo na paleta k = 0 (×2) e o tint (16 − k)/16 por sprite;
 saiu a camada de multiplicar da noite. Plano e partes 2 (luzes de estruturas, efeitos, brasas e Wall of Fire) e 3 (o chão redesenhado
 com min(L, luz)) em notes/visual-magias.md (L2).
 **Parte 2 feita (2026-12-05)**: as luzes no `VertexLight` a cada quadro na ordem de 0x40403b — estruturas (LightRadius/LightPulse do
@@ -543,6 +543,13 @@ crepúsculo, no terreno (shader, exato) e no filtro do mundo (pelo nível do amb
 **A hora (2026-12-05)**: o exe não usa o startTime do .alm — a hora é 6:00 + o relógio de 16/s do servidor >> 4 (0x41d3b9 / 0x41b311,
 o relógio pelo pacote 100 em 0x40d9b2; m31_join, startTime 720, tem t16 = 1 no tique 0); o save leva o relógio e os scripts não mexem
 na hora. Na vista e no som ambiente pelo `World.absClock16()`; só as missões 31 e 52 (e mp_CROSS2) mudam: começam às 6:00, não ao meio-dia.
+**O que as capturas mostravam (2026-12-05)**: (a) o herói "estourado": no exe só a unidade sob o cursor vai ao nível 0 (0x4632a1:
+view+0x994 e sem item na mão app+0x3f4), não a selecionada — e saiu o realce 1,5× do UnityAllods; (b) as sombras: o exe as inclina pelo
+sol da hora (tan de 0x4a4429 sobre o ângulo DAT_006226d8 de 0x474d98, por px acima do pé: 6:00 ≈ 0,58 à esquerda, meio-dia ±0,05,
+23:05 ≈ 0,25 à direita) e escurece pela tabela de nível DAT_006226cc (cor·(16 − k)/16: dia 4, noite 8) — tínhamos 0,75 e alfa 0,4 fixos;
+(c) a Wall of Fire de 1 coluna e a área de Light mais curta não são do desenho: o nosso herói para em 20,5 na cena (o do original em
+21,5), e a névoa esconde a coluna 27 (a borda da névoa fica 31 px à esquerda). (d) L1: o def do herói é o do humano da mesma pasta
+(0x46a215; notes/visual-magias.md L1). Números das capturas em notes/visual-magias.md.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

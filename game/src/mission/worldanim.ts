@@ -5,8 +5,8 @@
  *     balançam: 7 quadros × 4 = 1,75 s, conferido nas capturas do original); cada objeto começa numa fase aleatória estável;
  *   - estruturas (structures.reg): fases montadas (AnimMask/AnimFrame/AnimTime: moinhos, poços, fogueira, igreja, ponte...);
  *   - camada B (contorno de suavização a 50%) quando Settings.smoothing está ligado;
- *   - sombra = a própria silhueta em preto (alfa SHADOW_ALPHA) inclinada para cima/esquerda (SHADOW_SHEAR px por px de altura
- *     acima do pé), como nas capturas do original; estruturas inclinam a partir da linha ShadowY (px acima da base da imagem;
+ *   - sombra = a própria silhueta em preto com alfa nível/16 (a tabela de escurecer do blit 0x45506f, nível DAT_006226cc da hora) inclinada
+ *     pelo sol (`SUN`, relief.ts `shadowShear`) a partir do pé; estruturas inclinam a partir da linha ShadowY (px acima da base da imagem;
  *     ≥ 10000 = sem sombra) e as planas (Flat: pontes, fogueira, símbolo) não têm sombra.
  * Só os blocos de 16×16 células visíveis são animados/desenhados.
  */
@@ -19,11 +19,23 @@ import type { MissionData } from "./setup";
 export const WORLD_BASE = "assets/ui/hud/anim/world/";
 const TILE = 32;
 const CHUNK = 16;
-/** inclinação da sombra (px para a esquerda por px de altura) e opacidade — medidas nas capturas do original (ver GAPS) */
-export const SHADOW_SHEAR = 0.75;
-export const SHADOW_ALPHA = 0.4;
-const SHADOW_SKEW = Math.atan(SHADOW_SHEAR);
-const SHADOW_SY = 1 / Math.cos(SHADOW_SKEW);
+/** O sol das sombras (0x474d98 → 0x4a4429/tan e DAT_006226cc), posto pela vista a cada troca da luz (`setSun`): `shear` = px para a direita
+ *  por px de altura acima do pé (6:00 → tan(−π/6) ≈ −0,58, para a esquerda); `alpha` = nível/16 (o blit escurece a cor para
+ *  cor·(16 − nível)/16: de dia 4 → 0,25, de noite 8 → 0,5). A sombra da camada B (DAT_006226d0, o contorno) não entra [est]. */
+export const SUN = { shear: Math.tan(-Math.PI / 6), alpha: 4 / 16 };
+
+/** Inclina o sprite de sombra pelo `SUN` (x' = x − y·shear com y < 0 acima da âncora; a altura não muda, como no blit). */
+export function applySun(s: Sprite): void {
+  s.skew.x = Math.atan(-SUN.shear);
+  s.scale.y = 1 / Math.cos(s.skew.x);
+}
+
+/** Troca o sol e refaz as sombras já criadas (o alfa na proporção do nível; as das unidades a vista refaz por quadro). */
+export function setSun(shear: number, alpha: number, shadows: Container): void {
+  const old = SUN.alpha;
+  SUN.shear = shear; SUN.alpha = alpha;
+  for (const c of shadows.children) if (c instanceof Sprite) { applySun(c); c.alpha = old > 0 ? c.alpha * alpha / old : alpha; }
+}
 /** Antes da frente RELEVO, objetos e estruturas subiam 22 px fixos (medidos na missão 10). Agora sobem a altitude como no exe
  *  (mission/relief.ts): objetos = média truncada dos 4 cantos da célula; estruturas = altura bilinear no centro da pegada.
  *  OBJ_LIFT fica só como sobra constante (0 = nenhuma). */
@@ -105,9 +117,8 @@ export function makeShadow(tex: Texture, ax: number, ay: number): Sprite {
   const s = new Sprite(tex);
   s.anchor.set(ax, ay);
   s.tint = 0x000000;
-  s.alpha = SHADOW_ALPHA;
-  s.skew.x = SHADOW_SKEW;
-  s.scale.y = SHADOW_SY;
+  s.alpha = SUN.alpha;
+  applySun(s);
   return s;
 }
 

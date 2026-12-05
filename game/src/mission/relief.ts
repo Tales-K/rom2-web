@@ -20,11 +20,12 @@ function s8(v: number): number { return (v << 24) >> 24; }
 
 /** Parâmetros da luz do terreno numa hora do dia (exe 0x474d98: estrutura global 0x6226c0). `tint` = DAT_006226c0..c2 (R, G, B): somado
  *  a cada cor da paleta antes do nível de sombra (0x42339e com o 4.º argumento 1: terreno e sprites), azul de noite, vermelho no
- *  crepúsculo. */
-export interface LightParams { b: number; c: number; angle: number; tint: readonly [number, number, number]; }
+ *  crepúsculo. `sh` / `shB` = DAT_006226cc / DAT_006226d0: o nível da sombra dos sprites (a tabela k de 0x450000 ~1760, cor·(16 − k)/16) do
+ *  sprite e da camada B; `angle` = DAT_006226d8, o sol (o relevo 0x4a5dd2 e a inclinação das sombras, `shadowShear`). */
+export interface LightParams { b: number; c: number; angle: number; tint: readonly [number, number, number]; sh: number; shB: number; }
 
 /** Sem ciclo dia/noite (opção desligada): o exe usa estes valores fixos. */
-export const DAY_LIGHT: LightParams = { b: 14, c: 32, angle: Math.PI / 4, tint: [0, 0, 0] };
+export const DAY_LIGHT: LightParams = { b: 14, c: 32, angle: Math.PI / 4, tint: [0, 0, 0], sh: 4, shB: 2 };
 
 /** Parâmetros pela hora (minutos do dia, como o relógio do exe). `dayNight` falso = DAY_LIGHT. */
 export function lightParamsAt(minutes: number, dayNight: boolean): LightParams {
@@ -34,12 +35,20 @@ export function lightParamsAt(minutes: number, dayNight: boolean): LightParams {
   const q = m % 120;
   const Q = Math.PI / 4;
   const f = (k: number) => Math.trunc(q * k / 120);
-  if (h >= 6 && h < 18) return { b: 14, c: 32, angle: ((m + 360) % 720) * Math.PI / 2 / 720 - Q, tint: [0, 0, 0] };
-  if (h < 2 || h >= 22) return { b: 32, c: 8, angle: Q - ((m + 120) % 240) * Math.PI / 2 / 240, tint: [0, 12, 48] };
-  if (h < 4) return { b: 32 - f(4), c: f(12) + 8, angle: -Q, tint: [f(24), 12, 48 - f(48)] };
-  if (h < 6) return { b: 28 - f(14), c: f(12) + 20, angle: -Q, tint: [24 - f(24), 12 - f(12), 0] };
-  if (h < 20) return { b: f(10) + 14, c: 32 - f(12), angle: Q, tint: [f(24), 0, f(8)] };
-  return { b: f(8) + 24, c: 20 - f(12), angle: Q, tint: [24 - f(24), f(12), f(40) + 8] };
+  if (h >= 6 && h < 18) return { b: 14, c: 32, angle: ((m + 360) % 720) * Math.PI / 2 / 720 - Q, tint: [0, 0, 0], sh: 4, shB: 2 };
+  if (h < 2 || h >= 22) return { b: 32, c: 8, angle: Q - ((m + 120) % 240) * Math.PI / 2 / 240, tint: [0, 12, 48], sh: 8, shB: 4 };
+  if (h < 4) return { b: 32 - f(4), c: f(12) + 8, angle: -Q, tint: [f(24), 12, 48 - f(48)], sh: 6, shB: 3 };
+  if (h < 6) return { b: 28 - f(14), c: f(12) + 20, angle: -Q, tint: [24 - f(24), 12 - f(12), 0], sh: 6, shB: 3 };
+  if (h < 20) return { b: f(10) + 14, c: 32 - f(12), angle: Q, tint: [f(24), 0, f(8)], sh: 6, shB: 3 };
+  return { b: f(8) + 24, c: 20 - f(12), angle: Q, tint: [24 - f(24), f(12), f(40) + 8], sh: 6, shB: 3 };
+}
+
+/** A inclinação das sombras pelo sol (0x4a4429 sobre o ângulo do relevo +0x20 = DAT_006226d8, depois tan em 0x582cd4): px para a DIREITA
+ *  por px de altura acima da linha do pé (o blit 0x45506f desloca a linha de cima em tan·65536·h >> 16 e volta a cada linha). Ângulos em
+ *  (−0,05, 0) e (0, 0,05) viram ±0,05; o resto, ângulo / 1,5. */
+export function shadowShear(angle: number): number {
+  const s = angle > -0.05 && angle < 0 ? -0.05 : angle > 0 && angle < 0.05 ? 0.05 : angle / 1.5;
+  return Math.tan(s);
 }
 
 export class Relief {
