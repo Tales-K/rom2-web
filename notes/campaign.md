@@ -106,3 +106,27 @@ Configuração no DLL, geração no exe. 4 cidades × 4 prateleiras `{min, max, 
   0x525606 são de uma variante sem chamadores); o encantamento (0x526b5d) não decifrado; preço de venda ao lojista não procurado.
 - Pontuação do hall da fama: RESOLVIDA (tempo = segundos em missão, abates = unidades mortas; campaign/hall.ts). Falta o nosso jogo gravar os dois por missão (`recordHallStats`).
 - Recompensas: só o ouro dos scripts ("Give money to player") e itens de enredo ("Give All"); o original não dá XP por missão.
+
+## F6: progresso (campanha de ponta a ponta)
+- **Grupo no começo da missão (medido no original, 05/12).** Harness em `a2_run`, save de Kaarg derivado (`f6_k30`: herói,
+  Igles criado ao entrar na estalagem, arqueira contratada `vars[512]=1`), missão 30: os três em grupos de 1 (`group+0xc` = 1),
+  Igles e a arqueira com o comando 3 (Stand ground, `group+0x3c → +0x20`), só o herói selecionado. O herói anda 5 células e os dois
+  ficam onde nasceram por 10 s. Bate com 0x4f312a (Server_InnNpcCreate) e 0x4f36c0 (mercenários): grupo próprio +
+  AI_NewGroupStandGround. O nosso `attachFollowers` no início (seguir o herói) divergia; agora `partyStandGround` →
+  `World.newGroupStandGround` (limpa o comando de script herdado do `ai` padrão e aplica o AI_NewGroupStandGround portado).
+  Teste: `campaign/test/run.ts` seção 10. Seguir o herói continua sendo o clique Defend do jogador.
+- **Itens de Igles/Dina (0x4ebd5f guarda a unidade inteira).** O registro de missão a missão leva também o corpo (`unitBody`:
+  +0x74/+0x78/slots) e a mochila (+0x7c, `packEntries`); na volta o corpo é vestido pelo 0x512638 no lugar do do modelo e a
+  mochila refeita. Teste: seção 9 (corpo com uma peça a menos e mochila com 2 itens voltam iguais). Sem [est].
+- **Observado, não verificado no fluxo normal:** num save derivado, Igles só foi criado ao entrar na estalagem (voltar a Kaarg
+  pelo mapa não o criou); o nosso `joinFromInn` o junta ao entrar na cidade. Conferir num save de vitória real da 21.
+- Pilot (4 heróis, `e2e.ts --reais`): guerreiro 10/20/21; guerreira, mago e maga 10/20/21/30 (igual antes do Stand ground).
+- **Piloto, 32 e 60.** A causa 5 da 32 vinha do espadachim fugir (T1: ≤ 2 bandidos) antes de o grupo chegar a (58,37). O plano agora
+  deixa o Igles de posto em (63,30), no caminho dele para (71,13), desde o começo (`hold` também nos passos `go`; quem está de posto
+  briga com quem chega a ALERT sem se afastar 6 células): vitória real da 32 para os 4 heróis. Na 60 a Dina vai a ≤ 3,5 de (47,69)
+  (o T4 pede ≤ 4): a herói 3 passa do passo 0, mas a 60 ainda cai por morte do Igles/Dina (causas 3/4) ou do herói.
+- Vitórias reais agora: guerreiro 10/20/21/32; guerreira, mago e maga 10/20/21/30/32.
+- Não medido: herói forte no meio da campanha no original (não há save de jogo real; os derivados levam o herói do New Game; a vitória
+  do original só enche vida e mana). Pede um save de jogo real (31/41) ou uma sessão longa de jogo pelo harness.
+- e2e: o item mais barato por estágio só se compra na cidade de menor id (como as outras compras); a recarga volta à cidade do save e
+  visitava as cidades em outra ordem, e a compra de uma mudava o teto das poções da outra (mago/maga no estágio 90).

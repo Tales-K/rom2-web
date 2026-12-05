@@ -155,9 +155,20 @@ export function autocastLevel(world: World, player = world.humanPlayer): number 
 }
 
 /**
- * Põe `units` (mercenários/aliados do jogador) para defender `leader` [est: o original não faz isto sozinho — 0x4f312a cria Igles/Dina
- * no grupo deles em Stand ground; aqui é como se o jogador clicasse Defend no líder]: a ordem do cliente do pacote 0x1b (0x570c84 com
- * alcance 0 → 3, a classe 8 do exe: persegue o líder além do alcance, ataca quem está em volta dele, cura com o livro).
+ * O grupo do herói no começo da missão, como o exe o deixa: Igles/Dina (Server_InnNpcCreate 0x4f312a) e os mercenários
+ * (Server_InnNpcTemplate 0x4f36c0) num grupo próprio cada, com AI_NewGroupStandGround 0x570f2b (comando 3). Medido no original (m30 de
+ * um save de Kaarg, herói + Igles + arqueira): os três em grupos de 1 com o comando 3, só o herói selecionado, e Igles e a arqueira
+ * PARADOS nos 10 s em que o herói anda 5 células. O lado humano já nasce assim no mundo (`exeGroupSync`: grupo novo + 0x570b8b); o
+ * `AiMode` "hold" é a vista disso (o "guard" padrão viraria o Guard do script no grupo deles).
+ */
+export function partyStandGround(world: World, units: Unit[]): void {
+  for (const u of units) world.newGroupStandGround(u);
+}
+
+/**
+ * Põe `units` (mercenários/aliados do jogador) para defender `leader`: o jogador seleciona-os e clica Defend no líder (o original não
+ * faz isto sozinho: ver `partyStandGround`) — a ordem do cliente do pacote 0x1b (0x570c84 com alcance 0 → 3, a classe 8 do exe:
+ * persegue o líder além do alcance, ataca quem está em volta dele, cura com o livro).
  */
 export function attachFollowers(world: World, leader: Unit, units: Unit[], range = 4): void {
   units.forEach((u, i) => {

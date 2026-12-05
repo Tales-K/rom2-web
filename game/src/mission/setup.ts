@@ -509,14 +509,18 @@ export function spawnFromTemplate(b: BuiltMission, data: MissionData, templateId
   const kind = templateSpriteKey(tpl, data);
   let stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);
   // `exe`: a criação portada do modelo cru (sim/exe/create.ts, como as unidades do mapa): atributos do registro, tipo +0xe do herói
-  const created = opts.exe ? createMapUnit(b.world.exeWorld, tpl, stats) : null;
+  // o companheiro que volta com os próprios itens nasce sem os do modelo (a criação veste rawItems; os dele entram no applyCompanionCarry)
+  const created = opts.exe ? createMapUnit(b.world.exeWorld, opts.carry?.body ? { ...tpl, rawItems: [] } : tpl, stats) : null;
   // o companheiro que volta de uma missão (exe 0x4ebd5f): a experiência e as habilidades dele por cima do modelo
   if (created && opts.carry) { applyCompanionCarry(b.world.exeWorld, created.rec, opts.carry); created.stats = recStats(created.rec, created.stats); }
   if (created) stats = created.stats;
   // `npc` = id do template: retrato pela boneca do template (mission/portraitrules.ts) e auditoria (campaign/test/units_audit.ts)
   const u = b.world.spawn({ kind, typeId: created && tpl.kind === "hero" ? created.rec.f0e : tpl.typeId, player: b.hero.player, x: b.hero.cx, y: b.hero.cy + 1, stats, npc: templateId,
     timing: timingFor(data.anim[kind], stats, tpl.dyingTime as number | undefined), scriptId: opts.scriptId ?? 0, name: opts.name ?? stats.name });
-  if (created) { applyCreatedRec(u.rec, created.rec); u.rec.kills = [...created.rec.kills]; u.exeBase = true; }
+  if (created) {
+    applyCreatedRec(u.rec, created.rec); u.rec.kills = [...created.rec.kills]; u.exeBase = true;
+    if (opts.carry?.pack) u.rec.f7c = created.rec.f7c;   // a mochila que voltou (como a do herói)
+  }
   if (opts.scriptId) b.host.bindUnit(opts.scriptId, u);
   return u;
 }
@@ -546,7 +550,7 @@ export function companionCarries(b: BuiltMission): Record<string, CompanionCarry
   const out: Record<string, CompanionCarry> = {};
   for (const [id, npc] of Object.entries(COMPANION_NPC)) {
     const u = b.host.units.get(Number(id));
-    if (u && u.alive && u.exeBase && u.player === b.hero.player) out[String(npc)] = companionCarryOf(u.rec);
+    if (u && u.alive && u.exeBase && u.player === b.hero.player) out[String(npc)] = companionCarryOf(b.world.exeWorld, u.rec);
   }
   return out;
 }

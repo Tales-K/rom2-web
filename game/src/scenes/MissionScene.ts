@@ -49,7 +49,7 @@ import type { VoiceCmd } from "../core/sounds";
 import { Fog } from "../mission/fog";
 import { HeroInventory } from "../mission/inventory";
 import { DOLL_RECT, ItemUi, alphaAt, fmtMoney } from "../mission/itemui";
-import { applyAiSettings, attachFollowers, cycleAutocast, installMissionAi } from "../sim/behaviors";
+import { applyAiSettings, cycleAutocast, installMissionAi, partyStandGround } from "../sim/behaviors";
 import { SPELL, type SpellTable } from "../sim/spells";
 import { toggleChosenSpell } from "../sim/spellattack";
 import { statsFor, type TemplateJson } from "../sim/stats";
@@ -233,7 +233,8 @@ export default class MissionScene extends Scene {
     // aliados (Igles/Dina/mercenários do motor de campanha) e IA/comportamentos/magias automáticos (sim/behaviors.ts, MOTOR-C):
     // antes do restore de um save (as unidades do grupo entram na mesma ordem, logo depois do herói) e antes da vista carregar
     const party = await this.spawnParty();
-    if (party.length) attachFollowers(this.world, this.hero, party);
+    // cada um no próprio grupo em Stand ground (0x4f312a/0x4f36c0), parado até o jogador o selecionar e dar ordem
+    if (party.length) partyStandGround(this.world, party);
     { const up = this.world.heroRecompute; this.world.heroRecompute = u => { up?.(u); reapplyGod(u); }; }   // o +god vale de novo (como no refreshHero)
     installMissionAi(this.world, {
       spells: this.data.spells as SpellTable | undefined, difficulty: this.heroState.difficulty,

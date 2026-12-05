@@ -446,7 +446,7 @@ class NotPortedVt extends Error {
 }
 
 /** 0x512638 (thiscall; vtable+0x44 do humano/herói): vtable+0x40 (0x512573) e o que volta vai para a mochila. */
-function fn_0x512638(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): void {
+export function fn_0x512638(wd: WorldRec, u: UnitRec, it: ItemRec, h: CombatHooks): void {
   const piVar1 = fn_0x512573(wd, u, it, h);
   if (piVar1 !== null) packAddItem(wd, u.f7c!, piVar1);
 }

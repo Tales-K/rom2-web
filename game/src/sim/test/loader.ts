@@ -5,9 +5,10 @@
 import { buildMission, defaultHero, loadMissionData, spawnCompanions, summonFactoryFor, type BuiltMission, type MissionData } from "../../mission/setup";
 import type { CompanionCarry } from "../../campaign/types";
 import type { HeroState } from "../../core/state";
-import { attachFollowers, installMissionAi } from "../behaviors";
+import { attachFollowers, installMissionAi, partyStandGround } from "../behaviors";
 import type { ScriptLogLevel } from "../../script";
 import { TICK_MS } from "../types";
+import type { Unit } from "../world";
 
 interface NodeProc { argv: string[]; exitCode?: number; getBuiltinModule(name: string): unknown; }
 export const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -47,10 +48,12 @@ export interface Outcome { ok: boolean; cause: number; }
 export interface Run {
   b: BuiltMission; data: MissionData; outcome: Outcome | null; messages: number[]; subs: Map<number, number>; gold: number;
   logs: { level: ScriptLogLevel; msg: string }[]; ticks: number;
+  /** o grupo do herói (herói, Igles/Dina e os mercenários que o piloto põe): quem o jogador comanda */
+  party?: Unit[];
 }
 
 /** Monta a missão como a cena (buildMission + installMissionAi; o desfecho pelo servidor, exe/outcome.ts). */
-export function startRun(data: MissionData, hero: HeroState = defaultHero(), seedVars?: Record<number, number>, opts: { companions?: number[]; seed?: number; carry?: Record<string, CompanionCarry> } = {}): Run {
+export function startRun(data: MissionData, hero: HeroState = defaultHero(), seedVars?: Record<number, number>, opts: { companions?: number[]; seed?: number; carry?: Record<string, CompanionCarry>; defend?: boolean } = {}): Run {
   const r: Run = { b: undefined as unknown as BuiltMission, data, outcome: null, messages: [], subs: new Map(), gold: 0, logs: [], ticks: 0 };
   r.b = buildMission(data, hero, {
     message: n => r.messages.push(n),
@@ -62,8 +65,11 @@ export function startRun(data: MissionData, hero: HeroState = defaultHero(), see
     log: (level, msg) => { r.logs.push({ level, msg }); },
   }, { seed: opts.seed });
   if (seedVars) for (const [k, v] of Object.entries(seedVars)) r.b.host.scenarioVars.set(Number(k), v);
-  // Igles (10002) / Dina (10003) do grupo: como a cena (spawnParty + attachFollowers antes do installMissionAi)
-  if (opts.companions?.length) attachFollowers(r.b.world, r.b.hero, spawnCompanions(r.b, data, opts.companions, opts.carry));
+  // Igles (10002) / Dina (10003) do grupo: como a cena (spawnParty + partyStandGround antes do installMissionAi): parados no grupo deles
+  const comp = opts.companions?.length ? spawnCompanions(r.b, data, opts.companions, opts.carry) : [];
+  // `defend`: o jogador clica Defend no herói logo no começo (attachFollowers); os testes de enredo que escoltam pelo grupo todo o usam
+  if (opts.defend) attachFollowers(r.b.world, r.b.hero, comp); else partyStandGround(r.b.world, comp);
+  r.party = [r.b.hero, ...comp];
   installMissionAi(r.b.world, { spells: data.spells, difficulty: hero.difficulty, heroSpellIds: (hero.spells ?? []).map(Number), summonFactory: summonFactoryFor(data) });
   return r;
 }

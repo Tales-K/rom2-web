@@ -52,7 +52,7 @@ async function m90(): Promise<void> {
   console.log("\n=== Missão 90 — A Kings Request ===");
   const data = await loadData(90);
   const hero0 = (): HeroState => heroOf(false, false);
-  const start = (hero: HeroState = hero0()) => startRun(data, hero, undefined, { companions: BOTH });
+  const start = (hero: HeroState = hero0()) => startRun(data, hero, undefined, { companions: BOTH, defend: true });
   let r = start();
   let w = r.b.world, h = r.b.hero;
   const druid = unit(r, 15), pod = unit(r, 78);
@@ -145,7 +145,7 @@ async function m91(): Promise<void> {
   console.log("\n=== Missão 91 — The Orcologist ===");
   const data = await loadData(91);
   const hero0 = (): HeroState => heroOf(false, false);
-  const start = (hero: HeroState = hero0()) => startRun(data, hero, undefined, { companions: BOTH });
+  const start = (hero: HeroState = hero0()) => startRun(data, hero, undefined, { companions: BOTH, defend: true });
   let r = start();
   let w = r.b.world, h = r.b.hero;
   const orc = unit(r, 95), shaman = unit(r, 41);
@@ -231,7 +231,7 @@ async function m92(): Promise<void> {
   console.log("\n=== Missão 92 — The Ancient Crypt ===");
   const data = await loadData(92);
   const hero0 = (): HeroState => heroOf(false, false);
-  const start = (hero: HeroState = hero0()) => startRun(data, hero, undefined, { companions: BOTH });
+  const start = (hero: HeroState = hero0()) => startRun(data, hero, undefined, { companions: BOTH, defend: true });
   /** a cadeia dos druidas com `who` falando em cada passo, até a concordância do armadilheiro (msg 12/13/14) */
   const chain = (q: Run, who = 10001): void => {
     settle(q, 5);
@@ -359,7 +359,7 @@ async function m100(): Promise<void> {
   const data = await loadData(100);
   const hero0 = (): HeroState => heroOf(false, false);
   const start = (hero: HeroState = hero0()): Run => {
-    const q = startRun(data, hero, undefined, { companions: BOTH });
+    const q = startRun(data, hero, undefined, { companions: BOTH, defend: true });
     immortal(q); hold(q, unit(q, 10002)); hold(q, unit(q, 10003)); // os cavaleiros maus matam a Dina de 26 PV de um golpe; e ela/Igles não vagam pela guerra
     return q;
   };
@@ -436,7 +436,7 @@ async function m101(): Promise<void> {
   console.log("\n=== Missão 101 — Forest Madness ===");
   const data = await loadData(101);
   const hero0 = (): HeroState => heroOf(false, false);
-  const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH }); immortal(q); return q; };
+  const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH, defend: true }); immortal(q); return q; };
   let r = start();
   let w = r.b.world, h = r.b.hero;
   const druid = unit(r, 8), main = unit(r, 7);
@@ -615,7 +615,7 @@ async function shrine(s: Shrine): Promise<void> {
   const data = await loadData(s.id);
   const hero0 = (): HeroState => heroOf(s.mage, s.female);
   const start = (hero: HeroState = hero0()): Run => {
-    const q = startRun(data, hero, undefined, { companions: BOTH });
+    const q = startRun(data, hero, undefined, { companions: BOTH, defend: true });
     hold(q, unit(q, 10002)); hold(q, unit(q, 10003)); // ficam no ponto de partida (Igles/Dina não participam dos enigmas)
     // os dragões que guardam as pirâmides matam um herói de 55-142 PV de um golpe: o grupo é "imortal" nestes pilotos (companionsFail ainda o mata com kill)
     // `makeImmortal` (pilot.ts): o `keep` repõe a vida máxima a cada tique, que o recálculo do herói (0x51366b) refaz pelo corpo; o
@@ -772,7 +772,7 @@ async function m102(): Promise<void> {
   console.log("\n=== Missão 102 — Mysterious Amulet ===");
   const data = await loadData(102);
   const hero0 = (): HeroState => heroOf(false, false);
-  const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH }); immortal(q); return q; };
+  const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH, defend: true }); immortal(q); return q; };
   let r = start();
   let w = r.b.world, h = r.b.hero;
   const mage = unit(r, 217), elder = unit(r, 66), ghost = unit(r, 91), d1 = unit(r, 76), d2 = unit(r, 77);
@@ -876,7 +876,7 @@ async function m103(): Promise<void> {
   console.log("\n=== Missão 103 — The Desert Oracle ===");
   const data = await loadData(103);
   const hero0 = (): HeroState => heroOf(false, false);
-  const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH }); immortal(q); return q; };
+  const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH, defend: true }); immortal(q); return q; };
   let r = start();
   let w = r.b.world, h = r.b.hero, host = r.b.host;
   const orc = unit(r, 30), witch = unit(r, 138), ogre = r.b.world.units.find(u => hasItemId(u.items, HEAD))!;
@@ -1026,7 +1026,7 @@ async function m110(): Promise<void> {
   console.log("\n=== Missão 110 — The Last Battle ===");
   const data = await loadData(110);
   const hero0 = (): HeroState => heroOf(false, false);
-  const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH }); immortal(q); return q; };
+  const start = (hero: HeroState = hero0()): Run => { const q = startRun(data, hero, undefined, { companions: BOTH, defend: true }); immortal(q); return q; };
   const knights = (q: Run): Unit[] => group(q, 11), druids = (q: Run): Unit[] => group(q, 12);
   let r = start();
   let w = r.b.world, h = r.b.hero;
@@ -1121,7 +1121,7 @@ const nextAfterMissionEnd = (st: CampaignState): boolean => nextAfterMission(st)
 async function pickupUi(): Promise<void> {
   console.log("\n=== Interface: pegar item do chão (coroa da missão 80) ===");
   const data = await loadData(80);
-  const r = startRun(data, heroOf(false, false), undefined, { companions: BOTH });
+  const r = startRun(data, heroOf(false, false), undefined, { companions: BOTH, defend: true });
   immortal(r);
   const w = r.b.world, h = r.b.hero;
   settle(r, 5);
