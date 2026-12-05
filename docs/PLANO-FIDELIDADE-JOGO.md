@@ -557,6 +557,8 @@ Fire 45,0 → 25,2, Light 41,1 → 22,6, Fireball 34,8 → 21,5, Fire Arrow 26,3
 mão (ShootOffset do def; o herói usa o do humano da pasta), anda dist/200 (ou /0x180 na Fireball) passos de (destino − posição)/restantes
 e vive pelos passos dele, não pelo projétil do sim. Fire Arrow e Fireball a < 1 px do original por passo e com o mesmo número de quadros
 (antes 17–24 px e um quadro a menos). Sobra: o nosso lança 2 tiques depois na cena (o ciclo do sim) e os raios sem captura.
+**A sombra da camada B (2026-12-05)**: o contorno B faz sombra com o nível DAT_006226d0 = metade de DAT_006226cc (0x474d98), só com a
+suavização — `worldanim.shadowB` em unidades, objetos e estruturas. Nos pixels que mudam, |O − N| dia 14,2 → 11,4 e noite 18,7 → 15,0.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
