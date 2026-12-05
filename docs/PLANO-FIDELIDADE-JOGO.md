@@ -610,11 +610,12 @@ ataque); acabado o estado, o parado da direção (caso 0). Partes:
 1. A ferramenta e a 1.ª medida (herói mago com cajado, m10_mage, spellvis s01 de dia). **Feita.**
 2. Ataque e magia pela tabela por tique a partir do início do estado, pela duração do servidor, e o parado depois (hoje esticamos as
    6 fases sobre o ciclo de ataque); o início da magia 2 tiques antes (k3 no original, k5 no nosso). **Feita.**
-3. Andar (caso 1: +0x74 do contador +0x9c >> 4 [est]) e virar (caso 5: +0xc4 anda 1/+0xa8 da diferença por tique, direção = +0xc4 >> 4).
-   **Virar feito**; falta o andar.
-4. Morte e ossos (casos 3 e 6, def+0x120), ócio dos 5 tipos com IdlePhases.
-5. Capturas no `a2_lab` por tipo (espadachim, arqueiro, monstros dos pares synth): ataque, morte, andar, cada um com a sequência igual
-   por tique.
+3. Andar (caso 1: +0x9c = ftol(+0x9c + √(dx² + dy²)), +0x74 = +0x9c / 16) e virar (caso 5: +0xc4 anda 1/+0xa8 da diferença por
+   tique, direção = +0xc4 >> 4). **Feita.**
+4. Morte e ossos (+0x184 pelo HP da atualização da unidade; caso 6), ócio dos 5 tipos com IdlePhases. **Feita** (o ócio conferido
+   nos morcegos do m10; fantasma, abelha e súcubo sem cena).
+5. Capturas no `a2_lab` por tipo: ataque, morte, andar, cada um com a sequência igual por tique. **Feita na cena do m10** (herói
+   mago, cobras: andar, giro, mordida 0x71, morte, ossos; morcegos e dragão parados): falta espadachim/arqueiro (outra missão).
 Pronto quando: as sequências medidas iguais tique a tique nas cenas capturadas.
 **F3.2 parte 1 (2026-12-05):** `anim_match.py --cap refs/spellvis/l2_orig3_day/s01 --vs refs/spellvis/l2_p9_day/s01 --sheet
 hero_mage_st --at 21.5 42.5 --pal 1` (margem > 50 em 63 de 65 tiques do original e em todos do nosso). Original: parado 12 ×3, a
@@ -650,6 +651,20 @@ mana do original passa da caixa e cobre o cajado: orig_spells.py põe a mana em 
 em 2000/2000 — diferença da cena; à vista os dois quadros são iguais). [est] o +0x70
 do cliente no começo do giro = a direção do servidor no pacote. Falta da parte 3: o quadro do andar (caso 1: +0x74 = +0x9c >> 4 com
 +0x9c da distância andada).
+**F3.2 partes 3–5, o andar, a morte e a medida pelo estado do cliente (2026-12-05):** a unidade do cliente inteira num emulador
+(`mission/clientunit.ts`, andada 1 vez por tique pela vista): os pacotes 'k'/'m'/0x71/0x72/0x86/0x8a e a atualização da unidade
+(0x6c..0x70: +0x184 pelo HP +0x104; de 0 para 1, +0xa8 = 2 × DyingPhases do tipo def+0x94, +0x8c = 6), e o tique 0x46617c (caso 1
++0x9c = ftol(+0x9c + √(dx² + dy²)) e +0x74 = +0x9c / 16; caso 6 +0x74 = +0x9c++; ócio +0x9c++ e def+0x6c[+0x9c % def+0x80]). A
+vista desenha por ela (0x4632a1: andar def+0x3c depois das MoveBeginPhases, ataque def+0x54, morrer +0x74 / 2 na folha do tipo
+def+0x94, última fase com +0x184 = 1, ossos +0x184 − 2, nada com 5). A +0x70 inicial é (rumo + 8) >> 4 (fn_0x5514ce). Medida
+nova, sem pixels: orig_spells.py despeja a unidade do cliente da CMap vista+0x9D0 por tique (+0x8c, +0x78, +0xa8, +0x9c, +0x74,
++0x70, +0x184) e ours_spells.mjs a nossa (`anim` no log.json). Resultado: a cena de sempre (s01 Fire Arrow, s02 Fireball, 65
+tiques) e a mesma com 200 tiques (as cobras chegam ao herói: 33 tiques de mordida 0x71, 24 de morrer, 191 de andar, 63 de giro; os
+morcegos e o dragão no ócio): 30 unidades × todos os tiques com os 7 campos iguais (1950/1950 ×2 e 6030/6030). Pelos pixels
+(anim_match --follow/--frames, novos): o andar do herói 65/65, o morrer e os ossos da cobra 65/65. `ours_spells.mjs` parte do
+estado do original por padrão (`--no-state` para a criação do herói). Fora [est]: o ramo "+0x184 1 → 1" (+0xa8 = 4; o HP do corpo
+0 → −9 não o dispara no original), o tipo sem ossos com +0x184 ≥ 2 (o exe desenha o parado). O a2_lab ainda sorteia o olhar em
+volta: 2 de 5 rodadas do original já chegaram ao k0 com as unidades viradas (a cena inteira diverge; repetir a rodada).
 **HUD da missão, os 2 itens da F4 (2026-12-05):** (1) a etiqueta dos itens (`hud.hintBar`: barra de inventário, boneca sob o retrato,
 livro) nascia como filha 2 da raiz, sob o painel (filha 3): agora nasce depois do painel e do minimapa, antes da fala. `m10_hover_portrait`
 (IRON PLATE CUIRASS / DEFENSE +12 / ABSORPTION +2 sobre a boneca): a moldura em x 912–1022, y 304–369 nos dois, erro médio na caixa

@@ -489,3 +489,10 @@ são a explosão do Fireball por cima (no original mais a noroeste e ~4 tiques m
 k40 do s01 não o dispara no original; [est] o HP do corpo chega por outro pacote. O s03 (Wall of Fire) não serve: no original as
 unidades já viraram antes do k0 (o a2_lab ainda sorteia o olhar em volta), então o mundo dele diverge do nosso desde o começo.
 [est] sem ossos o exe desenha o parado da unidade com +0x184 ≥ 2; o nosso fica na última fase do morrer.
+
+F3.2 parte 5 (a mordida 0x71 por tique), 05/12: a cena de sempre com 200 tiques (scratch scene_melee.json, s01): as cobras chegam
+ao herói e mordem. A 1.ª rodada do original divergiu antes do k0 (unidades já viradas; nenhuma mordida); a 2.ª (melee_orig2_day) ×
+o nosso (melee_p2_day): 30 unidades × 201 tiques, +0x78/+0x74/+0x70/+0x9c/+0xa8/+0x184 iguais em 6030/6030 — 33 tiques de mordida
+(st 3; a 1.ª, no k109, cortada no 6.º tique pela morte da cobra: +0x8c = 6 passa por cima, como no original),
+24 de morrer, 191 de andar, 63 de giro, a magia do cajado do herói (8) 120, e o ócio de morcegos e dragão. O HP do herói fica em
+42 nos dois.
