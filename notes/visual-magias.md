@@ -453,3 +453,21 @@ mana do original passa da caixa e cobre o cajado: orig_spells.py põe a mana em 
 em 2000/2000 — diferença da cena; à vista os dois quadros são iguais). [est] o +0x70
 do cliente no começo do giro = a direção do servidor no pacote. Falta da parte 3: o quadro do andar (caso 1: +0x74 = +0x9c >> 4 com
 +0x9c da distância andada).
+
+F3.2 parte 3 (o andar), 05/12: a unidade do cliente inteira num emulador (`mission/clientunit.ts`, sem Pixi): os pacotes 'k'/'m'
+(`clientStep`/`clientTurn` → eventos "step"/"turn"), o golpe 0x71 (com a direção fn_0x5514ce(walk.dir) de 0x504ab8, 3) ou o
+0x72 (7) pelo gancho `clientStrike` de unitStrikeExtra, e a magia (8) pelo evento "cast"; 0x46617c anda 1 vez por tique do mundo
+(`view.clientAdvance`, antes de cada evento e no update). Caso 1 (0x4663ca–0x46640e): dx/dy = o que falta / +0xa8 (truncado),
++0x9c = ftol(+0x9c + √(dx² + dy²)) (0x582b64 é o sqrt), +0x74 = +0x9c / 16, e 0x4632a1 desenha def+0x3c[+0x74 % def+0x50]
+depois das MoveBeginPhases (`animTiming.moveTable`: cada MoveAnimFrame repetido MoveAnimTime vezes). Ócio: +0xa8 = 0 → +0x9c++ e
+def+0x6c[+0x9c % def+0x80] (`idleTable`); sem IdlePhases, o parado de +0x70. Cena: `scene_walk.json` (scratch; a de sempre com
+cast_at 30 e sem stop_at: o herói anda para leste em y 41,5 do k0 ao k64; orig_spells.py agora não passa do stop_at quando ele
+vem depois do cast_at). Posições do herói no log iguais a ±0,06 célula (k0 12,953 × 12,969; k64 17,344 × 17,402).
+anim_match ganhou `--follow hero` (a janela anda com a unidade), a borda preta (a janela passa da tela: o herói começa em x 30 px)
+e `--frames` (só os quadros pedidos, com busca do deslocamento de 1 em 1 px: a de 2 em 2 errava o deslocamento ímpar (40, 45) e
+com a folha toda e as partículas do efeito 62 em volta dava quadros de ataque, margem < 50 em quase todo tique). Com
+`--frames 0-15,66-95 --follow hero`: base 65/65 iguais (81 82 83×2 84×2 85 78×2 ... com os ×1 da distância por tique nos mesmos
+tiques), margens 55–371; o quadro do nosso (o `hero.frame` novo do log, `UnitView.drawn`) é o mesmo nos 65. s01 (o mesmo andar)
+65/65. A cena do lançamento (l2_orig3_day/s01 × l2_p11_day/s01, `--frames 0-15,96-143`): 64/65, o k61 de antes.
+`ours_spells.mjs` parte agora do estado do original por padrão (refs/spellvis/state_m10_spellvis_s7.json quando existe;
+`--no-state` volta à criação do herói).

@@ -108,6 +108,23 @@ export function attackTable(m: AnimMeta): number[] {
   for (let i = 0; i < Math.min(fr.length, tm.length); i++) for (let k = 0; k < tm[i]!; k++) out.push(Math.min(b.phases - 1, fr[i]!));
   return out;
 }
+/** def+0x3c (passo, comprimento def+0x50; a fase sem as MoveBeginPhases) e def+0x6c (ócio, def+0x80; vazio sem IdlePhases): como
+ *  `attackTable`, cada quadro repetido pelo seu tempo (0x479b1e). */
+export function moveTable(m: AnimMeta): number[] {
+  const b = m.blocks.move;
+  if (!b) return [];
+  return perTick(m.MoveAnimFrame, m.MoveAnimTime, b.phases - (b.begin ?? 0));
+}
+export function idleTable(m: AnimMeta): number[] {
+  const b = m.blocks.idle;
+  return b ? perTick(m.IdleAnimFrame, m.IdleAnimTime, b.phases) : [];
+}
+function perTick(fr: number[] | undefined, tm: number[] | undefined, phases: number): number[] {
+  if (!Array.isArray(fr) || !fr.length || !Array.isArray(tm) || !tm.length) return seq(undefined, undefined, phases).flatMap(e => Array<number>(e.t).fill(e.f));
+  const out: number[] = [];
+  for (let i = 0; i < Math.min(fr.length, tm.length); i++) for (let k = 0; k < tm[i]!; k++) out.push(Math.min(phases - 1, fr[i]!));
+  return out;
+}
 export function idleSeq(m: AnimMeta): { f: number; t: number }[] {
   const b = m.blocks.idle;
   return b ? seq(m.IdleAnimFrame, m.IdleAnimTime, b.phases) : [];

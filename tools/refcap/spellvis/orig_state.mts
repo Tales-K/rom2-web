@@ -2,7 +2,8 @@
  * A cena da F3.3 a partir do MESMO estado do original: o tique 0 de um episódio do oráculo (tools/re/oracle/synth_spellvis.py grava
  * refs/golden/episodes/m10_spellvis_s7 e refs/oracle/ticks/m10_spellvis_s7.jsonl.gz: o m10_mage com a semente 7, as magias no livro e
  * as habilidades da cena) importado como no tick_compare (worldFromState + applyState com o registro do exe) e gravado como o save de
- * missão do jogo ({hero, mission}); o ours_spells.mjs --state o carrega no lugar de partir da criação do herói e da abertura da missão.
+ * missão do jogo ({hero, mission}); o ours_spells.mjs o carrega (`--state`, o padrão quando o arquivo existe) no lugar de partir da
+ * criação do herói e da abertura da missão.
  * Antes o nosso partia do começo da missão 10 (o herói da criação, as falas fechadas até o t16 21): o mundo não era o do original e o
  * 1.º projétil nascia 2 tiques depois (t16 194 × 192), os seguintes mais (218 × 213, 226 × 220). Rodar em game/:
  *   npx tsx ../tools/refcap/spellvis/orig_state.mts [--episode m10_spellvis_s7] [--out ../refs/spellvis/state_m10_spellvis_s7.json]

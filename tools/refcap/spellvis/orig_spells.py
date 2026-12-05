@@ -175,6 +175,19 @@ class Rig:
             p.write(DAYNIGHT, struct.pack("<I", 0))           # desligada na corrida: o recálculo periódico não volta a hora
         return {"c4": p.u32(0x6226C4), "c8": p.u32(0x6226C8), "daynight_opt": old}
 
+    def client_anim(self, view: int) -> list[list]:
+        """A animação de cada unidade do cliente (CMap vista+0x9D0; 0x46617c/0x4632a1, F3.2): [id, tipo +0x24, x, y, +0x8c estado do
+        pacote, +0x78 desenhado, +0xa8 tiques, +0x9c contador, +0x74 índice, +0x70 direção, +0x184]"""
+        out = []
+        for key, cu in cmap_values(self.p, view + 0x9D0):
+            try:
+                b = self.p.read(cu, 0x188)
+            except OSError:
+                continue
+            i = lambda o: struct.unpack_from("<i", b, o)[0]
+            out.append([key, i(0x24), i(8) / 256, i(0xC) / 256, b[0x8C], i(0x78), i(0xA8), i(0x9C), i(0x74), i(0x70), b[0x184]])
+        return sorted(out)
+
     def client_unit(self, view: int, uid: int) -> dict | None:
         for key, cu in cmap_values(self.p, view + 0x9D0):
             if key == uid:
@@ -198,12 +211,12 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
     view = rig.view()
     rig.set_camera(view, *sc["camera"])
     vc.command("move", [hero], x=sc["hero_to"][0], y=sc["hero_to"][1])
-    step = 0
+    step, stop = 0, sc.get("stop_at")                       # stop_at null (ou depois do cast_at): o herói segue andando
     while step < sc["cast_at"]:
-        n = (sc["stop_at"] if step < sc["stop_at"] else sc["cast_at"]) - step
+        n = (min(stop, sc["cast_at"]) if stop is not None and step < stop else sc["cast_at"]) - step
         vc.step(n, alive=s.g.check_alive)
         step += n
-        if step == sc["stop_at"]:
+        if step == stop:
             vc.command("stop", [hero])
     s.rd.rescan()
     rig.set_camera(view, *sc["camera"])
@@ -253,7 +266,7 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
         img = capture.grab(s.g).crop((0, 0, VIEW_W, VIEW_H))
         img.save(os.path.join(out_dir, f"t{k:03d}.png"))
         f = {"k": k, "t16": s.srv.time16(), "camera": rig.camera(view), "fx": rig.effects(view), "ufx": rig.unit_fx(view),
-             "hero": rig.client_unit(view, hero), "target": rig.client_unit(view, tgt)}
+             "hero": rig.client_unit(view, hero), "target": rig.client_unit(view, tgt), "anim": rig.client_anim(view)}
         frames.append(f)
     if sc.get("minutes") is not None:
         p.write(DAYNIGHT, struct.pack("<I", light["daynight_opt"]))
