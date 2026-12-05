@@ -253,7 +253,7 @@ export default class TownScene extends Scene implements HitProbe {
       const p = view.local(e);
       this.setHover(this.tip ? 0 : this.readMask(p.x, p.y));
       const text = this.tip ? "" : this.labelFor(this.regions.get(this.hover));
-      if (text) this.hint.show(text, p.x + 4, p.y); else this.hint.hide();
+      if (text) this.hint.show(text, p.x, p.y); else this.hint.hide();
     });
     view.on("pointerout", () => { this.setHover(0); this.hint.hide(); });
     // ui/hitdebug.ts: região da máscara sob o ponto (mesmo teste de pointermove/pointerdown)

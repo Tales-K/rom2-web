@@ -637,8 +637,8 @@ export default class ChargenScene extends Scene implements HitProbe {
       this.hoverIcon = icon; this.hoverB = plate; this.pmHover = pm;
       this.refreshB();
     }
-    // dica do ícone: caixa com o canto esquerdo 3 px à direita do cursor e a base 3 px acima (medido em chargen_b_*_hover_*)
-    if (icon) this.tip.show(this.line(ICON_TIP[this.colKind()][icon - 1]).split("\n"), x + 4, y, true); else this.tip.hide();
+    // dica do ícone: a regra de sempre da etiqueta (ui/hint.ts: moldura 1 px à direita do cursor; chargen_b_*_hover_*)
+    if (icon) this.tip.show(this.line(ICON_TIP[this.colKind()][icon - 1]).split("\n"), x, y, true); else this.tip.hide();
   }
 
   /** clique numa região da etapa A (ids de pc_hit.png): 1..3 peças de dificuldade, 4..7 janelas, 8 ossos da esquerda, 9 da direita, 10 nome */

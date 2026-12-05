@@ -285,7 +285,7 @@ export function openMultiCharacter(game: Game, parent: Container, opts: MultiCha
       if (p.x >= 0 && p.x < 160 && p.y >= 238 && p.y < 480) {
         const idx = c?.sheet ? sheetHintIndex(p.x - 13, p.y - 282, !!c.doll?.mage, false) : 188;
         const text = idx === undefined ? "" : line(idx, "");
-        if (text) { tip.show(text.replace(/~~/g, "~").split("#").filter(Boolean), p.x + 1, p.y, true); return; }
+        if (text) { tip.show(text.replace(/~~/g, "~").split("#").filter(Boolean), p.x, p.y, true); return; }
       }
       tip.hide();
     });

@@ -1,6 +1,6 @@
 import { Assets, Container, Rectangle, Sprite, Texture, Graphics } from "pixi.js";
 import { frame, loadMenuKit, menuKitNow } from "./menukit";
-import { exeText, justified } from "./tipwin";
+import { exeText } from "./tipwin";
 import { bevelButton } from "./bevelbtn";
 
 /**
@@ -81,7 +81,8 @@ export class MessageWindow extends Container {
     if (text === this.text) return;
     this.text = text;
     this.body.removeChildren().forEach(c => c.destroy({ children: true }));
-    const t = this.plain ? justified(text, PLAIN.textW, TEXT_COLOR, 17, "font1", false, 11, 0, 9) : exeText(text, TEXT_W, { font: "font1", color: TEXT_COLOR, pitch: 17, absX: MSG_X + TEXT_X });
+    // sem retrato (m10_paused): o mesmo controle; a única linha medida sai corrida, o recuo do '@' fica dentro de PLAIN.textX [est]
+    const t = this.plain ? exeText(text, PLAIN.textW, { font: "font1", color: TEXT_COLOR, pitch: 17, indent: 0, absX: MSG_X + PLAIN.textX }) : exeText(text, TEXT_W, { font: "font1", color: TEXT_COLOR, pitch: 17, absX: MSG_X + TEXT_X });
     t.position.set(this.plain ? PLAIN.textX : TEXT_X, this.plain ? PLAIN.textY : TEXT_Y);
     this.body.addChild(t);
   }

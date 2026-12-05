@@ -1,5 +1,5 @@
 import { Container, Graphics, Ticker } from "pixi.js";
-import { makeText } from "./text";
+import { makeText, pixelAdvance } from "./text";
 import { ART_H, frameRect } from "./frame640";
 import { SCREEN_W } from "../core/scene";
 
@@ -13,11 +13,37 @@ const PITCH = 14;
 /** Atraso da etiqueta do original: some assim que o mouse se mexe e reaparece ~0,5 s depois de parar (medido em sequências de 40 ms:
  *  town_hover_inn, 12 quadros; o realce da região acende no quadro 0, sem atraso). */
 export const HINT_DELAY_MS = 500;
+/** cor do texto e do filete da etiqueta: a57931 nos pixels cheios do texto do original (town_hover_shop, m10_hover_cmd_*, sem nenhum ae7f33) */
+const HINT_GOLD = 0xa57931;
+/** ponta de cada canto (4×4 a partir de (cx − 1, cy − 1); 0 = transparente), igual nos 4 cantos das etiquetas do original */
+const CORNER: number[][] = [
+  [0, 0x6b4129, 0x4a2c18, 0],
+  [0x9c6542, 0xce926b, 0x6b4129, 0x422810],
+  [0x6b4129, 0x9c6542, 0x4a2810, 0x392410],
+  [0x000400, 0x392410, 0x211408, 0],
+];
+
+/**
+ * Caixa da etiqueta como no original (town_hover_shop, m10_hover_cmd_attack: L, R, T, B = 0, bw − 1, 0, bh − 1): miolo 212c21,
+ * as pontas nos 4 cantos e por cima o filete a57931 com a linha 523c18 1 px à direita/abaixo de cada lado — os horizontais de L + 2 a
+ * R − 1, os verticais de T + 2 a B − 1 (o resto do canto é da ponta). O desenho vai de (−1, −1) a (bw + 1, bh + 1).
+ */
+function drawHintBox(g: Graphics, bw: number, bh: number): void {
+  const R = bw - 1, B = bh - 1;
+  g.rect(1, 1, bw - 1, bh - 1).fill(0x212c21);
+  for (const cx of [0, R]) for (const cy of [0, B]) {
+    CORNER.forEach((row, dy) => row.forEach((c, dx) => { if (c) g.rect(cx - 1 + dx, cy - 1 + dy, 1, 1).fill(c); }));
+  }
+  for (const y of [0, B]) g.rect(2, y, R - 2, 1).fill(HINT_GOLD).rect(2, y + 1, R - 2, 1).fill(0x523c18);
+  for (const x of [0, R]) g.rect(x, 2, 1, B - 2).fill(HINT_GOLD).rect(x + 1, 2, 1, B - 2).fill(0x523c18);
+}
 
 export class Hint extends Container {
   private readonly box = new Graphics();
   private readonly lines: ReturnType<typeof makeText>[] = [];
   private key = "";
+  private bw = 0;
+  private bh = 0;
   private want = false;     // há texto para mostrar (aparece depois do atraso)
   private idle = 0;         // ms desde o último movimento do ponto de ancoragem
   private ax = NaN;
@@ -50,14 +76,17 @@ export class Hint extends Container {
     for (const t of this.lines.splice(0)) t.destroy();
     let w = 0;
     list.forEach((s, i) => {
-      const t = makeText(s.toUpperCase(), { font: "font2", color: 0xae7f33, shadow: true });
+      const up = s.toUpperCase();
+      const t = makeText(up, { font: "font2", color: HINT_GOLD, shadow: true });
       t.position.set(4, 2 + i * PITCH);
       this.addChild(t); this.lines.push(t);
-      w = Math.max(w, s ? Math.ceil(t.width) : 0);
+      w = Math.max(w, up ? pixelAdvance("font2", up) ?? Math.ceil(t.width) : 0);
     });
-    const bw = w + 12, bh = 16 + PITCH * (list.length - 1);   // 1 linha = 16 px (town_hover_shop e load_game_hover_ok)
-    // medido em refs/original/load_game_hover_ok.png e town_hover_shop.png: filete a57931 de 1 px, linha 523c18 logo abaixo do filete de cima e fora do de baixo, miolo 212c21
-    this.box.clear().rect(0, 0, bw, bh).fill(0xa57931).rect(1, 1, bw - 2, bh - 2).fill(0x212c21).rect(1, 1, bw - 2, 1).fill(0x523c18).rect(1, bh, bw - 1, 1).fill(0x523c18);
+    // moldura de [0, bw−1]: largura do exe (0x45cb59) + 9 — SHOP 24 → 33, ATTACK <A> 59 → 68, STAND GROUND <T> 96 → 105 (town_hover_shop,
+    // m10_hover_cmd_*); antes era + 12, a medida incluía as pontas que saem da moldura
+    const bw = w + 9, bh = 16 + PITCH * (list.length - 1);   // 1 linha = 16 px (town_hover_shop e load_game_hover_ok)
+    this.bw = bw; this.bh = bh;
+    drawHintBox(this.box.clear(), bw, bh);
     return true;
   }
 
@@ -70,9 +99,11 @@ export class Hint extends Container {
     if (mx !== this.ax || my !== this.ay || key !== this.key) { this.ax = mx; this.ay = my; this.idle = 0; this.visible = false; }
     this.want = true;
     this.build(list);
-    const w = this.box.width || 30, h = this.box.height || 18;
+    const w = this.bw, h = this.bh + 1;
     const fx = frameRect().x;   // o original NÃO recolhe a etiqueta para dentro dos 640×480: ela passa para a borda preta (town_hover_trainer, chargen_b_*_hover_fire); só a tela toda limita
-    this.position.set(Math.max(-fx, Math.min(SCREEN_W - fx - w, Math.round(x) - 1)), Math.max(0, Math.min(ART_H - h, Math.round(y) - 18 - PITCH * (this.lines.length - 1))));   // várias linhas crescem para cima
+    // a moldura começa 1 px à direita do cursor (`x`, `y` = o ponto do mouse) e 18 px acima, como na missão: town_hover_shop 486 → 487,
+    // shop_mage_hover_eye 814 → 815, chargen_b_mage_f_hover_water 449 → 450, m10_hover_cmd_attack 889 → 890
+    this.position.set(Math.max(-fx, Math.min(SCREEN_W - fx - w, Math.round(x) + 1)), Math.max(0, Math.min(ART_H - h, Math.round(y) - 18 - PITCH * (this.lines.length - 1))));   // várias linhas crescem para cima
   }
 
   /**
@@ -87,7 +118,7 @@ export class Hint extends Container {
     if (mx !== this.ax || my !== this.ay || key !== this.key) { this.ax = mx; this.ay = my; this.idle = 0; this.visible = false; }
     this.want = true;
     this.build(list);
-    const w = this.box.width || 30, h = this.box.height || 18;
+    const w = this.bw, h = this.bh + 1;
     this.position.set(Math.max(0, Math.min(SCREEN_W - 1 - w, mx + 1)), Math.max(0, Math.min(768 - h, my - 18 - PITCH * (list.length - 1))));
   }
 
