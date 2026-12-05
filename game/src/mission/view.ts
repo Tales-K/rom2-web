@@ -13,7 +13,7 @@ import { sackFrame, type Unit, type World } from "../sim/world";
 import { corpseStage } from "../sim/necro";
 import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackSeq, dyingSeq, idleSeq, moveSeq, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
 import { gameMinutes } from "./daynight";
-import { AREA_DARKNESS, AREA_LIGHT, AREA_WALL_OF_FIRE, VertexLight, areaShade, cellShadeAt, structureLight, wallOfFireLight } from "./lightmap";
+import { AREA_DARKNESS, AREA_LIGHT, AREA_WALL_OF_FIRE, VertexLight, areaReliefLight, areaShade, cellShadeAt, structureLight, wallOfFireLight } from "./lightmap";
 import { type BarKind, barFill, drawBar, hpKind } from "./bars";
 import { Effects } from "./effects";
 import { loadPaletted } from "./palette";
@@ -190,9 +190,9 @@ export class MapView {
     if (dirt?.width) for (let k = 0; k < 4; k++) this.dirtTex.push(new Texture({ source: dirt.source, frame: new Rectangle(0, k * TILE, TILE, TILE) }));
     this.tileColor = computeTileColors(files);
     this.updateTerrainLight(true);
-    // terreno com relevo: malha por bloco (só WebGL); mapa plano ou outro renderizador: sprites por célula
+    // terreno: malha por bloco (só WebGL; também no mapa plano, pela luz por vértice 0x405cf4); outro renderizador: sprites por célula
     const webgl = (this.game.app.renderer as unknown as { name?: string }).name === "webgl";
-    if (webgl && !this.relief.flat) {
+    if (webgl) {
       try {
         this.terrainMesh = new TerrainMesh(this.relief, map.tiles, files, PALETTE_GAIN, dirt?.width ? dirt : undefined);
         this.terrain.addChild(this.terrainMesh.root);
@@ -481,7 +481,6 @@ export class MapView {
 
   /** Luz do terreno pela hora do dia (exe: refeita a cada 20 minutos do jogo com os parâmetros de 0x474d98). */
   private updateTerrainLight(force: boolean): void {
-    if (this.relief.flat) return;
     const info = (this.data.map as unknown as { info?: { startTime?: number } }).info;
     const dayNight = this.game.state.settings.dayNight !== false && typeof info?.startTime === "number";
     const min = dayNight ? gameMinutes(info!.startTime!, this.world.tick * TICK_MS / 1000) : 0;
@@ -489,6 +488,12 @@ export class MapView {
     if (!force && slot === this.lightSlot) return;
     this.lightSlot = slot;
     this.relief.computeLight(lightParamsAt(slot * 20, dayNight));
+    // 0x404910 depois do 0x4a5dd2 (0x41d3b9): as áreas de Light/Darkness voltam ao L (0 / 0x50; Light antes de Darkness)
+    const mask = this.areaMask, w = this.relief.w;
+    if (mask) for (let i = 0; i < mask.length; i++) {
+      const v = areaReliefLight(mask[i]!);
+      if (v !== undefined) { const x = i % w, y = (i - x) / w; this.relief.setL(x, y, v); this.relief.setL(x + 1, y, v); this.relief.setL(x, y + 1, v); this.relief.setL(x + 1, y + 1, v); }
+    }
     this.terrainMesh?.refreshLight();
   }
 
@@ -514,11 +519,24 @@ export class MapView {
     if (key !== this.shadeKey || !this.base) {
       this.shadeKey = key; this.amb = amb; all = true;
       const mask = (this.areaMask ??= new Uint16Array(w * h));
+      const old = mask.slice();
       mask.fill(0);
       for (const a of areas) {
         const bit = a.spell === "15" ? AREA_LIGHT : a.spell === "14" ? AREA_DARKNESS : AREA_WALL_OF_FIRE;
         for (const c of a.cells ?? []) if (c >= 0 && c < mask.length) mask[c]! |= bit;
       }
+      // 0x41c18c: a célula que ganha Light/Darkness grava 0 / 0x50 no L dos 4 cantos; a que perde refaz os 4 cantos (0x4a5dd2 2×2)
+      const LD = AREA_LIGHT | AREA_DARKNESS;
+      let reliefChanged = false;
+      for (let i = 0; i < mask.length; i++) {
+        const was = old[i]! & LD, now = mask[i]! & LD;
+        if (was === now) continue;
+        const x = i % w, y = (i - x) / w;
+        if (was & ~now) { this.relief.computeLightRegion(x, y, 2, 2); reliefChanged = true; }
+        const v = areaReliefLight(now & ~was);
+        if (v !== undefined) { this.relief.setL(x, y, v); this.relief.setL(x + 1, y, v); this.relief.setL(x, y + 1, v); this.relief.setL(x + 1, y + 1, v); reliefChanged = true; }
+      }
+      if (reliefChanged) this.terrainMesh?.refreshLight();
       const base = (this.base ??= new Uint8Array(w * h));
       for (let i = 0; i < w * h; i++) base[i] = areaShade(amb, mask[i]!);
       // terreno sem a malha (mapa plano): o L do plano na hora = b + 32 (0x4a5dd2 sem inclinação) → (64 − b)/32
@@ -545,7 +563,8 @@ export class MapView {
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out[(y - y0) * ww + (x - x0)] = cellShadeAt(m, amb, base[y * w + x]!, x, y);
         this.win = { x0, y0, w: ww, h: wh, v: out };
       }
-    }
+      this.terrainMesh?.setLights(m);
+    } else this.terrainMesh?.setLights(null);
     if (all) this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!);
     else if (this.win || hadLights) this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!, true);
   }

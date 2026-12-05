@@ -89,8 +89,8 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   - os sprites (unidades, objetos, sombras; a unidade selecionada sempre com 0): a paleta do nível k de 16 (0x42339e caso 2) =
     cor × 2·(16 − k)/16 — de dia (k = 3) × 1,625, de noite (k = 8) × 1, aceso (k = 0) × 2;
   - Light/Darkness também gravam o L do relevo nos 4 cantos: 0 / 0x50 (0x404910, chamado por 0x41d3b9).
-  Na vista desde 04/12 (L2 parte 1, abaixo): a sombra por célula do ambiente e de Light/Darkness nos sprites; faltam as luzes e o
-  chão redesenhado.
+  Na vista desde 04–05/12 (L2 partes 1–3, abaixo): a sombra por célula nos sprites, as luzes por vértice a cada quadro e o chão com
+  min(L, luz); Light/Darkness gravam e refazem o L (0x41c18c, 0x404910).
 
 ### Chão queimado (exe; `mission/scorch.ts`)
 
@@ -224,6 +224,13 @@ Lacunas que valem para várias magias:
   [est] (0x40bcd8 soma 1 por tique de 16/s); os efeitos do cliente (`Effects.addLights`: projéteis pelo tipo, efeitos de uma vez pelo
   quadro, raios pelas células dos pontos) e as brasas (`emberLight` do estado); o piscar da Wall of Fire nas células da área. As
   células da vista (−4..+4 em x, −4..+8 em y) com algum canto aceso levam `cellShadeAt`; o resto fica na base.
+  **Parte 3 feita (05/12):** a malha do terreno (`TerrainMesh.setLights`) refaz a cada quadro os blocos 16×16 com vértice aceso com
+  o brilho (96 − min(L, luz))/32 (0x405cf4; os blocos que apagam voltam ao L); a malha passou a valer também no mapa plano (só WebGL).
+  O L do relevo com as áreas: a célula que ganha Light/Darkness grava 0 / 0x50 nos 4 cantos e a que perde refaz os 2×2 cantos pela hora
+  atual (0x41c18c → 0x4a5dd2(x, y, 2, 2): o canto vizinho de outra célula ainda com área também volta, como no exe); a troca da hora
+  (0x41d3b9) refaz tudo e regrava as áreas (0x404910: Light antes de Darkness, pela ordem das células [est], o exe vai pela ordem do
+  CMap +0xa08). `Relief.computeLightRegion`/`L`/`setL`; relief_test (2×2 = o recálculo inteiro, também na borda), lightmap_test
+  (vértices escritos).
 - **L3 — aparências estimadas**: Stone Curse = filtro de dessaturar e Invisibility = alfa × 0,5 [est] — o despejo confirma quando
   aparecem (lista +0x20), mas o desenho do exe (paleta/blit) não foi transcrito.
 

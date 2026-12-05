@@ -23,13 +23,21 @@ export class VertexLight {
   readonly v: Uint8Array;
   /** número de luzes escritas (+0x108): sem nenhuma, o chão não é redesenhado */
   count = 0;
+  /** índices dos vértices escritos desde o último `clear` (a malha do terreno refaz só os blocos deles) */
+  readonly touched: number[] = [];
   constructor(readonly w: number, readonly h: number) { this.v = new Uint8Array((w + 1) * (h + 1)).fill(NO_LIGHT); }
-  clear(): void { this.v.fill(NO_LIGHT); this.count = 0; }
+  clear(): void {
+    if (this.touched.length < 4096) for (const i of this.touched) this.v[i] = NO_LIGHT;
+    else this.v.fill(NO_LIGHT);
+    this.count = 0; this.touched.length = 0;
+  }
   at(x: number, y: number): number { return x < 0 || y < 0 || x > this.w || y > this.h ? NO_LIGHT : this.v[y * (this.w + 1) + x]!; }
   set(x: number, y: number, val: number): void {
     if (x < 0 || y < 0 || x > this.w || y > this.h) return;
-    this.v[y * (this.w + 1) + x] = val & 0xff;
+    const i = y * (this.w + 1) + x;
+    this.v[i] = val & 0xff;
     this.count++;
+    this.touched.push(i);
   }
 }
 

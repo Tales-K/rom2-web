@@ -115,7 +115,15 @@ export class Relief {
   /** Recalcula a luz de todos os vértices internos (exe 0x4a5dd2 chamado com (1, 1, 0, 0)). */
   computeLight(p: LightParams): void {
     this.params = p;
-    const { w, h } = this;
+    this.light.fill(Math.max(0, Math.min(94, p.b + 32)));
+    if (this.flat) return;
+    this.computeLightRegion(1, 1, this.w - 2, this.h - 2);
+  }
+
+  /** 0x4a5dd2(x, y, n, m) com os parâmetros da hora atual: os vértices x..x+n−1 × y..y+m−1 (internos). O cliente refaz assim
+   *  os 2×2 cantos da célula de que sai uma área de Light/Darkness (0x41c18c). */
+  computeLightRegion(x0: number, y0: number, n: number, m: number): void {
+    const p = this.params, { w, h } = this;
     const a = p.angle, aa = Math.abs(a);
     const t = Math.tan(aa), K = 32 / Math.cos(aa);
     const base = p.b + Math.trunc(p.c / 2) + 32;
@@ -124,11 +132,15 @@ export class Relief {
       const L = base - Math.sin(Math.PI / 6 - v) * p.c;
       return L > 94 ? 94 : L < 0 ? 0 : L;
     };
+    // a borda do mapa (e o mapa plano inteiro) fica no L do plano, como depois de `computeLight`
     const flatL = Math.max(0, Math.min(94, p.b + 32));
-    this.light.fill(flatL);
+    for (let y = Math.max(0, y0); y < Math.min(h, y0 + m); y++) for (let x = Math.max(0, x0); x < Math.min(w, x0 + n); x++) {
+      if (this.flat || x === 0 || y === 0 || x === w - 1 || y === h - 1) this.light[y * w + x] = flatL;
+    }
     if (this.flat) return;
     const A = (x: number, y: number) => this.alt[y * w + x]!;
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const ya = Math.max(1, y0), yb = Math.min(h - 1, y0 + m), xa = Math.max(1, x0), xb = Math.min(w - 1, x0 + n);
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
       const h0 = A(x, y);
       let s1: number, s2: number;
       if (a < 0) {
@@ -140,6 +152,18 @@ export class Relief {
       }
       this.light[y * w + x] = Math.trunc((lv(s1) + lv(s2)) / 2);
     }
+  }
+
+  /** L cru do vértice (preso à borda). */
+  L(x: number, y: number): number {
+    const cx = x < 0 ? 0 : x >= this.w ? this.w - 1 : x;
+    const cy = y < 0 ? 0 : y >= this.h ? this.h - 1 : y;
+    return this.light[cy * this.w + cx]!;
+  }
+
+  /** Grava o L de um vértice (Light/Darkness, 0x41c18c e 0x404910); fora do mapa, nada. */
+  setL(x: number, y: number, v: number): void {
+    if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.light[y * this.w + x] = v;
   }
 
   /** Brilho do vértice: (96 − L)/32 (1,5625 no plano de dia). */
