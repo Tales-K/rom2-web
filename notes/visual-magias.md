@@ -148,8 +148,8 @@ Pendente da captura do original (a trava `scratch/refcap.lock` de 03/12 13:12 ai
 | 7 | Blizzard | não capturada (original pendente); nosso corrigido (meteoros pela regra do exe) |
 | 8 | Protection from Water | não capturada (original pendente) |
 | 9 | Acid Stream | não capturada (original pendente); nosso: um efeito 27 por célula do passo (d7dbe4b da F2) |
-| 10 | Lightning | não capturada (original pendente) |
-| 11 | Prismatic Spray | não capturada (original pendente) |
+| 10 | Lightning | capturada (05/12, l3_orig_night): o raio 28 nos tiques 11–23 dos dois lados, as mesmas fases, partida a 0,5 px |
+| 11 | Prismatic Spray | capturada (05/12): o raio 30 no original nos tiques 11–23, o nosso nos 4–16 (aberto, abaixo) |
 | 12 | Invisibility | não capturada (original pendente) |
 | 13 | Protection from Air | não capturada (original pendente) |
 | 14 | Darkness | não capturada (original pendente); exe: sem sprite, só a sombra 0xc nas células (mapa de luz, não implementado no nosso) |
@@ -216,7 +216,7 @@ Lacunas que valem para várias magias:
     passo (já no alvo) ainda se desenha depois do impacto, e com 0 restantes sai. Altura: o chão do ponto (z 0 → +0x10 do alvo não
     entra [est]; a altura da mão já está no ShootOffset). Os raios 0x1c/0x1e partem de `launchPoint` na altura do chão do ponto.
     Medido (cena p7, noite, `log.json` do original: sx, sy − alt): Fire Arrow 7 quadros, erro por passo 0,4–0,9 px (antes 18–24 px e 6
-    quadros); Fireball 3 quadros, 0,0–0,8 px (antes 17–21 px e 2 quadros). Os raios (10, 11) não têm captura do original ainda.
+    quadros); Fireball 3 quadros, 0,0–0,8 px (antes 17–21 px e 2 quadros). Os raios (10, 11): capturados em 05/12 (abaixo).
     O que sobra fora do L1: o nosso projétil nasce 2 tiques depois (t16 194 × 192) e os lançamentos seguintes se afastam (218 × 213,
     226 × 220): o ciclo de lançar do sim nesta cena, não o desenho.
   - **O atraso era da cena, não do sim (05/12):** o episódio sintético m10_spellvis_s7 (`tools/re/oracle/synth_spellvis.py`: o
@@ -235,6 +235,16 @@ Lacunas que valem para várias magias:
     virava para outro lado). A importação mantém as cargas dos itens e o orig_state.mts confere a volta num mundo recém-montado. Com
     isso o sorteio e o ângulo da cobra batem com o oráculo tique a tique até o lançamento, e as capturas de 1, 10, 11, 12 e 18 (noite)
     têm os mesmos tiques do original: Fire Arrow 11–56, a sobra do Lightning 39–63, Invisibility u32 12–46, Stone Curse u44 25–64.
+  - **Os raios capturados (05/12; `orig_spells.py --spells 10,11,12,18 --minutes 1385` → refs/spellvis/l3_orig_night, o nosso com
+    `--state`; `spell_visual_compare.py` agora conta os `rays` do nosso):** Lightning — o raio 28 nos tiques 11–23 nos dois lados, as
+    fases 4 3 2 1 0 1 2 1 0 1 2 3 4 iguais, a partida a 0,5 px (máx. 1). Prismatic Spray — o original desenha o raio 30 nos tiques 11–23
+    (as mesmas fases), o nosso nos 4–16. No oráculo (synth_spellvis.py --spell 11) o transporte 0x5d1120 já nasce no tique 163 (o do
+        nosso projétil: tickcmp reancorado 100 %), e o Lightning no 171; o cliente do original mostra os dois raios no 171. Lido (sem porta):
+    no cliente (0x40d9b2) o pacote 0x8a (Prismatic Spray: os alvos na CWordArray +0xb0, +0xac = 0x1e) e o 0x86 pelo ramo da animação só
+    põem na unidade que lança +0xa8 = def+0x68 (tiques da animação de lançar), +0x8c = 8 e o tipo +0xac; o efeito nasce quando a
+    animação acaba, em 0x46707e (o L1: a partida da mão) — 8 tiques depois do pacote. O nosso cria o raio no nascimento do projétil do
+    sim (163/164). Porta: atrasar o efeito do ramo da animação até o fim de def+0x68 contado do pacote (o início do lançamento), e não
+    do projétil — no Fire Arrow/Lightning os dois caem no mesmo tique (a carga do servidor também é de 8).
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
@@ -321,8 +331,7 @@ Lacunas que valem para várias magias:
   A parte 2 mexe pouco no número (só os sprites das células acesas; o chão aceso é a parte 3). O que sobra: o nosso ainda mais escuro
   na luz (a área de Light do original acende mais células; o fogo e a explosão iluminam um raio maior), a Wall of Fire do original com 2
   colunas de chama (a nossa com 1), o herói selecionado (k = 0) estourado no nosso e normal no original, e a partida do projétil (L1).
-- **L3 — aparências estimadas**: Stone Curse = filtro de dessaturar e Invisibility = alfa × 0,5 [est] — o despejo confirma quando
-  aparecem (lista +0x20), mas o desenho do exe (paleta/blit) não foi transcrito.
+- **L3 — aparências** (portadas em 05/12, abaixo): Stone Curse e Invisibility pela lista +0x20 do despejo e o desenho de 0x4632a1.
   **Lido (05/12, sem porta ainda; 0x4632a1 ~0x463f00–0x464450):**
   - Stone Curse (efeito 0x2c na lista da unidade, 0x460d4b) com +0x184 < 3: a paleta vira cinza — do conjunto do jogador
     (DAT_00622960, sem paleta própria) a de índice 0x10; com paleta própria, 0x42339e modo 5 com 16 níveis: cinza = (r + g + b)·2·(16 − k)
@@ -333,6 +342,15 @@ Lacunas que valem para várias magias:
     dst = (pal[src] >> 1 & máscara) + (dst >> 1 & máscara). Só se o jogador local (view+0x9cc) tem o bit 8 da diplomacia com o dono da
     unidade (0x41e860: +0x38[jogador] & 8); senão a unidade não se desenha. O nosso: alfa × 0,5 para todos (o meio-termo certo para os
     aliados; os outros deviam sumir).
+  - **Portado (05/12, `Effects.lookOf`/`invisSeen`/`stoneBias`, `MapView.updateSprite`):** a tabela +0x38 do cliente é a que o servidor
+    manda (0x504e87, mensagem 0xb9): para o dono j, o byte dip[local][j] com o bit 8 somado quando dip[j][local] tem 0x10 (j divide a
+    visão; o próprio jogador tem 0x12) — a invisível de quem não tem o bit não se desenha (corpo, camada B, sombra e barra); a vista, a
+    50 %. Stone Curse: o quadro parado da direção (`still(dir)`, o mesmo do caso 5 de 0x4632a1) na unidade viva; o cinza é a média
+    simples (`desaturate()` = saturate(−1), 1/3 por canal) e, como o modo 5 é montado sem a cor da hora (4.º argumento 0; o modo 2 das
+    unidades a soma), o filtro do cinza desconta o deslocamento que o filtro do mundo soma. Medido (cena p8 com o estado do original,
+    noite, a cobra 24597): mesmo quadro parado nos dois lados (antes: o da animação); a cor da pedra (67, 68, 69) × nossa (71, 71, 75)
+    (antes (66, 78, 113), azulada); a mesma cobra antes da magia já vem +3 a +4 mais clara no nosso. A Invisibility vista (o herói, do
+    jogador local) a 50 % nos dois; a invisível escondida não aparece nesta cena (alvo = o próprio herói).
 
 Por magia (o que ainda não está fiel ao exe; "—" = nada pendente além da captura do original):
 
@@ -347,15 +365,15 @@ Por magia (o que ainda não está fiel ao exe; "—" = nada pendente além da ca
 | 7 | Blizzard | — |
 | 8 | Protection from Water | — |
 | 9 | Acid Stream | — |
-| 10 | Lightning | L1 portado (parte da mão), sem captura do original; L2 (quadro × 10 nas células dos pontos) |
-| 11 | Prismatic Spray | L1 portado, sem captura; L2 (como o 10) |
-| 12 | Invisibility | L3 (alfa 0,5 [est]) |
+| 10 | Lightning | L2 (quadro × 10 nas células dos pontos). Raio 28: tiques, fases e partida iguais ao original (05/12) |
+| 11 | Prismatic Spray | o raio 30 nasce 7 tiques antes do original (k 4 × 11); L2 (como o 10) |
+| 12 | Invisibility | — (L3 portado: 50 % para quem tem o bit 8 da tabela do cliente, oculta para os outros) |
 | 13 | Protection from Air | — |
 | 14 | Darkness | L2 (é todo o visual: sombra 0xc nas células e L = 0x50 no relevo) |
 | 15 | Light | L2 (é todo o visual: sombra 0 e L = 0) |
 | 16 | Stone Missile | L2 (luz raio 0); L1 portado sem captura |
 | 17 | Wall of Earth | — |
-| 18 | Stone Curse | L3 (dessaturar [est]) |
+| 18 | Stone Curse | — (L3 portado: cinza da média sem a cor da hora, quadro parado da direção) |
 | 19 | Protection from Earth | — |
 | 20 | Bless | — |
 | 21 | Haste | — (o exe não desenha o tipo 0x32; o nosso também não) |

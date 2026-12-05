@@ -563,6 +563,9 @@ os mesmos). A captura agora parte do mesmo estado (`spellvis/orig_state.mts` →
 importado (`clock`: `World.clockPhase`/`t16base`; sem ele o pensamento 1×/s caía 7 tiques depois e a guarda do Stand ground fazia o herói
 atacar): o projétil nasce no t16 192, como no original. A importação também deixava os itens sem as cargas (o save não voltava e a
 MissionScene seguia com as listas do exe da criação); corrigido em `applyState`, as capturas de 1/10/11/12/18 caem nos mesmos tiques.
+**L3 portado (2026-12-05)**: Stone Curse com o quadro parado da direção e o cinza da média sem a cor da hora (0x4632a1, 0x42339e modo
+5 com o 4.º argumento 0) — a pedra (67, 68, 69) no original × (71, 71, 75) no nosso, antes (66, 78, 113); Invisibility a 50 % para quem
+tem o bit 8 da tabela do cliente (0x41e860; montada por 0x504e87: dip[j][local] & 0x10) e oculta para os demais.
 **A sombra da camada B (2026-12-05)**: o contorno B faz sombra com o nível DAT_006226d0 = metade de DAT_006226cc (0x474d98), só com a
 suavização — `worldanim.shadowB` em unidades, objetos e estruturas. Nos pixels que mudam, |O − N| dia 14,2 → 11,4 e noite 18,7 → 15,0.
 

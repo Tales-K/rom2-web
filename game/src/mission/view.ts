@@ -431,7 +431,9 @@ export class MapView {
       const v = this.viewFor(u);
       const px = u.x * TILE, py = u.y * TILE;
       const onScreen = px > view.x - margin && px < view.x + view.w + margin && py > view.y - margin && py < view.y + view.h + margin * 1.5;
-      v.root.visible = !u.phased && onScreen && this.isVisible(u) && !(u.state === "dead" && !v.sheet?.meta.blocks.bones && !v.sheet?.meta.blocks.dying && !this.dyingFallbackKey(u.kind));
+      // os efeitos que mudam o desenho (Stone Curse, Invisibility: a invisível de quem não divide a visão não se desenha, 0x4632a1)
+      const fx = this.effects.lookOf(u);
+      v.root.visible = !u.phased && onScreen && this.isVisible(u) && !(fx.invis && !this.effects.invisSeen(u)) && !(u.state === "dead" && !v.sheet?.meta.blocks.bones && !v.sheet?.meta.blocks.dying && !this.dyingFallbackKey(u.kind));
       // barra de vida/mana só na unidade PRÓPRIA selecionada (capturas do original m10: nenhum inimigo, nem selecionado, nem o herói sem seleção,
       // mostra barra; o exe 0x465... desenha as dos demais em modo "apagado" que não aparece)
       v.bar.visible = v.root.visible && u.alive && u.state !== "dying" && (this.selectedOwn.has(u.id) || u.id === this.selectedId || this.selectedExtra.has(u.id)) && !this.world.hostile(u.player, 1);
@@ -443,12 +445,12 @@ export class MapView {
       v.root.position.set(px, gy);
       const side = u.stats.size ?? 1;
       v.root.zIndex = u.state === "dead" ? lowPassZ(Math.floor(u.x + (side - 1) / 2), Math.floor(u.y + (side - 1) / 2), false) : py + (u.flying ? 64 : 0);
-      this.updateSprite(u, v, now);
+      this.updateSprite(u, v, now, fx.stone);
       // o nível de sombra da célula (0x404a2a, view+0xb0 → 3.º argumento do desenho 0x4632a1, vtable+0x28); só a unidade sob o cursor
       // vai a 0 (0x4632a1: view+0x994 == this e sem item na mão app+0x3f4 → nível 0; aqui `hoverId` já é 0 ao arrastar); a selecionada não
       v.root.tint = SHADE_TINT[u.id === this.hoverId ? 0 : this.shadeAt(u.cx, u.cy)]!;
       v.sprite.filters = null;
-      this.effects.unitLook(u, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
+      this.effects.unitLook(fx, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
       if (v.shadow.visible) {
         v.shadow.texture = v.sprite.texture;
         if (v.shadowB && v.b) { v.shadowB.texture = v.b.texture; v.shadowB.visible = v.b.visible; }
@@ -516,6 +518,7 @@ export class MapView {
     const mtx = this.litFilter.matrix;
     mtx[4] = off[0]; mtx[9] = off[1]; mtx[14] = off[2];
     this.litFilter.matrix = mtx;
+    this.effects.stoneBias(off, PALETTE_GAIN);   // o cinza do Stone Curse não leva a cor da hora (modo 5 sem ela)
     this.terrainMesh?.setTint(tint, off, PALETTE_GAIN);
   }
 
@@ -632,7 +635,9 @@ export class MapView {
     if (mana) { y += 4; row("blue", Math.floor(u.mana), u.maxMana, true, y, 2); }
   }
 
-  private updateSprite(u: Unit, v: UnitView, now: number): void {
+  /** `stone`: o Stone Curse (efeito 0x2c com +0x184 < 3, 0x4632a1) troca o quadro pelo parado da direção ((+0x70 − 8) & 15, espelhado
+   *  acima de 8 com def+0x128) = `still(dir)`, na unidade viva (+0x184 < 3 inclui morrendo e o 1.º estado do corpo [est: aqui só a viva]). */
+  private updateSprite(u: Unit, v: UnitView, now: number, stone = false): void {
     const sh = v.sheet;
     v.sprite.position.set(0, -v.offY - v.lift);
     v.sprite.alpha = 1;
@@ -681,6 +686,7 @@ export class MapView {
         // original (heróis/humanos não têm quadros de ocioso — conferido nas capturas refs/original/mission10_idle_*)
         fr = m.blocks.idle ? sh.block("idle", u.dir, phaseAt(idleSeq(m), Math.floor((now + u.id * 337) / ANIM_UNIT_MS), true)) : null;
     }
+    if (stone && u.alive && u.state !== "dying") fr = sh.still(u.dir);
     if (!fr) fr = sh.still(u.dir);
     v.sprite.texture = fr.tex;
     v.sprite.scale.set(fr.flipX ? -1 : 1, 1);

@@ -113,6 +113,15 @@ export class Effects {
   /** contêiner ordenado por zIndex dos objetos e unidades (MapView.sorted) */
   objLayer?: Container;
   private stone = (() => { const f = new ColorMatrixFilter(); f.desaturate(); return f; })();
+  /** A paleta cinza do Stone Curse é montada sem a cor da hora (0x42339e modo 5 com o 4.º argumento 0; a das unidades, modo 2 com 1, a
+   *  soma antes do nível): o filtro do mundo (`MapView.applyTint`) soma a cor a tudo, então o cinza já sai sem ela — `off` é o deslocamento
+   *  normalizado do filtro do mundo, que multiplica por `gain` antes de somar. Medido (cena p8, noite, a cobra 24597 em pedra): o
+   *  original (67, 68, 69); o nosso (66, 78, 113) com a cor, ≈ cinza sem ela. */
+  stoneBias(off: readonly [number, number, number], gain: number): void {
+    const m = this.stone.matrix;
+    m[4] = -off[0] / gain; m[9] = -off[1] / gain; m[14] = -off[2] / gain;
+    this.stone.matrix = m;
+  }
   /** posição da câmera (centro, px do mundo) para o volume dos sons */
   listener = { x: 0, y: 0 };
   /** altura do chão (px) no ponto em células — relevo (mission/relief.ts); 0 = plano */
@@ -259,9 +268,9 @@ export class Effects {
     }
   }
 
-  /** Aparência das unidades sob efeitos (Stone Curse = cinza; Invisibility = meio transparente): a lista de efeitos do exe (+0x20 do
-   *  registro, cargas com o id da magia em +0xc, sem o bit 0x80 "acabou" de +0x3d) — só leitura — e os `buffs` do motor antigo. */
-  unitLook(u: Unit, sprite: Sprite): void {
+  /** Os efeitos da unidade que mudam o desenho dela: a lista de efeitos do exe (+0x20 do registro, cargas com o id da magia em +0xc,
+   *  sem o bit 0x80 "acabou" de +0x3d; 0x460d4b) — só leitura — e os `buffs` do motor antigo. */
+  lookOf(u: Unit): { stone: boolean; invis: boolean } {
     let stone = false, invis = false;
     for (const b of u.buffs) { if (b.kind === "stone") stone = true; else if (b.kind === "invisible") invis = true; }
     const wd = this.world.exeWorld, it = new CListPtrIter();
@@ -271,8 +280,24 @@ export class Effects {
       const id = (e.fc << 16) >> 16;
       if (id === STONE_CURSE) stone = true; else if (id === INVISIBILITY) invis = true;
     }
-    if (stone) sprite.filters = [this.stone];
-    if (invis) sprite.alpha *= 0.5;
+    return { stone, invis };
+  }
+
+  /** A unidade invisível se desenha para o jogador local (0x4632a1: 0x41e860, bit 8 da tabela do cliente view+0x9cc+0x38 do dono; senão
+   *  nem corpo, nem camada B, nem sombra). A tabela é a que o servidor manda (0x504e87, mensagem 0xb9): para o dono j, o byte da
+   *  diplomacia dip[local][j] com o bit 8 somado quando dip[j][local] tem 0x10 (j divide a visão com o local; o próprio jogador tem 0x12). */
+  invisSeen(u: Unit, local = this.world.humanPlayer): boolean {
+    const d = this.world.exeWorld.dipTable, j = (u.rec.owner.f04 << 16) >> 16;
+    return ((d[8 + local * 0x46 + j] ?? 0) & 8) !== 0 || ((d[8 + j * 0x46 + local] ?? 0) & 0x10) !== 0;
+  }
+
+  /** Aparência das unidades sob efeitos (0x4632a1). Stone Curse (+0x184 < 3): a paleta cinza — a do conjunto do jogador de índice 0x10
+   *  (0x42339e modo 5 sobre a 1.ª de human.pal) ou a própria em modo 5: (r + g + b)/3 com o ganho do nível como no modo 2 (o tint da
+   *  célula e o ×2 do mundo vêm por fora) = `desaturate()` (saturate(−1): 1/3 em cada canal, a média simples); o quadro parado fica na
+   *  vista (`MapView.updateSprite`). Invisibility vista: o blit de 50 % (vtable+0x34: 0x454656, dst = src/2 + dst/2) = alfa × 0,5. */
+  unitLook(fx: { stone: boolean; invis: boolean }, sprite: Sprite): void {
+    if (fx.stone) sprite.filters = [this.stone];
+    if (fx.invis) sprite.alpha *= 0.5;
   }
 
   /** As luzes dos efeitos do cliente (o laço da lista view+0x9ec em 0x40403b → vtable+0x40 = 0x46d0ef, `effectLight`) e das brasas

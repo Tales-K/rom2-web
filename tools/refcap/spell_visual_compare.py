@@ -94,6 +94,11 @@ def ours_timeline(log: dict) -> list[dict]:
             dr = None if i is None or not d else i // d["phases"]
             t.setdefault(pid, []).append({"phase": ph, "dir": dr, "x": e["pos"][0], "y": e["pos"][1], "flip": e.get("flip"),
                                           "visible": e.get("visible")})
+        # os raios (Lightning 28, Prismatic Spray 30; mission/effects.ts `rays`): o quadro já é a fase, a posição a da partida
+        for e in f.get("rays") or []:
+            pid = img_id(e.get("image")) or "?"
+            t.setdefault(pid, []).append({"phase": e.get("frame"), "dir": None, "x": e["pos"][0], "y": e["pos"][1], "n": e.get("n"),
+                                          "visible": e.get("visible")})
         for a in f["areas"]:
             pid = img_id(a.get("image")) or "?"
             t.setdefault(f"a{pid}", []).append({"cells": len(a["cells"]), "phase": frame_index(pid, (a.get("frames") or [None])[0])})
