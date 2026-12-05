@@ -106,6 +106,8 @@ export default class MissionScene extends Scene {
   private consoleLog = new ConsoleLog();
   private consoleHostObj?: ConsoleHost;
   private mainLines?: string[];
+  /** unitname.txt (o nome do tipo da ficha, 0x474733: a tabela de textos a partir do tipo) */
+  private unitNames?: string[];
   private acc = 0;
   private paused = false;
   private menuPaused = false;
@@ -290,6 +292,7 @@ export default class MissionScene extends Scene {
     this.root.addChild(this.hud.root);
     this.root.addChild(this.consoleLog.view);
     this.mainLines = (await this.game.data.tryJson<{ lines: string[] }>("data/texts/main.json"))?.lines;
+    this.unitNames = (await this.game.data.tryJson<{ lines: string[] }>("data/texts/unitname.json"))?.lines;
     if (/(^#|[#&?])debug=cheats(&|$)/.test(location.hash) && !this.settings.cheats) { this.settings.cheats = true; this.game.state.saveSettings(); }
     const map = this.data.map;
     // cor do tile × luz da célula como o minimapa do exe (0x4ab96c: (0x60 − média das 4 luzes)/32, limitado a 255) — frente RELEVO
@@ -1353,10 +1356,25 @@ export default class MissionScene extends Scene {
     return this.portraits.get(key) ?? undefined;
   }
 
+  /** As 2 linhas do nome na ficha da unidade (0x46aa1d): com nome (+0xec) as linhas +0xec/+0xf8 (o nome do mapa partido no "|");
+   *  sem nome, a 2.ª = unitname[tipo] (0x474733) e, nos humanos (+0x1b8 & 0x11: 0x46a0cd põe 0x18 nos tipos < 0x1a e 9 nos modelos de
+   *  herói 0x20..0x3f, que viram o tipo 1), a 1.ª = main.txt 84 "Mercenary" se o dono não é hostil ao jogador local (bit 1 da
+   *  diplomacia, 0x41e830) ou 83 "Enemy" se é (tipo < 0x40, sempre nos humanos). Com nome = o `name` dado na criação (≠ unitname[tipo]) [est:
+   *  o +0xec do mercenário contratado é o npcnames da taverna]. */
+  private unitTitle(u: Unit): [string, string] {
+    const hm = u.typeId >= 0x20 && u.typeId < 0x40, type = hm ? 1 : u.typeId;
+    const typeName = this.unitNames?.[type] || u.stats.name;
+    if (u.name && u.name !== (this.unitNames ? this.unitNames[type] : u.stats.name)) { const [a = "", b = ""] = u.name.split("|"); return [a, b]; }
+    if (!(hm || u.typeId < 0x1a)) return ["", typeName];
+    const hostile = this.world.hostile(this.hero.player, u.player);
+    return [this.mainLines?.[hostile ? 83 : 84] ?? (hostile ? "Enemy" : "Mercenary"), typeName];
+  }
+
   /** Texto do painel de informação: completo para o herói; nome, vida/mana, dano e ataque para as demais (capturas do original). */
   private infoFor(u: Unit): InfoText {
     const st = u.stats;
-    const base: InfoText = { name: u.name, hp: u.hp, maxHp: u.maxHp, mana: u.mana, maxMana: u.maxMana, dmg: [st.damage.min, st.damage.max], attack: st.attack };
+    const [name, name2] = this.unitTitle(u);
+    const base: InfoText = { name, name2, hp: u.hp, maxHp: u.maxHp, mana: u.mana, maxMana: u.maxMana, dmg: [st.damage.min, st.damage.max], attack: st.attack };
     if (this.world.hostile(u.player, 1) || this.world.hostile(1, u.player)) base.nameOnly = true;
     if (!u.isHero) return base;
     const hs = this.heroState, mage = !!u.heroInfo?.mage;

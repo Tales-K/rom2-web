@@ -96,6 +96,8 @@ export interface PartyHead { id: number; name: string; hp: number; maxHp: number
 /** Texto do painel inferior (TextBack). `full` = herói/unidade do jogador (atributos completos, como no original). */
 export interface InfoText {
   name: string;
+  /** a 2.ª linha do nome (0x46aa1d: +0xf8, ou o nome do tipo da unidade sem nome) */
+  name2?: string;
   /** unidade hostil: o painel do original mostra só o nome (refs/original/mission_selected_enemy: "BONE SNAKE" em 906,555) */
   nameOnly?: boolean;
   hp: number; maxHp: number; mana: number; maxMana: number;
@@ -211,7 +213,6 @@ export class Hud {
     this.spellbook.eventMode = "static";
     this.spellbook.y = SCREEN_H - SPB_H;
     this.root.addChild(this.spellbook);
-    this.hintBar = new Hint(this.root);
 
     const panel = new Container();
     panel.position.set(PANEL_X, 0);
@@ -287,6 +288,9 @@ export class Hud {
     menuHit.on("pointertap", () => this.cb.menu());
     panel.addChild(menuHit);
 
+    // a etiqueta dos itens (barra de inventário, boneca sob o retrato, livro) por cima do painel: m10_hover_portrait (IRON PLATE CUIRASS
+    // sobre a boneca)
+    this.hintBar = new Hint(this.root);
     this.buildDialog();
     this.root.addChild(this.overlay);
     this.ui = (await this.game.data.tryJson<{ lines: string[] }>("data/texts/main.json"))?.lines ?? [];
@@ -450,8 +454,10 @@ export class Hud {
     };
     const rows = (pairs: [string, string | number][], x: number, y: number, w: number) =>
       pairs.forEach(([c, v], i) => { put(c, x, y + i * LH, w, "left", C_CAPTION); put(String(v), x, y + i * LH, w, "right", C_VALUE); });
-    if (info.nameOnly) { put(info.name, 36, 29, 70, "center", C_CAPTION); return; }
-    put(info.name, 36, 19, 70, "center", C_CAPTION);
+    // as 2 linhas do nome (0x46aa1d: y + 0x12 e y + 0x1c)
+    if (info.name) put(info.name, 36, 19, 70, "center", C_CAPTION);
+    if (info.name2) put(info.name2, 36, 29, 70, "center", C_CAPTION);
+    if (info.nameOnly) return;
     put("Health", 85, 45, 58, "center", C_CAPTION);
     put(`${Math.max(0, Math.ceil(info.hp))}/${info.maxHp}`, 85, 45 + LH, 58, "center", C_VALUE);
     put("Mana", 85, 45 + 2 * LH, 58, "center", C_CAPTION);
