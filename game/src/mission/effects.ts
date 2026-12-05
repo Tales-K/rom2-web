@@ -17,14 +17,18 @@ import { ANIM_UNIT_MS, dir16, type AnimTable } from "./animTiming";
 import { projectileSpriteId, spellSpriteId } from "./fxrules";
 import { CListPtrIter } from "../sim/exe/mfc";
 import { RAY_STEPS, rayFrame, rayPath } from "./rayfx";
+import { defKind, flightStep, launchPoint, launchSteps, type Flight, type LaunchDef } from "./launch";
 import type { Scorch } from "./scorch";
 import { effectLight, emberLight, addLight, type VertexLight } from "./lightmap";
 import { FX_DRAIN, FX_HEAL, crtRand, fxAttach, fxDetach, unitFxTick, type Particle, type UnitFxEntry } from "./unitfx";
 import { GridAtlas, WORLD_BASE, loadWorldJson, type PrDef, type WorldJson } from "./worldanim";
 
 const TILE = 32;
-/** altura de voo dos projéteis (px acima do chão) */
+/** altura de voo dos projéteis sem o voo do cliente (flechas, sem quem lançou): px acima do chão [est] */
 const FLY_H = 20;
+/** Os efeitos de lançamento que o cliente faz voar sozinho (0x46707e: passos por distância): Fire Arrow 10, Fireball 0xc, Ice Missile
+ *  0x12, Stone Missile 0x28. */
+const FLIGHT_TYPES = new Set([10, 0xc, 0x12, 0x28]);
 
 /** Som de lançamento da magia `id` (1..29): o pacote 0x86 de tipo par 2 × id + 8 guarda o tipo em +0xac do conjurador e o quadro de
  *  lançamento toca sfx 500 + tipo (0x467da8) = 508 + 2 × id. Sem entrada no sfx.reg não há som: Wall of Fire (514) e Blizzard (522) são
@@ -57,6 +61,10 @@ interface FlyFx {
   type?: number;
   /** rastro +0x144 (Fire Arrow 10 → smoke0, Fireball 12 → smoke1): as posições do começo dos últimos 6 tiques e os sprites dele */
   trail?: { id: string; pts: [number, number][]; tick: number; tx: number; ty: number; sprites: Sprite[] };
+  /** L1: o voo do cliente (mission/launch.ts) — posição em 1/256 de célula, passos restantes, quantos tiques já andou e o destino fixo */
+  fl?: Flight & { steps: number; tx: number; ty: number; ended: boolean };
+  /** o último estado do projétil do sim: posição, unidade-alvo e ponto-alvo (células) */
+  px: number; py: number; to?: number; ptx: number; pty: number;
 }
 /** Efeito de uma vez (efeito do cliente parado): `steps` = passos +0xa8 (tiques de vida); `kind` = a regra do quadro de 0x46c1d0/0x46cb7b. */
 interface OneShot {
@@ -304,7 +312,9 @@ export class Effects {
         if (def && atlas) {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
-          f = { sprite: s, def, atlas, born: this.world.tick, lastX: p.x, lastY: p.y, spell: p.spell?.id, type: Number(id) };
+          f = { sprite: s, def, atlas, born: this.world.tick, lastX: p.x, lastY: p.y, spell: p.spell?.id, type: Number(id),
+            px: p.x, py: p.y, ptx: p.x, pty: p.y };
+          f.fl = this.flightOf(p, Number(id));
           const smoke = TRAIL[id!];
           if (smoke) { this.ensure(smoke); f.trail = { id: smoke, pts: [], tick: this.world.tick - 1, tx: p.x, ty: p.y, sprites: [] }; }
         } else {
@@ -312,32 +322,21 @@ export class Effects {
           const g = new Graphics();
           if (p.kind === "sonic") g.circle(0, 0, 5).stroke({ color: 0x9fe0ff, width: 2, alpha: 0.8 });
           else g.circle(0, 0, 3).fill({ color: 0xffe080 });
-          f = { sprite: g as unknown as Sprite, def: undefined as unknown as PrDef, atlas: undefined as unknown as GridAtlas, born: this.world.tick, lastX: p.x, lastY: p.y, g };
+          f = { sprite: g as unknown as Sprite, def: undefined as unknown as PrDef, atlas: undefined as unknown as GridAtlas, born: this.world.tick, lastX: p.x, lastY: p.y, g,
+            px: p.x, py: p.y, ptx: p.x, pty: p.y };
         }
         this.layer.addChild(f.g ?? f.sprite);
         this.flying.set(p.id, f);
         // flecha/virote: o som do disparo já sai no "attack" da unidade; magias: no "cast" da cena (MissionAudio)
       }
-      (f.g ?? f.sprite).visible = this.isCellVisible(p.x, p.y);   // projétil dentro da névoa: não se desenha sobre ela
-      if (f.g) {
-        f.g.position.set(p.x * TILE, p.y * TILE - FLY_H - this.heightAt(p.x, p.y));
-        f.lastX = p.x; f.lastY = p.y;
-        continue;
-      }
-      const t = p.to ? this.world.get(p.to) : undefined;
-      const tx = t ? t.x : p.tx ?? p.x, ty = t ? t.y : p.ty ?? p.y;
-      const dx = tx - p.x, dy = ty - p.y;
-      const d = Math.hypot(dx, dy) > 0.01 ? dir16(dx, dy) : dir16(p.x - f.lastX, p.y - f.lastY);
-      // 0x46c1d0 (ramo padrão): contador +0x9c + 1 a cada tique, quadro +0x74 = (contador ÷ 2) % fases — 1 fase a cada 2 tiques
-      const fr = this.frameOf(f.def, d, Math.floor((this.world.tick - f.born + 1) / 2));
-      f.sprite.texture = f.atlas.frame(fr.i);
-      f.sprite.scale.x = fr.flip ? -1 : 1;
-      f.sprite.position.set(p.x * TILE, p.y * TILE - FLY_H - this.heightAt(p.x, p.y));
-      f.lastX = p.x; f.lastY = p.y;
-      if (f.trail) this.drawTrail(f.trail, p.x, p.y, f.sprite.visible);
+      f.to = p.to; f.px = p.x; f.py = p.y; f.ptx = p.tx ?? p.x; f.pty = p.ty ?? p.y;
+      this.drawFlying(f);
     }
     for (const [id, f] of this.flying) {
       if (alive.has(id)) continue;
+      // L1: o efeito do cliente vive pelos passos dele, não pelo projétil do servidor (0x46c1d0 só o tira com 0 restantes): o último
+      // passo, já no alvo, ainda se desenha depois do impacto
+      if (f.fl && !f.fl.ended) { this.drawFlying(f); if (!f.fl.ended) continue; }
       for (const s of f.trail?.sprites ?? []) s.destroy();
       (f.g ?? f.sprite).destroy();
       this.flying.delete(id);
@@ -363,8 +362,63 @@ export class Effects {
     const tick = this.world.tick;
     // Prismatic Spray: um efeito com todos os alvos (+0xb0), cada raio com a cor = a ordem do alvo % 7 (0x46d46a)
     const color = id === "30" ? this.rays.filter(r => r.id === id && r.from === p.from && r.born === tick).length % 7 : 0;
-    this.rays.push({ id, atlas, born: tick, tick: tick - 1, frame: 0, color, from: p.from, x: p.x * TILE, y: p.y * TILE, lift: FLY_H + this.heightAt(p.x, p.y), to: p.to, pts: [], sprites: [] });
+    // L1: parte da mão de quem lança (0x46707e), na altura do chão do ponto de partida (+0x6c do efeito); sem quem lança, o ponto do sim
+    const u = this.world.get(p.from);
+    const [sx, sy] = u ? launchPoint(u.x * 256, u.y * 256, u.dir, this.launchDef(u.kind), Number(id)) : [p.x * 256, p.y * 256];
+    const lift = u ? this.heightAt(sx / 256, sy / 256) : FLY_H + this.heightAt(p.x, p.y);
+    this.rays.push({ id, atlas, born: tick, tick: tick - 1, frame: 0, color, from: p.from, x: sx / 8, y: sy / 8, lift, to: p.to, pts: [], sprites: [] });
     return true;
+  }
+
+  /** Um projétil em voo na tela: o voo do cliente (L1) ou a posição do sim, o quadro pela direção e o rastro. */
+  private drawFlying(f: FlyFx): void {
+    (f.g ?? f.sprite).visible = f.fl ? this.isCellVisible(f.fl.x / 256, f.fl.y / 256) : this.isCellVisible(f.px, f.py);   // dentro da névoa: não se desenha sobre ela
+    if (f.g) {
+      f.g.position.set(f.px * TILE, f.py * TILE - FLY_H - this.heightAt(f.px, f.py));
+      f.lastX = f.px; f.lastY = f.py;
+      return;
+    }
+    const t = f.to ? this.world.get(f.to) : undefined;
+    const tx = t ? t.x : f.ptx, ty = t ? t.y : f.pty;
+    // L1: o voo do cliente (0x46c1d0), um passo por tique desde o nascimento (o contador +0x9c já é 1 no tique em que nasce)
+    let x = f.px, y = f.py, lift = FLY_H;
+    if (f.fl) {
+      const fl = f.fl;
+      for (; fl.steps < this.world.tick - f.born + 1 && !fl.ended; fl.steps++) {
+        if (t) { fl.tx = t.x * 256; fl.ty = t.y * 256; }   // a unidade-alvo ainda no mapa do cliente: o centro dela de novo
+        if (!flightStep(fl, fl.tx, fl.ty)) fl.ended = true;
+      }
+      x = fl.x / 256; y = fl.y / 256; lift = 0;
+      // com 0 passos restantes o efeito sai do cliente (o impacto, se houver, vem do servidor)
+      if (fl.ended) f.sprite.visible = false;
+    }
+    const dx = tx - x, dy = ty - y;
+    const d = Math.hypot(dx, dy) > 0.01 ? dir16(dx, dy) : dir16(x - f.lastX, y - f.lastY);
+    // 0x46c1d0 (ramo padrão): contador +0x9c + 1 a cada tique, quadro +0x74 = (contador ÷ 2) % fases — 1 fase a cada 2 tiques
+    const fr = this.frameOf(f.def, d, Math.floor((this.world.tick - f.born + 1) / 2));
+    f.sprite.texture = f.atlas.frame(fr.i);
+    f.sprite.scale.x = fr.flip ? -1 : 1;
+    f.sprite.position.set(x * TILE, y * TILE - lift - this.heightAt(x, y));
+    f.lastX = x; f.lastY = y;
+    if (f.trail) this.drawTrail(f.trail, x, y, f.sprite.visible);
+  }
+
+  /** O def do units.reg de quem lança (o herói pelo humano da pasta do sprite, 0x46a215). */
+  private launchDef(kind: string): LaunchDef | undefined {
+    return this.anim[defKind(kind)] as LaunchDef | undefined;
+  }
+
+  /** L1 (0x46707e): o voo do cliente de um projétil de magia — partida na mão de quem lança, destino = o centro da unidade-alvo ou o
+   *  ponto, passos pela distância do centro de quem lança ao destino. undefined = sem voo do cliente (flechas, quem lançou já saiu). */
+  private flightOf(p: Projectile, type: number): FlyFx["fl"] {
+    if (!FLIGHT_TYPES.has(type) || !p.spell) return undefined;
+    const u = this.world.get(p.from);
+    if (!u) return undefined;
+    const t = p.to ? this.world.get(p.to) : undefined;
+    const tx = (t ? t.x : p.tx ?? p.x) * 256, ty = (t ? t.y : p.ty ?? p.y) * 256;
+    const [x, y] = launchPoint(u.x * 256, u.y * 256, u.dir, this.launchDef(u.kind), type);
+    const rem = launchSteps(type, Math.sqrt((tx - u.x * 256) ** 2 + (ty - u.y * 256) ** 2));
+    return { x, y, rem, steps: 0, tx, ty, ended: false };
   }
 
   /**

@@ -21,13 +21,25 @@ const TILE = 32;
 const CHUNK = 16;
 /** O sol das sombras (0x474d98 → 0x4a4429/tan e DAT_006226cc), posto pela vista a cada troca da luz (`setSun`): `shear` = px para a direita
  *  por px de altura acima do pé (6:00 → tan(−π/6) ≈ −0,58, para a esquerda); `alpha` = nível/16 (o blit escurece a cor para
- *  cor·(16 − nível)/16: de dia 4 → 0,25, de noite 8 → 0,5). A sombra da camada B (DAT_006226d0, o contorno) não entra [est]. */
+ *  cor·(16 − nível)/16: de dia 4 → 0,25, de noite 8 → 0,5). A camada B (o contorno) tem a sua com DAT_006226d0 = nível/2 (`shadowB`). */
 export const SUN = { shear: Math.tan(-Math.PI / 6), alpha: 4 / 16 };
 
 /** Inclina o sprite de sombra pelo `SUN` (x' = x − y·shear com y < 0 acima da âncora; a altura não muda, como no blit). */
 export function applySun(s: Sprite): void {
   s.skew.x = Math.atan(-SUN.shear);
   s.scale.y = 1 / Math.cos(s.skew.x);
+}
+
+/** A sombra da camada B (o contorno de suavização, disjunto do sprite): o exe a desenha com o nível DAT_006226d0, que 0x474d98 sempre
+ *  põe na metade de DAT_006226cc (2/4, 4/8, 3/6) e só com a suavização (DAT_00622768; a B só existe com ela). Filha da sombra do sprite:
+ *  herda a inclinação e o alfa dela, e a metade fica no próprio alfa. */
+export function shadowB(sh: Sprite, tex: Texture): Sprite {
+  const c = new Sprite(tex);
+  c.anchor.copyFrom(sh.anchor);
+  c.tint = 0x000000;
+  c.alpha = 0.5;
+  sh.addChild(c);
+  return c;
 }
 
 /** Troca o sol e refaz as sombras já criadas (o alfa na proporção do nível; as das unidades a vista refaz por quadro). */
@@ -94,6 +106,8 @@ interface Item {
   sprite: Sprite;
   b?: Sprite;
   shadow?: Sprite;
+  /** a sombra da camada B (filha de `shadow`) */
+  shadowB?: Sprite;
   atlas: GridAtlas;
   atlasB?: GridAtlas;
   frames: number[];
@@ -167,6 +181,7 @@ export class WorldAnim {
     it.sprite.texture = atlas.frame(0); it.sprite.anchor.set(ax, ay);
     if (it.b) { if (atlasB) { it.b.texture = atlasB.frame(0); it.b.anchor.set(ax, ay); } else it.b.visible = false; }
     if (it.shadow) { it.shadow.texture = it.sprite.texture; it.shadow.anchor.set(ax, ay); }
+    if (it.shadowB) { if (atlasB) { it.shadowB.texture = atlasB.frame(0); it.shadowB.anchor.set(ax, ay); } else it.shadowB.visible = false; }
   }
 
   /** estruturas estáticas por id do mapa (quadro "vivo" e quadro "destruída" = `dead` de structures.reg): alavancas ligadas mostram o 2º quadro */
@@ -182,6 +197,7 @@ export class WorldAnim {
     s.it.sprite.texture = t;
     if (s.it.b && s.it.atlasB) s.it.b.texture = s.it.atlasB.frame(f);
     if (s.it.shadow) s.it.shadow.texture = t;
+    if (s.it.shadowB && s.it.atlasB) s.it.shadowB.texture = s.it.atlasB.frame(f);
   }
 
   private add(cx: number, cy: number, it: Item): void {
@@ -242,7 +258,8 @@ export class WorldAnim {
       sh.position.set(px, py);
       this.shadows.addChild(sh);
       this.sorted.addChild(s);
-      const it: Item = { sprite: s, b, shadow: sh, atlas, atlasB, frames: def.frames, times: def.times, offset, cur: k0 };
+      const shB = atlasB ? shadowB(sh, atlasB.frame(def.frames[k0]!)) : undefined;
+      const it: Item = { sprite: s, b, shadow: sh, shadowB: shB, atlas, atlasB, frames: def.frames, times: def.times, offset, cur: k0 };
       this.add(ox, oy, it);
       if (def.dead !== undefined) this.burnable.set(oy * map.w + ox, { it, def, fe });
       this.stats.objects++;
@@ -271,16 +288,17 @@ export class WorldAnim {
       s.zIndex = bridge ? -100000 : bottom + lift - 2;
       let b: Sprite | undefined;
       if (atlasB) { b = new Sprite(atlasB.frame(frames[k0]!)); b.alpha = 0.5; s.addChild(b); }
-      let sh: Sprite | undefined;
+      let sh: Sprite | undefined, shB: Sprite | undefined;
       if (!def.flat && def.shadowY > 0 && def.shadowY < 10000 && !bridge) {
         // a sombra inclina a partir da linha ShadowY (px acima da base da imagem)
         const ay = Math.max(0, Math.min(1, (def.h - def.shadowY) / def.h));
         sh = makeShadow(atlas.frame(frames[k0]!), 0, ay);
         sh.position.set(left, bottom - def.shadowY);
         this.shadows.addChild(sh);
+        if (atlasB) shB = shadowB(sh, atlasB.frame(frames[k0]!));
       }
       if (bridge || def.flat) this.ground.addChild(s); else this.sorted.addChild(s);
-      const it: Item = { sprite: s, b, shadow: sh, atlas, atlasB, frames, times, offset, cur: k0,
+      const it: Item = { sprite: s, b, shadow: sh, shadowB: shB, atlas, atlasB, frames, times, offset, cur: k0,
         cx: Math.floor(st.x + (def.tw - 1) / 2), cy: Math.floor(st.y + def.th - 1) };
       // a estrutura pode ocupar vários blocos: registra no bloco do canto e no do pé (o que estiver visível a mostra)
       this.add(Math.floor(st.x), Math.floor(st.y), it);
@@ -324,6 +342,7 @@ export class WorldAnim {
         it.sprite.texture = t;
         if (it.b && it.atlasB) it.b.texture = it.atlasB.frame(f);
         if (it.shadow) it.shadow.texture = t;
+        if (it.shadowB && it.atlasB) it.shadowB.texture = it.atlasB.frame(f);
       }
     }
   }

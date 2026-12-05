@@ -21,7 +21,7 @@ import { Relief, lightParamsAt, shadowShear } from "./relief";
 import { Scorch, burnVariant, isWaterTile } from "./scorch";
 import type { MissionData } from "./setup";
 import { TerrainMesh } from "./terrainmesh";
-import { SUN, WorldAnim, loadWorldJson, makeShadow, setSun } from "./worldanim";
+import { SUN, WorldAnim, loadWorldJson, makeShadow, setSun, shadowB } from "./worldanim";
 
 export const TILE = 32;
 const CHUNK = 16;
@@ -59,8 +59,9 @@ export const PLAYER_COLORS = [0xffffff, 0x4cff4c, 0xc0c0c0, 0xff4a4a, 0xd0d0d0, 
 
 interface UnitView {
   root: Container;
-  /** sombra (no container `shadows`, sob tudo) */
+  /** sombra (no container `shadows`, sob tudo) e a da camada B (filha dela, nível DAT_006226d0 = metade) */
   shadow: Sprite;
+  shadowB?: Sprite;
   sprite: Sprite;
   /** camada B (suavização), filha do sprite */
   b?: Sprite;
@@ -382,7 +383,8 @@ export class MapView {
     const shadow = makeShadow(Texture.EMPTY, 0.5, meta ? 0.5 + offY / meta.cellH : 0.5);
     shadow.visible = false;
     this.shadows.addChild(shadow);
-    v = { root, shadow, sprite, b, sheetB, bar, barG, balls, sheet, meta, offY, lift };
+    const shB = b ? shadowB(shadow, Texture.EMPTY) : undefined;
+    v = { root, shadow, shadowB: shB, sprite, b, sheetB, bar, barG, balls, sheet, meta, offY, lift };
     this.views.set(u.id, v);
     this.sorted.addChild(root);
     return v;
@@ -449,6 +451,7 @@ export class MapView {
       this.effects.unitLook(u, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
       if (v.shadow.visible) {
         v.shadow.texture = v.sprite.texture;
+        if (v.shadowB && v.b) { v.shadowB.texture = v.b.texture; v.shadowB.visible = v.b.visible; }
         v.shadow.scale.x = v.sprite.scale.x;
         v.shadow.position.set(px, gy);
         v.shadow.alpha = SUN.alpha * Math.min(1, v.sprite.alpha);
