@@ -78,7 +78,7 @@ interface OneShot {
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
 /** Raio do Lightning (0x1c, sprite 28) / Prismatic Spray (0x1e, sprite 30, cor i % 7) (mission/rayfx.ts): parado no ponto de lançar (px do
  *  mundo, `lift` acima do chão), até a unidade `to`; os pontos do último tique e os sprites deles. */
-interface RayFx { id: string; atlas: GridAtlas; born: number; tick: number; frame: number; color: number; from: number; x: number; y: number; lift: number; to: number; pts: [number, number][]; sprites: Sprite[]; }
+interface RayFx { id: string; atlas: GridAtlas; born: number; placed: boolean; tick: number; frame: number; color: number; from: number; x: number; y: number; lift: number; to: number; pts: [number, number][]; sprites: Sprite[]; }
 /** Projéteis desenhados como raio (id da magia → sprite): o efeito do cliente 0x1c/0x1e (0x46707e). */
 const RAYS: Record<number, string> = { 10: "28", 11: "30" };
 
@@ -95,6 +95,8 @@ export class Effects {
   private flying = new Map<number, FlyFx>();
   private shots: OneShot[] = [];
   private rays: RayFx[] = [];
+  /** tique em que o projétil-raio apareceu (o efeito conta dele, não de quando o atlas terminou de carregar) */
+  private raySeen = new Map<number, number>();
   /** projéteis do sim já trocados por um raio (Lightning, Prismatic Spray) */
   private rayed = new Set<number>();
   private areas = new Map<number, AreaFx>();
@@ -326,7 +328,14 @@ export class Effects {
     for (const p of this.world.projectiles) {
       if (p.done) continue;
       const ray = RAYS[Number(p.spell?.id)];
-      if (ray) { if (!this.rayed.has(p.id) && this.addRay(p, ray)) this.rayed.add(p.id); continue; }
+      if (ray) {
+        if (!this.rayed.has(p.id)) {
+          const seen = this.raySeen.get(p.id) ?? this.world.tick;
+          this.raySeen.set(p.id, seen);
+          if (this.addRay(p, ray, seen)) { this.rayed.add(p.id); this.raySeen.delete(p.id); }
+        }
+        continue;
+      }
       alive.add(p.id);
       let f = this.flying.get(p.id);
       if (!f) {
@@ -374,25 +383,40 @@ export class Effects {
       const live = new Set(this.world.projectiles.map(p => p.id));
       for (const id of this.rayed) if (!live.has(id)) this.rayed.delete(id);
     }
+    if (this.raySeen.size) { const live = new Set(this.world.projectiles.map(p => p.id)); for (const id of this.raySeen.keys()) if (!live.has(id)) this.raySeen.delete(id); }
     this.updateRays();
     this.updateAreas(now);
     this.updateSteam();
     this.updateUnitFx();
   }
 
-  /** O raio do projétil `p` (0x46707e: efeito 0x1c/0x1e parado no ponto de lançar, 13 passos); false = o atlas ainda está carregando. */
-  private addRay(p: Projectile, id: string): boolean {
+  /** O raio do projétil `p` (0x46707e: efeito 0x1c/0x1e parado no ponto de lançar, 13 passos); false = o atlas ainda está carregando.
+   *  Lightning: o servidor manda o 0x86 no começo do lançamento e o projétil dele nasce depois da carga; o efeito do cliente nasce no mesmo
+   *  tique do projétil (os dois a 8 tiques do pacote no herói mago). Prismatic Spray: o transporte do servidor nasce JÁ no começo, com o
+   *  pacote 0x8a (0x40d9b2: +0xa8 = def+0x68, +0x8c = 8, alvos +0xb0, +0xac = 0x1e), e o cliente cria o efeito no estado 8 quando o
+   *  contador +0x9c chega ao ShootDelay do def de quem lança (def+0x11c; 0x46617c, caso 8: vtable+0x5c = 0x46707e [est: a vaga]) — 8 no
+   *  "Human Mage" (24), o def do herói com cajado (0x46a215). Medido: o raio 30 do original nos tiques 11–23; o nosso ia nos 4–16, agora 11–23. */
+  private addRay(p: Projectile, id: string, tick: number): boolean {
     const atlas = this.ensure(id);
     if (!atlas) return false;
-    const tick = this.world.tick;
-    // Prismatic Spray: um efeito com todos os alvos (+0xb0), cada raio com a cor = a ordem do alvo % 7 (0x46d46a)
-    const color = id === "30" ? this.rays.filter(r => r.id === id && r.from === p.from && r.born === tick).length % 7 : 0;
-    // L1: parte da mão de quem lança (0x46707e), na altura do chão do ponto de partida (+0x6c do efeito); sem quem lança, o ponto do sim
     const u = this.world.get(p.from);
-    const [sx, sy] = u ? launchPoint(u.x * 256, u.y * 256, u.dir, this.launchDef(u.kind), Number(id)) : [p.x * 256, p.y * 256];
-    const lift = u ? this.heightAt(sx / 256, sy / 256) : FLY_H + this.heightAt(p.x, p.y);
-    this.rays.push({ id, atlas, born: tick, tick: tick - 1, frame: 0, color, from: p.from, x: sx / 8, y: sy / 8, lift, to: p.to, pts: [], sprites: [] });
+    const delay = id === "30" && u ? Math.max(0, Number(this.anim[defKind(u.kind)]?.ShootDelay ?? 0) | 0) : 0;
+    // Prismatic Spray: um efeito com todos os alvos (+0xb0), cada raio com a cor = a ordem do alvo % 7 (0x46d46a)
+    const color = id === "30" ? this.rays.filter(r => r.id === id && r.from === p.from && r.born === tick + delay).length % 7 : 0;
+    const r: RayFx = { id, atlas, born: tick + delay, placed: false, tick: tick + delay - 1, frame: 0, color, from: p.from, x: p.x * TILE, y: p.y * TILE, lift: FLY_H + this.heightAt(p.x, p.y), to: p.to, pts: [], sprites: [] };
+    this.rays.push(r);
+    if (tick + delay <= this.world.tick) this.placeRay(r);
     return true;
+  }
+
+  /** L1: o raio parte da mão de quem lança (0x46707e, no tique em que o efeito nasce), na altura do chão do ponto de partida (+0x6c do
+   *  efeito); sem quem lança, fica o ponto do sim. */
+  private placeRay(r: RayFx): void {
+    r.placed = true;
+    const u = this.world.get(r.from);
+    if (!u) return;
+    const [sx, sy] = launchPoint(u.x * 256, u.y * 256, u.dir, this.launchDef(u.kind), Number(r.id));
+    r.x = sx / 8; r.y = sy / 8; r.lift = this.heightAt(sx / 256, sy / 256);
   }
 
   /** Um projétil em voo na tela: o voo do cliente (L1) ou a posição do sim, o quadro pela direção e o rastro. */
@@ -457,6 +481,8 @@ export class Effects {
     for (let i = this.rays.length - 1; i >= 0; i--) {
       const r = this.rays[i]!;
       if (tick - r.born >= RAY_STEPS) { for (const s of r.sprites) s.destroy(); this.rays.splice(i, 1); continue; }
+      if (tick < r.born) continue;                     // Prismatic Spray: o efeito ainda não nasceu (o contador do lançar não chegou ao ShootDelay)
+      if (!r.placed) this.placeRay(r);
       for (let k = Math.max(r.tick + 1, tick - 63); k <= tick; k++) {
         r.frame = rayFrame(k - r.born + 1, r.frame);
         const t = r.to ? this.world.get(r.to) : undefined;

@@ -577,6 +577,9 @@ a lado — a mesma visão a cada tique e o mesmo snapshot a cada 20 tiques (m10_
 no voo do Fire Arrow, m96_join, m53_join, m30_join, m110_join; com o relógio importado e as cargas dos itens). Ele achou um campo sem save:
 os objetos de estrutura sob o endereço do original (o estado importado: OccRec+0xc e a IA+0x68 da classe 0xf) voltavam só com os da
 carga — agora no MapRec do save (`sa`).
+**O raio do Prismatic Spray (2026-12-05)**: o efeito do pacote 0x8a nasce no estado 8 da unidade do cliente quando o contador chega ao
+ShootDelay do def de quem lança (0x46617c → 0x46707e; 8 no "Human Mage", o def do herói com cajado) — o raio 30 nos tiques 11–23 como
+no original (era 4–16), fases iguais, partida a 0,5 px.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

@@ -245,6 +245,13 @@ Lacunas que valem para várias magias:
     animação acaba, em 0x46707e (o L1: a partida da mão) — 8 tiques depois do pacote. O nosso cria o raio no nascimento do projétil do
     sim (163/164). Porta: atrasar o efeito do ramo da animação até o fim de def+0x68 contado do pacote (o início do lançamento), e não
     do projétil — no Fire Arrow/Lightning os dois caem no mesmo tique (a carga do servidor também é de 8).
+  - **O atraso do Prismatic Spray portado (05/12):** relido — o efeito não nasce no fim da animação (def+0x68 = a soma dos
+    AttackAnimTime, 12 no "Human Mage"), e sim no estado 8 da unidade do cliente (0x46617c) quando o contador +0x9c chega ao
+    ShootDelay do def (def+0x11c; vtable+0x5c → 0x46707e [est: a vaga]); 8 no "Human Mage" (24), o def do herói com cajado (0x46a215).
+    O nosso: o raio do 0x8a nasce no tique em que o projétil apareceu + ShootDelay de quem lança, e a partida da mão é tomada nesse tique;
+    o tique do projétil é o de quando ele apareceu, não o de quando o atlas terminou de carregar (era o 164 × 163 do sim: o pr_30 ainda
+    carregando). Captura nova (l4_ours_night, 10 e 11): Prismatic 30 nos tiques 11–23, fases iguais, partida a 0,5 px (máx. 1); o
+    Lightning segue 11–23. Sobra nos dois: o Shield u62 do original (o herói da cena ainda no Shield da abertura) não aparece no nosso.
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
@@ -366,7 +373,7 @@ Por magia (o que ainda não está fiel ao exe; "—" = nada pendente além da ca
 | 8 | Protection from Water | — |
 | 9 | Acid Stream | — |
 | 10 | Lightning | L2 (quadro × 10 nas células dos pontos). Raio 28: tiques, fases e partida iguais ao original (05/12) |
-| 11 | Prismatic Spray | o raio 30 nasce 7 tiques antes do original (k 4 × 11); L2 (como o 10) |
+| 11 | Prismatic Spray | L2 (como o 10). Raio 30: tiques 11–23, fases e partida (0,5 px, máx. 1) iguais ao original (05/12, o atraso do 0x8a portado) |
 | 12 | Invisibility | — (L3 portado: 50 % para quem tem o bit 8 da tabela do cliente, oculta para os outros) |
 | 13 | Protection from Air | — |
 | 14 | Darkness | L2 (é todo o visual: sombra 0xc nas células e L = 0x50 no relevo) |

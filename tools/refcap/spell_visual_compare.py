@@ -96,6 +96,8 @@ def ours_timeline(log: dict) -> list[dict]:
                                           "visible": e.get("visible")})
         # os raios (Lightning 28, Prismatic Spray 30; mission/effects.ts `rays`): o quadro já é a fase, a posição a da partida
         for e in f.get("rays") or []:
+            if not e.get("pos"):
+                continue  # ainda sem sprite: o efeito do Prismatic Spray nasce ShootDelay tiques depois do pacote 0x8a
             pid = img_id(e.get("image")) or "?"
             t.setdefault(pid, []).append({"phase": e.get("frame"), "dir": None, "x": e["pos"][0], "y": e["pos"][1], "n": e.get("n"),
                                           "visible": e.get("visible")})

@@ -35,6 +35,8 @@ export interface AnimMeta {
   Z?: number;
   Sound?: number[];
   AttackDelay?: number;
+  /** units.reg ShootDelay (def +0x11c): no estado de lançar (+0x8c = 8) do cliente, o tique do contador +0x9c em que o efeito nasce (0x46707e) */
+  ShootDelay?: number;
   InfoPicture?: string;
   Projectile?: number;
   TileSize?: number;
