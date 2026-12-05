@@ -10,7 +10,7 @@
  *    direto no 1º local da lista [exe 0x486d45];
  *  - sem `scenarioVars` no resultado, as variáveis que o script da missão gravaria assumem o último valor listado em
  *    `missions[M].scenarioVarsSet` (20 → 772=1, 50 → 780=1, 110 → 779=1), como a simulação de tools/data/campaign.py;
- *  - (resolvido na F6) Igles entra no grupo ao chegar a Kaarg no 30 (exe 0x48b885 → 0x4f312a, `joinFromInn`); o motor inteiro é
+ *  - (resolvido na F6) Igles entra no grupo ao abrir a taverna de Kaarg no 30 (exe 0x48b885 → 0x4f312a, `joinFromInn`); o motor inteiro é
  *    conferido passo a passo contra o Scenario.dll rodando no Unicorn (campaign/test/dll_oracle.ts).
  */
 import type {
@@ -230,9 +230,12 @@ export function talkTo(st: CampaignState, data: CampaignData, p: InnPatron): Tal
 export const isPartyNpc = (npc: number): boolean => npc >= 0x15 && npc <= 0x1e;
 
 /**
- * Entrada numa cidade da campanha (exe 0x48b885, cliente+0x5d8 = 2): a lista do ScenarioEnterInn vai ao Server_InnNpcCreate
- * 0x4f312a, que cria no jogador do herói, num grupo novo, cada frequentador com npc 0x15..0x1e que ainda não está lá (+0x14c = npc).
- * É assim que o Igles entra: ao chegar a Kaarg no estágio 30 (ele é frequentador, oferece a 30), sem precisar da conversa.
+ * Abrir a taverna na campanha (exe 0x48b885, mensagem 0x42b, cliente+0x5d8 = 2: põe a tela +0x104/+0x108/+0x10c, as tavernas de
+ * Plagat 0x49a428, Kaarg 0x49bd95 e acampamento 0x49e187): a lista do ScenarioEnterInn vai ao Server_InnNpcCreate 0x4f312a, que cria
+ * no jogador do herói, num grupo novo, cada frequentador com npc 0x15..0x1e que ainda não está lá (+0x14c = npc). É assim que o Igles
+ * entra: ao abrir a taverna de Kaarg no estágio 30 (ele é frequentador, oferece a 30), sem precisar da conversa. Medido no original
+ * (kaarg_30): no load, no mapa e ao voltar a Kaarg pelo mapa o jogador do herói só tem o npc 21; com a taverna aberta, 21 e 22. O
+ * Server_InnNpcCreate só tem mais um chamador, a volta da vitória (0x4852d8, o npc de vars[773]).
  */
 export function joinFromInn(st: CampaignState, data: CampaignData, town: number): number[] {
   const joined: number[] = [];

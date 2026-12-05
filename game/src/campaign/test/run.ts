@@ -145,7 +145,11 @@ console.log("\n[3. 10 → 20 → Kaarg; mercenários e grupo]");
   const gm = globalMapNodes(st, data);
   check(gm.map === "yases" && gm.nodes.some(n => n.kind === "town" && n.id === 2) && gm.nodes.some(n => n.done && n.id === 20), "mapa Yases: Kaarg + cruz na 20");
   enterLocation(st, ["T", 2]);
-  check(eq(joinFromInn(st, data, 2), [22]) && st.party.includes(22), "Igles entra no grupo ao chegar a Kaarg no 30, antes de qualquer conversa (exe 0x48b885 → Server_InnNpcCreate 0x4f312a, npc 0x15..0x1e)");
+  // medido no original (kaarg_30): no load, no mapa e ao voltar a Kaarg pelo mapa o jogador do herói só tem o npc 21; com a taverna
+  // aberta, 21 e 22 — o 0x48b885 (mensagem 0x42b) é a abertura da taverna, o único chamador do Server_InnNpcCreate fora da vitória
+  check(!st.party.includes(22), "chegar a Kaarg no 30 não põe o Igles no grupo (medido no original)");
+  check(eq(joinFromInn(st, data, 2), [22]) && st.party.includes(22), "abrir a taverna de Kaarg no 30 põe o Igles no grupo, antes de qualquer conversa (exe 0x48b885 → Server_InnNpcCreate 0x4f312a, npc 0x15..0x1e)");
+  check(eq(joinFromInn(st, data, 2), []), "abrir a taverna de novo não o cria outra vez (+0x14c = npc já no jogador)");
   const ps = innPatrons(st, data, 2);
   check(eq(ps.map(p => p.npc), [22, 2108, 2110, 1]), `taverna de Kaarg no 30: ${ps.map(p => p.npc).join(",")}`);
   const archer = ps.find(p => p.merc === 1)!;

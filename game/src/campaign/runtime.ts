@@ -120,11 +120,17 @@ function missionRoute(game: Game, ctx: CampaignCtx, mission: number): Route {
   return { scene: "mission", mission };
 }
 
-/** Entrar numa cidade (ScenarioEnterLocation) e gravar; o Igles/a Dina da taverna entram no grupo (exe 0x48b885 → Server_InnNpcCreate 0x4f312a). */
+/** Entrar numa cidade (ScenarioEnterLocation). O grupo não muda aqui (medido no original: voltar a Kaarg pelo mapa não cria o Igles). */
 export function enterTown(game: Game, ctx: CampaignCtx, town: number): void {
   enterLocation(ctx.st, ["T", town]);
-  joinFromInn(ctx.st, ctx.data, town);
   syncLegacy(game.state.progress, ctx.data);
+}
+
+/** Abrir a taverna (exe 0x48b885 → ScenarioEnterInn → Server_InnNpcCreate 0x4f312a): os frequentadores do grupo (Igles) entram nele. */
+export function enterInn(game: Game, ctx: CampaignCtx, town: number): number[] {
+  const joined = joinFromInn(ctx.st, ctx.data, town);
+  if (joined.length) { syncLegacy(game.state.progress, ctx.data); game.state.save(); }
+  return joined;
 }
 
 // ------------------------------------------------------------------ hall da fama (famehall.dat: 10 × {nome, pontos}; regras em hall.ts)
