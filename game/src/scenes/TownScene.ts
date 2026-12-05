@@ -327,12 +327,14 @@ export default class TownScene extends Scene implements HitProbe {
   /** Etiqueta do mouse por região (main.txt): Plagat = portão "Exit" 232; Kaarg e acampamento = "Start mission" 237; os moradores de
    *  Kaarg têm etiqueta (refs/original/town_kaarg_hover_*: "Sleeping man" 362, "Guard" 361, "Girl" 359/360), os do acampamento não. */
   private labelFor(r?: Region): string {
-    const t = this.texts, name = r?.name, plagat = this.town.art === "base";
+    // textos por região como em Town_HoverLabel (0x4cddc3, Plagat) e 0x4d31bd (Kaarg): o portão é sempre o 237 "Start mission"
+    // (região 8 → 0xed nas duas; o 232 "Exit" não aparece na cidade); town_hover_gate do original: "START MISSION"
+    const t = this.texts, name = r?.name;
     if (name === "inn") return t.label(236, "Inn");
     if (name === "shop") return t.label(233, "Shop");
     if (name === "statue") return t.label(235, "Click to bring up the Main Menu");
     if (name === "trainer") return t.label(234, "School of Magic and Martial Arts");
-    if (name === "gate") return plagat ? t.label(232, "Exit") : t.label(237, "Start mission");
+    if (name === "gate") return t.label(237, "Start mission");
     if (name === "person" && this.town.key === "kaarg") {
       if (r?.speech === "kaargman") return t.label(362, "Sleeping man");
       if (r?.speech === "kaargguard") return t.label(361, "Guard");

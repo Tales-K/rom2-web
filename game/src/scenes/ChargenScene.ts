@@ -144,6 +144,8 @@ export default class ChargenScene extends Scene implements HitProbe {
   private iconS: Record<string, Record<"on" | "shine_on" | "shine_off", Sprite>> = {};
   private hoverIcon = 0;
   private tip!: Hint;
+  /** etiqueta da etapa A (vitrais, dificuldade, Ok/Cancel) */
+  private tipA?: Hint;
   private hoverB = 0;              // 1..3 placas de botão
   private plateTexts: GameText[] = [];
   private plateS: Sprite[][] = [];
@@ -468,6 +470,7 @@ export default class ChargenScene extends Scene implements HitProbe {
     // acima da boneca, senão ela cobre as áreas
     addHeroPanelAreas(B, 480, 238);
     this.tip = new Hint(B);   // por cima de tudo na etapa B
+    this.tipA = new Hint(this.stageA);
   }
 
   /** retângulo (coordenadas 640×480) da placa i (0..2) do painel de botões */
@@ -601,10 +604,22 @@ export default class ChargenScene extends Scene implements HitProbe {
     this.refreshB();
   }
 
+  /**
+   * Etiqueta da etapa A (0x4374bf): pela região da máscara sob o mouse — dificuldade 247..249 (só com o modo 2 do jogo, o de um
+   * jogador [est: no Multiplayer não há dificuldade]), vitrais 250 Male fighter / 252 Female fighter / 253 Female mage / 251 Male mage,
+   * Cancel 255 "Return to main menu", Ok 254 "Continue"; o campo do nome não tem (chargen_a_hover_mage_f: "FEMALE MAGE").
+   */
+  private showTipA(x: number, y: number): void {
+    const h = x < 0 || y < 0 || x >= 640 || y >= 480 ? 0 : this.hitA.at(x * this.artK, y * this.artK);
+    const id = h >= 1 && h <= 3 ? (this.multi ? 0 : 246 + h) : ([0, 0, 0, 0, 250, 252, 253, 251, 255, 254][h] ?? 0);
+    const text = id ? this.line(id) : "";
+    if (text) this.tipA?.show(text, x, y); else this.tipA?.hide();
+  }
+
   private setStage(s: Stage): void {
     this.stage = s;
     this.stageA.visible = s === "A"; this.stageB.visible = s === "B";
-    this.hoverA = 0; this.hoverB = 0; this.hoverIcon = 0; this.pmHover = undefined; this.tip?.hide();
+    this.hoverA = 0; this.hoverB = 0; this.hoverIcon = 0; this.pmHover = undefined; this.tip?.hide(); this.tipA?.hide();
     if (this.restoreCursor) setThemeCursor(this.game.app, s === "A" ? "select" : "default");
     this.refreshA(); this.refreshB(); this.updateName();
     if (this.multi) this.openMpTip();
@@ -618,7 +633,7 @@ export default class ChargenScene extends Scene implements HitProbe {
     this.pointerY = y;
     if (this.busy || ConfirmDialog.active) return;
     const K = this.artK;
-    if (this.stage === "A") return;
+    if (this.stage === "A") { this.showTipA(x, y); return; }
     let icon = 0;
     const col = this.box(this.meta.columns[this.colKind()]);
     const hm = this.hitCol[this.colKind()]!;

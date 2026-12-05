@@ -238,7 +238,6 @@ export function openSaveGame(game: Game, parent: Container, opts: SaveGameOpts =
   let okBtn: Item | undefined;
   const cols = new ItemColumn(new Container(), true);
   const hero = game.state.hero;
-  const listHint = screenHint(parent);
   const win = openWindow(parent, kit0, {
     w: W, h: H, dim: opts.dim ?? 0.28, artScale: 1, offset: -4,
     onKey: e => {
@@ -258,6 +257,8 @@ export function openSaveGame(game: Game, parent: Container, opts: SaveGameOpts =
     },
     onClose: () => { ticker(); listHint.destroy(); opts.onClose?.(); },
   });
+  // a etiqueta por cima da janela (criada depois dela, como na tela Load Game): antes ficava por baixo e não aparecia (town_save_hover_*)
+  const listHint = screenHint(parent);
   // original (town_save_caret_seq, 30 quadros parados por 3 s; town_save_typed_row2): a barra do cursor só aparece com texto depois dela (digitar no meio); no fim do texto ou no início do campo não há barra e ela não pisca
   const caretShown = () => caret > 0 && caret < name.length;
   const placeCaret = () => {
@@ -329,6 +330,10 @@ export function openSaveGame(game: Game, parent: Container, opts: SaveGameOpts =
     const fb = new Graphics().rect(0, 0, FIELD.w, FIELD.h).fill({ color: 0xffffff, alpha: 0.001 }).rect(0, 0, FIELD.w, 1).fill(LIST.dark).rect(0, 0, 1, FIELD.h).fill(LIST.dark)
       .rect(1, FIELD.h - 1, FIELD.w - 1, 1).fill(LIST.light).rect(FIELD.w - 1, 1, 1, FIELD.h - 1).fill(LIST.light);
     fb.position.set(FIELD.x, FIELD.y);
+    // etiqueta do campo (town_save_hover_name: "ENTER A NAME FOR THE SAVED GAME", o mesmo texto do prompt de dialogs.txt)
+    fb.eventMode = "static";
+    const fieldTip = (e: FederatedPointerEvent) => listHint.show([T.savePrompt], e.global.x, e.global.y);
+    fb.on("pointerover", fieldTip); fb.on("pointermove", fieldTip); fb.on("pointerout", () => listHint.hide());
     field = makeText("", { font: "font1", color: CLASSIC.text });
     field.position.set(FIELD.x + 4, FIELD.y - 1);
     caretG = new Graphics().rect(0, 0, 1, 15).fill(CLASSIC.text).rect(1, 0, 1, 15).fill(0x8a8a8a);
