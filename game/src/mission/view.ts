@@ -5,7 +5,7 @@
  * Unidades (frente MOTOR-B): atlas indexados com a paleta do nível do monstro (palette.ts), camada B de suavização
  * (Settings.smoothing), sombra inclinada pelo sol da hora (worldanim.ts `SUN`), tempos das animações em 1/16 s (units.reg).
  */
-import { ColorMatrixFilter, Container, Graphics, Rectangle, Sprite, Texture, type Text } from "pixi.js";
+import { ColorMatrixFilter, Container, Filter, GlProgram, Graphics, Rectangle, Sprite, Texture, defaultFilterVert, type Text } from "pixi.js";
 import type { Game } from "../core/game";
 import { makeText } from "../ui/text";
 import { TICK_MS, type SimEvent } from "../sim/types";
@@ -45,6 +45,25 @@ const WORLD_GAIN = 1.55;
  *  → × 1,625, de noite k = 8 → × 1, a unidade sob o cursor k = 0 → × 2); o terreno tem o seu (a malha divide por este ganho) e o que
  *  não tem nível (terreno plano, flechas e catapultas .256) fica no ganho medido `WORLD_GAIN` [est]; os efeitos .16a vão a × 1 (exe). */
 const PALETTE_GAIN = 2;
+
+/** O original desenha a vista numa superfície 565 (cada cópia e cada escurecimento trunca: a névoa explorada é pixel >> 1 & máscara,
+ *  0x4582bc); a tela capturada volta a 8 bits com os bits repetidos. Este filtro na raiz da vista trunca cada canal ao 565 no fim
+ *  (c = v >> 3 | >> 2 do verde; c << 3 | c >> 2): a vista vista do mfix_k120 ficava ~3 níveis mais clara (o que se perde no 565). */
+function q565Filter(): Filter {
+  const fragment = `
+in vec2 vTextureCoord;
+out vec4 finalColor;
+uniform sampler2D uTexture;
+void main() {
+  vec4 c = texture(uTexture, vTextureCoord);
+  if (c.a <= 0.0) { finalColor = c; return; }
+  vec3 v = floor(clamp(c.rgb / c.a, 0.0, 1.0) * 255.0 + 0.5);
+  vec3 q = floor(v / vec3(8.0, 4.0, 8.0));
+  vec3 o = vec3(q.r * 8.0 + floor(q.r / 4.0), q.g * 4.0 + floor(q.g / 16.0), q.b * 8.0 + floor(q.b / 4.0)) / 255.0;
+  finalColor = vec4(o * c.a, c.a);
+}`;
+  return new Filter({ glProgram: GlProgram.from({ vertex: defaultFilterVert, fragment, name: "q565-filter" }), resources: {} });
+}
 const gray = (f: number): number => { const c = Math.max(0, Math.min(255, Math.round(255 * f))); return (c << 16) | (c << 8) | c; };
 const BASE_TINT = gray(WORLD_GAIN / PALETTE_GAIN);
 /** Os efeitos .16a (paleta própria em modo 4, 0x47cb3b): a cor × 1, sem a cor da hora — com o ganho do filtro do mundo, × 1/2. */
@@ -201,6 +220,7 @@ export class MapView {
     this.ground.tint = BASE_TINT; this.effects.tint16a = FX16A_TINT; this.effects.tint256 = BASE_TINT;
     this.lit.filters = [this.litFilter];
     this.root.addChild(this.lit, this.bars, this.fx);
+    this.root.filters = [q565Filter()];
     // os eventos da simulação são consumidos (e esvaziados) pela cena antes do desenho: espiamos o push para os efeitos
     // (explosões, áreas, teleporte) sem depender da MissionScene
     const ev = world.events as SimEvent[];

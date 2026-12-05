@@ -577,3 +577,16 @@ o 2 × 2, as células vistas são as mesmas nos dois (172/172 no k0 e no k120; 1
 mfix k120/k200: a placa e as 2 casas no mesmo lugar e cor; minimapa |d| 0,562 → 0,389 e 0,546 → 0,373. No k0 o original não mostra
 casas nem cobras apesar de as células estarem vistas no despejo: o minimapa do original no k0 é anterior à chegada (0x4ac414 só
 redesenha com +0xa88 vencido e a vista mudada) [est]; o nosso mostra (|d| 0,757 → 0,954 nesse tiro).
+
+A luz do chão na vista (05/12): a "faixa escura em x < 90" do original é a névoa explorada. O exe põe por vértice da vista um nível
+(+0xa0/+0xa4: 0 vista, 8 explorada, 0x10 nunca vista, pelos bits da célula; 0x406f43) e, depois do chão, escurece: a célula toda
+em 8 com pixel >> 1 & máscara (0x4582bc, a metade em cada canal 565), toda em 0x10 preta (0x457944/0x457a4d), as mistas pela tabela
+de 16 níveis DAT_0061f5b8 interpolada por coluna (0x457da7/0x457f5b). O nosso usava alfa 110 (0,43, sem fonte): agora 128. E o
+original desenha tudo numa superfície 565 (cada cópia trunca): a vista do nosso ficava ~3 níveis mais clara no visível e na faixa.
+`MapView.root` ganhou um filtro que trunca cada canal ao 565 no fim (c << 3 | c >> 2), e floor(floor(v/8)/2) = floor((v/2)/8) dá o
+>> 1 & máscara exato (modelo 27,39 × original 27,31 na faixa do mfix_k120). mfix (vista 848 × 768): SSIM 0,9085 → 0,9116 (k0),
+0,9044 → 0,9078 (k120), 0,905 → 0,9075 (k200); |d| 2,61 → 1,90; a faixa x < 64 34,9 → 27,8 (original 27,4). Cenários de câmera livre
+(map_view, as capturas antigas do nosso × novas): m10_hud 0,9465 → 0,9506, mission_cursor_terrain 0,9449 → 0,9487, m10m_hud 0,9438 →
+0,947, mission_hud_full 0,9486 → 0,9498 (|d| ~1,5 → ~1,15). A borda da névoa fica no mesmo lugar nos dois (perfis por coluna/linha
+iguais até 1 px). Os "anéis do relevo" não aparecem na diferença filtrada do mfix (o que sobra são as cobras em outro lugar, os
+números de dano e as barras) [aberto: conferir numa cena com relevo forte, m20].

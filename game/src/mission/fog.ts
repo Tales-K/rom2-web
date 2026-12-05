@@ -83,7 +83,12 @@ export class Fog {
       }
     }
     const d = this.img.data;
-    const cell = (i: number) => !this.enabled || this.visible[i] ? 0 : this.explored[i] ? 110 : 255;
+    // o nível por vértice da vista (+0xa0: 0 vista, 8 explorada, 0x10 nunca vista; 0x406f43): a célula toda em 8 é desenhada com
+    // pixel >> 1 & máscara (0x4582bc, metade em cada canal 565), toda em 0x10 preta, as mistas pela tabela de 16 níveis interpolada
+    // (0x457da7/0x457f5b). Aqui a metade é alfa 128 (antes 110, sem fonte) e o filtro 565 da vista (view.ts q565Filter) trunca no fim:
+    // floor(floor(v / 8) / 2) = floor((v / 2) / 8), o mesmo que o >> 1 & máscara do exe (faixa explorada do mfix_k120: modelo 27,39,
+    // original 27,31)
+    const cell = (i: number) => !this.enabled || this.visible[i] ? 0 : this.explored[i] ? 128 : 255;
     if (this.relief) {
       const W = w + 1;
       for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) {
