@@ -219,3 +219,35 @@ de 67 ms (média 1,3 s), cata-vento 2 % (média 3,3 s). Batem com o medido nos 3
 cata-vento raro). Ficam pelo medido [est], em conflito com o exe: o dervixe (o exe é laço contínuo; nas capturas 30 quadros a cada
 ~8,5 s) e a mulher (o exe tem a regra da carroça; nas capturas quase contínua). Quadros parados não provam ritmo: a prova é a regra
 lida e a faixa medida.
+
+**Parte 5a: as etiquetas que faltavam.** O portão é sempre o texto 0xed (237 "Start mission"): Town_HoverLabel 0x4cddc3 (Plagat) e
+0x4d31bd (Kaarg) mapeiam a região 8 → 0xed; o 232 "Exit" não aparece na cidade. Criação A (0x4374bf): máscara 0x14/0x28/0x3c →
+0xf7..0xf9 (Easy/Medium/Hard, só com `game+0x5d8 == 2` [est] no nosso: fora do multiplayer), 0x50/100/0x78/0x8c → 0xfa/0xfc/0xfd/0xfb
+(os vitrais), 0xa0 → 0xff, 0xb4 → 0xfe. Save da cidade: a etiqueta acima da janela (como no Load) e o pedido no campo do nome. Erro na
+região da etiqueta (antes → depois): `chargen_a_hover_mage_f` 26,8 → 0,7, `_mage_m` 24,2 → 0,7, `town_druids_hover_gate` 15,2 → 2,3,
+`town_save_hover_name` 19,0 → 0,7, `town_hover_gate` 22,6 → 17,7 (texto igual; a caixa fica 1 px abaixo — y 276 × 275 —, provável
+posição do mouse do harness). A etiqueta do item sob o retrato da missão já sai certa de `itemui.hintLines`, mas `hud.hintBar` é
+criado ANTES do painel direito (filho 2 × 3 da raiz) e fica embaixo dele: falta pô-lo acima (frente da missão).
+
+**Parte 5b: a loja (#14, #15, preços dos pergaminhos, plaquetas).** Capturas novas do original (`shop_specs.py`; `run_city.py`
+ganhou `drag` e `dblclick`): `shop_hover_grid0`, `shop_hover_weapon`, `shop_mage_shelf3`, `shop_mage_shelf3_cell3`, `shop_click_grid`,
+`shop_dblclick_grid`, `shop_click_table`.
+- Etiqueta = FUN_0043901f (a mesma da faixa, da boneca, da taverna): nome + modificadores com os nomes de stats.txt, "#%s %+d"
+  ("Defense +3", "Attack +10"), dano "#%s %d-%d" ("Damage 3-4"), Regeneration com "%" ("Mana Regeneration +100%"); o pergaminho
+  põe " of <magia>" na linha do nome e a magia pelo poder ("Damage: 13-26", "Range: 8" = `buildSpell(5, ·, 50)`). Sem peso e sem
+  preço. `town/itemdesc.ts`; a etiqueta do escudo e da adaga ficou igual pixel a pixel (erro na região 23,6 → 5,1 e 19,7 → 5,5; o
+  resto é a contagem diferente nas células de baixo).
+- Preço do pergaminho na plaqueta = coluna 0 do registro (0x52340f: Scroll 100, SuperScroll 1000), não o 41/263 do items.json:
+  `ItemCatalog.registerStock` passa a aceitar o preço do servidor.
+- Clique (#14): um clique NÃO move; o duplo clique leva da grade à mesa; um clique na mesa não devolve (`shop_click_*`). Nosso: o
+  mesmo, janela de 500 ms [est]; na mesa e na faixa o duplo clique faz o que fazia o clique [est].
+- Plaquetas (0x4b960c): Undo = ouro, Buy = −Σ preço × qtd, Sell = Σ ((preço+1) div 2) × qtd, Exit = Undo + Buy + Sell
+  (`shop_dblclick_grid`: 1,000 / −3 / 0 / 997; o nosso mostrava 3 e 1,000).
+- Fica: a plaqueta de preço do original é bitmap (`costs1..7`/`costm1..7.bmp`, 60×10, pelo número de dígitos [est]); a nossa é
+  desenhada e o pino difere em ~10 px. Encantamento (#13), a chave `flags & 2` da ordem da grade, livro/olho (#16).
+
+**Parte 5c: a regra dos nomes da taverna.** Lida do exe: a ficha da unidade 0x46aa1d (a mesma da missão) com o nome +0xec vazio põe
+a linha 2 = unitname[tipo] e, com `flags & 0x11`, a linha 1 = main.txt 84 "Mercenary" se o dono não é hostil (bit 1 da diplomacia,
+0x41e830) ou 83 "Enemy" se é e o tipo < 0x40; o nome não vazio vem do mapa (partido no "|") ou de npcnames[npc−1] (0x40d9b2). Na
+taverna ninguém é hostil: a regra observada vale inteira (`town/innview.ts`, notes/inn-npcs.md). Na missão um humano inimigo sem nome
+mostra "Enemy" + tipo (conferir na frente da missão).

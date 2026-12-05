@@ -26,6 +26,13 @@ export interface ItemDef {
   shape?: string;
   material?: string;
   usableBy?: string[];
+  /** para a etiqueta (town/itemdesc.ts): ataque, alcance da arma, a magia do pergaminho e o poder dela, e o nome do item base */
+  toHit?: number;
+  range?: number;
+  spell?: number;
+  spellName?: string;
+  spellPower?: number;
+  baseName?: string;
 }
 
 const w = (id: string, name: string, icon: string, price: number, dmg: [number, number], weight: number, extra: Partial<ItemDef> = {}): ItemDef =>

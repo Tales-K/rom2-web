@@ -21,7 +21,7 @@ frente F2 abaixo.
 | Criação de personagem | 39 cenários `chargen_*` (SSIM ≥ 0,997) | verificado; mínimos e efeito da dificuldade estimados |
 | Mapa global | 54 cenários `gm_*` | parcial (âncoras das bandeiras) |
 | Cidades | 96 cenários `town_*` (55 fixos: SSIM médio 0,975 em 05/12) | quase; janela de dica, texto do exe e falas medidos (F4 partes 1–3: dicas 0,964–0,993, falas 0,981–0,989); animações e ritmo do exe, marca de hover, loja |
-| Taverna | `inn_*`, `inn_ssim.py` | parcial (taverna dos druidas, regra dos nomes) |
+| Taverna | `inn_*`, `inn_ssim.py` | parcial (taverna dos druidas com frequentadores) |
 | Loja | `shop_*`, `shop_hit_compare.py` | parcial (clique × arrastar #14, rótulos, encantar #13/#15) |
 | HUD da missão | 65 cenários (SSIM de região 0,76 → 0,92) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; telas da missão fora do overlay de cliques) |
 | Render do mapa | m10/m20 tela cheia (SSIM 0,90–0,95) | parcial (borda da névoa #27, ordem de desenho, altitude #26) |
@@ -624,7 +624,8 @@ Partes, cada uma medida nas capturas do original (casamento de molde, bordas) an
 2. Texto justificado do corpo das dicas e das falas (a regra de espaçamento do original; as falas de Kaarg divergem ~19 %). **Feita.**
 3. Falas das cidades (janela, posição, botão Ok) em Kaarg e no acampamento. **Feita.**
 4. Animações e ritmo da cidade pelo exe (#40, #41) e a marca de hover. **Feita.**
-5. Loja (#14, #13/#15, #16, rótulos e preços dos pergaminhos); taverna dos druidas e regra dos nomes.
+5. Loja (#14, #13/#15, #16, rótulos e preços dos pergaminhos); taverna dos druidas e regra dos nomes. **Em parte** (#14, #15,
+   rótulos, preços e nomes feitos; ficam #13, #16, `flags & 2`, plaqueta em bitmap e a taverna dos druidas).
 
 **Parte 1 (2026-12-05): a janela de dica.** A caixa "Show tips next time" é o quadro pequeno do `radiob.256` (`radio_05`/`radio_04`,
 16×16), casado com erro 0,1 nas 5 telas (o nosso era um quadrado desenhado); o rótulo começa 21 px à direita dela, 2 px abaixo, com
@@ -655,6 +656,17 @@ acampamento): `shop_mage_kaarg` 0,965 → 0,975. #40: carroça 2000 + random(500
 5 % e cata-vento 2 % por passo de 67 ms; dervixe e mulher seguem o medido [est] (o exe diverge do que as capturas mostram). Ficam:
 a etiqueta dos vitrais da criação A, a do item sob o retrato da missão, as das telas de salvar da cidade e o rótulo do portão de Plagat
 ("Start mission" no original em `plagat_start`, nosso "Exit").
+
+**Parte 5 (2026-12-05): etiquetas, loja e nomes.** As etiquetas que faltavam, pelo exe: o portão é sempre 0xed "Start mission"
+(0x4cddc3/0x4d31bd), os vitrais da criação A 0xf7..0xff (0x4374bf), o Save da cidade com a etiqueta acima da janela e o pedido no
+campo (erro na região 19–27 → 0,7; o portão de Plagat fica 1 px abaixo). Loja, com 7 capturas novas do original (`run_city.py` ganhou
+`drag`/`dblclick`): a etiqueta do item é a do exe (FUN_0043901f, `town/itemdesc.ts`: nome + modificadores "Defense +3", "Damage 3-4",
+"Attack +10", pergaminho "of <magia>" com "Damage: 13-26 / Range: 8"; sem peso nem preço), igual pixel a pixel no escudo e na adaga;
+pergaminhos a 100/1000 na plaqueta (preço do servidor); um clique não move, o duplo clique leva à mesa (#14); plaquetas pelo 0x4b960c
+(Buy −3, Exit 997). Regra dos nomes lida (ficha 0x46aa1d: "Mercenary"/"Enemy" pela diplomacia + unitname): a da taverna já era essa.
+Ficam: a plaqueta de preço em bitmap (`costs*.bmp`), o encantamento (#13), a chave `flags & 2`, livro/olho (#16), a taverna dos
+druidas com frequentadores (o save derivado derruba o original; precisa de um save real do acampamento) e, na frente da missão, a
+etiqueta sob o retrato (`hud.hintBar` abaixo do painel) e "Enemy" no humano inimigo sem nome.
 
 ### F5 — Scripts de missão no original (1–2 sessões) — fechada
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões

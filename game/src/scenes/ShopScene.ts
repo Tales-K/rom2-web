@@ -5,6 +5,8 @@ import { Nav, Texts, ensureHero, loadStrip, loadTexOr, onKey, safeEnter, spr, ty
 import type { Game } from "../core/game";
 import { warm, warmTextures } from "../ui/prefetch";
 import { ItemCatalog, type ItemDef, type Shelf } from "../town/items";
+import { itemDescLines } from "../town/itemdesc";
+import type { SpellJsonLike } from "../sim/spells";
 import { campaignCtx, loadExeShopTables, loadItemPool, loadShopsData, townDef, type CampaignCtx } from "../campaign/runtime";
 import { ELVEN_BIT, putInStock, shelfAccepts, shopAssortment, shopStock, takeFromStock } from "../campaign/shops";
 import { TownShop, bagOf, inventoryOf } from "../campaign/townshop";
@@ -91,6 +93,9 @@ const TXT_GOLD = 0xc8a860;
 const NUM_GOLD = 0xbd9e4a;
 
 /** "1,000" */
+/** janela do duplo clique: o padrão do Windows (GetDoubleClickTime, 500 ms) [est] */
+const DOUBLE_CLICK_MS = 500;
+
 export function fmtMoney(n: number): string { return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
 /** `idx`/`count` só com a loja do exe (campaign/townshop.ts): a posição na vista da prateleira ou na mesa, e a contagem */
@@ -108,6 +113,8 @@ interface Spot extends Box { shelf: number; kind: string; hili?: Sprite }
 export default class ShopScene extends Scene implements HitProbe {
   private texts!: Texts;
   private cat!: ItemCatalog;
+  /** data/spells.json: o nome e o poder da magia do pergaminho/livro na etiqueta */
+  private spellsJson: Record<string, SpellJsonLike> = {};
   private tex: Record<string, Texture> = {};
   private hud: Record<string, Texture> = {};
   /** prateleira 0..3 da configuração do Scenario.dll */
@@ -135,6 +142,8 @@ export default class ShopScene extends Scene implements HitProbe {
   private fire?: { sprite: Sprite; frames: Texture[]; sel?: Texture[]; ramp: RampLoop };
   private drag?: { entry: Entry; sx: number; sy: number; ghost?: Sprite; fromTable: boolean };
   private justDragged = false;
+  /** o último clique numa célula (o duplo clique move o item, #14) */
+  private lastTap?: { key: string; t: number };
   private removeKey?: () => void;
   private modal?: Container;
   private tip?: TipWindow;
@@ -209,6 +218,7 @@ export default class ShopScene extends Scene implements HitProbe {
       loadExeShopTables(game),
     ]);
     this.texts = texts; this.cat = cat;
+    this.spellsJson = (exeTables?.spells as Record<string, SpellJsonLike> | undefined) ?? (await game.data.tryJson<Record<string, SpellJsonLike>>("data/spells.json")) ?? {};
     TEX.forEach((n, i) => { this.tex[n] = loaded[i]; });
     hudNames.forEach((n, i) => { this.hud[n] = hudT[i]; });
     // a loja pelo servidor portado (exe/shop.ts: Shop_Generate 0x522767 na entrada, 0x5228c1) quando as tabelas do exe existem
@@ -659,7 +669,12 @@ export default class ShopScene extends Scene implements HitProbe {
     return c;
   }
 
-  /** `dy` = deslocamento do retângulo de acerto do exe em relação à arte da célula (grade −1, mesa −4, faixa −1) */
+  /**
+   * `dy` = deslocamento do retângulo de acerto do exe em relação à arte da célula (grade −1, mesa −4, faixa −1).
+   * Um clique só NÃO move o item; o DUPLO clique move (grade → mesa) e arrastar também (#14; refs/original/shop_click_grid: nada,
+   * shop_dblclick_grid: o item na mesa e Buy −3, shop_click_table: um clique na mesa não o devolve). Na mesa e na faixa o duplo clique
+   * faz o mesmo que na grade [est] (a mesma classe de lista do exe; só a grade foi medida).
+   */
   private bindItem(c: Container, entry: Entry, fromTable: boolean, onTap: () => void, dy = 0): void {
     c.hitArea = new Rectangle(0, dy, 80, 80);
     c.eventMode = "static"; c.cursor = "pointer";
@@ -668,10 +683,13 @@ export default class ShopScene extends Scene implements HitProbe {
       const p = this.frame.local(e);
       this.drag = { entry, sx: p.x, sy: p.y, fromTable };
     });
+    const key = `${fromTable ? "t" : entry.src}:${entry.id}:${entry.idx ?? ""}:${c.x},${c.y}`;
     c.on("pointertap", (e: FederatedPointerEvent) => {
       if (this.justDragged) { this.justDragged = false; return; }
       if (e.button !== 0 || this.blocked()) return;
-      onTap();
+      const now = performance.now(), dbl = this.lastTap?.key === key && now - this.lastTap.t <= DOUBLE_CLICK_MS;
+      this.lastTap = dbl ? undefined : { key, t: now };
+      if (dbl) onTap();
     });
   }
 
@@ -809,9 +827,21 @@ export default class ShopScene extends Scene implements HitProbe {
     });
   }
 
+  /**
+   * Os números das plaquetas como 0x4b960c: Undo = o ouro; Buy = −Σ preço × qtd dos itens da loja na mesa; Sell = Σ ((preço + 1) div 2)
+   * × qtd dos do herói; Exit = Undo + Buy + Sell (o ouro depois do negócio). refs/original/shop_dblclick_grid: escudo de 3 na mesa →
+   * Undo 1,000, Buy −3, Sell 0, Exit 997.
+   */
   private renderPlaques(): void {
     const gold = this.hero.gold;
-    const vals = [gold, this.buyTotal(), this.sellTotal(), gold];
+    let buy = 0, sell = 0;
+    if (this.shop) {
+      for (const c of this.shop.table()) {
+        if (c.mine) sell += Math.trunc((c.price + 1) / 2) * c.count;
+        else buy -= c.price * c.count;
+      }
+    } else { buy = -this.buyTotal(); sell = this.sellTotal(); }
+    const vals = [gold, buy, sell, gold + buy + sell];
     vals.forEach((v, i) => { this.plaqueTxt[i][1].text = fmtMoney(v); });
   }
 
@@ -865,20 +895,17 @@ export default class ShopScene extends Scene implements HitProbe {
   }
 
   // ------------------------------------------------------------ mouse
-  /** Etiqueta do que está sob o mouse (rótulos 58..65, 66..69, 74 de main.txt; itens: nome + preço). */
+  /** Etiqueta do que está sob o mouse (rótulos 58..65, 66..69, 74 de main.txt; itens: town/itemdesc.ts). */
   private hintLines(x: number, y: number): string[] {
     const T = (n: number, fb: string) => this.texts.label(n, fb);
     if (this.blocked()) return [];
     if (this.drag?.ghost) return [];
     const inR = (a: number, b: number, w: number, h: number) => x >= a && y >= b && x < a + w && y < b + h;
-    const itemLines = (it: ItemDef, price: number, sell: boolean): string[] => {
-      const l = [it.name];
-      if (it.damage) l.push(`Damage ${it.damage[0]}-${it.damage[1]}`);
-      if (it.weight !== undefined) l.push(`Weight ${it.weight}`);
-      if (it.defense !== undefined && it.defense > 0) l.push(`Defense ${it.defense}`);
-      if (it.absorption !== undefined && it.absorption > 0) l.push(`Absorption ${it.absorption}`);
-      l.push(`${sell ? "Sell" : "Price"} ${fmtMoney(price)}`);
-      return l;
+    // a etiqueta do item é a do exe (FUN_0043901f, town/itemdesc.ts; refs/original/shop_hover_*, shop_mage_shelf3*): nome e modificadores,
+    // sem peso nem preço (o preço fica na plaqueta da célula)
+    const itemLines = (it: ItemDef): string[] => {
+      const b = /^\d+#(-?\d+)$/.exec(it.id);
+      return itemDescLines(it, this.spellsJson, b ? { bookSpell: Number(b[1]) } : {});
     };
     // regiões do exe por prioridade (town/shophit.ts): prateleiras, lojista, plaquetas, gemas, setas, células da grade/mesa/faixa
     const r = this.hit.at(x, y);
@@ -887,18 +914,18 @@ export default class ShopScene extends Scene implements HitProbe {
     if (m) {
       if (m[1] === "grid") {
         const it = this.shelfItems(this.shelf)[(this.shopRow + Number(m[2])) * GRID_COLS + Number(m[3])];
-        return it ? itemLines(it, it.price, false) : [T(60, "Shop Shelf")];
+        return it ? itemLines(it) : [T(60, "Shop Shelf")];
       }
       if (m[1] === "table") {
         if (this.panel.bookOpen) return [];   // o livro cobre a mesa
         const e = this.table[Number(m[2])];
-        if (e) { const it = this.cat.get(e.id); return itemLines(it, e.src === "shop" ? it.price : this.cat.sellPrice(it), e.src === "mine"); }
+        if (e) return itemLines(this.cat.get(e.id));
         return [T(59, "Put items here to buy/sell")];
       }
       // faixa: a 1ª célula (dinheiro) também mostra "Your hero's inventory" (refs/original/shop_*: 19/10)
       const i = Number(m[2]);
       const e = i === 0 ? undefined : this.bagList()[this.invOff + i - 1];
-      if (e) { const it = this.cat.get(e.id); return itemLines(it, this.cat.sellPrice(it), true); }
+      if (e) return itemLines(this.cat.get(e.id));
       return [T(58, "Your hero's inventory")];
     }
     if (typeof r.text === "number") return [T(r.text, "")];

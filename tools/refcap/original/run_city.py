@@ -49,6 +49,20 @@ def do_steps(ctx, steps):
         elif c == "rclick":
             inp.click(st[1], st[2], button="right")
             g.wait(0.35)
+        elif c == "dblclick":
+            inp.click(st[1], st[2], after=0.08)
+            inp.click(st[1], st[2])
+            g.wait(0.35)
+        elif c == "drag":   # ["drag", x1, y1, x2, y2]: botão esquerdo de um ponto a outro (como o "drag" do recipes.mjs do nosso)
+            inp.move(st[1], st[2], steps=4)
+            g.wait(0.15)
+            _send(_mouse(MOUSEEVENTF_LEFTDOWN))
+            g.wait(0.15)
+            inp.move((st[1] + st[3]) // 2, (st[2] + st[4]) // 2, steps=4)
+            inp.move(st[3], st[4], steps=4)
+            g.wait(0.3)
+            _send(_mouse(MOUSEEVENTF_LEFTUP))
+            g.wait(0.5)
         elif c == "move":
             inp.move(st[1], st[2], steps=3)
         elif c == "key":

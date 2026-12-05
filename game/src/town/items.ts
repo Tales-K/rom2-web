@@ -10,6 +10,7 @@ interface RawItem {
   id?: number; name?: string; price?: number; kind?: string; slot?: string; slotId?: number; shape?: string; material?: string;
   weight?: number; defense?: number; absorption?: number; damage?: { min?: number; max?: number } | null; usableBy?: string[];
   twoHanded?: boolean; effectsText?: string[] | string; icon?: string | number;
+  toHit?: number; range?: number; spell?: number; spellName?: string; spellPower?: number;
 }
 
 /**
@@ -78,6 +79,7 @@ export class ItemCatalog {
       damage: dmg ? [Number(dmg.min ?? 0), Number(dmg.max ?? dmg.min ?? 0)] : undefined,
       defense: r.defense, absorption: r.absorption, weight: r.weight, twoHanded: r.twoHanded,
       desc: fx, kind, shape: r.shape, material: r.material, usableBy: r.usableBy,
+      toHit: r.toHit, range: r.range, spell: r.spell, spellName: r.spellName, spellPower: r.spellPower,
     };
     return item;
   }
@@ -96,12 +98,18 @@ export class ItemCatalog {
   /**
    * Item à venda gerado pela campanha (campaign/shops.ts): livros levam a magia no id ("<id>#<magia>", nome "Book Fire (Fire
    * Arrow)", preço = bookCost); os demais já existem no items.json. Devolve a definição registrada.
+   * O preço é o do servidor (o +0x1c do item, vtable+0x4c): o do items.json vale só enquanto a loja não deu outro. O pergaminho é o
+   * caso que difere: a coluna 0 do registro (0x52340f; Scroll 100, SuperScroll 1000, como nas plaquetas de refs/original/shop_mage_shelf3)
+   * e não o 41/263 do itemname.pkt.
    */
   registerStock(it: { id: string; base: number; name: string; price: number; spell?: number }): ItemDef {
     const cur = this.byId.get(it.id);
-    if (cur) return cur;
+    if (cur) {
+      if (it.price > 0 && cur.price !== it.price) cur.price = it.price;
+      return cur;
+    }
     const base = this.byId.get(String(it.base));
-    const def: ItemDef = base ? { ...base, id: it.id, name: it.name, price: it.price } : { id: it.id, name: it.name, shelf: "magic", slot: "none", price: it.price, icon: "0014001" };
+    const def: ItemDef = base ? { ...base, id: it.id, name: it.name, price: it.price, baseName: base.name } : { id: it.id, name: it.name, shelf: "magic", slot: "none", price: it.price, icon: "0014001" };
     this.byId.set(it.id, def);
     return def;
   }
