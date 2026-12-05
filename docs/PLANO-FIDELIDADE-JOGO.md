@@ -528,6 +528,11 @@ Pronto quando: loadcmp 46/46, tickcmp livre ≥ 99 % em ≥ 6 missões, golden `
 4. HUD: faixa de cabeças (#5), livro/olho (#44), Tab (#61), retrato, cursores, mensagens.
 Pronto quando: cenários novos da missão com SSIM de região ≥ 0,95 ou diferença explicada, e as sequências com o mesmo quadro por tique.
 
+**F3.3 L2 (mapa de luz do cliente, passo 3), parte 1 feita (2026-12-04)**: a sombra por célula dos sprites (0x404a2a) na vista — ambiente
+pela hora, Light/Darkness, a unidade selecionada com 0 — com o filtro do mundo na paleta k = 0 (×2) e o tint (16 − k)/16 por sprite;
+saiu a camada de multiplicar da noite. Plano e partes 2 (luzes de estruturas, efeitos, brasas e Wall of Fire) e 3 (o chão redesenhado
+com min(L, luz)) em notes/visual-magias.md (L2).
+
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
 encantar #13/#15, som do livro/olho #16), taverna dos druidas e regra dos nomes, escola de magia. Pronto quando: SSIM ≥ 0,98 nas

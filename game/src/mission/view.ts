@@ -1,7 +1,7 @@
 /**
  * Desenho do mapa da missão com PixiJS: terreno (tiles 32×32 em blocos de 16×16 com recorte pela câmera; água animada),
  * sombras, objetos/estruturas animados (worldanim.ts) e unidades num único container ordenado por Y, efeitos e projéteis
- * (effects.ts), luz do dia/noite (daynight.ts), sacos de loot, barras de vida e números de dano.
+ * (effects.ts), luz do dia/noite (relief.ts + a sombra por célula de lightmap.ts), sacos de loot, barras de vida e números de dano.
  * Unidades (frente MOTOR-B): atlas indexados com a paleta do nível do monstro (palette.ts), camada B de suavização
  * (Settings.smoothing), sombra inclinada como nas capturas do original, tempos das animações em 1/16 s (units.reg).
  */
@@ -12,7 +12,8 @@ import { TICK_MS, type SimEvent } from "../sim/types";
 import { sackFrame, type Unit, type World } from "../sim/world";
 import { corpseStage } from "../sim/necro";
 import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackSeq, dyingSeq, idleSeq, moveSeq, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
-import { daylight, gameMinutes, lightColor } from "./daynight";
+import { gameMinutes } from "./daynight";
+import { AREA_DARKNESS, AREA_LIGHT, VertexLight, cellShade } from "./lightmap";
 import { type BarKind, barFill, drawBar, hpKind } from "./bars";
 import { Effects } from "./effects";
 import { loadPaletted } from "./palette";
@@ -34,6 +35,15 @@ function lowPassZ(cx: number, cy: number, sack: boolean): number {
  *  ≈1,55× mais claros que as cores das paletas (razão medida em blocos de terreno plano 1,4–1,7; placa 1,62); o HUD não.
  *  Provável iluminação do mapa (info.brightness/contrast + sol); ver GAPS. */
 const WORLD_GAIN = 1.55;
+/** O ganho do filtro do mundo: a paleta de nível k = 0 das 16 do sprite (0x42339e caso 2: cor × 2·(16 − k)/16). O sprite com sombra
+ *  (unidades, objetos, estruturas, sacos) leva o tint (16 − k)/16 do nível da célula (mission/lightmap.ts `cellShade`: de dia k = 3
+ *  → × 1,625, de noite k = 8 → × 1, a unidade selecionada k = 0 → × 2); o terreno tem o seu (a malha divide por este ganho) e o que
+ *  não tem nível (terreno plano, efeitos) fica no ganho medido `WORLD_GAIN` [est]. */
+const PALETTE_GAIN = 2;
+const gray = (f: number): number => { const c = Math.max(0, Math.min(255, Math.round(255 * f))); return (c << 16) | (c << 8) | c; };
+const BASE_TINT = gray(WORLD_GAIN / PALETTE_GAIN);
+/** tint do nível de sombra k (0..16) */
+const SHADE_TINT = Array.from({ length: 17 }, (_, k) => gray((16 - k) / 16));
 
 /** Cores por jogador (faixa sob a unidade / minimapa). */
 export const PLAYER_COLORS = [0xffffff, 0x4cff4c, 0xc0c0c0, 0xff4a4a, 0xd0d0d0, 0xffd84a, 0xff6fff, 0xff9a3c, 0x8cb4ff, 0x5af0f0];
@@ -83,9 +93,10 @@ export class MapView {
   readonly sorted = new Container();
   /** mundo iluminado (terreno, chão, sombras, objetos, unidades, luz): recebe o ganho de brilho do original */
   readonly lit = new Container();
-  private litFilter = (() => { const f = new ColorMatrixFilter(); f.brightness(WORLD_GAIN, false); return f; })();
-  /** luz ambiente (dia/noite): retângulo multiplicativo do tamanho da vista */
-  readonly light = new Sprite(Texture.WHITE);
+  private litFilter = (() => { const f = new ColorMatrixFilter(); f.brightness(PALETTE_GAIN, false); return f; })();
+  /** a sombra por célula dos sprites (0x404a2a; `updateShade`) e a assinatura do que a fez (ambiente, áreas Light/Darkness) */
+  private shade: Uint8Array | null = null;
+  private shadeKey = "";
   readonly fx = new Container();
   /** barras de vida/mana (acima das unidades) */
   readonly bars = new Container();
@@ -133,8 +144,6 @@ export class MapView {
   constructor(private readonly game: Game, private readonly data: MissionData, private readonly world: World) {
     this.relief = new Relief(data.map.w, data.map.h, data.map.alt);
     this.sorted.sortableChildren = true;
-    this.light.blendMode = "multiply";
-    this.light.visible = false;
     this.effects = new Effects(game, world, data.anim);
     this.effects.heightAt = (x, y) => this.relief.heightAt(x, y);
     this.effects.isVisible = u => this.isVisible(u);
@@ -142,7 +151,9 @@ export class MapView {
     this.effects.unitRoot = id => { const v = this.views.get(id); return v && { root: v.root, sprite: v.sprite }; };
     // a ordem do desenho do original (0x406f43): chão com as áreas do passe 1 (Wall of Fire, Wall of Earth), sombras, os efeitos do
     // cliente e a Poison Cloud, e só então as unidades/objetos (as partículas presas à unidade vão dentro dela)
-    this.lit.addChild(this.terrain, this.ground, this.effects.groundLayer, this.shadows, this.effects.layer, this.sorted, this.light);
+    this.lit.addChild(this.terrain, this.ground, this.effects.groundLayer, this.shadows, this.effects.layer, this.sorted);
+    // sem nível de sombra no exe conhecido: o ganho medido (os sprites com nível levam o tint deles; `updateShade`)
+    this.ground.tint = BASE_TINT; this.effects.groundLayer.tint = BASE_TINT; this.effects.layer.tint = BASE_TINT;
     this.lit.filters = [this.litFilter];
     this.root.addChild(this.lit, this.bars, this.fx);
     // os eventos da simulação são consumidos (e esvaziados) pela cena antes do desenho: espiamos o push para os efeitos
@@ -178,7 +189,7 @@ export class MapView {
     const webgl = (this.game.app.renderer as unknown as { name?: string }).name === "webgl";
     if (webgl && !this.relief.flat) {
       try {
-        this.terrainMesh = new TerrainMesh(this.relief, map.tiles, files, WORLD_GAIN, dirt?.width ? dirt : undefined);
+        this.terrainMesh = new TerrainMesh(this.relief, map.tiles, files, PALETTE_GAIN, dirt?.width ? dirt : undefined);
         this.terrain.addChild(this.terrainMesh.root);
       } catch (e) { console.warn("[view] terreno com relevo indisponível:", e); this.terrainMesh = undefined; }
     }
@@ -251,6 +262,7 @@ export class MapView {
       s.anchor.set(0.5, 1);
       s.position.set((ox + 0.5) * TILE, (oy + 1) * TILE - 4 - this.relief.cellAvg(ox, oy));
       s.zIndex = (oy + 1) * TILE - 6;
+      s.tint = BASE_TINT;   // reserva sem o worldanim: sem a sombra por célula
       this.sorted.addChild(s);
     }
     for (const st of map.structures) {
@@ -263,7 +275,7 @@ export class MapView {
       s.position.set((st.x - 0.5) * TILE, (st.y - 0.5 + def.th) * TILE - def.h - this.relief.heightAt(st.x + (def.tw - 1) / 2, st.y + (def.th - 1) / 2));
       const bridge = /bridge/i.test(def.name);
       s.zIndex = bridge ? -100000 : (st.y - 0.5 + def.th) * TILE - 2;
-      if (bridge) this.ground.addChild(s); else this.sorted.addChild(s);
+      if (bridge) this.ground.addChild(s); else { s.tint = BASE_TINT; this.sorted.addChild(s); }
     }
   }
 
@@ -395,6 +407,7 @@ export class MapView {
     this.waterStep = step;
     this.visibleChunks = vis;
     if (this.terrainMesh) { this.updateTerrainLight(false); this.terrainMesh.update(view, step); }
+    this.updateShade();
     const t1 = performance.now();
     this.worldAnim?.update(view, now);
     const t2 = performance.now();
@@ -424,6 +437,8 @@ export class MapView {
       const side = u.stats.size ?? 1;
       v.root.zIndex = u.state === "dead" ? lowPassZ(Math.floor(u.x + (side - 1) / 2), Math.floor(u.y + (side - 1) / 2), false) : py + (u.flying ? 64 : 0);
       this.updateSprite(u, v, now);
+      // o nível de sombra da célula (0x404a2a); a unidade selecionada sempre com 0 (0x42339e caso 2)
+      v.root.tint = SHADE_TINT[this.selectedOwn.has(u.id) || u.id === this.selectedId || this.selectedExtra.has(u.id) ? 0 : this.shadeAt(u.cx, u.cy)]!;
       // unidade sob o cursor fica mais clara (UnityAllods: luminosidade 0,5 → 0,75); o original não tem anel de seleção
       v.sprite.filters = u.alive && u.id === this.hoverId ? [this.hoverFilter] : null;
       this.effects.unitLook(u, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
@@ -438,7 +453,6 @@ export class MapView {
     const t3 = performance.now();
     this.effects.listener = { x: view.x + view.w / 2, y: view.y + view.h / 2 };
     this.effects.update(now);
-    this.updateLight(view);
     // o filtro de brilho só precisa da área visível (coordenadas locais do mundo); sem isso o Pixi renderiza os blocos inteiros
     const fa = this.lit.filterArea ?? new Rectangle();
     fa.x = Math.floor(view.x) - 2; fa.y = Math.floor(view.y) - 2; fa.width = Math.ceil(view.w) + 4; fa.height = Math.ceil(view.h) + 4;
@@ -476,17 +490,32 @@ export class MapView {
   /** Altura (px) da unidade no seu ponto (bilinear do exe). */
   unitLift(u: Unit): number { return this.relief.heightAt(u.x, u.y); }
 
-  /** Luz ambiente (dia/noite) sobre o mapa; desligada pela opção "Day/Night changes". */
-  private updateLight(view: { x: number; y: number; w: number; h: number }): void {
+  /** 0x404a2a (mission/lightmap.ts `cellShade`): a sombra por célula dos sprites — o ambiente DAT_006226c4 da hora (0x474d98: o `b` de
+   *  `lightParamsAt`, refeito a cada 20 minutos do jogo como a luz do terreno; sem o ciclo dia/noite, 14), Light → 0 e Darkness → 0xc.
+   *  Substitui a camada de multiplicar da noite [est antigo]. As luzes (estruturas, efeitos, brasas, Wall of Fire) e o chão redesenhado
+   *  com min(L, luz) ainda não entram (F3.3 L2, partes 2 e 3). Refeita só quando o ambiente ou as áreas mudam. */
+  private updateShade(): void {
     const info = (this.data.map as unknown as { info?: { startTime?: number } }).info;
-    const on = this.game.state.settings.dayNight !== false && typeof info?.startTime === "number";
-    const d = on ? daylight(gameMinutes(info!.startTime!, this.world.tick * TICK_MS / 1000)) : 1;
-    this.light.visible = d < 0.999;
-    if (!this.light.visible) return;
-    this.light.tint = lightColor(d);
-    this.light.position.set(view.x - 64, view.y - 64);
-    this.light.width = view.w + 128;
-    this.light.height = view.h + 192;
+    const dayNight = this.game.state.settings.dayNight !== false && typeof info?.startTime === "number";
+    const min = dayNight ? gameMinutes(info!.startTime!, this.world.tick * TICK_MS / 1000) : 0;
+    const amb = lightParamsAt(Math.floor(min / 20) * 20, dayNight).b;
+    const areas = this.world.areas.filter(a => a.spell === "14" || a.spell === "15");
+    const key = `${amb}|${areas.map(a => `${a.id}:${a.cells?.length ?? 0}`).join(",")}`;
+    if (key === this.shadeKey && this.shade) return;
+    this.shadeKey = key;
+    const { w, h } = this.data.map;
+    const mask = new Uint16Array(w * h);
+    for (const a of areas) for (const c of a.cells ?? []) if (c >= 0 && c < mask.length) mask[c]! |= a.spell === "15" ? AREA_LIGHT : AREA_DARKNESS;
+    this.shade = cellShade(new VertexLight(w, h), amb, (x, y) => mask[y * w + x]!);
+    this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!);
+    // terreno sem a malha (mapa plano): o L do plano na hora = b + 32 (0x4a5dd2 sem inclinação) → (64 − b)/32
+    for (const c of this.chunks) if (c) c.tint = gray((64 - amb) / 32 / PALETTE_GAIN);
+  }
+  /** nível de sombra (0..16) da célula; fora do mapa ou antes da 1.ª conta, o de dia (14 >> 2) */
+  private shadeAt(x: number, y: number): number {
+    const s = this.shade, w = this.data.map.w;
+    if (!s || x < 0 || y < 0 || x >= w || y >= this.data.map.h) return 3;
+    return Math.min(16, s[y * w + x]!);
   }
 
   /** Barras de vida/mana no estilo do allods2.exe (ver BAR_LEVELS acima). Coordenadas: retângulo de seleção do units.reg
@@ -618,6 +647,7 @@ export class MapView {
       this.lootGfx.set(l.id, c);
     }
     for (const [id, c] of this.lootGfx) if (!alive.has(id)) { c.destroy({ children: true }); this.lootGfx.delete(id); }
+    for (const l of this.world.loot) { const c = this.lootGfx.get(l.id); if (c) c.tint = SHADE_TINT[this.shadeAt(Math.floor(l.x), Math.floor(l.y))]!; }
   }
 
   /** `own`: o número de dano do 0x73 — true na unidade do próprio jogador, false na de outro (o lado e a deriva); sem ele, os textos que

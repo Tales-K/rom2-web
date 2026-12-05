@@ -89,7 +89,8 @@ Antes só havia a regra do sprite (`game/src/campaign/test/fxaudit.ts`).
   - os sprites (unidades, objetos, sombras; a unidade selecionada sempre com 0): a paleta do nível k de 16 (0x42339e caso 2) =
     cor × 2·(16 − k)/16 — de dia (k = 3) × 1,625, de noite (k = 8) × 1, aceso (k = 0) × 2;
   - Light/Darkness também gravam o L do relevo nos 4 cantos: 0 / 0x50 (0x404910, chamado por 0x41d3b9).
-  Falta trocar a noite da vista (`mission/view.ts`) por isso (a luz das brasas +0xa94 entra junto).
+  Na vista desde 04/12 (L2 parte 1, abaixo): a sombra por célula do ambiente e de Light/Darkness nos sprites; faltam as luzes e o
+  chão redesenhado.
 
 ### Chão queimado (exe; `mission/scorch.ts`)
 
@@ -205,6 +206,17 @@ Lacunas que valem para várias magias:
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
   luz dos projéteis de fogo/gelo/pedra (1, 2, 5, 16), da explosão (2), dos raios (10, 11), o piscar da Wall of Fire (3), as brasas, e é
   **todo** o visual de 14 Darkness e 15 Light (o exe não tem sprite para elas).
+  **Plano do passo 3 (04/12):** (1) **feita** — `MapView.updateShade`: a sombra por célula (`cellShade`) com o ambiente
+  DAT_006226c4 = o `b` de `lightParamsAt` (14 de dia → k = 3, 32 de noite → k = 8; refeita a cada 20 minutos do jogo, como o terreno)
+  e as áreas Light (k = 0) / Darkness (k = 0xc); o filtro do mundo passou a ×2 (a paleta k = 0) e cada sprite com nível leva o tint
+  (16 − k)/16: unidades (pela célula; a selecionada sempre k = 0, como no exe — o herói selecionado da m10 fica tão claro quanto na
+  captura do original), objetos e estruturas do worldanim (a célula do objeto; a estrutura pelo meio da linha de baixo da pegada
+  [est]) e os sacos; o que não tem nível conhecido (efeitos, pontes e objetos rasos, terreno plano sem a malha) fica no ganho medido
+  1,55 [est]. Saiu a camada de multiplicar da noite e a reescala do terreno para o plano de dia (`Relief.shade` = (96 − L)/32 com o L
+  da hora: de noite o plano dá ×1). (2) as luzes no `VertexLight` a cada quadro: estruturas (LightRadius/LightPulse do structures.reg
+  no world.json pelo tools/pipeline/anim_world.py, o tique da vista +0xa88), efeitos do cliente (0x46d0ef: projéteis 10/0x12/0x28/0xc,
+  a explosão 0xd pelo quadro, os raios 0x1c/0x1e), brasas (+0xa94 do `scorch`) e o piscar da Wall of Fire, com a opção DAT_005f17f0;
+  (3) o chão redesenhado com min(L, luz) por vértice (0x405cf4) na malha e o L 0/0x50 de Light/Darkness no relevo (0x404910).
 - **L3 — aparências estimadas**: Stone Curse = filtro de dessaturar e Invisibility = alfa × 0,5 [est] — o despejo confirma quando
   aparecem (lista +0x20), mas o desenho do exe (paleta/blit) não foi transcrito.
 

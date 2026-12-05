@@ -150,13 +150,11 @@ export class Relief {
   }
 
   /**
-   * Brilho do vértice para o desenho: o de `gain` reescalado para que o plano fique sempre no valor de dia (1,5625). O escurecimento
-   * da noite (b maior no exe) já sai da luz ambiente de daynight.ts; aqui fica só o relevo (contraste c e ângulo do sol da hora).
+   * Brilho do vértice para o desenho: o de `gain`, (96 − L)/32 com o L da hora (de dia o plano 1,5625; de noite, b = 32, perto de 1).
+   * Antes reescalado para o plano de dia, com a noite numa camada de multiplicar [est antigo]; saiu com a sombra por célula dos sprites
+   * (view.ts `updateShade`, F3.3 L2).
    */
-  shade(x: number, y: number): number {
-    const flatGain = (64 - this.params.b) / 32;
-    return this.gain(x, y) * (50 / 32) / (flatGain > 0 ? flatGain : 1);
-  }
+  shade(x: number, y: number): number { return this.gain(x, y); }
 
   /** Brilho médio da célula como o minimapa do exe (0x4ab96c): (0x60 − média truncada dos 4 L)/32. */
   cellGain(cx: number, cy: number): number {

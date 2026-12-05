@@ -86,6 +86,9 @@ interface Item {
   times: number[];
   offset: number;
   cur: number;
+  /** a célula cuja sombra (0x404a2a) o sprite usa: a do objeto; a da estrutura, o meio da linha de baixo da pegada [est] */
+  cx?: number;
+  cy?: number;
 }
 
 let worldJson: Promise<WorldJson | undefined> | undefined;
@@ -168,6 +171,7 @@ export class WorldAnim {
 
   private add(cx: number, cy: number, it: Item): void {
     const k = Math.floor(cy / CHUNK) * this.chunkCols + Math.floor(cx / CHUNK);
+    it.cx ??= cx; it.cy ??= cy;
     (this.chunks[k] ??= []).push(it);
     if (it.frames.length > 1) (this.animated[k] ??= []).push(it);
     // a camada B é filha do sprite: aparece e some com ele (antes ficava escondida aqui e setChunk não a mostrava)
@@ -261,7 +265,8 @@ export class WorldAnim {
         this.shadows.addChild(sh);
       }
       if (bridge || def.flat) this.ground.addChild(s); else this.sorted.addChild(s);
-      const it: Item = { sprite: s, b, shadow: sh, atlas, atlasB, frames, times, offset, cur: k0 };
+      const it: Item = { sprite: s, b, shadow: sh, atlas, atlasB, frames, times, offset, cur: k0,
+        cx: Math.floor(st.x + (def.tw - 1) / 2), cy: Math.floor(st.y + def.th - 1) };
       // a estrutura pode ocupar vários blocos: registra no bloco do canto e no do pé (o que estiver visível a mostra)
       this.add(Math.floor(st.x), Math.floor(st.y), it);
       if (st.id != null && frames.length === 1) this.byStructure.set(st.id, { it, alive: frames[0]!, dead: def.dead });
@@ -269,6 +274,11 @@ export class WorldAnim {
       if (frames.length > 1) this.stats.animated++;
     }
     return true;
+  }
+
+  /** O nível de sombra de cada objeto/estrutura (o tint do sprite pela célula; a camada B é filha e o acompanha). */
+  applyShade(tintAt: (x: number, y: number) => number): void {
+    for (const list of this.chunks) for (const it of list ?? []) it.sprite.tint = tintAt(it.cx ?? 0, it.cy ?? 0);
   }
 
   /** Atualiza visibilidade por bloco e o quadro dos animados visíveis. `view` em px do mundo; `now` em ms. */

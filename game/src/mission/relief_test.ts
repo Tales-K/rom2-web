@@ -46,6 +46,14 @@ function check(ok: boolean, msg: string): void { if (!ok) { fails++; console.err
   check(Math.abs(p12.angle) < 1e-9, "12 h: ângulo 0");
   check(p23.b === 32 && p23.c === 8, "noite: b 32, c 8");
   check(lightParamsAt(23 * 60, false) === DAY_LIGHT, "sem ciclo: valores fixos");
+  // o brilho do desenho é o do exe, (96 − L)/32 com o L da hora: o plano de dia 1,5625 e de noite (b 32, c 8) 1 — sem a camada de
+  // multiplicar que escurecia a noite por cima (F3.3 L2)
+  const plano = new Relief(4, 4, undefined);
+  plano.computeLight(DAY_LIGHT);
+  const day = plano.shade(1, 1);
+  plano.computeLight(p23);
+  const night = plano.shade(1, 1);
+  check(Math.abs(day - 50 / 32) < 1e-9 && Math.abs(night - 1) < 1e-9, `plano: de dia ${day}, de noite ${night}`);
 }
 // 3) visão: plano = (visão + ½) células em linha reta; subida corta
 {
