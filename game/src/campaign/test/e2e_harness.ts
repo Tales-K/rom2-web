@@ -109,6 +109,8 @@ export function applyMissionResult(g: FakeGame, res: PilotResult): MissionResult
     if (res.items) { st.hero.inventory = res.items.inventory; st.hero.equipment = res.items.equipment; }   // syncItems: a mochila e o corpo
     const camp = st.progress.campaign;
     if (camp) recordHallStats(camp, res.ticks * TICK_MS, res.kills);
+    // Igles/Dina seguem com o registro da missão (exe 0x4ebd5f; a forçada não muda o deles)
+    if (camp && res.companions && Object.keys(res.companions).length) camp.companions = { ...camp.companions, ...res.companions };
     st.completeMission(res.id, [], res.vars);
   } else st.save();
   return { id: res.id, outcome: res.outcome, goldReward: 0, flags: {}, scenarioVars: res.vars };

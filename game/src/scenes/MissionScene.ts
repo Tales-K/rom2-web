@@ -36,7 +36,7 @@ import { SPEED_MSG_BASE, SPEED_NORMAL, SPEED_TEXT, migrateSpeedFactor, speedFact
 import { normalizeQuick, setQuick, type QuickKind } from "../mission/quickkeys";
 import { switchAtCell } from "../mission/interact";
 import {
-  buildMission, defaultHero, loadMissionData, refreshHero, spawnCompanions, spawnFromTemplate, spellDef, summonFactoryFor,
+  buildMission, companionCarries, defaultHero, loadMissionData, refreshHero, spawnCompanions, spawnFromTemplate, spellDef, summonFactoryFor,
   type BuiltMission, type MissionData,
 } from "../mission/setup";
 import { skillFromExp } from "../sim/stats";
@@ -446,7 +446,7 @@ export default class MissionScene extends Scene {
     let cdata: Awaited<ReturnType<typeof loadCampaignData>>;
     try { cdata = await loadCampaignData(this.game); party = partyForMission(st, cdata); } catch (e) { console.warn("[missão] campanha indisponível:", e); return []; }
     const out: Unit[] = [];
-    out.push(...spawnCompanions(this.built, this.data, party.companions.map(c => c.unit)));
+    out.push(...spawnCompanions(this.built, this.data, party.companions.map(c => c.unit), st.companions));
     for (const m of party.mercs) {
       // nome = npcnames.txt[n-1] ("Mercenary"), como no painel da taverna: a unidade do mercenário nasce com id n e as mesmas
       // flags das da taverna (exe 0x4f3916; painel 0x494ec1: flags & 0x11 -> npcnames[id-1]) — notes/inn-npcs.md [est]
@@ -1456,6 +1456,8 @@ export default class MissionScene extends Scene {
       // hall da fama: tempo de simulação (ticks do mundo, 16/s; pausas e diálogos não contam) e abates da missão
       const camp = st.progress.campaign;
       if (camp) recordHallStats(camp, this.world.tick * TICK_MS, this.hallKills);
+      // Igles/Dina seguem com a experiência da missão (exe 0x4ebd5f: o registro fica no jogador)
+      if (camp) { const c = companionCarries(this.built); if (Object.keys(c).length) camp.companions = { ...camp.companions, ...c }; }
       st.completeMission(r.id, [], r.scenarioVars);
     } else {
       this.revertHero();

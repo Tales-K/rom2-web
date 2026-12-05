@@ -7,7 +7,7 @@
  * Cada plano é uma lista de passos; o executor, a cada tique:
  *   0. poções (regeneração abaixo de 70 %, cura abaixo de 45 %) e magias de apoio (Shield com inimigo perto, Heal no mais ferido);
  *   1. defesa: inimigo vivo, em fase e hostil a até `ALERT` células de alguém do grupo → quem não está atacando ataca o mais perto
- *      (o original não tem "atacar andando": quem anda passa reto; o jogador clica no inimigo); o atacado que não perde vida em 20 s
+ *      (o original não tem "atacar andando": quem anda passa reto; o jogador clica no inimigo); o atacado há 30 s que não cai abaixo da metade
  *      fica de lado por 60 s (outra margem, muralha) [est];
  *   2. senão, o passo corrente dá as ordens de movimento/coleta e diz se terminou;
  *   3. cada passo tem prazo; estourou → o piloto desiste com o motivo (a missão volta ao modo forçado no e2e).
@@ -16,6 +16,11 @@ import type { Unit, World } from "../../sim/world";
 import { run, type Run } from "../../sim/test/loader";
 import { TICKS_PER_SEC } from "../../sim/types";
 import { packEntries } from "../../sim/itemkey";
+import { PartyControl } from "../../mission/party";
+import type { Order } from "../../sim/types";
+
+/** a ordem do jogador a uma unidade do grupo (posta por runPlan: herói direto, aliados pelo PartyControl) */
+let issue: (u: Unit, o: Order) => void = () => undefined;
 
 /** Small/Great Potion of Healing */
 const HEALING = new Set(["3654", "3655"]);
@@ -48,7 +53,7 @@ function castSupport(r: Run, party: Unit[], danger: boolean, shields: Map<Unit, 
       busy.add(c);
       if (c.order.type === "cast") continue;
       shields.set(c, w.tick);
-      w.command(c, { type: "cast", spell: sh.id, target: c.id });
+      issue(c, { type: "cast", spell: sh.id, target: c.id });
       continue;
     }
     if (!hurt.length) continue;
@@ -58,7 +63,7 @@ function castSupport(r: Run, party: Unit[], danger: boolean, shields: Map<Unit, 
     if (!tgt) continue;
     busy.add(c);
     if (c.order.type === "cast" && (c.order as { target?: number }).target === tgt.id) continue;
-    w.command(c, { type: "cast", spell: sp.id, target: tgt.id });
+    issue(c, { type: "cast", spell: sp.id, target: tgt.id });
   }
   return busy;
 }
@@ -143,7 +148,7 @@ function moveTo(w: World, u: Unit, x: number, y: number): void {
   const tx = Math.hypot(x - u.x, y - u.y) <= AHEAD ? x : wx, ty = Math.hypot(x - u.x, y - u.y) <= AHEAD ? y : wy;
   const o = u.order;
   if (o.type === "move" && Math.abs(o.x - tx) < 1 && Math.abs(o.y - ty) < 1) return;
-  w.command(u, { type: "move", x: tx, y: ty });
+  issue(u, { type: "move", x: tx, y: ty });
 }
 
 /**
@@ -170,7 +175,7 @@ function retreat(r: Run, party: Unit[], foes: Unit[], fleeing: Set<Unit>): Set<U
       const d = Math.min(...near.map(f => d2(f, x, y)));
       if (d > bd) { bd = d; best = [x, y]; }
     }
-    if (best) w.command(u, { type: "move", x: best[0], y: best[1] });
+    if (best) issue(u, { type: "move", x: best[0], y: best[1] });
   }
   return out;
 }
@@ -180,7 +185,7 @@ function retreat(r: Run, party: Unit[], foes: Unit[], fleeing: Set<Unit>): Set<U
 function waitEscort(r: Run, escort: number | undefined, lead: Unit[], free: Unit[]): boolean {
   const e = escort === undefined ? undefined : r.b.host.units.get(escort);
   if (!e || !e.alive || lead.every(u => d2(u, e.x, e.y) <= 8)) return false;
-  for (const u of free) if (u.order.type === "move") r.b.world.command(u, { type: "none" });
+  for (const u of free) if (u.order.type === "move") issue(u, { type: "guard", x: u.cx, y: u.cy });
   return true;
 }
 
@@ -194,7 +199,7 @@ function clearCell(w: World, us: Unit[], x: number, y: number): void {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== 3 || !w.grid.walkable(x + dx, y + dy)) continue;
       if (!best || Math.hypot(x + dx - u.cx, y + dy - u.cy) < Math.hypot(best[0] - u.cx, best[1] - u.cy)) best = [x + dx, y + dy];
     }
-    if (best) w.command(u, { type: "move", x: best[0], y: best[1] });
+    if (best) issue(u, { type: "move", x: best[0], y: best[1] });
   }
 }
 
@@ -211,28 +216,36 @@ function targetsOf(r: Run, k: { group?: number; player?: number; units?: number[
 export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, each?: (t: number) => void): PilotRun {
   const w = r.b.world, h = r.b.hero;
   let i = 0, t0 = 0, why: string | undefined, seen = false;
-  // o jogador comanda o grupo: a IA dos companheiros não desfaz as ordens (PartyControl.order na cena)
-  for (const u of partyOf(r)) if (u !== h) u.suspended = true;
+  // o jogador comanda o grupo como a MissionScene: o herói pela ordem direta, os aliados pelo PartyControl (a ordem troca o modo de IA
+  // e o pensamento do exe continua: revide, magias automáticas da Dina); quem é do grupo é fixado no começo (os mercenários deixam de
+  // "defender" o herói quando recebem ordem)
+  const pc = new PartyControl(), members = partyOf(r);
+  issue = (u, o) => (u.isHero ? w.command(u, o) : pc.order(w, u, o));
   const lastDrink = { t: -1e9, regen: -1e9 };
-  const engaged = new Map<Unit, { hp: number; t: number; skip: number }>();
+  const engaged = new Map<Unit, { hp: number; t: number; drop: number; skip: number; seen: number }>();
   const shields = new Map<Unit, number>();
   const fleeing = new Set<Unit>();
   const ticks = run(r, limit, t => {
     each?.(t);
     drink(r, lastDrink);
     if (!h.alive) { why = "herói morreu"; return true; }
-    const party = partyOf(r);
-    for (const u of party) if (u !== h) u.suspended = true;
+    pc.step(w);
+    const party = members.filter(u => u.alive && !u.phased);
     // 1. defesa
-    // inimigo que não perde vida em 20 s de briga é inalcançável (outra margem do rio, muralha): o jogador o deixa de lado por 60 s
+    // inimigo atacado sem progresso é inalcançável (outra margem do rio, muralha) ou se cura: o jogador o deixa de lado por 60 s
     const near0 = w.units.filter(e => e.alive && !e.phased && w.hostile(h.player, e.player) && party.some(p => d2(p, e.x, e.y) <= ALERT));
     // o relógio só corre enquanto alguém do grupo o ataca (o alvo que ninguém ataca não é "inalcançável")
     const targeted = new Set(party.map(p => (p.order.type === "attack" ? (p.order as { target: number }).target : -1)));
     for (const e of near0) {
       const g = engaged.get(e);
       if (g && t < g.skip) continue;
-      if (!g || e.hp < g.hp || !targeted.has(e.id)) engaged.set(e, { hp: e.hp, t, skip: 0 });
-      else if (t - g.t >= 20 * TICKS_PER_SEC) g.skip = t + 60 * TICKS_PER_SEC;
+      // atacado há 20 s e sem perder vida há 15 s: fora de alcance (outra margem, voa sobre a água) ou se cura; fica de lado 60 s
+      // (a ordem de ataque some por alguns tiques quando o exe recalcula o caminho: só zera após 3 s sem ninguém mirá-lo)
+      if (targeted.has(e.id) && g) g.seen = t;
+      if (!g || t - g.seen > 3 * TICKS_PER_SEC) { engaged.set(e, { hp: e.hp, t, drop: t, skip: 0, seen: targeted.has(e.id) ? t : -1e9 }); continue; }
+      if (e.hp < g.hp) g.drop = t;
+      g.hp = e.hp;
+      if (t - g.t >= 20 * TICKS_PER_SEC && t - g.drop >= 15 * TICKS_PER_SEC) { g.skip = t + 60 * TICKS_PER_SEC; g.t = g.skip; g.drop = g.skip; }
     }
     const threats = near0.filter(e => !(t < (engaged.get(e)?.skip ?? 0)));
     // 0. quem sabe Shield/Heal conjura; os outros recebem as ordens
@@ -251,8 +264,10 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
       fighting = true;
       const cur = p.order.type === "attack" ? w.units.find(e => e.id === (p.order as { target: number }).target) : undefined;
       if (cur && cur.alive && threats.includes(cur)) continue;
-      const near = threats.reduce((a, b) => (d2(p, a.x, a.y) <= d2(p, b.x, b.y) ? a : b));
-      w.command(p, { type: "attack", target: near.id });
+      // o jogador mata primeiro o mago (o que tem mana) que está perto: ele derruba o herói de longe
+      const cost = (e: Unit) => d2(p, e.x, e.y) - (e.maxMana > 0 ? 4 : 0);
+      const near = threats.reduce((a, b) => (cost(a) <= cost(b) ? a : b));
+      issue(p, { type: "attack", target: near.id });
     }
     // 2. o passo
     // plano cumprido: o grupo se defende e espera o script (ciclo de 16 tiques) até 60 s
@@ -282,14 +297,14 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
         const near = ts.reduce((a, b) => (d2(p, a.x, a.y) <= d2(p, b.x, b.y) ? a : b));
         // longe: o jogador anda até lá (a caminhada do exe desiste em alvo longe); perto: clica nele
         if (d2(p, near.x, near.y) > 10) moveTo(w, p, near.cx, near.cy);
-        else w.command(p, { type: "attack", target: near.id });
+        else issue(p, { type: "attack", target: near.id });
       }
     } else if ("pickup" in s) {
       const [x, y] = s.pickup;
       done = !w.loot.some(l => l.x === x && l.y === y);
       if (!done && !fighting) {
         const who = whoUnits(r, s.who);
-        for (const u of who) if (u.order.type !== "pickup") w.command(u, { type: "pickup", x, y });
+        for (const u of who) if (u.order.type !== "pickup") issue(u, { type: "pickup", x, y });
         clearCell(w, free.filter(u => !who.includes(u)), x, y);
       }
     } else if ("loot" in s) {
@@ -297,7 +312,7 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
       const bag = dead && w.loot.find(l => Math.abs(l.x - dead.cx) <= 2 && Math.abs(l.y - dead.cy) <= 2);
       if (!dead) { why = `unidade ${s.loot} inexistente`; return true; }
       done = !bag;
-      if (bag && !fighting && h.order.type !== "pickup") w.command(h, { type: "pickup", x: bag.x, y: bag.y });
+      if (bag && !fighting && h.order.type !== "pickup") issue(h, { type: "pickup", x: bag.x, y: bag.y });
       if (bag && !fighting) clearCell(w, free.filter(u => u !== h), bag.x, bag.y);
     } else if ("wait" in s) done = t - t0 >= s.wait;
     else if ("until" in s) done = s.until(r);

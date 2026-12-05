@@ -4,7 +4,9 @@
  * cada tique) e os campos do registro que o motor não reescreve (atributos, bônus, experiência) passam à unidade criada.
  * Etapa 9b, lote 2 (notes/carregador.md); medido com `npm run loadcmp`.
  */
+import type { CompanionCarry } from "../campaign/types";
 import { createFromTemplate, heroCreate, type CreateTemplate, type HeroSheet } from "../sim/exe/create";
+import { fn_0x51c3e4, unitRecompute } from "../sim/exe/effects";
 import { fn_0x523913, itemById } from "../sim/exe/items";
 import { UnitRec, type ItemRec, type WorldRec } from "../sim/exe/types";
 import type { TemplateJson } from "../sim/stats";
@@ -44,6 +46,27 @@ export function createHeroUnit(wd: WorldRec, tpl: TemplateJson | undefined, base
   // (o original começa com giro 16 e velocidade 19: m10_start_s1; o 0x51366b só o iguala à velocidade no recálculo seguinte)
   rec.walk.turnRate = 0x10;
   return { rec, stats: recStats(rec, base) };
+}
+
+/** Igles/Dina de volta à missão seguinte (campaign/types.ts `CompanionCarry`; exe 0x4ebd5f): por cima do registro recém-criado do
+ *  modelo, a experiência +0x23c, o total +0x130, as habilidades-base +0x116 (e as atuais, que o recálculo refaz delas) e os abates
+ *  +0x1a8; o livro refeito pelo novo poder (0x51c3e4, como na subida de nível do 0x5128cb), o recálculo vtable+0x58 (0x51366b: vida e
+ *  mana máx. pelo nível = log(+0x130 / 5000 + 1)) e vida e mana cheias (0x4ebd5f: +0x94 = +0x96, +0x9a = +0x9c). */
+export function applyCompanionCarry(wd: WorldRec, rec: UnitRec, c: CompanionCarry): void {
+  rec.f23c.set(c.exp);
+  rec.f130 = c.total | 0;
+  rec.skBase.set(c.sk);
+  for (let i = 1; i < 6; i++) rec.dmg.sk[i] = rec.skBase[i]!;
+  rec.kills = c.kills.map(k => k >>> 0);
+  if (rec.hasBook) fn_0x51c3e4(rec);
+  unitRecompute(wd, rec);
+  rec.f94 = rec.f96;
+  rec.mana = rec.f9c;
+}
+
+/** O que a missão deixou no registro do companheiro (o inverso de `applyCompanionCarry`). */
+export function companionCarryOf(rec: UnitRec): CompanionCarry {
+  return { exp: [...rec.f23c], total: rec.f130 | 0, sk: [...rec.skBase], kills: rec.kills.map(k => k >>> 0) };
 }
 
 /** Item vestido do herói: o id (0x4fbf01) e os efeitos do texto `spec` ("castSpell=Fire_Arrow:20,…", 0x523913) — [est] o pacote do

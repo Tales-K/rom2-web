@@ -146,6 +146,27 @@ export interface CampaignState {
   ended?: boolean;
   /** estatísticas do hall da fama (campaign/hall.ts): segundos de jogo nas missões e unidades mortas, acumulados ao fim de cada missão */
   hall?: { seconds: number; kills: number };
+  /** Igles/Dina entre missões, pelo npc (22/23): o registro deles segue de uma missão à outra (ver `CompanionCarry`) */
+  companions?: Record<string, CompanionCarry>;
+}
+
+/**
+ * O que o companheiro leva de uma missão à seguinte. No exe a troca de mapa (0x4ebd5f, chamada na vitória pelo 0x4852d8) percorre as
+ * unidades do jogador: quem não tem modelo +0xe em 0x21..0x3f sai (0x5161eb, os mercenários); herói, Igles e Dina FICAM, com vida e mana
+ * cheias (+0x94 = +0x96, +0x9a = +0x9c), sem efeitos (+0x20), +0x13c = 0 e a ação zerada (0x5105e6); o Server_InnNpcCreate 0x4f312a só
+ * recria o npc que não está mais no jogador, e o save (0x4ec732 → 0x52d16b) grava as unidades de cada jogador. O registro inteiro
+ * segue; aqui o que a missão muda nele: a experiência +0x23c[0..5], o total +0x130, as habilidades-base +0x116 e os abates +0x1a8 (a
+ * subida de nível do 0x5128cb). [est] Os itens (mochila +0x7c e corpo) voltam aos do modelo: o piloto não lhes dá itens.
+ */
+export interface CompanionCarry {
+  /** +0x23c[0..5] */
+  exp: number[];
+  /** +0x130 */
+  total: number;
+  /** habilidades-base +0x116 [0..5] */
+  sk: number[];
+  /** abates por tipo +0x1a8 */
+  kills: number[];
 }
 
 export type MissionOutcomeKind = "complete" | "fail" | "abort";
