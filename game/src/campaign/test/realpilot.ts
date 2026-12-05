@@ -1,11 +1,14 @@
 /**
  * F6: pilotos REAIS das missões da campanha. O piloto só faz o que o jogador faz com o mouse: manda o grupo (herói, Igles, Dina,
- * mercenários) andar, atacar e pegar sacos. Nada de teletransporte, `kill`, vida travada ou vitória declarada: o combate é o do sim
- * (porta do exe) e quem decide a vitória é o script da missão (desfecho pelo servidor, exe 0x4f856a).
+ * mercenários) andar, atacar, pegar sacos, beber poções e conjurar (Heal/Shield do mago). Nada de teletransporte, `kill`, vida travada
+ * ou vitória declarada: o combate é o do sim (porta do exe) e quem decide a vitória é o script da missão (desfecho pelo servidor, exe
+ * 0x4f856a).
  *
  * Cada plano é uma lista de passos; o executor, a cada tique:
+ *   0. poções (regeneração abaixo de 70 %, cura abaixo de 45 %) e magias de apoio (Shield com inimigo perto, Heal no mais ferido);
  *   1. defesa: inimigo vivo, em fase e hostil a até `ALERT` células de alguém do grupo → quem não está atacando ataca o mais perto
- *      (o original não tem "atacar andando": quem anda passa reto; o jogador clica no inimigo);
+ *      (o original não tem "atacar andando": quem anda passa reto; o jogador clica no inimigo); o atacado que não perde vida em 20 s
+ *      fica de lado por 60 s (outra margem, muralha) [est];
  *   2. senão, o passo corrente dá as ordens de movimento/coleta e diz se terminou;
  *   3. cada passo tem prazo; estourou → o piloto desiste com o motivo (a missão volta ao modo forçado no e2e).
  */
@@ -16,25 +19,58 @@ import { packEntries } from "../../sim/itemkey";
 
 /** Small/Great Potion of Healing */
 const HEALING = new Set(["3654", "3655"]);
-/** O jogador bebe uma poção de cura (duplo clique na mochila: pacote 0x22 2 → 1, como HeroInventory.drinkFromPack) com o herói abaixo
- *  de 45 % da vida, no máximo uma por segundo. */
-function drink(r: Run, last: { t: number }): void {
+/** Potion of Health Regeneration (100 de ouro em Plagat: healthRegeneration=100 por 60 s) */
+export const REGEN = "3653";
+/** O jogador bebe (duplo clique na mochila: pacote 0x22 2 → 1, como HeroInventory.drinkFromPack): a poção de regeneração com o herói
+ *  abaixo de 70 % da vida e nenhuma bebida dela há 60 s; a de cura abaixo de 45 %; no máximo uma poção por segundo. */
+function drink(r: Run, last: { t: number; regen: number }): void {
   const h = r.b.hero, w = r.b.world;
-  if (!h.alive || h.hp > h.maxHp * 0.45 || w.tick - last.t < TICKS_PER_SEC || !h.rec?.f7c) return;
-  const pos = packEntries(w.exeWorld, h.rec.f7c).findIndex(e => HEALING.has(e.id));
+  if (!h.alive || h.hp > h.maxHp * 0.7 || w.tick - last.t < TICKS_PER_SEC || !h.rec?.f7c) return;
+  const pack = packEntries(w.exeWorld, h.rec.f7c);
+  let pos = -1;
+  if (w.tick - last.regen >= 60 * TICKS_PER_SEC) pos = pack.findIndex(e => e.id === REGEN);
+  if (pos >= 0) last.regen = w.tick;
+  else if (h.hp <= h.maxHp * 0.45) pos = pack.findIndex(e => HEALING.has(e.id));
   if (pos < 0) return;
   last.t = w.tick;
   w.clientItemMove(h, 2, pos, 1, 1, 1);
 }
 
+/** O jogador conjura com quem sabe (as magias do criador do mago: Heal 24 e Shield 27; modo magia + clique, a ordem "cast" da
+ *  MissionScene): Shield em si com inimigo perto e o último há ≥ 20 s (a duração da magia), Heal no membro do grupo mais ferido abaixo
+ *  de 60 %. Devolve quem ficou conjurando (não recebe outra ordem no tique). */
+function castSupport(r: Run, party: Unit[], danger: boolean, shields: Map<Unit, number>): Set<Unit> {
+  const w = r.b.world, busy = new Set<Unit>();
+  const hurt = party.filter(u => u.hp < u.maxHp * 0.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+  for (const c of party) {
+    const sh = c.spells.find(s => (s.base ?? Number(s.id)) === 27);
+    if (danger && sh && c.mana >= sh.mana && w.tick - (shields.get(c) ?? -1e9) >= 20 * TICKS_PER_SEC) {
+      busy.add(c);
+      if (c.order.type === "cast") continue;
+      shields.set(c, w.tick);
+      w.command(c, { type: "cast", spell: sh.id, target: c.id });
+      continue;
+    }
+    if (!hurt.length) continue;
+    const sp = c.spells.find(s => (s.base ?? Number(s.id)) === 24);
+    if (!sp || c.mana < sp.mana) continue;
+    const tgt = hurt.find(u => d2(c, u.x, u.y) <= 5) ?? (hurt.includes(c) ? c : undefined);
+    if (!tgt) continue;
+    busy.add(c);
+    if (c.order.type === "cast" && (c.order as { target?: number }).target === tgt.id) continue;
+    w.command(c, { type: "cast", spell: sp.id, target: tgt.id });
+  }
+  return busy;
+}
+
 export type Who = "hero" | "knight" | "dina" | "party";
 export type Step =
   /** anda até (x, y); termina com `who` a ≤ r células */
-  | { go: [number, number]; who?: Who; r?: number; max?: number }
+  | { go: [number, number]; who?: Who; r?: number; max?: number; escort?: number }
   /** anda até a unidade de script `near`; termina a ≤ r células */
-  | { near: number; who?: Who; r?: number; max?: number }
+  | { near: number; who?: Who; r?: number; max?: number; escort?: number }
   /** ataca até não sobrar ninguém vivo e em fase (grupo, jogador ou unidades de script) */
-  | { kill: { group?: number; player?: number; units?: number[] }; max?: number }
+  | { kill: { group?: number; player?: number; units?: number[] }; max?: number; appear?: boolean; hold?: { who: Who; at: [number, number] }; stay?: [number, number] }
   /** pega o saco da célula */
   | { pickup: [number, number]; who?: Who; max?: number }
   /** pega o saco deixado onde a unidade de script morreu */
@@ -110,6 +146,58 @@ function moveTo(w: World, u: Unit, x: number, y: number): void {
   w.command(u, { type: "move", x: tx, y: ty });
 }
 
+/**
+ * Igles e Dina (10002/10003: a morte deles é falha da missão, causas 3/4) recuam com a vida abaixo de 35 % e inimigo a até 4 células:
+ * o jogador os manda para 7 células longe do inimigo mais perto (a célula andável que mais afasta) até a vida passar de 70 % [est].
+ * Devolve quem está recuando (não recebe outra ordem no tique).
+ */
+function retreat(r: Run, party: Unit[], foes: Unit[], fleeing: Set<Unit>): Set<Unit> {
+  const w = r.b.world, out = new Set<Unit>();
+  for (const id of [10002, 10003]) {
+    const u = r.b.host.units.get(id);
+    if (!u || !u.alive || !party.includes(u)) continue;
+    if (u.hp >= u.maxHp * 0.7) fleeing.delete(u);
+    else if (u.hp < u.maxHp * 0.35) fleeing.add(u);
+    const near = foes.filter(e => d2(u, e.x, e.y) <= 6);
+    if (!fleeing.has(u) || !near.length) continue;     // ferido e sem inimigo perto: segue o plano (só não entra em briga)
+    out.add(u);
+    const e = near.reduce((a, b) => (d2(u, a.x, a.y) <= d2(u, b.x, b.y) ? a : b));
+    if (u.order.type === "move" && d2(e, u.order.x, u.order.y) >= 6) continue;
+    let best: [number, number] | undefined, bd = -1;
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+      const x = u.cx + dx, y = u.cy + dy;
+      if (Math.hypot(dx, dy) > 7.5 || !w.grid.walkable(x, y)) continue;
+      const d = Math.min(...near.map(f => d2(f, x, y)));
+      if (d > bd) { bd = d; best = [x, y]; }
+    }
+    if (best) w.command(u, { type: "move", x: best[0], y: best[1] });
+  }
+  return out;
+}
+
+/** Escolta (`escort` = unidade de script que segue o grupo, ex.: o filho do ancião na 30): com ela a mais de 8 células de quem guia,
+ *  o grupo para (ordem "none") e espera ela chegar. Devolve se está esperando. */
+function waitEscort(r: Run, escort: number | undefined, lead: Unit[], free: Unit[]): boolean {
+  const e = escort === undefined ? undefined : r.b.host.units.get(escort);
+  if (!e || !e.alive || lead.every(u => d2(u, e.x, e.y) <= 8)) return false;
+  for (const u of free) if (u.order.type === "move") r.b.world.command(u, { type: "none" });
+  return true;
+}
+
+/** Quem está em cima do saco (ou colado nele) sai para uma célula andável a 3 do saco: o jogador afasta o grupo para o herói pegar. */
+function clearCell(w: World, us: Unit[], x: number, y: number): void {
+  for (const u of us) {
+    const o = u.order;
+    if (Math.abs(u.cx - x) > 1 || Math.abs(u.cy - y) > 1 || o.type === "move" && Math.max(Math.abs(o.x - x), Math.abs(o.y - y)) >= 2) continue;
+    let best: [number, number] | undefined;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== 3 || !w.grid.walkable(x + dx, y + dy)) continue;
+      if (!best || Math.hypot(x + dx - u.cx, y + dy - u.cy) < Math.hypot(best[0] - u.cx, best[1] - u.cy)) best = [x + dx, y + dy];
+    }
+    if (best) w.command(u, { type: "move", x: best[0], y: best[1] });
+  }
+}
+
 function targetsOf(r: Run, k: { group?: number; player?: number; units?: number[] }): Unit[] {
   const host = r.b.host, w = r.b.world;
   let us: Unit[] = [];
@@ -122,11 +210,13 @@ function targetsOf(r: Run, k: { group?: number; player?: number; units?: number[
 /** Roda o plano até a vitória/derrota do script, a morte do herói ou um passo estourar o prazo. */
 export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, each?: (t: number) => void): PilotRun {
   const w = r.b.world, h = r.b.hero;
-  let i = 0, t0 = 0, why: string | undefined;
+  let i = 0, t0 = 0, why: string | undefined, seen = false;
   // o jogador comanda o grupo: a IA dos companheiros não desfaz as ordens (PartyControl.order na cena)
   for (const u of partyOf(r)) if (u !== h) u.suspended = true;
-  const lastDrink = { t: -1e9 };
-  const engaged = new Map<Unit, { hp: number; t: number }>();
+  const lastDrink = { t: -1e9, regen: -1e9 };
+  const engaged = new Map<Unit, { hp: number; t: number; skip: number }>();
+  const shields = new Map<Unit, number>();
+  const fleeing = new Set<Unit>();
   const ticks = run(r, limit, t => {
     each?.(t);
     drink(r, lastDrink);
@@ -136,10 +226,27 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
     // 1. defesa
     // inimigo que não perde vida em 20 s de briga é inalcançável (outra margem do rio, muralha): o jogador o deixa de lado por 60 s
     const near0 = w.units.filter(e => e.alive && !e.phased && w.hostile(h.player, e.player) && party.some(p => d2(p, e.x, e.y) <= ALERT));
-    for (const e of near0) { const g = engaged.get(e); if (!g || e.hp < g.hp) engaged.set(e, { hp: e.hp, t: t }); }
-    const threats = near0.filter(e => { const g = engaged.get(e)!; return t - g.t < 20 * TICKS_PER_SEC || t - g.t > 80 * TICKS_PER_SEC && (engaged.set(e, { hp: e.hp, t }), true); });
+    // o relógio só corre enquanto alguém do grupo o ataca (o alvo que ninguém ataca não é "inalcançável")
+    const targeted = new Set(party.map(p => (p.order.type === "attack" ? (p.order as { target: number }).target : -1)));
+    for (const e of near0) {
+      const g = engaged.get(e);
+      if (g && t < g.skip) continue;
+      if (!g || e.hp < g.hp || !targeted.has(e.id)) engaged.set(e, { hp: e.hp, t, skip: 0 });
+      else if (t - g.t >= 20 * TICKS_PER_SEC) g.skip = t + 60 * TICKS_PER_SEC;
+    }
+    const threats = near0.filter(e => !(t < (engaged.get(e)?.skip ?? 0)));
+    // 0. quem sabe Shield/Heal conjura; os outros recebem as ordens
+    const casting = castSupport(r, party, threats.length > 0, shields);
+    for (const u of retreat(r, party, near0, fleeing)) casting.add(u);
+    // o passo pode deixar alguém de fora (Igles longe do esquadrão): ele fica no ponto e não entra na briga
+    const cur = plan[i];
+    if (cur && "kill" in cur && cur.hold) for (const u of whoUnits(r, cur.hold.who)) {
+      casting.add(u);
+      if (d2(u, cur.hold.at[0], cur.hold.at[1]) > 1.5) moveTo(w, u, cur.hold.at[0], cur.hold.at[1]);
+    }
+    const free = party.filter(p => !casting.has(p));
     let fighting = false;
-    for (const p of party) {
+    for (const p of free) {
       if (!threats.length) break;
       fighting = true;
       const cur = p.order.type === "attack" ? w.units.find(e => e.id === (p.order as { target: number }).target) : undefined;
@@ -157,17 +264,20 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
     if ("go" in s) {
       const us = whoUnits(r, s.who);
       done = us.length > 0 && us.every(u => d2(u, s.go[0], s.go[1]) <= (s.r ?? 2));
-      if (!fighting) for (const u of party) moveTo(w, u, s.go[0], s.go[1]);
+      if (!fighting && !waitEscort(r, s.escort, us, free)) for (const u of free) moveTo(w, u, s.go[0], s.go[1]);
     } else if ("near" in s) {
       const tgt = r.b.host.units.get(s.near);
       if (!tgt) { why = `unidade ${s.near} inexistente`; return true; }
       const us = whoUnits(r, s.who);
       done = us.length > 0 && us.every(u => d2(u, tgt.x, tgt.y) <= (s.r ?? 3));
-      if (!fighting) for (const u of party) if (d2(u, tgt.x, tgt.y) > (s.r ?? 3) - 1) moveTo(w, u, tgt.cx, tgt.cy);
+      if (!fighting && !waitEscort(r, s.escort, us, free)) for (const u of free) if (d2(u, tgt.x, tgt.y) > (s.r ?? 3) - 1) moveTo(w, u, tgt.cx, tgt.cy);
     } else if ("kill" in s) {
       const ts = targetsOf(r, s.kill);
-      done = ts.length === 0;
-      if (!done && !fighting) for (const p of party) {
+      if (ts.length) seen = true;
+      done = ts.length === 0 && (!s.appear || seen);
+      // `stay`: o grupo espera no ponto (com os aldeões) e só briga com quem chega a ALERT células, sem ir atrás
+      if (s.stay) { if (!fighting) for (const p of free) if (d2(p, s.stay[0], s.stay[1]) > 2.5) moveTo(w, p, s.stay[0], s.stay[1]); }
+      else if (ts.length && !fighting) for (const p of free) {
         if (p.order.type === "attack") continue;
         const near = ts.reduce((a, b) => (d2(p, a.x, a.y) <= d2(p, b.x, b.y) ? a : b));
         w.command(p, { type: "attack", target: near.id });
@@ -175,16 +285,21 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
     } else if ("pickup" in s) {
       const [x, y] = s.pickup;
       done = !w.loot.some(l => l.x === x && l.y === y);
-      if (!done && !fighting) for (const u of whoUnits(r, s.who)) if (u.order.type !== "pickup") w.command(u, { type: "pickup", x, y });
+      if (!done && !fighting) {
+        const who = whoUnits(r, s.who);
+        for (const u of who) if (u.order.type !== "pickup") w.command(u, { type: "pickup", x, y });
+        clearCell(w, free.filter(u => !who.includes(u)), x, y);
+      }
     } else if ("loot" in s) {
       const dead = r.b.host.units.get(s.loot);
       const bag = dead && w.loot.find(l => Math.abs(l.x - dead.cx) <= 2 && Math.abs(l.y - dead.cy) <= 2);
       if (!dead) { why = `unidade ${s.loot} inexistente`; return true; }
       done = !bag;
       if (bag && !fighting && h.order.type !== "pickup") w.command(h, { type: "pickup", x: bag.x, y: bag.y });
+      if (bag && !fighting) clearCell(w, free.filter(u => u !== h), bag.x, bag.y);
     } else if ("wait" in s) done = t - t0 >= s.wait;
     else if ("until" in s) done = s.until(r);
-    if (done) { i++; t0 = t; }
+    if (done) { i++; t0 = t; seen = false; }
   });
   if (r.outcome) return { ok: r.outcome.ok, why: r.outcome.ok ? undefined : `falha do script, causa ${r.outcome.cause}`, step: i, ticks };
   return { ok: false, why: why ?? "tempo esgotado", step: i, ticks };
@@ -194,15 +309,18 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
 export const PLANS: Record<number, Step[]> = {
   // a ponte até Skrakan (vitória: herói a ≤ 4 do Skrakan)
   10: [{ go: [62, 36], max: TICKS_PER_SEC * 60 * 6 }],
-  // o bom bandido (62, em 21,32: grava vars[772] = 1 e libera a 21) e a estrada até Kaarg (vitória: herói a < 4 de (42,10))
-  20: [{ near: 62, r: 3 }, { go: [44, 55] }, { go: [55, 52] }, { go: [60, 44] }, { go: [56, 34] }, { go: [47, 29] }, { go: [43, 20] }, { go: [42, 10] }],
+  // o bom bandido (62, em 21,32: grava vars[772] = 1 e libera a 21) pela estrada do leste e a linha 31 (o oeste tem os espíritos de
+  // 11..30 × 42..56; o ogro velho fica em 37,40) e a estrada até Kaarg (vitória: herói a < 4 de (42,10))
+  20: [{ go: [44, 55] }, { go: [55, 52] }, { go: [60, 44] }, { go: [56, 34] }, { go: [47, 29] }, { go: [40, 31] }, { go: [26, 31] },
+    { near: 62, r: 3 }, { go: [47, 29] }, { go: [43, 20] }, { go: [42, 10] }],
   // o saco (60,18) com o item 59 e a saída (10,11)
   21: [{ go: [60, 18], r: 3 }, { pickup: [60, 18] }, { go: [10, 11], r: 3 }],
   // (missions_kaarg.ts) camponês, Igles ao ancião de cima, ao ancião (49), ao comandante (100) e a guarda dele (grupo 16), o filho (95)
   // segue Igles até o ancião, o nêmesis (grupo 13), e Igles a < 3 do ancião com o estágio 4
   30: [{ near: 44 }, { near: 41, who: "knight" }, { near: 49, who: "knight", r: 2 }, { near: 100, who: "knight" }, { kill: { group: 16 } },
-    { near: 95, who: "knight", r: 2 }, { near: 49, who: "knight", r: 2, max: TICKS_PER_SEC * 60 * 8 }, { wait: TICKS_PER_SEC * 10 },
-    { kill: { group: 13 } }, { near: 49, who: "knight", r: 2 }],
+    { near: 95, who: "knight", r: 2 }, { until: r => r.b.host.units.get(95)?.ai?.type === "follow", why: "o filho segue Igles (T22)", max: TICKS_PER_SEC * 20 },
+    { near: 49, who: "knight", r: 2, escort: 95, max: TICKS_PER_SEC * 60 * 10 },
+    { kill: { group: 13 }, appear: true, stay: [40, 107] }, { near: 49, who: "knight", r: 2 }],
   // os quatro da mina, os necromantes (jogador 4), os reféns e o ferreiro (a forma verdadeira 165 na célula do 101)
   31: [{ near: 100 }, { near: 101 }, { near: 102 }, { near: 105 }, { kill: { player: 4 } }, { near: 102 }, { near: 100 }, { near: 101 }],
   // o espadachim 8 (leva a espada) antes de chegar a (71,13)

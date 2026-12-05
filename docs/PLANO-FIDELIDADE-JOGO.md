@@ -709,6 +709,19 @@ estágio ({min, max, count, qty, mask}) e entrada de Igles/Dina conferidos contr
 prateleiras (tabelas do exe); a recompensa vem da missão jogada (ouro +0x3c, XP, skillExp). [est] em aberto: saves do original nos
 pontos de passagem não capturados (só os do início; o bloco do cenário é coberto pelo oráculo do DLL); formato do save fica na F7.
 
+**Parte 4 (2026-12-05): vitórias reais em cadeia.** A vitória real leva para a próxima missão o que a MissionScene.leave leva: ouro,
+XP, skillExp e também a mochila e o corpo lidos do registro (syncItems, sem itens de missão). O dinheiro das poções: a Potion of Health
+Regeneration custa 100 em Plagat (a pequena de cura, 1000): o jogador compra até 10 e bebe abaixo de 70 % (a de cura abaixo de 45 %).
+O mago conjura as magias do criador como o jogador: Shield (27) com inimigo perto e Heal (24) no mais ferido do grupo. Planos: a 20
+vai ao bom bandido pela estrada do leste e pela linha 31 (os espíritos ficam em 11..30 × 42..56 e o ogro velho em 37,40); a 21 tira o
+grupo de cima do saco para o herói pegar; a 30 espera o filho seguir Igles (T22: Igles a < 3 com o comandante morto), anda com ele
+(escolta: o grupo para se ele fica a > 8) e espera o esquadrão (grupo 13, entra no estágio 3) em 40,107, à frente da aldeia (na aldeia
+ele mata o ancião: causa 8). Igles e Dina recuam abaixo de 35 % da vida com inimigo a ≤ 4 [est]; o inimigo atacado que não perde vida
+em 20 s fica de lado por 60 s [est]. Resultado (4 partidas diretas e as que recarregam, idênticas): 10, 20 e 21 reais para os quatro
+(piso do teste) e a 30 para guerreiro, guerreira e mago. A loja do e2e equipa só na cidade de menor id do mapa (a partida que recarrega
+volta à cidade do save e muda a ordem das visitas); missões já jogadas com a mesma entrada são reaproveitadas no processo.
+`npm run test:campaign:reais` (só as partidas diretas; `--heroi=N`, `--recarga`) e `E2E_TRACE=<missão>` para depurar um plano.
+
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos
 extras (F10, Home, =, −, H, F: manter só se o usuário quiser), formato do save e o que ele guarda (névoa).
