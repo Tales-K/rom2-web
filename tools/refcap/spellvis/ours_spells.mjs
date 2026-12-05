@@ -1,7 +1,7 @@
 // F3.3 — o visual de cada magia no NOSSO jogo, tique a tique, na mesma cena do original (scene.json; notes/visual-magias.md).
 //
 //   node tools/refcap/spellvis/ours_spells.mjs [--spells 1,2|all] [--no-base] [--url http://127.0.0.1:5174/] [--out refs/spellvis/ours]
-//                                             [--browser caminho.exe] [--headful]
+//                                             [--browser caminho.exe] [--headful] [--minutes 1385]
 //
 // O jogo roda no servidor de desenvolvimento (Vite; `window.game`, `window.__mission`). Como em tools/refcap/ours/capture.mjs:
 // Chrome/Edge sem janela, WebGL por software (SwiftShader), relógio virtual (performance.now congelado, ticker do Pixi avançado à mão):
@@ -11,6 +11,7 @@
 // falas fechadas; o herói anda até `hero_to`, segura a posição em `stop_at` e lança no tique `cast_at`; câmera no canto `camera`
 // (células, como a vista +0x5c/+0x60 do original). Por tique: o quadro 848×768 e os efeitos que a tela desenha (mission/effects.ts:
 // projéteis, efeitos de uma vez, áreas, auras: sprite, quadro, posição em px de tela).
+// `--minutes`: a hora do dia no lançamento (como orig_spells.py; o início da missão é mudado para cair nela).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +34,7 @@ function args(argv) {
     else if (k === "--browser") a.browser = v();
     else if (k === "--headful") a.headful = true;
     else if (k === "--scene") a.scene = v();
+    else if (k === "--minutes") a.minutes = Number(v());
     else throw new Error(`argumento desconhecido: ${k}`);
   }
   return a;
@@ -160,7 +162,14 @@ async function main() {
           if (step === sc.stop_at) await order({ type: "hold" });
         }
         await page.evaluate((cam) => { const m = __mission; m.cam.x = cam[0] * 32; m.cam.y = cam[1] * 32; }, sc.camera);
-        const meta = { spell: sid, tick0: t0, castTick: await page.evaluate(() => __mission.world.tick) };
+        const light = a.minutes === undefined ? null : await page.evaluate((min) => {
+          const m = __mission, info = m.data.map.info;
+          game.state.settings.dayNight = true;
+          info.startTime = min - m.world.tick / 16;      // minutos do jogo = início + segundos de simulação (mission/daynight.ts)
+          m.view.updateTerrainLight(true);
+          return { startTime: info.startTime, minutes: min };
+        }, a.minutes);
+        const meta = { spell: sid, tick0: t0, castTick: await page.evaluate(() => __mission.world.tick), light };
         if (sid !== null) {
           const spec = sc.spells[String(sid)];
           await page.evaluate((sp, spec, sc) => {

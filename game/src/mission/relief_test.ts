@@ -46,6 +46,10 @@ function check(ok: boolean, msg: string): void { if (!ok) { fails++; console.err
   check(Math.abs(p12.angle) < 1e-9, "12 h: ângulo 0");
   check(p23.b === 32 && p23.c === 8, "noite: b 32, c 8");
   check(lightParamsAt(23 * 60, false) === DAY_LIGHT, "sem ciclo: valores fixos");
+  // a cor da hora (DAT_006226c0..c2, 0x474d98): nada de dia, azul de noite, transições pelos minutos do bloco de 2 h
+  const t = (m: number) => lightParamsAt(m, true).tint.join(",");
+  check(t(720) === "0,0,0" && t(23 * 60) === "0,12,48" && t(1230) === "18,3,18" && t(150) === "6,12,36" && t(270) === "18,9,0" && t(1110) === "6,0,2"
+    && DAY_LIGHT.tint.join(",") === "0,0,0", `tint: ${t(1230)} ${t(150)} ${t(270)} ${t(1110)}`);
   // o brilho do desenho é o do exe, (96 − L)/32 com o L da hora: o plano de dia 1,5625 e de noite (b 32, c 8) 1 — sem a camada de
   // multiplicar que escurecia a noite por cima (F3.3 L2)
   const plano = new Relief(4, 4, undefined);
