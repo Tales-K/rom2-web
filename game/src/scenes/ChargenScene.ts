@@ -401,7 +401,7 @@ export default class ChargenScene extends Scene implements HitProbe {
     this.mpTip?.close();
     const B = this.stage === "B";
     const text = this.texts.tip(B ? (this.cls().mage ? 6 : 5) : 8);
-    this.mpTip = showTipWindow(this.frame, B ? { text, x: 159, y: 280, w: 306, h: 192, textW: 264, wrapFull: true, textPos: [-2, 1], check: [42, 160], btn: [-7, 1] } : { text, x: 232, y: 48, w: 400, h: 128, textW: 360, check: [41, 96], btn: [4, 0], wrapFull: true });
+    this.mpTip = showTipWindow(this.frame, B ? { text, x: 160, y: 280, w: 304, h: 192, btn: [-6, 1] } : { text, x: 232, y: 48, w: 400, h: 128, textW: 360, check: [41, 96], btn: [4, 0] });
   }
 
   // ================================================================== etapa B (alinhamento + atributos)

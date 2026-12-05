@@ -142,3 +142,25 @@ Captura numa worktree: Vite com `cacheDir` fora do `node_modules` (junção) e o
 - Sobra na janela: o espaçamento das palavras do corpo justificado (cada linha difere 13–25 mesmo no melhor deslocamento; a regra de
   justificação do original não foi lida) e o bloco de texto da loja. O CLOSE laranja na nossa `inn_tip` é da receita (o mouse fica
   sobre o botão), não do jogo.
+
+**Parte 2: a regra de justificação, lida do exe e conferida palavra a palavra.** O controle de texto (0x4d4e9b; dica 0x4deca4,
+conversas pela mesma janela de mensagem) quebra em 0x45ccbb e desenha em 0x45e01d/0x45da67 (`ui/tipwin.ts` `exeText`):
+- quebra (por parágrafo, CR LF em 0x45d2b5): cabe a palavra cujo prefixo COM o espaço seguinte mede < largura (estrito); o resto
+  inteiro entra se medir < largura. A largura é a do retângulo (dica 312 − 0x14 − 0x1c = 264; criação A 360; fala 300); o recuo da
+  1ª linha não entra na quebra.
+- desenho: só a 1ª linha do texto recua (+0x80 do .dat = largura do '@': font2 6, font1 10) e justifica em largura − recuo; todas
+  menos a última justificam com folga (largura − soma) ÷ (palavras − 1) em double e cada palavra em trunc(x); a última sai corrida.
+  O x é ABSOLUTO na tela (0x4d5134 converte o retângulo): só com a origem em 396 o "that"/"you" do fim de linha do guarda do portão
+  cai 1 px antes como no original (simulação das 4 linhas: casa com double em 396, não casa em 0/128/204 nem com 24/80 bits).
+- medida (0x45cb59): avanço de cada letra = .dat + 2; o espaço = .dat (0) + 2 + metade da altura da célula: font2 7, font1 9. O .fnt
+  gerado traz 6 no font2 (`tools/pipeline`, fora desta frente): com 6, "…ITEMS AND ARMOR," cabia na linha de `town_tip`.
+- de quebra, a janela da loja e a da criação B estavam fora do lugar (bordas medidas): loja em (164,162) 304×128 (era 161,160 304×127),
+  criação B em (160,280) 304×192 (era 159, 306 de largura); as duas usam agora a posição de texto padrão (20,23).
+- Resultado, palavras fora do lugar (início de cada palavra por linha, original × nosso) antes → depois: `town_tip` 38/71 → 2 (as 2
+  sob o nosso cursor), `inn_tip`/`town_press_inn`/`town_kaarg_press_inn` 31/67 → 0, `shop_tip` 44/45 → 0, criação B 37/77 → 0,
+  A 11/23 → 0; falas: guarda do portão 10/37 → 0, druidas 13/22 e 2/20 → 0, Kaarg 2–18 → 0, `inn_messenger_talk` 14/27 → 0,
+  `m20_dialog_1` 5/18 → 0. Erro médio dentro da janela: cidade 8,9 → 2,0, taverna 10,4 → 1,7, loja 25,1 → 2,3, criação 11,3/3,8 →
+  1,6/1,3. SSIM: `town_tip` 0,974 → 0,990, `inn_tip` 0,945 → 0,964, `town_press_inn` 0,944 → 0,963, `town_kaarg_press_inn` 0,919 →
+  0,938, `shop_tip` 0,921 → 0,965, criação A/B 0,988/0,972 → 0,993/0,993.
+- fica: a variante sem retrato da janela de mensagem ("Game paused…") e o rótulo "Show tips next time" seguem no `justified` antigo;
+  o painel de texto do HUD da missão (`mission/hud.ts`) é da outra frente.
