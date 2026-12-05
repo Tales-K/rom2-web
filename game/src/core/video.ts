@@ -4,13 +4,47 @@ import type { GameState } from "./state";
  * Reprodutor de vídeo (as cutscenes originais são Smacker .smk, convertidas para mp4 H.264+AAC por tools/pipeline/media.py).
  * Arquivos em public/assets/video/<nome>.mp4 (logos_nival, logos_publisher, intro, teleport, stars, crown, knights, druids).
  * O vídeo é um elemento <video> dentro do #overlay (por cima do canvas, na mesma escala), em TAMANHO NATURAL e centrado, sobre fundo preto
- * (como o allods2.exe: 640×360 no meio da tela de 1024×768 para as cutscenes, 640×480 para os logos; refs/original, 19/10), sem esmaecer.
+ * (como o allods2.exe: 640×360 no meio da tela de 1024×768 para as cutscenes, 640×480 para os logos; refs/original, 19/10).
+ * Os fades são os do .reg ao lado de cada .smk (VIDEO_FADES): o exe os lê em 0x4c3ff1 e os liga no quadro (0x4c4561/0x4c4840).
  *
  * Robustez: nunca trava a cena que chamou. Se o arquivo faltar, não decodificar, ou o tempo parar de avançar por
  * muito tempo (watchdog), a promessa resolve com "error". Sem gesto prévio do usuário o navegador recusa vídeo com som:
  * nesse caso toca mudo e liga o som no primeiro gesto.
  */
 export type VideoResult = "ended" | "skipped" | "error";
+
+/** Quadros por segundo dos .smk (todos a 15). */
+export const VIDEO_FPS = 15;
+
+/**
+ * Os fades do .reg de cada vídeo (Common/nFadings; Fading%d: startframe, endframe, startfade, endfade), como o reprodutor do exe:
+ * 0x48fc2e → 0x4c3ff1 lê o .reg ao lado do .smk (também os logos); no quadro corrente (+0x374) igual ao startframe do próximo fade,
+ * 0x4c4561 → 0x4c4840 liga o fade (+0x34 = 1) com o valor startfade (+0x33c) e o passo (endfade − startfade) / (endframe − startframe)
+ * (+0x340). Medido no original (tools/refcap/original/probe_video.py, refs/spellvis/video_fade.json, a Intro da galeria): o último
+ * quadro parado (brilho 31,7) cai a 23,9 / 17,3 / 10,9 / 4,4 / 0 em 5 quadros de 15/s e só então volta ao menu; o fade de entrada
+ * da Intro não se vê (os quadros 0–5 do conteúdo já são pretos). [est] a curva linear (o medido fica ~0,05 abaixo de 0,8/0,6/0,4/0,2).
+ */
+export const VIDEO_FADES: Readonly<Record<string, readonly (readonly [number, number, number, number])[]>> = {
+  intro: [[0, 5, 0, 1], [767, 772, 1, 0]],
+  teleport: [[0, 5, 0, 1], [161, 166, 1, 0]],
+  stars: [[0, 5, 0, 1], [180, 185, 1, 0]],
+  crown: [[0, 5, 0, 1], [228, 233, 1, 0]],
+  druids: [[0, 5, 0, 1], [536, 541, 1, 0]],
+  knights: [],
+  logos_nival: [[159, 164, 1, 0]],
+  logos_publisher: [],
+};
+
+/** O brilho (0..1) do quadro `frame` do vídeo `name`: o do último fade já ligado (startfade + passo × quadros desde o início, parado
+ *  no endframe), 1 antes de qualquer fade. */
+export function videoFade(name: string, frame: number): number {
+  let f = 1;
+  for (const [a, b, s0, s1] of VIDEO_FADES[name] ?? []) {
+    if (frame < a) break;
+    f = s0 + (s1 - s0) * Math.min(frame - a, b - a) / Math.max(1, b - a);
+  }
+  return f;
+}
 
 export class VideoPlayer {
   ext = "mp4";
@@ -46,7 +80,7 @@ export class VideoPlayer {
       const v = this.preloaded.get(name) ?? document.createElement("video");
       this.preloaded.delete(name);
       const fadeMs = opts.fadeMs ?? 0;
-      // tela preta cobrindo a cena de trás + vídeo no tamanho natural (sem ampliar), no centro; o original não faz fade (opts.fadeMs > 0 liga um)
+      // tela preta cobrindo a cena de trás + vídeo no tamanho natural (sem ampliar), no centro; os fades do original são os do .reg (VIDEO_FADES); opts.fadeMs > 0 liga um de opacidade, nosso
       const holder = document.createElement("div");
       holder.style.cssText = "position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;";
       v.style.cssText = `flex:none;background:#000;object-fit:none;${fadeMs > 0 ? `opacity:0;transition:opacity ${fadeMs}ms linear;` : ""}`;
@@ -58,11 +92,19 @@ export class VideoPlayer {
       if (!v.src) v.src = `assets/video/${name}.${this.ext}`;
 
       let done = false;
-      let lastT = -1, lastAdvance = performance.now(), watchdog = 0;
+      let lastT = -1, lastAdvance = performance.now(), watchdog = 0, raf = 0;
+      // o brilho do .reg por quadro (VIDEO_FADES); vídeo sem fade: nada
+      const shade = () => {
+        if (done) return;
+        v.style.filter = `brightness(${videoFade(name, Math.floor(v.currentTime * VIDEO_FPS + 1e-3))})`;
+        raf = requestAnimationFrame(shade);
+      };
+      if (VIDEO_FADES[name]?.length) { v.style.filter = `brightness(${videoFade(name, 0)})`; raf = requestAnimationFrame(shade); }
       const finish = (r: VideoResult) => {
         if (done) return;
         done = true;
         clearInterval(watchdog);
+        cancelAnimationFrame(raf);
         window.removeEventListener("keydown", onKey, true);
         window.removeEventListener("pointerdown", onGesture, true);
         if (this.current?.el === v) this.current = undefined;

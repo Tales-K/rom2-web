@@ -2,7 +2,7 @@
 
 Formato: `- [FRENTE] o que não está decifrado / o que foi aproximado e como`
 
-- [MÍDIA] Vídeos: os `.reg` ao lado dos `.smk` (Fading1/startframe/endfade…) trazem os fades (0x4c3ff1 lê; 0x4c4561/0x4c4840 os ligam no quadro inicial: 0→1,0 nos quadros 0–5 e 1,0→0 nos 5 últimos) que não aplicamos; tocamos sem fade (core/video.ts) [est: a captura da abertura não viu o fade]. Resolução original mantida (640×480 / 640×360), escalada pelo navegador.
+- [MÍDIA] Vídeos: os `.reg` ao lado dos `.smk` (Fading1/startframe/endfade…) trazem os fades (0x4c3ff1 lê; 0x4c4561/0x4c4840 os ligam no quadro inicial: 0→1,0 nos quadros 0–5 e 1,0→0 nos 5 últimos) — aplicados por quadro em core/video.ts (`VIDEO_FADES`); o fim da Intro medido no original (tools/refcap/original/probe_video.py). Resolução original mantida (640×480 / 640×360), escalada pelo navegador.
 - [MÍDIA] `tunes.txt` chama a faixa de créditos de `credits.wav`, mas o arquivo é `credit.wav`; geramos os dois nomes (cópia).
 - [MÍDIA] `sfx.reg` referencia 8 ids sem arquivo no jogo original (daemon easy/hard/dead, ataques de succubus/skeleton/zombie/mage_skel/necrom); `playSfx` com esses ids é silencioso (listados em `sfx.json.missing`).
 - [MÍDIA] Efeitos e falas só têm `.ogg` (sem MP3 de reserva): Safari antigo sem suporte a Vorbis ficaria sem esses sons. Música tem `.mp3` de reserva.

@@ -674,9 +674,8 @@ O save (.sav): o Server_StartMap (0x4eb715) carrega game0000.sav pelo 0x4e9b95 (
 0x53a330 num CArchive); a ordem do 0x4ec732: o valor 1..3 (+0xd8), os jogadores (0x52d16b → 0x52d1c5: dinheiro, diplomacia e uma
 tabela de 0xa00 bytes no +0x44, que o pacote 0xba manda ao cliente +0x3f70 e que é lida pelo +0x1dc do item — o conhecimento dos itens
 [est]), as unidades (0x52d5cb), o mapa (recarregado do .alm do +0x90 e só as células com o byte +0x20000 > 0xf gravadas, 0x550008), a
-IA (0x568c9a/0x57468d), 0x52d5b2, 0x53bbd0 e 0x562745. Só o servidor: a névoa explorada do cliente não está nesse caminho [est] — o
-nosso grava a névoa explorada (`ui.fog` da MissionScene, em corridas) e a câmera; no original o explorado recomeça ao carregar [est,
-não medido].
+IA (0x568c9a/0x57468d), 0x52d5b2, 0x53bbd0 e 0x562745. A névoa explorada VOLTA ao carregar (medido depois, parágrafo
+seguinte; o "não está no save" que estava aqui era errado); o nosso grava a névoa explorada (`ui.fog` da MissionScene) e a câmera.
 Os atalhos (0x484a76 = a tecla da janela do app; 0x48509b = a tecla de sistema; 0x40c8a0 = a da vista da missão). A janela só repassa à
 vista 8, 9, Enter, Espaço, PgUp..Home, setas, Ins, Del, dígitos, F4..F9/F11/F12, ` e as letras; o F10 vem pelo 0x48509b; o teclado
 numérico 0..9 vira dígito; Keypad+/− mudam a velocidade (+0x41c; com Ctrl, o +0x434); F1 = 0x434, F2/F3 = 0x41a/0x418 (save/load [est]).
@@ -693,3 +692,16 @@ numérico 0..9 vira dígito; Keypad+/− mudam a velocidade (+0x41c; com Ctrl, o
 | E/I na janela de saves | não existe | exportar/importar save (ui/saveui.ts) |
 
 Nada mudado nos atalhos (decisão do usuário).
+
+**A névoa no save e os fades dos vídeos, medidos no original (05/12).** (1) tools/refcap/original/probe_fogsave.py (a2_diff, F3): o
+m10_start carrega com 155 células exploradas e 0 vistas (antes do 1.º tique); o herói anda 20 células (11,41 → 31,41) em 400 tiques:
+337 exploradas, 182 vistas; Esc → Save Game (game0001.sav, guardado como refs/original/saves/m10_fogsave.sav); recarregado pelo F3:
+337 exploradas e 0 vistas, e 182 vistas 8 tiques depois; num PROCESSO NOVO (`--fresh`, pelo menu principal) o m10_fogsave também
+abre com 337 exploradas. O .sav guarda a névoa explorada (o caminho exato no 0x4ec732 não foi lido: as células do 0x550008 são a
+candidata [est]); o nosso já faz o mesmo (`ui.fog`), nada a mudar. (2) tools/refcap/original/probe_video.py: a Intro pela galeria,
+o brilho médio do retângulo 640×360 a cada ~7 ms: o último quadro parado (31,7) cai a 23,9 / 17,3 / 10,9 / 4,4 / 0 em 5 quadros e
+só então volta o diálogo (22,1) — o Fading2 (767–772, 1,0 → 0) é real; o fade de entrada (0–5) não se vê na Intro porque o conteúdo já
+é preto nesses quadros. Os .reg (doubles 0/1,0): intro 0–5 e 767–772, teleport 0–5 e 161–166, stars 0–5 e 180–185, crown 0–5 e
+228–233, druids 0–5 e 536–541, knights e logos_publisher sem fade, logos_nival 159–164 (1,0 → 0; os logos passam pelo mesmo 0x48fc2e).
+Agora core/video.ts `VIDEO_FADES`/`videoFade` (filtro brightness por quadro a 15/s); conferido no navegador: 0 / 0,2 / … / 1 nos
+quadros 0–5 e 0,8 / 0,6 / 0,4 / 0,2 / 0 a partir de 51,2 s. [est] a curva linear (o medido fica ~0,05 abaixo).
