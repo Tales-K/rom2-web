@@ -757,8 +757,8 @@ cada missão. Agora a vitória guarda em `CampaignState.companions` (pelo npc) a
 habilidades-base +0x116 e os abates +0x1a8 (`companionCarries`), e a missão seguinte os põe por cima do registro criado
 (`applyCompanionCarry`: o livro pelo novo poder 0x51c3e4, o recálculo 0x51366b — vida e mana máx. pelo nível log(+0x130 / 5000 + 1)
 — e vida e mana cheias), na MissionScene, no e2e e no saneamento do save. Teste: test:campaign seção 9 (com +400 000 de experiência a
-vida máx. do Igles vai de 158 a 260, a da Dina de 26 a 62 e a mana dela de 186 a 299). [est] Os itens deles (mochila e corpo) voltam
-aos do modelo (o piloto não lhes dá itens).
+vida máx. do Igles vai de 158 a 260, a da Dina de 26 a 62 e a mana dela de 186 a 299). Os itens deles (corpo e mochila) também
+voltam desde a parte 7.
 O piloto real comanda os aliados pelo PartyControl (a ordem troca o modo de IA e o pensamento do exe continua: revide, magias
 automáticas da Dina), como a MissionScene, em vez de congelá-los (`suspended` desligava o pensamento deles — um estado que o jogador
 não tem); o inimigo atacado que não perde vida em 15 s (com 20 s de ataque) fica de lado por 60 s, contando também quando a ordem de
@@ -766,6 +766,19 @@ ataque some por até 3 s no recálculo do caminho; o mago inimigo (quem tem mana
 Conferido sem divergência no jogo: a causa 5 da 32 é o T1/T5 do script → "Swarm 2" pelo AI_GroupCommandDispatch portado (o
 espadachim corre 42 células até (71,13) assim que sobram ≤ 2 dos 5 bandidos, ou o grupo chega a 4 dele); o piloto, que luta com os
 bandidos a 25 células dele, não o alcança — é o plano, não a regra.
+
+**Parte 7 (2026-12-05): o grupo começa em Stand ground (medido no original); corpo e mochila dos companheiros; a 32 real.** No original
+(harness em a2_run, save de Kaarg derivado com a arqueira contratada, missão 30): herói, Igles e a arqueira em grupos de 1, Igles e a
+arqueira com o comando 3 (Stand ground), só o herói selecionado; o herói anda 5 células e os dois ficam parados — o 0x4f312a e o
+0x4f36c0 (grupo próprio + AI_NewGroupStandGround). O nosso começo punha os dois a seguir o herói (attachFollowers): agora
+`World.newGroupStandGround` por `partyStandGround` (cena, loader, mercenários do piloto); seguir é o Defend do jogador. O registro de
+Igles/Dina leva o corpo e a mochila (0x4ebd5f guarda a unidade inteira; o corpo é vestido pelo 0x512638). Testes: test:campaign seções
+9 e 10. Piloto: a 32 por um posto do Igles no corredor do espadachim (63,30) desde o começo — ele foge quando sobram ≤ 2 bandidos e o
+Igles o alcança no caminho; vitória real da 32 para os 4 heróis. A 60 (Dina na cratera a ≤ 3,5 da (47,69), dentro do ≤ 4 do T4) ainda
+falha por morte do Igles/Dina ou do herói. Vitórias reais: guerreiro 10/20/21/32; guerreira, mago e maga 10/20/21/30/32.
+Não medido: um herói forte no meio da campanha — não há save de jogo real além do começo (os saves de Kaarg/druidas são derivados do
+herói do New Game) e a vitória do original só enche vida e mana (0x4ebd5f), sem experiência. Observado: num save derivado o Igles só
+nasce ao entrar na estalagem; o nosso `joinFromInn` o junta ao entrar na cidade (conferir num save de vitória real da 21).
 
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos

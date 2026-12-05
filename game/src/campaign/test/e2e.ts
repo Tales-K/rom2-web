@@ -201,7 +201,9 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
     const added = availableMissions(st).filter(m => !before.has(m));
     if (diligent && town === 2 && stage === 30) ex(availableMissions(st).includes(30) && (added.includes(30) || before.has(30)), `Kaarg estágio 30: Igles oferece a 30 (${[...availableMissions(st)]})`);
     if (diligent && town === 2 && stage === 30) ex(st.party.includes(22), "Igles entra no grupo ao chegar a Kaarg no 30 (exe 0x4f312a)");
-    // loja: uma compra por cidade e estágio (o item mais barato que cabe em 1/4 do ouro)
+    // loja: uma compra por estágio (o item mais barato que cabe em 1/4 do ouro), só na cidade de menor id do mapa como o resto das
+    // compras: a partida que recarrega volta à cidade do save e visita as outras em outra ordem, e a compra de uma cidade mudava o
+    // teto das poções da outra (a 90 com a 32 vencida: uma regeneração a mais ou a menos)
     if (town !== 1 || stage === 10 || true) {
       const fkey = `e2e_shop_${town}_${stage}`;
       const stock = shopStock(st, SHOPS, town, POOL, EXE_SHOP);
@@ -211,7 +213,7 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
         const budget = Math.floor(g.state.hero!.gold / 4);
         let best: { shelf: number; id: string; price: number } | undefined;
         stock.shelves.forEach((sh, i) => { for (const it of sh) if (it.price <= budget && it.count > 0 && !it.id.includes("#") && (!best || it.price < best.price)) best = { shelf: i, id: it.id, price: it.price }; });
-        if (best) {
+        if (best && town === Math.min(...availableTowns(st))) {
           const b = best as { shelf: number; id: string; price: number };
           const count0 = stock.shelves[b.shelf].find(i => i.id === b.id)!.count;
           g.state.hero!.gold -= b.price; goldExp -= b.price;

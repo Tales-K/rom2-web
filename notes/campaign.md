@@ -121,3 +121,12 @@ Configuração no DLL, geração no exe. 4 cidades × 4 prateleiras `{min, max, 
 - **Observado, não verificado no fluxo normal:** num save derivado, Igles só foi criado ao entrar na estalagem (voltar a Kaarg
   pelo mapa não o criou); o nosso `joinFromInn` o junta ao entrar na cidade. Conferir num save de vitória real da 21.
 - Pilot (4 heróis, `e2e.ts --reais`): guerreiro 10/20/21; guerreira, mago e maga 10/20/21/30 (igual antes do Stand ground).
+- **Piloto, 32 e 60.** A causa 5 da 32 vinha do espadachim fugir (T1: ≤ 2 bandidos) antes de o grupo chegar a (58,37). O plano agora
+  deixa o Igles de posto em (63,30), no caminho dele para (71,13), desde o começo (`hold` também nos passos `go`; quem está de posto
+  briga com quem chega a ALERT sem se afastar 6 células): vitória real da 32 para os 4 heróis. Na 60 a Dina vai a ≤ 3,5 de (47,69)
+  (o T4 pede ≤ 4): a herói 3 passa do passo 0, mas a 60 ainda cai por morte do Igles/Dina (causas 3/4) ou do herói.
+- Vitórias reais agora: guerreiro 10/20/21/32; guerreira, mago e maga 10/20/21/30/32.
+- Não medido: herói forte no meio da campanha no original (não há save de jogo real; os derivados levam o herói do New Game; a vitória
+  do original só enche vida e mana). Pede um save de jogo real (31/41) ou uma sessão longa de jogo pelo harness.
+- e2e: o item mais barato por estágio só se compra na cidade de menor id (como as outras compras); a recarga volta à cidade do save e
+  visitava as cidades em outra ordem, e a compra de uma mudava o teto das poções da outra (mago/maga no estágio 90).

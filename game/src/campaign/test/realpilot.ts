@@ -69,13 +69,15 @@ function castSupport(r: Run, party: Unit[], danger: boolean, shields: Map<Unit, 
 }
 
 export type Who = "hero" | "knight" | "dina" | "party";
+/** `who` fica de posto em `at` (não segue o grupo); briga com quem chega a ALERT dele sem se afastar mais de 6 células do posto */
+export type Hold = { who: Who; at: [number, number] };
 export type Step =
   /** anda até (x, y); termina com `who` a ≤ r células */
-  | { go: [number, number]; who?: Who; r?: number; max?: number; escort?: number }
+  | { go: [number, number]; who?: Who; r?: number; max?: number; escort?: number; hold?: Hold }
   /** anda até a unidade de script `near`; termina a ≤ r células */
   | { near: number; who?: Who; r?: number; max?: number; escort?: number }
   /** ataca até não sobrar ninguém vivo e em fase (grupo, jogador ou unidades de script) */
-  | { kill: { group?: number; player?: number; units?: number[] }; max?: number; appear?: boolean; hold?: { who: Who; at: [number, number] }; stay?: [number, number] }
+  | { kill: { group?: number; player?: number; units?: number[] }; max?: number; appear?: boolean; hold?: Hold; stay?: [number, number] }
   /** pega o saco da célula */
   | { pickup: [number, number]; who?: Who; max?: number }
   /** pega o saco deixado onde a unidade de script morreu */
@@ -253,9 +255,13 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
     for (const u of retreat(r, party, near0, fleeing)) casting.add(u);
     // o passo pode deixar alguém de fora (Igles longe do esquadrão): ele fica no ponto e não entra na briga
     const cur = plan[i];
-    if (cur && "kill" in cur && cur.hold) for (const u of whoUnits(r, cur.hold.who)) {
+    const hold = cur && ("kill" in cur || "go" in cur) ? cur.hold : undefined;
+    if (hold) for (const u of whoUnits(r, hold.who)) {
+      const off = d2(u, hold.at[0], hold.at[1]);
+      const foe = off <= 6 ? threats.filter(e => d2(u, e.x, e.y) <= ALERT) : [];
       casting.add(u);
-      if (d2(u, cur.hold.at[0], cur.hold.at[1]) > 1.5) moveTo(w, u, cur.hold.at[0], cur.hold.at[1]);
+      if (foe.length) { if (u.order.type !== "attack") issue(u, { type: "attack", target: foe.reduce((a, b) => (d2(u, a.x, a.y) <= d2(u, b.x, b.y) ? a : b)).id }); }
+      else if (off > 1.5) moveTo(w, u, hold.at[0], hold.at[1]);
     }
     const free = party.filter(p => !casting.has(p));
     let fighting = false;
@@ -341,8 +347,10 @@ export const PLANS: Record<number, Step[]> = {
   // os quatro da mina, os necromantes (jogador 4), os reféns e o ferreiro (a forma verdadeira 165 na célula do 101)
   31: [{ near: 100 }, { near: 101 }, { near: 102 }, { near: 105 }, { kill: { player: 4 } }, { near: 102 }, { near: 100 }, { near: 101 }],
   // o espadachim 8 (leva a espada, em 50,49) foge para (71,13) quando o grupo chega perto de 28,33: o grupo passa ao sul (24,40 e
-  // 36,41) e o espera no caminho dele (58,37): ele foge quando sobram ≤ 2 bandidos (T1) ou o herói chega a 4 dele (T5)
-  32: [{ go: [24, 40], r: 3 }, { go: [36, 41], r: 3 }, { go: [58, 37], r: 2 }, { kill: { units: [8] }, stay: [58, 37] }],
+  // 36,41) e o espera no caminho dele (58,37), com o Igles mais adiante no corredor (63,30): ele foge quando sobram ≤ 2 bandidos (T1)
+  // ou o herói chega a 4 dele (T5)
+  32: [{ go: [24, 40], r: 3, hold: { who: "knight", at: [63, 30] } }, { go: [36, 41], r: 3, hold: { who: "knight", at: [63, 30] } }, { go: [58, 37], r: 2, hold: { who: "knight", at: [63, 30] } },
+    { kill: { units: [8] }, stay: [58, 37], hold: { who: "knight", at: [63, 30] } }],
   // Bugor (57) e o estandarte, o 58, a Dina (89) e os gangsters (grupo 4), o chefe (50) e a Dina
   40: [{ near: 62 }, { near: 57 }, { kill: { units: [57] } }, { loot: 57 }, { near: 58 }, { near: 89, r: 4 }, { kill: { group: 4 } }, { near: 89 },
     { near: 50 }, { near: 89 }],
@@ -363,7 +371,7 @@ export const PLANS: Record<number, Step[]> = {
   52: [{ near: 42 }, { near: 43 }, { go: [122, 97] }, { go: [107, 100] }, { near: 44 }, { go: [83, 107] }, { kill: { group: 6 } }, { go: [61, 117] },
     { go: [44, 115] }, { go: [44, 62] }],
   // (missions_druids.ts) Dina na cratera (47,69), Greenpeace (60, em 122,19) e os orcs (grupo 5), Dina perto dele
-  60: [{ go: [47, 69], who: "dina", r: 2 }, { go: [122, 30], r: 4 }, { kill: { group: 5 } }, { near: 60, who: "dina", r: 3 }],
+  60: [{ go: [47, 69], who: "dina", r: 3.5 }, { go: [122, 30], r: 4 }, { kill: { group: 5 } }, { near: 60, who: "dina", r: 3 }],
   // os orcs (grupo 5) e o herói a ≤ 4 de (17,58), o ancião
   61: [{ kill: { group: 5 } }, { go: [17, 58], r: 3 }],
   // os fugitivos (jogador 2); os druidas não são atacados (falha 5)
