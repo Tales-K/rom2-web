@@ -180,3 +180,42 @@ casavam (0 px nos 4 cantos e no retrato); o texto entrou na parte 2. O que falta
   0,956–0,973 → 0,981–0,988. Erro médio dentro da janela 1,6–7,5 → 0,9–1,7; no botão 3,8–6,0 → 0,9–1,6.
 - fica: o fundo nosso é 8 bits (o escurecido sai v × 13/16 arredondado, o original trunca em 5/6 bits: ~3 níveis de diferença) e
   os figurantes animados por baixo.
+
+**Parte 4a: o espaço do font2 e a etiqueta de hover (a "marca").** Medido em 67 cenas com etiqueta (`*_hover_*`, original × nosso):
+- espaço do font2 = 7 px (0x45cb59: .dat 0 + espaçamento 2 + meia célula 5; `tools/pipeline/menu.py` `SPACE_ADVANCE`, era 6): os
+  vãos entre palavras nas etiquetas passam a casar (8 colunas vazias, `m10_hover_cmd_stand`: STAND 922, GROUND 959, <T> 1002 no
+  original; antes 921/957/999). As fontes de `game/public` precisam ser regeradas (`menu.py --only pixelfonts`); os assets não vão no git.
+- caixa (`ui/hint.ts`): moldura de [L, R] com R − L + 1 = largura do exe + 9 (SHOP 24 → 33, ATTACK <A> 59 → 68, STAND GROUND <T>
+  96 → 105); antes era + 12 (a medida incluía as pontas que saem da moldura). Desenho: miolo 212c21, nos 4 cantos a mesma ponta 4×4
+  a partir de (canto − 1, canto − 1), e por cima o filete a57931 com a linha 523c18 1 px à direita/abaixo de cada lado (horizontais de
+  L + 2 a R − 1, verticais de T + 2 a B − 1). O texto e o filete são a57931 (nenhum pixel ae7f33 nas capturas do original).
+- posição: a moldura começa 1 px à direita do ponto do mouse e 18 px acima em TODAS as telas (cidade 486 → 487, loja 814 → 815,
+  criação 449 → 450, missão 889 → 890); antes a moldura caía em +3 (cidade, criação), +1 (listas), 0 (Multiplayer) e −1 (loja); os desvios por tela
+  saíram.
+- erro médio na região das etiquetas (original × nosso, antes → depois): 14,1 → 5,8 nas 67 cenas; missão 6–15 → 1,1–2,6 (comandos,
+  bolsa, livro, ficha), criação B 9,1–10,5 → 0,5–1,0, loja 9,7–18,9 → 0,8–1,6, Multiplayer 14–18 → 0,9–1,1, cidade 10,6–30,3 →
+  1,5–8,3, Load Game 4,5–8,1 → 1,0–1,4. SSIM por grupo: loja com hover 0,951 → 0,962, criação 0,988 → 0,995, Multiplayer 0,985 →
+  0,990, `m10_hover_stats` 0,936 → 0,955; o resto igual (±0,003, figurantes animados).
+- ficam (não são a etiqueta): a etiqueta da janela de vitral da criação A (`chargen_a_hover_*`: "FEMALE MAGE" no original, nada no
+  nosso), a do item sob o retrato da missão (`m10_hover_portrait`), as das telas de salvar da cidade (`town_save_hover_*`) e o rótulo
+  do portão de Plagat (`town_hover_gate`: "START MISSION" no original no estado `plagat_start`, nosso "EXIT").
+- o rótulo "Show tips next time" e a janela de mensagem sem retrato (`m10_paused`) passam para `exeText` (linha única = a última,
+  corrida; o recuo do '@' fica dentro do x medido [est]): mesmos pixels (0 px mudados no texto das 5 dicas e da pausa).
+
+**Parte 4b: o fogo da forja e o realce da prateleira (Kaarg, #41).** 0x4c2a2c desenha `fire\select` em vez de `fire\dark` com a
+prateleira 3 escolhida (0x4c2df2), no mesmo quadro da rampa. `tools/pipeline/town.py` exporta `burn_sel/cicle_sel/lite_sel` nas
+posições do `dark`; `ShopScene` troca o conjunto com `glowSel === 3`. Casamento do quadro mostrado com os 36 quadros dos dois
+conjuntos: `shop_mage_kaarg_shelf3` (novo; clique na prateleira 3 e 3 s) = `cicle_sel1` (erro 4,8; o `dark` mais próximo 8,2), as
+telas paradas = `lite*` do `dark`. O realce `hili_*` da prateleira escolhida fica aceso o tempo todo (o hover acende a de baixo do
+cursor também): `shop_mage_kaarg` casa `hili_armor` (prateleira 0 inicial) e a shelf3 casa `hili_weapon`. Conferido no jogo (5187):
+início armadura + `dark`; prateleira 3 → arma + `select`, rampa até o laço 12..17; prateleira 1 → magia + `dark`, volta ao 0..5.
+Erro médio na cena (192..832 × 144..480): `shop_mage_kaarg` 8,2 → 6,2, `shop_kaarg` 8,3 → 6,7, shelf3 9,6 → 7,0; SSIM
+`shop_mage_kaarg` 0,965 → 0,975, `shop_kaarg` 0,964 → 0,970. Nota: na captura (Chrome sem tela) o relógio da loja anda devagar
+(~1 passo/s), então a rampa ainda não subiu nos 3 s da cena; o teste direto no jogo mostra o laço alto.
+
+**Parte 4c: o ritmo de Plagat (#40).** `TownScene` `ANIM_CFG` pelas funções de passo do exe (notes/anim-loop.md): carroça
+2000 + random(5000) ms depois do último quadro, a 1ª 2000 + random(2000), variante sorteada a cada vez; placa chance de 5 % por passo
+de 67 ms (média 1,3 s), cata-vento 2 % (média 3,3 s). Batem com o medido nos 30 s do original (carroça 2,2–6,3 s, placa 0,1–2 s,
+cata-vento raro). Ficam pelo medido [est], em conflito com o exe: o dervixe (o exe é laço contínuo; nas capturas 30 quadros a cada
+~8,5 s) e a mulher (o exe tem a regra da carroça; nas capturas quase contínua). Quadros parados não provam ritmo: a prova é a regra
+lida e a faixa medida.

@@ -52,6 +52,9 @@ interface Anim {
   region: string; rest: number; hoverTo: number;
   /** modo loop: pausa (s) entre execuções no quadro 0; `continuous` = sem pausa (dervixe de Plagat) */
   gap: [number, number]; continuous: boolean;
+  /** regra do exe (Plagat, notes/anim-loop.md): `chance` = começa com essa chance a cada passo parado; `firstGap` = 1ª pausa (s);
+   *  `pick` = variante sorteada a cada execução (random(n)) em vez de alternada */
+  chance?: number; firstGap?: [number, number]; pick?: boolean;
   /** passos (ui/anim.ts): loop sem pausa = "loop"; loop com pausa e once = "once" com `gapMs`; hover = "toward" */
   anim?: LoopAnim;
 }
@@ -60,11 +63,15 @@ interface Anim {
  * e toca UMA sequência por vez (alternando as do grupo), com pausa aleatória entre execuções; Plagat roda a 15 quadros/s, Kaarg e o acampamento a 10.
  * Só o dervixe de Plagat roda sem pausa. Grupos fora da tabela usam 2..5 s.
  */
-const ANIM_CFG: Record<string, Record<string, { fps?: number; gap?: [number, number]; continuous?: boolean }>> = {
-  // ritmo medido em 30 s de Plagat no original (scratch/fm/pl, 300 quadros a 100 ms; tools/refcap anim_an): carroça 15 quadros a ~14 fps em surtos de ~1 s
-  // com pausas de 2,2 a 6,3 s; dervixe 30 quadros a ~14 fps (2,2 s) a cada ~8,5 s; mulher quase contínua (~9 fps); placa 7-8 quadros com pausas de 0,1 a 2 s;
-  // cata-vento raro; lojista e halo não se mexeram nos 30 s (pausas longas [est])
-  plagat: { dervish: { fps: 15, gap: [6, 6.8] }, cart: { fps: 15, gap: [2.2, 6.3] }, woman: { fps: 9, continuous: true }, sign: { fps: 15, gap: [0.1, 2] }, vane: { fps: 15, gap: [1.3, 12] },
+const ANIM_CFG: Record<string, Record<string, { fps?: number; gap?: [number, number]; continuous?: boolean; chance?: number; firstGap?: [number, number]; pick?: boolean }>> = {
+  // Plagat pelo exe (tique 0x4cb05d, um passo quando passaram > 67 ms; notes/anim-loop.md): carroça (0x4cd73b) uma vez com a variante
+  // random(n) e pausa 2000 + random(5000) ms contada do último quadro, a 1ª 2000 + random(2000); placa (0x4cd05b) começa com chance de
+  // 5 % por passo (random(100) > 94), cata-vento (0x4cd577) 2 % (> 97). Batem com o medido em 30 s do original (scratch/fm/pl: carroça
+  // em surtos de ~1 s com pausas de 2,2 a 6,3 s; placa com pausas de 0,1 a 2 s; cata-vento raro).
+  // Ficam pelo medido [est], em conflito com o exe: o dervixe (0x4cd865 é laço contínuo a 67 ms; nas capturas 30 quadros a cada ~8,5 s)
+  // e a mulher (0x4cd7d0 tem a regra da carroça; nas capturas quase contínua a ~9 fps). Lojista e halo não se mexeram nos 30 s [est].
+  plagat: { dervish: { fps: 15, gap: [6, 6.8] }, cart: { fps: 15, gap: [2, 7], firstGap: [2, 4], pick: true }, woman: { fps: 9, continuous: true },
+    sign: { fps: 15, gap: [0, 0], chance: 0.05 }, vane: { fps: 15, gap: [0, 0], chance: 0.02 },
     shopkeeper: { gap: [60, 120] }, halo: { gap: [60, 120] } },
   kaarg: { dervish: { gap: [0.3, 1] }, girl1: { gap: [3.5, 5] }, girl2: { gap: [3.5, 5] }, guard: { gap: [2.5, 4.5] } },
   druids: { man: { gap: [2, 6] }, woman: { gap: [3, 6] }, lizard: { gap: [0.5, 1.5] } },
@@ -87,8 +94,11 @@ function townAnim(a: Anim): LoopAnim {
     const last = n - 1;
     an = new LoopAnim({ count: n, periodMs, mode: "once", from: 0, to: Math.max(0, last - 1), rest: Math.min(a.rest, last), gapMs: uniformMs(8000, 18000), firstGapMs: 2000 + Math.random() * 6000 });
   } else if (!a.continuous) {
-    an = new LoopAnim({ count: n, periodMs, mode: "once", from: 0, rest: 0, gapMs: uniformMs(a.gap[0] * 1000, a.gap[1] * 1000), firstGapMs: Math.random() * a.gap[1] * 1000 });
-    an.onPlay = () => { if (a.seqs.length > 1) placeSeq((a.seq + 1) % a.seqs.length); };
+    // chance p por passo parado: o nº de passos até começar é geométrico (≥ 1)
+    const gapMs = a.chance ? () => Math.max(1, Math.ceil(Math.log(1 - Math.random()) / Math.log(1 - a.chance!))) * periodMs : uniformMs(a.gap[0] * 1000, a.gap[1] * 1000);
+    const firstGapMs = a.firstGap ? (a.firstGap[0] + Math.random() * (a.firstGap[1] - a.firstGap[0])) * 1000 : a.chance ? gapMs() : Math.random() * a.gap[1] * 1000;
+    an = new LoopAnim({ count: n, periodMs, mode: "once", from: 0, rest: 0, gapMs, firstGapMs });
+    an.onPlay = () => { if (a.seqs.length > 1) placeSeq(a.pick ? Math.floor(Math.random() * a.seqs.length) : (a.seq + 1) % a.seqs.length); };
   } else {
     an = new LoopAnim({ count: n, periodMs, mode: "loop", phaseMs: Math.random() * 200 });
     an.frame = a.rest;
@@ -205,7 +215,7 @@ export default class TownScene extends Scene implements HitProbe {
         const cfg = ANIM_CFG[town.art === "base" ? "plagat" : town.key]?.[g] ?? {};
         const fps = cfg.fps ?? a.fps ?? (mode === "hover" ? 14 : town.art === "base" ? 15 : 10);
         const gap = cfg.gap ?? [2, 5];
-        an = { sprite: s, seqs: [], seq: 0, fps, mode, region, rest: a.rest ?? 0, hoverTo: a.hoverTo ?? -1, gap, continuous: !!cfg.continuous };
+        an = { sprite: s, seqs: [], seq: 0, fps, mode, region, rest: a.rest ?? 0, hoverTo: a.hoverTo ?? -1, gap, continuous: !!cfg.continuous, chance: cfg.chance, firstGap: cfg.firstGap, pick: cfg.pick };
         groups.set(g, an);
         this.anims.push(an);
       }
