@@ -527,16 +527,22 @@ def build_shop_variant(src, out, key, folder):
         h = meta["hili"].get("elven")
         save(im, os.path.join(d, "elven.webp"))
         meta["extra"]["elven"] = {"x": h["x"] if h else 0, "y": h["y"] if h else 0, "w": im.width, "h": im.height}
-    fire = os.path.join(src, base, "fire", "dark")
-    if os.path.isdir(fire):
+    # fire/dark = normal; fire/select = com a prateleira 3 escolhida (0x4c2a2c desenha o conjunto select): mesmas posições, sufixo _sel
+    for sub, suf in (("dark", ""), ("select", "_sel")):
+        fire = os.path.join(src, base, "fire", sub)
+        if not os.path.isdir(fire):
+            continue
         for nm in ("burn", "cicle", "lite"):
             fr = [Image.open(os.path.join(fire, "%s%d.bmp" % (nm, i))).convert("RGB") for i in range(1, 7)]
             keyed = border_black(fr[0])
-            x, y, err = locate(scene, fr[0], keyed)
-            print("  shop %s fogo %s em (%d,%d) erro %.1f" % (key, nm, x, y, err))
+            if suf and nm in meta["anims"]:
+                x, y, err = meta["anims"][nm]["x"], meta["anims"][nm]["y"], 0.0
+            else:
+                x, y, err = locate(scene, fr[0], keyed)
+            print("  shop %s fogo %s%s em (%d,%d) erro %.1f" % (key, nm, suf, x, y, err))
             if keyed:
                 fr = [black_key(f, 18) for f in fr]
-            meta["anims"][nm] = {"x": x, "y": y, **strip(fr, os.path.join(d, "anim", nm))}
+            meta["anims"][nm + suf] = {"x": x, "y": y, **strip(fr, os.path.join(d, "anim", nm + suf))}
     mv = os.path.join(src, "movies", folder)
     grp = {k: sorted(glob.glob(os.path.join(mv, "a%s*.bmp" % k))) for k in "123"}
     if grp["1"]:

@@ -12680,6 +12680,58 @@
    ]
   },
   {
+   "id": "shop_mage_kaarg_shelf3",
+   "desc": "kaarg/mago: prateleira 3 (armas) escolhida, fogo realçado (fire/select)",
+   "enter": "shop",
+   "town": 2,
+   "campaign": {
+    "done": [
+     10,
+     20
+    ],
+    "town": 2,
+    "stage": 30
+   },
+   "hero": "mage",
+   "orig": {
+    "state": "kaarg_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      391,
+      250
+     ],
+     [
+      "wait",
+      3.0
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     600,
+     279
+    ],
+    [
+     "wait",
+     3.0
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
    "id": "shop_hit_plagat",
    "desc": "mapa de acerto da loja de plagat (nome da regiao em cada pixel 640x480): refs/ours/shop_hit_plagat.json"
   },

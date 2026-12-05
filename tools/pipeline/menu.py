@@ -459,7 +459,9 @@ PIXEL_FONTS = {
 
 # espaco da font1 = 9 px (o calculo padrao dava 8): cada espaco nos textos do Load Game (refs/original/load_game_screen: "Load Saved Game"
 # 140 px de largura contra 138) e do menu do jogo (refs/original/mission_menu) era 1 px estreito demais
-SPACE_ADVANCE = {"a2f1": 9, "a2f2": 6}   # a2f2: 19/10, dicas da criacao (chargen_b_*_hover_*): intervalo entre palavras 9 px contra 6
+# espaço do exe (0x45cb59): .dat do espaço (0) + espaçamento (2) + metade da altura da célula (font1 15 -> 9, font2 10 -> 7);
+# conferido nas quebras e na última linha das dicas/falas (notes/compare.md, F4 parte 2). Antes o font2 tinha 6.
+SPACE_ADVANCE = {"a2f1": 9, "a2f2": 7}
 
 
 def build_pixel_fonts():

@@ -623,7 +623,7 @@ Partes, cada uma medida nas capturas do original (casamento de molde, bordas) an
 1. Janela de dica (cidade, taverna, loja, criação): moldura, caixa, rótulo, botão. **Feita.**
 2. Texto justificado do corpo das dicas e das falas (a regra de espaçamento do original; as falas de Kaarg divergem ~19 %). **Feita.**
 3. Falas das cidades (janela, posição, botão Ok) em Kaarg e no acampamento. **Feita.**
-4. Animações e ritmo da cidade pelo exe (#40, #41) e a marca de hover.
+4. Animações e ritmo da cidade pelo exe (#40, #41) e a marca de hover. **Feita.**
 5. Loja (#14, #13/#15, #16, rótulos e preços dos pergaminhos); taverna dos druidas e regra dos nomes.
 
 **Parte 1 (2026-12-05): a janela de dica.** A caixa "Show tips next time" é o quadro pequeno do `radiob.256` (`radio_05`/`radio_04`,
@@ -644,6 +644,17 @@ deslocada (agora 164,162 304×128 e 160,280 304×192). Nas falas o fundo escurec
 druidas 0,955/0,966 → 0,982/0,984, guarda do portão 0,964 → 0,981, `inn_messenger_talk` 0,929 → 0,955. Fica: o espaço 6 do .fnt do
 font2 no resto do jogo (`tools/pipeline`), a variante sem retrato e o rótulo "Show tips next time" no `justified` antigo, e a regra de
 centragem do botão chanfrado (medida, não lida).
+
+**Parte 4 (2026-12-05): a etiqueta de hover, o fogo de Kaarg e o ritmo de Plagat.** Espaço do font2 = 7 (0x45cb59) também no .fnt
+(`tools/pipeline/menu.py`; regerar `game/public`). A etiqueta (`ui/hint.ts`) como no original: moldura = largura do exe + 9, pontas
+4×4 nos cantos, filete a57931 com a linha 523c18 por fora, texto a57931, a 1 px à direita e 18 px acima do mouse em todas as telas;
+erro na região das etiquetas 14,1 → 5,8 (67 cenas; missão, loja, criação B e Multiplayer ficam em 0,5–2,6). O rótulo "Show tips next
+time" e a mensagem sem retrato passam a `exeText` (mesmos pixels). #41: com a prateleira 3 escolhida o fogo da forja usa `fire\select`
+(0x4c2a2c/0x4c2df2; casado `cicle_sel1` na nova `shop_mage_kaarg_shelf3`) e o realce da prateleira escolhida fica aceso (Kaarg e
+acampamento): `shop_mage_kaarg` 0,965 → 0,975. #40: carroça 2000 + random(5000) ms (1ª 2000 + random(2000), variante sorteada), placa
+5 % e cata-vento 2 % por passo de 67 ms; dervixe e mulher seguem o medido [est] (o exe diverge do que as capturas mostram). Ficam:
+a etiqueta dos vitrais da criação A, a do item sob o retrato da missão, as das telas de salvar da cidade e o rótulo do portão de Plagat
+("Start mission" no original em `plagat_start`, nosso "Exit").
 
 ### F5 — Scripts de missão no original (1–2 sessões) — fechada
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões

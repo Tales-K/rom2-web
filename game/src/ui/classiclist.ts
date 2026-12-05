@@ -35,7 +35,7 @@ export function screenHint(parent: Container): ListHint & { destroy(): void } {
   parent.addChild(host);
   const hint = new Hint(host);
   return {
-    show: (lines, gx, gy) => hint.show(lines, gx - host.x + 2, gy - host.y),
+    show: (lines, gx, gy) => hint.show(lines, gx - host.x, gy - host.y),
     hide: () => hint.hide(),
     destroy: () => { if (!host.destroyed) host.destroy({ children: true }); },
   };

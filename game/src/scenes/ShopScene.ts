@@ -130,8 +130,9 @@ export default class ShopScene extends Scene implements HitProbe {
   /** Plagat: brilho de cada prateleira 0..3 (graphics/interface/shopanim/0(4-i)): só o da prateleira escolhida anima (0x4bbe9d) */
   private glows: Array<{ sprite: Sprite; frames: Texture[]; anim: LoopAnim; outro: boolean } | undefined> = [];
   private glowSel = -1;
-  /** Kaarg: fogo da forja (fire/dark lite+burn+cicle = 18 quadros), rampa para o laço alto quando a prateleira 3 é escolhida */
-  private fire?: { sprite: Sprite; frames: Texture[]; ramp: RampLoop };
+  /** Kaarg: fogo da forja (fire/dark lite+burn+cicle = 18 quadros), rampa para o laço alto quando a prateleira 3 é escolhida; com ela
+   *  escolhida o exe desenha o mesmo quadro do conjunto fire/select (`sel`, 0x4c2a2c: a escolha em 0x4c2df2) */
+  private fire?: { sprite: Sprite; frames: Texture[]; sel?: Texture[]; ramp: RampLoop };
   private drag?: { entry: Entry; sx: number; sy: number; ghost?: Sprite; fromTable: boolean };
   private justDragged = false;
   private removeKey?: () => void;
@@ -252,9 +253,11 @@ export default class ShopScene extends Scene implements HitProbe {
       const parts = ["lite", "burn", "cicle"].map(k => strips.get(k));
       if (parts.every(p => p && p.frames.length >= 6)) {
         const frames = parts.flatMap(p => p!.frames.slice(0, 6));
+        const sp = ["lite_sel", "burn_sel", "cicle_sel"].map(k => strips.get(k));
+        const sel = sp.every(p => p && p.frames.length >= 6) ? sp.flatMap(p => p!.frames.slice(0, 6)) : undefined;
         const s = spr(frames[0], SCENE.x + parts[0]!.a.x, SCENE.y + parts[0]!.a.y);
         view.addChild(s);
-        this.fire = { sprite: s, frames, ramp: new RampLoop(5, 12, 17) };
+        this.fire = { sprite: s, frames, sel, ramp: new RampLoop(5, 12, 17) };
       }
     }
     // lojista
@@ -911,11 +914,18 @@ export default class ShopScene extends Scene implements HitProbe {
     return pixiHitLabel(this.game.app, g.x, g.y);
   }
 
+  /** realce das prateleiras (lojas com `hili_*`) */
+  private refreshHili(): void {
+    const p = this.mouse;
+    // a prateleira escolhida fica realçada o tempo todo (Kaarg/acampamento: shop_mage_kaarg casa hili_armor, a prateleira 0 inicial,
+    // e shop_mage_kaarg_shelf3 casa hili_weapon depois do clique na 3); o hover acende a de baixo do cursor
+    for (const s of this.hotSpots) if (s.hili) s.hili.visible = s.shelf === this.glowSel || p.inside && !this.blocked() && p.x >= s.x && p.y >= s.y && p.x < s.x + s.w && p.y < s.y + s.h;
+  }
+
   private refreshHint(): void {
     if (this.flashTimer) return;
-    // realce das prateleiras (lojas com `hili_*`)
+    this.refreshHili();
     const p = this.mouse;
-    for (const s of this.hotSpots) if (s.hili) s.hili.visible = p.inside && !this.blocked() && p.x >= s.x && p.y >= s.y && p.x < s.x + s.w && p.y < s.y + s.h;
     // botões livro/olho, magias do livro e linhas da ficha (town/heropanel.ts) têm prioridade sobre o resto
     const ph = p.inside && !this.blocked() && !this.drag?.ghost ? this.panel.hintAt(p.x, p.y) : undefined;
     const lines = ph ? ph.lines : p.inside ? this.hintLines(p.x, p.y) : [];
@@ -995,6 +1005,7 @@ export default class ShopScene extends Scene implements HitProbe {
     if (g) { g.outro = false; g.anim.play(); g.sprite.texture = g.frames[0]; g.sprite.visible = true; }
     if (this.fire && this.glowSel >= 0) { if (s === 3) this.fire.ramp.raise(); else this.fire.ramp.lower(); }
     this.glowSel = s;
+    this.refreshHili();
   }
 
   /**
@@ -1034,7 +1045,7 @@ export default class ShopScene extends Scene implements HitProbe {
       g.anim.step();
       g.sprite.texture = g.frames[g.anim.frame];
     }
-    if (this.fire) { this.fire.ramp.step(); this.fire.sprite.texture = this.fire.frames[this.fire.ramp.frame]; }
+    if (this.fire) { this.fire.ramp.step(); this.fire.sprite.texture = (this.glowSel === 3 && this.fire.sel || this.fire.frames)[this.fire.ramp.frame]; }
   }
 
   override update(dtMs: number): void {

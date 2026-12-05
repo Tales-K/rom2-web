@@ -186,9 +186,10 @@ export function showTipWindow(parent: Container, opts: { text: string; x: number
   gem.label = "show_tips";   // ui/hitdebug.ts
   gem.eventMode = "static"; gem.cursor = "pointer";
   gem.on("pointertap", () => { on = !on; setTipsEnabled(on); drawGem(); });
-  // palavra a palavra, 8 px visíveis entre elas (medido nas 5 capturas: 414–439, 447–466, 474–497, 505–526 na taverna), começando
-  // 21 px à direita da caixa e 2 px abaixo (taverna 393→414, cidade 561→582, loja 397→418, criação 393→414 e 465→486)
-  const lbl = justified("SHOW TIPS NEXT TIME", 400, GOLD, 12, "font2", true, 7, 0, 7, true);
+  // palavra a palavra, 8 px visíveis entre elas (medido nas 5 capturas: 414–439, 447–466, 474–497, 505–526 na taverna = o espaço
+  // de 7 do exe), começando 21 px à direita da caixa e 2 px abaixo (taverna 393→414, cidade 561→582, loja 397→418, criação 393→414 e
+  // 465→486). Linha única = a última do controle, corrida; o recuo do '@' fica dentro dos 21 px [est]
+  const lbl = exeText("SHOW TIPS NEXT TIME", 400, { indent: 0 });
   lbl.position.set(gem.x + 21, gem.y + 2);
   lbl.label = "show_tips";
   lbl.eventMode = "static"; lbl.cursor = "pointer";
