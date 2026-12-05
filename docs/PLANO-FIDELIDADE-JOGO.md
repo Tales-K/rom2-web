@@ -23,7 +23,7 @@ frente F2 abaixo.
 | Cidades | 95 cenários `town_*` (SSIM médio 0,985 na linha de base de 05/12; fixos 0,985, hovers 0,986, falas 0,986, cliques 0,981) | verificado (F4 fechada); overlay 100 % nas 3 cidades, Esc e falas |
 | Taverna | 26 cenários `inn_*` (SSIM 0,958), `inn_ssim.py` | quase (frequentadores sorteados; cartas sem animação; `card_3` a mais em Kaarg, overlay 91,4 %; taverna dos druidas espera save) |
 | Loja | 39 cenários `shop_*` (SSIM 0,964, interface 0,928), `shop_hit_compare.py` | verificado fora do estoque sorteado (#13–#16 iguais; overlay 100 %) |
-| HUD da missão | 68 cenários + 10 `mfix_*` de câmera e tique fixos (vista 0,91, painel 0,98–0,998, minimapa 0,97–0,98; a ficha w5cef88 só o peso) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; overlay de cliques da missão 99,86 %; hover 0x4180c6, seleção 0x417986, números de dano 0x45c4ea, ficha 0x4699d2/0x46aa1d, seleção que morre e o passo do cliente feitos) |
+| HUD da missão | 68 cenários + 10 `mfix_*` de câmera e tique fixos (vista 0,91, painel 0,98–0,998, minimapa 0,97–0,98; a ficha w5cef88 0 px no mago) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; overlay de cliques da missão 99,86 %; hover 0x4180c6, seleção 0x417986, números de dano 0x45c4ea, ficha 0x4699d2/0x46aa1d, seleção que morre e o passo do cliente feitos) |
 | Render do mapa | m10/m20 tela cheia (SSIM 0,90–0,95) | parcial (borda da névoa #27, ordem de desenho, altitude #26; névoa explorada 0x4582bc e o 565 feitos; anéis do relevo a conferir na m20) |
 | Sprites e animação | `units_audit.ts` (regra) | regras sim; sequências quadro a quadro não conferidas |
 | Comportamento/combate | tickcmp 100,0/99,9/100,0 %, golden 79,4 %, loadcmp | verificado onde portado; partida real ainda usa carregador e atributos antigos |
@@ -721,6 +721,15 @@ desenhar no +8/+0xc do passo do cliente (0x46617c: o que falta / +0xa8 por tique
 lugar, a diferença borrada sem anel (só borda da névoa e brilho das árvores) [fechado como não reproduzido]. Abertos: a mana 100/99 do
 original no k200 (99/99 no nosso), a cor da orbe do cajado no retrato, o 0x72 de arqueiro, o tamanho pela vtable +0x20 [est].
 
+**HUD da missão: as sobras da ficha (2026-12-05, rodada seguinte):** (1) A cor da orbe e o peso do mago eram o MESMO erro: o
+Hero_InitSkills (0x514f59) dá à heroína (0x53a5c0: tipo +0xe 0x22/0x24) "Wood Staff {castSpell=…:20}" (0x5fe448 → 0x810d, 33037,
+a bola branca, peso 5) e ao mago homem "Uncommon Wood Staff {…}" (0x5fe468 → 0x812d, 33069, o cristal pêssego, peso 6); o nosso dava
+o 33037 aos dois. Agora `heroStartStaffId`/`startItemOf` (setup, chargenData, heroFromState): o estado do mago refeito tem
++0x8e = +0x90 = 22 e a ficha 0 px. [est] o guerreiro +0x90 237 × 236 vivo (as 2 poções do herói padrão do episódio). (2) MANA 100/99:
+a sonda viva dá 99/99 no k200 (cliente +0x148/+0x14a e servidor) e as refs atuais já batem: captura antiga, fechado. (3) O 0x72 de
+arqueiro segue aberto: o m10 não tem arqueiro, os do m20 são do jogador 5 (aliado; o servidor recusa o ataque) e o m40_walk tem
+arqueiros hostis mas nenhum save da 40 em refs/original/saves.
+
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
 encantar #13/#15, som do livro/olho #16), taverna dos druidas e regra dos nomes, escola de magia. Pronto quando: SSIM ≥ 0,98 nas
@@ -1026,6 +1035,19 @@ para aqui; o resto segue forçado no e2e; lista em notes/campaign.md):
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos
 extras (F10, Home, =, −, H, F: manter só se o usuário quiser), formato do save e o que ele guarda (névoa).
+
+**F7, o que a frente parada deixou (2026-12-05):** (1) #18 o abate da fama: o pacote da unidade com o +0x184 novo 2..4 vindo de < 2 e
+o dono hostil ao jogador local (0x41e830) → hall+0x598 +8 (g_400000 ~7175; o caso 5 e a queda não contam); portado
+(`MapView.onClientStage`), IGUAL. (2) #28 as opções já têm efeito (sombras 0x406f43, luz/animação 0x4417fa, números 0x45c4ea, cores,
+AutoCast): o "só são gravadas" do GAME_DIFFS saiu. (3) #30 os vídeos: cada um é `<nome>01.smk` + `.reg` (0x48f919, partes 01..99); o
+0x4c3ff1 lê os Fading do .reg e o 0x4c4561/0x4c4840 os ligam no quadro (0→1,0 nos quadros 0–5, 1,0→0 nos 5 últimos; knights sem fade).
+O nosso toca sem fade [est: a captura da abertura não viu o fade]; não mexido. (4) O save: 0x4eb715/0x4e9b95 ("Bsg&", ≥ 0xbad0002,
+CArchive comprimido) e a ordem do 0x4ec732 (jogadores com a tabela de 0xa00 bytes +0x44 = o +0x3f70 do cliente pelo pacote 0xba, o
+conhecimento dos itens [est]; unidades; o mapa recarregado do .alm com as células mudadas; IA; …): só o servidor, a névoa explorada
+do cliente não está no save [est] — o nosso grava a névoa (`ui.fog`) e a câmera. (5) Os atalhos (0x484a76/0x48509b/0x40c8a0): F10 é o
+7.º atalho de magia/item no original (no nosso abre o menu e sombreia o atalho), Home/=/−/H/F sem Ctrl não fazem nada no original, E
+e I iguais; a tabela em notes/visual-magias.md; nada mudado (decisão do usuário). (6) `pickMusicTrack` com teste
+(mission/music_test.ts, a regra do 0x4754e9). Abertos: os fades dos vídeos, a névoa no save, o F10.
 
 ### F8 — Dificuldades fácil e difícil (por último, pedido do usuário em 31/10)
 Só o normal (`[0x6044c4]+0xd8` = 2) está conferido. Ler no exe os fatores de vida de 1 e 3 (0x561bf9, 0x4a2908; hoje 0,5/1,5
