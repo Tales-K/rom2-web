@@ -55,6 +55,19 @@ function check(ok: boolean, msg: string): void { if (!ok) { fails++; console.err
   const night = plano.shade(1, 1);
   check(Math.abs(day - 50 / 32) < 1e-9 && Math.abs(night - 1) < 1e-9, `plano: de dia ${day}, de noite ${night}`);
 }
+// 2b) 0x4a5dd2 regional (a célula que perde Light/Darkness, 0x41c18c): refaz os 2×2 cantos como o recálculo inteiro
+{
+  const w = 12, h = 12, alt = Array.from({ length: w * h }, (_, i) => ((i * 37) % 23) - 11);
+  const r = new Relief(w, h, alt);
+  r.computeLight(lightParamsAt(23 * 60, true));
+  const ref = r.light.slice();
+  for (const [x, y] of [[4, 5], [0, 0], [10, 10]] as const) {
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) r.setL(x + dx, y + dy, 0x50);
+    r.computeLightRegion(x, y, 2, 2);
+  }
+  check(r.light.every((v, i) => v === ref[i]), "regional 2×2 = recálculo inteiro (também na borda)");
+  check(r.L(-3, 4) === r.L(0, 4) && r.L(5, 99) === r.L(5, h - 1), "L preso à borda");
+}
 // 3) visão: plano = (visão + ½) células em linha reta; subida corta
 {
   const w = 60, h = 60;

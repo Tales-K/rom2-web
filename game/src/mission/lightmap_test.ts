@@ -105,5 +105,15 @@ const lit = (m: VertexLight): string[] => {
   check(shadeFactor(0) === 2 && shadeFactor(3) === 1.625 && shadeFactor(8) === 1 && shadeFactor(12) === 0.5, "paletas de 16 níveis");
 }
 
+// os vértices escritos (a malha do terreno refaz só os blocos deles) e a limpeza por eles
+{
+  const m = new VertexLight(10, 10);
+  addLight(m, 3, 3, 1, 0x20);
+  const n = m.touched.length;
+  check(n === m.count && n > 0 && m.touched.every(i => m.v[i] === 0x20), "touched = os vértices escritos");
+  m.clear();
+  check(m.count === 0 && m.touched.length === 0 && m.v.every(v => v === NO_LIGHT), "clear pelos touched");
+}
+
 console.log(fails ? `lightmap: ${fails} falha(s)` : "lightmap: ok");
 if (fails) (globalThis as unknown as { process: { exit(c: number): void } }).process.exit(1);

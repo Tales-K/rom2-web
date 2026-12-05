@@ -10,6 +10,7 @@
  */
 import { Buffer, BufferUsage, Container, Geometry, Mesh, Shader, Texture, TextureSource } from "pixi.js";
 import { type Relief, TILE_PX as TILE } from "./relief";
+import { type VertexLight, terrainVertexLight } from "./lightmap";
 import { burnVariant, isWaterTile } from "./scorch";
 
 const CHUNK = 16;
@@ -63,6 +64,8 @@ export class TerrainMesh {
   private shader?: Shader;
   /** o atlas tem as faixas queimadas (dirt.png carregou) */
   private burnable = false;
+  /** blocos refeitos com a luz por vértice no último quadro (`setLights`) */
+  private litChunks = new Set<number>();
 
   /**
    * @param tiles ids de tile por célula (bloco 1 do .alm)
@@ -140,12 +143,14 @@ export class TerrainMesh {
     this.root.addChild(mesh);
   }
 
-  /** Brilho por vértice das faixas (Relief.shade nos 4 cantos, interpolado em x). */
-  private writeGain(gb: { buf: Buffer; x0: number; y0: number; x1: number; y1: number }): void {
+  /** Brilho por vértice das faixas (Relief.shade nos 4 cantos, interpolado em x); com a luz por vértice `m` (0x405cf4), o do
+   *  vértice aceso é (96 − min(L, luz))/32. */
+  private writeGain(gb: { buf: Buffer; x0: number; y0: number; x1: number; y1: number }, m?: VertexLight): void {
     const R = this.relief, gain = gb.buf.data as Float32Array;
+    const g = m ? (x: number, y: number) => (96 - terrainVertexLight(R.L(x, y), m.at(x, y))) / 32 : (x: number, y: number) => R.shade(x, y);
     let c = 0;
     for (let y = gb.y0; y < gb.y1; y++) for (let x = gb.x0; x < gb.x1; x++, c++) {
-      const gTL = R.shade(x, y), gTR = R.shade(x + 1, y), gBL = R.shade(x, y + 1), gBR = R.shade(x + 1, y + 1);
+      const gTL = g(x, y), gTR = g(x + 1, y), gBL = g(x, y + 1), gBR = g(x + 1, y + 1);
       const v0 = c * VPC;
       for (let k = 0; k <= STRIPS; k++) {
         const f = k / STRIPS;
@@ -155,9 +160,33 @@ export class TerrainMesh {
     }
   }
 
-  /** Depois de `relief.computeLight` (troca da hora do dia): reescreve o brilho de todos os blocos. */
+  /** Depois de `relief.computeLight` (troca da hora do dia) ou de mudar o L (Light/Darkness): reescreve o brilho de todos os blocos
+   *  (os acesos voltam no próximo `setLights`). */
   refreshLight(): void {
     for (const gb of this.gainBufs) { this.writeGain(gb); gb.buf.update(); }
+    this.litChunks.clear();
+  }
+
+  /** 0x405cf4 a cada quadro: os blocos visíveis com vértice aceso são refeitos com min(L, luz); os que tinham luz e não têm mais (ou
+   *  saíram da vista) voltam ao L.
+   *  `m` nulo (sem luz ou sem a opção): só a volta. */
+  setLights(m: VertexLight | null): void {
+    const lit = new Set<number>();
+    if (m && m.count > 0) {
+      const W = m.w + 1, rows = Math.ceil(this.relief.h / CHUNK);
+      for (const i of m.touched) {
+        const vx = i % W, vy = (i - vx) / W;
+        // as 4 células com esse canto
+        for (const cy of [vy - 1, vy]) for (const cx of [vx - 1, vx]) {
+          if (cx < 0 || cy < 0 || cx >= this.relief.w || cy >= this.relief.h) continue;
+          const ch = Math.floor(cy / CHUNK) * this.chunkCols + Math.floor(cx / CHUNK);
+          if (Math.floor(cy / CHUNK) < rows && this.visible.has(ch)) lit.add(ch);   // o exe acende só o buffer da vista
+        }
+      }
+    }
+    for (const i of this.litChunks) if (!lit.has(i)) { const gb = this.gainBufs[i]!; this.writeGain(gb); gb.buf.update(); }
+    for (const i of lit) { const gb = this.gainBufs[i]!; this.writeGain(gb, m!); gb.buf.update(); }
+    this.litChunks = lit;
   }
 
   /** Coordenadas de textura das STRIPS+1 colunas da célula (atlas normalizado; meio texel para dentro nas bordas). */

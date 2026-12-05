@@ -535,6 +535,8 @@ com min(L, luz)) em notes/visual-magias.md (L2).
 **Parte 2 feita (2026-12-05)**: as luzes no `VertexLight` a cada quadro na ordem de 0x40403b — estruturas (LightRadius/LightPulse do
 structures.reg, 0x462386), efeitos do cliente (0x46d0ef), brasas (+0xa94) e o piscar da Wall of Fire (0x404a2a) —, com "Dynamic lighting"
 (DAT_005f17f0) e "Object animations"; as células acesas da vista levam a sombra delas nos sprites.
+**Parte 3 feita (2026-12-05)**: o chão com min(L, luz) por vértice (0x405cf4) nos blocos visíveis acesos da malha (agora também no mapa
+plano) e o L do relevo com Light/Darkness (0 / 0x50 ao entrar, 0x4a5dd2 2×2 ao sair, 0x41c18c; regravado na troca da hora, 0x404910).
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
