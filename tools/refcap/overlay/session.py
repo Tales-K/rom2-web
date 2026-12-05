@@ -80,6 +80,9 @@ GROUPS = {
     "sweep_plagat": ("plagat_start", [("town_plagat", "", (359, 513), "")]),
     "sweep_kaarg": ("kaarg_30", [("town_kaarg", "", (539, 440), "")]),
     "sweep_druids": ("druids_60", [("town_druids", "", (658, 462), "")]),
+    # HUD da missão (linha de base F0): só a árvore de janelas do original (nomes e retângulos dos elementos do HUD, para dar nome às
+    # divergências do comparador); o nosso ainda não tem `debugHitAt` na MissionScene, então não há mapa nosso para comparar
+    "mission": ("m10_start", [("mission_hud", "", (700, 700), "")]),
     "druids": ("druids_60", [
         ("town_druids", "", (658, 462), ""),
         ("shop_druids", "click:658,462 wait:3 click:587,410 wait:0.8", (420, 330), ""),
