@@ -45,7 +45,8 @@ function shelfKindOf(mask: number): string {
 const BASE = "assets/ui/shop/";
 const HUD = "assets/ui/hud/";
 const INN = "assets/ui/inn/";
-const TEX = ["scene", "frame", "inv", "menu", "table", "cell_shop", "cell_mine", "backinvs", "money", "arrow1", "arrow2", "arrow3", "arrow4"];
+const TEX = ["scene", "frame", "inv", "menu", "table", "cell_shop", "cell_mine", "backinvs", "money", "arrow1", "arrow2", "arrow3", "arrow4",
+  ...[1, 2, 3, 4, 5, 6, 7].flatMap(n => [`costs${n}`, `costm${n}`])];
 /** o que cada variante (Kaarg, acampamento) troca; o resto vem da arte de Plagat */
 const OWN = new Set(["scene", "frame", "inv", "menu", "table", "arrow1", "arrow2", "arrow3", "arrow4"]);
 type KeeperMeta = { x: number; y: number; idle?: StripInfo; rest?: StripInfo; yes: StripInfo; no: StripInfo };
@@ -653,17 +654,25 @@ export default class ShopScene extends Scene implements HitProbe {
   private makeCell(it: ItemDef, mine: boolean, count?: string): Container {
     const c = new Container();
     c.addChild(this.makeIcon(it));
-    // aba do preço (canto sup. dir.; medida em refs/original/shop_*.png): moldura clara, miolo bronze, pino à direita; largura = texto + folga.
+    // aba do preço: o bitmap costs<n> (loja) / costm<n> (herói), 60×10, com n = trunc(log10(preço)) + 1 até 7 (0x4b796f carrega,
+    // 0x4b18e2 desenha), encostado à direita da célula, em (20, 0) — casado em refs/original/shop_default, shop_hover_weapon,
+    // shop_mage_shelf3 e shop_kaarg. Sem o bitmap (public antigo), a aba desenhada de antes.
     // Embaixo à esquerda, a quantidade em estoque (Kaarg no original: 12, 58, 175, 350, 2.700, 4.200 na aba e 5, 3, 3, 3, 4, 2 embaixo).
     const price = fmtMoney(mine ? this.cat.sellPrice(it) : it.price);
     {
       const t = makeText(price, { font: "font2", color: NUM_GOLD, shadow: true });
-      const bw = Math.ceil(t.width) + 7, x0 = 80 - bw;
-      const g = new Graphics().rect(x0 + 1, 0, bw - 1, 10).fill(0x735942).rect(x0 + 2, 1, bw - 3, 8).fill(0x523418)
-        .rect(x0, 1, 1, 8).fill(0x735942).rect(x0 + 1, 9, bw - 1, 1).fill(0x422c10)
-        .rect(75, 2, 5, 6).fill(0x081408).rect(76, 3, 3, 3).fill(0xa5a67b);
-      c.addChild(g);
-      t.anchor.set(1, 0); t.position.set(75, 1); c.addChild(t);
+      const n = Math.min(7, Math.max(1, Math.trunc(Math.log10(Math.max(1, it.price))) + 1));
+      const tag = this.tex[`cost${mine ? "m" : "s"}${n}`];
+      if (tag && tag !== Texture.EMPTY) c.addChild(spr(tag, 20, 0));
+      else {
+        const bw = Math.ceil(t.width) + 7, x0 = 80 - bw;
+        c.addChild(new Graphics().rect(x0 + 1, 0, bw - 1, 10).fill(0x735942).rect(x0 + 2, 1, bw - 3, 8).fill(0x523418)
+          .rect(x0, 1, 1, 8).fill(0x735942).rect(x0 + 1, 9, bw - 1, 1).fill(0x422c10)
+          .rect(75, 2, 5, 6).fill(0x081408).rect(76, 3, 3, 3).fill(0xa5a67b));
+      }
+      // o número: 1 px à esquerda e acima do que a aba desenhada usava (casado no "12" de shop_default)
+      if (tag && tag !== Texture.EMPTY) t.position.set(74, 0); else t.position.set(75, 1);
+      t.anchor.set(1, 0); c.addChild(t);
     }
     if (count) { const q = makeText(count, { font: "font2", color: NUM_GOLD, shadow: true }); q.position.set(10, 66); c.addChild(q); }
     return c;

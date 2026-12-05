@@ -578,6 +578,13 @@ def build_shop(src, out):
         a = np.array(bmp(src, base + nm + ".bmp")).astype(np.uint8)
         al = np.where(a.astype(int).sum(axis=2) > 6, 255, 0).astype(np.uint8)
         save(Image.fromarray(np.dstack([a, al]), "RGBA"), os.path.join(d, out_nm + ".webp"), "lossless")
+    # plaquetas de preco (60x10, preto exato = transparente): costs<n> nas celulas da loja, costm<n> nas do heroi; o exe (0x4b796f
+    # carrega, 0x4b18e2 desenha) escolhe n = trunc(log10(preco)) + 1 (ate 7) e encosta a direita da celula
+    for kind in ("s", "m"):
+        for n in range(1, 8):
+            a = np.array(bmp(src, base + "cost%s%d.bmp" % (kind, n))).astype(np.uint8)
+            al = np.where(a.astype(int).sum(axis=2) > 0, 255, 0).astype(np.uint8)
+            save(Image.fromarray(np.dstack([a, al]), "RGBA"), os.path.join(d, "cost%s%d.webp" % (kind, n)), "lossless")
     # (shopbutton1..4 = so as cavidades das plaquetas do shopmenu, sem uso: ja estao no shopmenu.bmp)
     export_shop_arrows(src, base, d)
     save(sprite_frames(os.path.join(src, base, "money/money.16a"), True)[0], os.path.join(d, "money.webp"), "lossless")
