@@ -184,10 +184,10 @@ async function main() {
         // o estado do original tem de começar no tique 0 dele: entre a missão pronta e o relógio parado ainda podem passar tiques em tempo
         // real (1–2) — então a carga é refeita
         for (let tries = 0; ; tries++) {
-          await page.evaluate(async (o) => {
+          await page.evaluate(async ([o, mid]) => {   // `mission` da cena (o padrão 10)
             if (o) game.state.pendingMission = JSON.parse(o).mission;
-            game.app.ticker.start(); __refcapClock.release(); await game.go("mission", { id: 10 });
-          }, orig);
+            game.app.ticker.start(); __refcapClock.release(); await game.go("mission", { id: mid });
+          }, [orig, sc.mission ?? 10]);
           await page.waitForFunction(() => window.__mission && window.__mission === game.scenes.current && window.__mission.ready && !game.scenes.current.loading, { timeout: 120000 });
           if (!orig) break;
           const t = await page.evaluate(() => { game.app.ticker.stop(); __refcapClock.freeze(); return __mission.world.tick; });

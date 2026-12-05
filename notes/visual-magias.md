@@ -647,3 +647,49 @@ pacote com o bit 0x2000 também). Medido na carga viva do original: mago 22/22/2
 +0x90 = 21 no mago e 237 no guerreiro: 2.1 e 23.7 contra 2.2 e 23.6) [est: o estado do episódio do oráculo × a carga do jogo].
 O w5cef88 (a ficha, [864,480,1024,768]) nas cenas fixas: só o peso difere (81 px; no k120_enemy/selected, 0 px). O "extra no nosso" da linha de base era o m10_fight_seq,
 referência antiga (7211 px no quadro 0, 47..76 no 20/39), não refeita; e o nome no arnês (`hero_name` da cena: o estado não traz o nome).
+
+**As sobras da ficha, o abate da fama e a F7 (05/12).** O cajado da criação: o Hero_InitSkills (0x514f59) dá "Wood Staff
+{castSpell=…:20}" (0x5fe448) quando 0x53a5c0 é 1 — o tipo +0xe é 0x22/0x24, a heroína (0x5145d1: 0x21 + mulher, + 2 no mago) — e
+"Uncommon Wood Staff {…}" (0x5fe468) ao herói: o mago homem leva o 0x812d (33069; boneca 0801113, o cristal pêssego no retrato, peso
+6), a maga o 0x810d (33037; boneca 0801013, a bola branca, peso 5). O nosso dava o 33037 aos dois: a cor da bola no retrato e o peso
+do mago (2.1 × 2.2) eram o mesmo erro. Agora `heroStartStaffId`/`startItemOf` (mission/setup.ts), o chargenData e o heroFromState;
+o estado do mago refeito dá +0x8e = +0x90 = 22 e a ficha 0 px. O guerreiro segue +0x90 = 237 × 236 vivo: o termo da mochila
+((+0x7c+0x20)/2) vem das 2 poções do herói padrão do episódio [est]. O MANA 100/99: a sonda viva dá cliente +0x148/+0x14a = 99/99 no
+k200 (servidor 99/99; 96 no k3) e as refs atuais já batem — era uma captura antiga; fechado. O arnês (orig_spells.py) agora grava o
++0x8e/+0x90/+0x9a/+0x9c do herói, o +0x10e e o mana do cliente; o orig_state.mts lê só a 1.ª linha dos tiques (em fluxo: o m40_walk
+passava do tamanho de string do node). A cena 0x72 (arqueiro): o m10 não tem arqueiro, os do m20 (tipo 14) são do jogador 5, aliado
+(o servidor recusa o ataque); o m40_walk tem arqueiros hostis (24650/24649, jogador 3, ~17 células), mas não há save da 40 em
+refs/original/saves — fica para quando houver [est].
+O abate do hall da fama (g_400000 ~7160–7180, o pacote da unidade com o +0x184 novo): estágio novo 2, 3 ou 4 (vida < −10) vindo de
+< 2 e 0x41e830 (a diplomacia do jogador local com o dono) ≠ 0 → IncrementEnqueuedTaskCounter(hall+0x598), o +8; o caso 5 (< −600
+direto) e a queda (1) não contam. O nosso contava no evento `death` do servidor; agora `MapView.onClientStage` (no passo do cliente,
+clientAdvance) e a MissionScene conta pela mesma regra (hostil ao jogador do herói).
+Os vídeos (0x48f919): "video\%s%02d.smk" das partes 1..99 (pula as ausentes; para se o 0x48fc2e devolve 0); todos têm só a 01 e um
+.reg ao lado, que o 0x4c3ff1 lê (Common startx/starty/nFadings/nPanaramings; Fading%d startframe/endframe/startfade/endfade): o
+Fading1 é 0→1,0 nos quadros 0–5 e o Fading2 1,0→0 nos 5 últimos (intro 767–772, teleport 161–166, stars 180–185, crown 228–233,
+druids 536–541; knights sem fade). O 0x4c4561 liga o fade no quadro do startframe (0x4c4840: passo (endfade − startfade) / quadros,
++0x34 = 1). O nosso (core/video.ts, mp4) toca sem fade; a captura antiga da abertura dizia "sem fade" — os 5 quadros podem ter
+escapado dela [est]. Não mexido.
+O save (.sav): o Server_StartMap (0x4eb715) carrega game0000.sav pelo 0x4e9b95 ("Bsg&", versão ≥ 0xbad0002, o blob comprimido pelo
+0x53a330 num CArchive); a ordem do 0x4ec732: o valor 1..3 (+0xd8), os jogadores (0x52d16b → 0x52d1c5: dinheiro, diplomacia e uma
+tabela de 0xa00 bytes no +0x44, que o pacote 0xba manda ao cliente +0x3f70 e que é lida pelo +0x1dc do item — o conhecimento dos itens
+[est]), as unidades (0x52d5cb), o mapa (recarregado do .alm do +0x90 e só as células com o byte +0x20000 > 0xf gravadas, 0x550008), a
+IA (0x568c9a/0x57468d), 0x52d5b2, 0x53bbd0 e 0x562745. Só o servidor: a névoa explorada do cliente não está nesse caminho [est] — o
+nosso grava a névoa explorada (`ui.fog` da MissionScene, em corridas) e a câmera; no original o explorado recomeça ao carregar [est,
+não medido].
+Os atalhos (0x484a76 = a tecla da janela do app; 0x48509b = a tecla de sistema; 0x40c8a0 = a da vista da missão). A janela só repassa à
+vista 8, 9, Enter, Espaço, PgUp..Home, setas, Ins, Del, dígitos, F4..F9/F11/F12, ` e as letras; o F10 vem pelo 0x48509b; o teclado
+numérico 0..9 vira dígito; Keypad+/− mudam a velocidade (+0x41c; com Ctrl, o +0x434); F1 = 0x434, F2/F3 = 0x41a/0x418 (save/load [est]).
+
+| tecla | original | nosso |
+|---|---|---|
+| F10 | 7.º atalho de magia/item (0x79 − 0x73 = 6, como F4..F12) | abre o menu do jogo (`gameMenu`, antes do `quickUse`: o atalho F10 fica inacessível) |
+| Home | repassada à vista, mas 0x40c8a0 não tem caso 0x24: nada | centra no herói (`centerHero`) |
+| = e − (teclado principal) | não repassadas (0xbb/0xbd fora da lista): nada | zoom (`zoomIn`/`zoomOut`) |
+| H sem Ctrl | só Ctrl+H (barras de vida, 0x41f0e0): nada | poção rápida (`quickPotion`) |
+| F sem Ctrl | só Ctrl+F (formação, 0x41f040): nada | liga/desliga a névoa (`toggleFog`) |
+| E | seleciona as próprias unidades vivas (0x416717: dono local, estágio ≤ 1, sem o bit 0x80) | igual (`selectMercs`) |
+| I e ` | inventário (msg 0x40e) | igual |
+| E/I na janela de saves | não existe | exportar/importar save (ui/saveui.ts) |
+
+Nada mudado nos atalhos (decisão do usuário).

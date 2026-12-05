@@ -133,7 +133,8 @@ export function buildHero(c: ClassDef, d: Draft, name: string, difficulty: HeroS
   const inventory: HeroState["inventory"] = [];
   const equipment: HeroState["equipment"] = {};
   for (const it of c.startItems) {
-    const id = String(it.id);
+    // o cajado inicial do mago homem é o "Uncommon Wood Staff" (Hero_InitSkills 0x514f59 / 0x53a5c0: mission/setup.ts heroStartStaffId)
+    const id = c.mage && !c.female && it.id === 33037 ? "33069" : String(it.id);
     const slot = items?.[id]?.slot;
     if (slot && slot !== "none" && !equipment[slot]) equipment[slot] = id; else inventory.push({ id });
   }

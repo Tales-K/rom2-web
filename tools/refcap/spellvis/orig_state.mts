@@ -8,9 +8,10 @@
  * 1.º projétil nascia 2 tiques depois (t16 194 × 192), os seguintes mais (218 × 213, 226 × 220). Rodar em game/:
  *   npx tsx ../tools/refcap/spellvis/orig_state.mts [--episode m10_spellvis_s7] [--out ../refs/spellvis/state_m10_spellvis_s7.json]
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { createInterface } from "node:readline";
+import { createGunzip, gunzipSync } from "node:zlib";
 import { applyState, heroFromState, resetWorld, spawnUnmatched, worldFromState, ExeReplay, type OrigState } from "../../../game/src/sim/test/import_state";
 import { restoreMission, snapshotMission } from "../../../game/src/sim/snapshot";
 
@@ -27,7 +28,11 @@ if (!existsSync(dir) || !existsSync(ticks)) throw new Error(`episódio ${id} aus
 const ep = JSON.parse(readFileSync(join(dir, "ep.json"), "utf8"));
 const base = JSON.parse(gz(join(dir, "base.json.gz"))) as OrigState;
 // o tique 0 do despejo (como o tick_compare: o livro vem do base, `range` do attack_range)
-const first = gz(ticks).split("\n", 1)[0]!;
+// só a 1.ª linha, em fluxo (o m40_walk tem 2400 tiques: o arquivo inteiro passa do tamanho máximo de string do node)
+const rl = createInterface({ input: createReadStream(ticks).pipe(createGunzip()), crlfDelay: Infinity });
+let first = "";
+for await (const line of rl) { first = line; break; }
+rl.close();
 const st0 = JSON.parse(first) as Any;
 const bookOf = new Map<number, unknown>(base.units.map((u: Any) => [u.id, u.book ?? []]));
 for (const u of st0.units) { u.range = u.attack_range; u.book = bookOf.get(u.id) ?? []; }

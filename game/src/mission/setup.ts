@@ -151,6 +151,21 @@ export function heroSpriteKey(h: HeroState, anim: AnimTable, items?: Record<stri
 
 function classKey(h: HeroState): string { return `${h.sex === "female" ? "female" : "male"}_${h.heroClass === "mage" ? "mage" : "fighter"}`; }
 
+/** O cajado inicial do mago (Hero_InitSkills 0x514f59): "Wood Staff {castSpell=…}" (0x5fe448) com 0x53a5c0 = 1, o tipo +0xe 0x22/0x24 —
+ *  a heroína (0x5145d1: 0x21 + mulher, + 2 no mago) —, senão "Uncommon Wood Staff {castSpell=…}" (0x5fe468): o mago homem leva o
+ *  0x812d (33069; a boneca 0801113, peso 6), a maga o 0x810d (33037; peso 5). Medido na carga viva do m10_mage do original: +0x8e = 22 e
+ *  o retrato com o cajado de cristal. Os dados da classe (data.bin Start_MM/FM) trazem o 33037 nos dois. */
+export function heroStartStaffId(female: boolean): number { return female ? 33037 : 33069; }
+
+/** Os modificadores do item inicial da classe (classes.json startItems[].mods) para o item vestido `id`: o do mesmo id, ou o cajado
+ *  inicial (o com castSpell) em qualquer das duas formas (33037/33069: o dado da classe só tem o 33037; o save antigo também). */
+export function startItemOf(cls: ClassJson | undefined, id: string | number | undefined): { id: number; name: string; mods?: Record<string, number> } | undefined {
+  if (!id) return undefined;
+  const s = String(id);
+  return cls?.startItems?.find(si => String(si.id) === s)
+    ?? (s === "33037" || s === "33069" ? cls?.startItems?.find(si => si.mods?.castSpell && (si.id === 33037 || si.id === 33069)) : undefined);
+}
+
 /** Campos extras que a cena de missão grava no herói (fora do contrato de core/state.ts; pedido em docs/REQUESTS.md). */
 export type HeroExtra = HeroState & { exp?: number; skillExp?: Record<string, number> };
 
@@ -183,7 +198,7 @@ export function heroStats(h: HeroState, data: MissionData): UnitStats {
     if (!it) continue;
     // mods dos itens iniciais (classes.json startItems[].mods), ex.: cajado com castSpell; o item encantado (a chave com os efeitos,
     // sim/itemkey.ts): os efeitos da instância
-    const mods = enchantMods(id!) ?? cls?.startItems?.find(si => String(si.id) === String(id))?.mods;
+    const mods = enchantMods(id!) ?? startItemOf(cls, id)?.mods;
     items.push({ ...it, slot: it.slot ?? slot, mods: mods ?? it.mods });
   }
   // peso da mochila: conta para a sobrecarga (o texto 165 de main.txt: "peso dos itens vestidos E carregados"); só o peso,
@@ -238,10 +253,10 @@ export function createHeroRec(wd: WorldRec, hero: HeroState, data: MissionData):
     if (id && enchantOf(id)) { const it = itemFromKey(wd, id); return it ? [it] : []; }
     const j = id ? itemDefOf(data.items as Record<string, { mods?: Record<string, number> }> | undefined, id) : undefined;
     if (!j) return [];
-    const start = cls?.startItems?.find(si => String(si.id) === String(id))?.mods;
+    const start = startItemOf(cls, id)?.mods;
     // o cajado inicial do mago (Hero_InitSkills 0x514f59, ramo do bit 0x10 de +0x4c): a arma pelo nome (0x528808) com a magia da escola
-    // principal e poder 20; o herói mago é do tipo 0x22/0x24 (0x53a5c0 = 1): "Wood Staff", não "Uncommon Wood Staff" (0x5fe448/0x5fe468)
-    if (mage && start?.castSpell) return [weaponByName(wd, `Wood Staff {castSpell=${HERO_STAFF_SPELLS[names.indexOf(heroAlignment(hero))] ?? HERO_STAFF_SPELLS[0]}:20}`)];
+    // principal e poder 20; "Wood Staff" na heroína (tipo 0x22/0x24: 0x53a5c0 = 1), "Uncommon Wood Staff" no herói (`heroStartStaffId`)
+    if (mage && start?.castSpell) return [weaponByName(wd, `${hero.sex === "female" ? "" : "Uncommon "}Wood Staff {castSpell=${HERO_STAFF_SPELLS[names.indexOf(heroAlignment(hero))] ?? HERO_STAFF_SPELLS[0]}:20}`)];
     const mods = start ?? j.mods;
     const it = heroItem(wd, Number(baseItemId(id!)), mods ? Object.entries(mods).map(([k, v]) => `${k}=${v}`).join(",") : "");
     return it ? [it] : [];
@@ -290,7 +305,7 @@ export function heroSpells(h: HeroState, data: MissionData): { spells: SpellDef[
   let weaponSpell: SpellDef | null = null;
   const wid = h.equipment?.weapon;
   const w = wid ? itemDefOf(data.items, wid) : undefined;
-  const start = cls?.startItems?.find(si => String(si.id) === String(wid));
+  const start = startItemOf(cls, wid);
   const mods = start?.mods ?? (w?.mods as Record<string, number> | undefined);
   // o cajado inicial: a magia da escola principal (0x514f59, `HERO_STAFF_SPELLS`; id = o índice da tabela de nomes 0x5f9018)
   const school = h.heroClass === "mage" && start?.mods?.castSpell ? SPELL_NAMES.indexOf(HERO_STAFF_SPELLS[HERO_SCHOOLS_MAGE.indexOf(heroAlignment(h) as typeof HERO_SCHOOLS_MAGE[number])]?.toLowerCase() ?? "") : -1;

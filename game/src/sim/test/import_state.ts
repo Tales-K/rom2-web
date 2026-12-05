@@ -241,7 +241,7 @@ export function heroFromState(st: OrigState): HeroState {
     const el = ["fire", "water", "air", "earth", "astral"] as const;
     const k = [1, 2, 3, 4, 5].reduce((b, i) => (o.skills[i] ?? 0) > (o.skills[b] ?? 0) ? i : b, 1);
     Object.assign(h, { heroClass: "mage", elementSkill: el[k - 1], weaponSkill: undefined,
-      equipment: { weapon: "33037", mail: "63277", cuirass: "63531" }, inventory: [] });
+      equipment: { weapon: h.sex === "female" ? "33037" : "33069", mail: "63277", cuirass: "63531" }, inventory: [] });   // o cajado: setup.ts heroStartStaffId
   }
   h.spells = o.book.map(b => String(b.id));
   return h;

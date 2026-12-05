@@ -169,6 +169,9 @@ export class MapView {
   private client = new Map<number, ClientUnit>();
   /** o último tique em que 0x46617c andou as unidades do cliente */
   private clientDone = 0;
+  /** O estágio +0x184 novo de uma unidade do cliente (a atualização da unidade, pacotes 0x6c..0x70): a contagem de abates do hall da
+   *  fama é daqui (MissionScene). */
+  onClientStage?: (u: Unit, prev: number, next: number) => void;
   private clientDefs = new WeakMap<AnimMeta, ClientDef>();
   /** o HP (+0x104) da última atualização da unidade que o cliente viu */
   private clientHpSeen = new Map<number, number>();
@@ -292,7 +295,9 @@ export class MapView {
         if (hp !== this.clientHpSeen.get(u.id)) {
           this.clientHpSeen.set(u.id, hp);
           const ds = this.dyingSheetOf(u, this.views.get(u.id)?.sheet)[1];
+          const prev = c.c184;
           c.hp(hp, ds?.meta.blocks.dying?.phases ?? 0);
+          if (c.c184 !== prev) this.onClientStage?.(u, prev, c.c184);
         }
         c.tick(this.clientDefOf(u.id));
       }

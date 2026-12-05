@@ -389,7 +389,8 @@ console.log("\n[5c. estoque pelo servidor portado (exe/shop.ts: 0x522289, Shop_G
       sh7.shelfToTable(2, ench.idx);
       sh7.buy();
       sh7.equip(sh7.bagIndex(ench.key));
-      check(sh7.body()[0]?.key === ench.key && sh7.bag().includes(start) && start.startsWith("33037#m41."),
+      // o mago HOMEM começa com o "Uncommon Wood Staff {castSpell=…}" 0x812d (Hero_InitSkills 0x514f59/0x5fe468; o 33037 é o da maga)
+      check(sh7.body()[0]?.key === ench.key && sh7.bag().includes(start) && start.startsWith("33069#m41."),
         `mago veste o cajado comprado ${ench.key}; o inicial (${start}) na mochila`);
       const ws = heroSpells({ ...mage, equipment: { weapon: ench.key } } as HeroState, md).weaponSpell;
       const [, v] = enchantOf(ench.key)!.effects.find(e => e[0] === 0x29)!;

@@ -258,6 +258,10 @@ export default class MissionScene extends Scene {
     this.view = new MapView(this.game, this.data, this.world);
     await this.view.load(s => { if (this.loading) (this.loading.children[1] as Text).text = `Loading ${s}...`; });
     this.view.selectedId = this.hero.id;
+    // os abates do hall da fama (o pacote da unidade, g_400000 ~7175): o estágio novo 2..4 (vida < −10) vindo de < 2 (viva ou caída), de
+    // dono hostil ao jogador local (0x41e830), soma 1 em hall +0x598 (+8). O 5 direto (vida < −600 de uma vez) não conta; o corpo caído
+    // que morre depois conta. Antes: o evento "death" do servidor (contava também o 5 direto).
+    this.view.onClientStage = (u, prev, next) => { if (prev < 2 && next >= 2 && next <= 4 && this.world.hostile(this.hero.player, u.player)) this.hallKills++; };
     this.fog = new Fog(this.data.map.w, this.data.map.h, this.view.relief);
     this.view.root.addChildAt(this.fog.sprite, this.view.root.getChildIndex(this.view.fx));
     this.view.isVisible = u => u.player === 1 || this.fog.isVisible(u.x, u.y);
@@ -1773,9 +1777,8 @@ export default class MissionScene extends Scene {
       }
       case "miss": break;   // o cliente não mostra nada quando a vida não cai (0x73)
       case "attack": { const u = w.get(e.unit); if (u) this.audio.attack(u, this.cam); break; }
-      // queda = grito de morte e fim da seleção; morte consumada (≤ −10, saque/abate) = contagem do hall da fama [exe 0x510a70]
+      // queda = grito de morte e fim da seleção (a contagem do hall da fama é a do cliente: `view.onClientStage`)
       case "fall": { const u = w.get(e.unit); if (u) this.audio.death(u, this.cam); if (this.selected === u) this.selected = this.actor; break; }
-      case "death": { const u = w.get(e.unit); if (u && u.player !== this.hero.player && w.hostile(this.hero.player, u.player)) this.hallKills++; break; }
       case "heal": break;   // a cura não mostra número (0x73 só mostra a vida que caiu)
       case "exp": break;
       case "levelup": { const u = w.get(e.unit); if (u) this.view.floatText(u, "Skill up!", 0xffd84a); break; }

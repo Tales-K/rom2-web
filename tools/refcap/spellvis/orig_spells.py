@@ -217,7 +217,8 @@ class Rig:
         for key, cu in cmap_values(self.p, view + 0x9D0):
             if key == uid:
                 return {"x": self.p.i32(cu + 8) / 256, "y": self.p.i32(cu + 0xC) / 256, "hp": self.p.i16(cu + 0x104),
-                        "w10e": self.p.i16(cu + 0x10E)}   # o peso da ficha (0x46aa1d: +0x10e / 10 e % 10)
+                        "w10e": self.p.i16(cu + 0x10E),   # o peso da ficha (0x46aa1d: +0x10e / 10 e % 10)
+                        "mana": [self.p.i16(cu + 0x148), self.p.i16(cu + 0x14A)]}   # a mana da ficha (0x4699d2: +0x9a, +0x9c)
         return None
 
 
@@ -404,7 +405,7 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict, shots_out: str |
         except OSError:
             f["nums"] = None
         # o bloco do herói no servidor que a ficha do cliente copia (0x4699d2): defesa +0xbe, absorção +0xc0, dano +0xb4/+0xb5, ataque +0xa6; e a carga +0x8e (itens) e +0x90 (o peso da ficha, 0x46aa1d)
-        f["hero_srv"] = [p.i16(ha + 0xBE), p.read(ha + 0xC0, 1)[0], p.read(ha + 0xB4, 1)[0], p.read(ha + 0xB5, 1)[0], p.i16(ha + 0xA6), p.i16(ha + 0x8E), p.i16(ha + 0x90)]
+        f["hero_srv"] = [p.i16(ha + 0xBE), p.read(ha + 0xC0, 1)[0], p.read(ha + 0xB4, 1)[0], p.read(ha + 0xB5, 1)[0], p.i16(ha + 0xA6), p.i16(ha + 0x8E), p.i16(ha + 0x90), p.i16(ha + 0x9A), p.i16(ha + 0x9C)]
         frames.append(f)
         for sh in shots.get(k, []):
             f.setdefault("shots", []).append(take_shot(rig, sh, f, shots_out))
