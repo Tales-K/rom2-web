@@ -76,6 +76,10 @@ def build():
         out.append(sc(f"shop_mage_{town}", f"{town}/mago: loja, estado inicial", town=town))
         out.append(sc(f"shop_mage_{town}_book", f"{town}/mago: livro aberto (Q)", town=town, pre=Q, post=Q, roi=ROI_BOOK))
         out.append(sc(f"shop_mage_{town}_stats", f"{town}/mago: ficha (clique no olho)", town=town, pre=EYE_CLICK, post=EYE_CLICK, roi=ROI_PANEL))
+    # ---- Kaarg: prateleira 3 (armas, ao lado da forja) escolhida: o fogo sobe ao laço 12..17 e o exe desenha o conjunto fire/select
+    # (0x4c2a2c/0x4c2df2); o post volta à prateleira 0 e espera a rampa descer
+    out.append(sc("shop_mage_kaarg_shelf3", "kaarg/mago: prateleira 3 (armas) escolhida, fogo realçado (fire/select)", town="kaarg",
+                  pre=[["click", 600, 279], ["wait", 3.0]], post=[["click", 391, 250], ["wait", 3.0]]))
     # ---- mapas de acerto do NOSSO (recipes.mjs shopHitDump); sem `orig`: o original vem de shop_hit_extract.py
     for t in ("plagat", "kaarg", "druids"):
         out.append({"id": f"shop_hit_{t}", "desc": f"mapa de acerto da loja de {t} (nome da regiao em cada pixel 640x480): refs/ours/shop_hit_{t}.hit.json"})
