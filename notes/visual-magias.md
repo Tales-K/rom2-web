@@ -283,6 +283,15 @@ Lacunas que valem para várias magias:
   capturas. (c) Wall of Fire com 1 coluna e Light mais curta: é a cena, não o desenho — o nosso herói para em (20,5; 42,5) e o do
   original em (21,5; 42,5) (andando até `hero_to` e parando no tique 150), e a borda da névoa fica 31 px à esquerda: a coluna 27 da
   parede (células 26–27 × 40–44, iguais) e a borda da área de Light ficam sob a névoa. Falta igualar a parada do herói na cena.
+  **A cena igual (05/12, p5):** o nosso tique 0 caía no 34 (as falas da abertura fechadas em tempo real, o mundo andando) e o original
+  parte do estado m10_mage no t16 21 (o herói em (11, 41), ainda no Shield da abertura); o "stop" do original é a ordem 0x18 = tarefa
+  0xc = o nosso "hold" (0x570b8b), igual. Agora o ours_spells para o relógio na carga, fecha as falas sem passar tempo e anda até
+  `t16_start` = 21: o herói para em (21,5; 42,5) e lança no t16 181, como no original. A Wall of Fire aparece com as 2 colunas e a
+  borda da névoa e da Light batem. Números (vista / região / brilho): noite base 2,69; 1 2,68 / 19,7 / −1,3; 2 3,28 / 21,5 / +0,4;
+  3 3,79 / 25,2 / +12,9; 14 3,39 / 14,3 / +10,4; 15 4,44 / 22,6 / −14,7. Dia base 2,99; 1 2,99 / 21,7 / +2,7; 2 3,34 / 20,0 / +4,0;
+  3 3,78 / 23,2 / +13,7; 14 3,51 / 12,9 / +9,6; 15 3,73 / 14,5 / −4,1. O que sobra visível: a Wall of Fire nossa mais clara e branca
+  que a do original (firewall/sprites.16a: o blit de opacidade 0x45889b com a paleta do conjunto, a conferir), a Darkness mais clara
+  (+10) e a Light ainda mais escura (−15 de noite).
   A parte 2 mexe pouco no número (só os sprites das células acesas; o chão aceso é a parte 3). O que sobra: o nosso ainda mais escuro
   na luz (a área de Light do original acende mais células; o fogo e a explosão iluminam um raio maior), a Wall of Fire do original com 2
   colunas de chama (a nossa com 1), o herói selecionado (k = 0) estourado no nosso e normal no original, e a partida do projétil (L1).

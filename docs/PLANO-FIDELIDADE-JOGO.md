@@ -550,6 +550,9 @@ sol da hora (tan de 0x4a4429 sobre o ângulo DAT_006226d8 de 0x474d98, por px ac
 (c) a Wall of Fire de 1 coluna e a área de Light mais curta não são do desenho: o nosso herói para em 20,5 na cena (o do original em
 21,5), e a névoa esconde a coluna 27 (a borda da névoa fica 31 px à esquerda). (d) L1: o def do herói é o do humano da mesma pasta
 (0x46a215; notes/visual-magias.md L1). Números das capturas em notes/visual-magias.md.
+**A cena das capturas igual (2026-12-05)**: o ours_spells parte do t16 21 do estado m10_mage do original (antes do tique 34, com as falas
+fechadas em tempo real) e o herói para na mesma célula (21,5; 42,5); "stop" = "hold" (0x18 → 0x570b8b). Região do efeito de noite: Wall of
+Fire 45,0 → 25,2, Light 41,1 → 22,6, Fireball 34,8 → 21,5, Fire Arrow 26,3 → 19,7.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
