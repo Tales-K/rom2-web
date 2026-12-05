@@ -227,6 +227,29 @@ def sc_shop(state="plagat_start", name="shop_plagat"):
         R.save()
 
 
+def sc_shop_panel(state="plagat_mage", name="shop_panel"):
+    """O livro e o olho do painel do herói na loja (#16): clique (age ao soltar) e as teclas Q, B e Tab, cada um de ida e volta."""
+    spots = flows.TOWN_SPOTS.get("plagat", flows.TOWN_SPOT)
+    with ah.session(state) as (g, inp, hook):
+        R = Rec(g, inp, hook, name)
+        R.step("inicio", 0.5)
+        inp.click(*spots["shop"])
+        R.step("entra na loja", 2.5)
+        inp.click(587, 410)
+        R.step("fecha dica", 1.0)
+        for nm, act in [("clique livro (abre)", lambda: inp.click(686, 406)), ("clique livro (fecha)", lambda: inp.click(686, 406)),
+                        ("clique olho (ficha)", lambda: inp.click(814, 402)), ("clique olho (imagem)", lambda: inp.click(814, 402)),
+                        ("tecla Q (abre)", lambda: inp.key("q")), ("tecla Q (fecha)", lambda: inp.key("q")),
+                        ("tecla B (abre)", lambda: inp.key("b")), ("tecla B (fecha)", lambda: inp.key("b")),
+                        ("tecla Tab (ficha)", lambda: inp.key("tab")), ("tecla Tab (imagem)", lambda: inp.key("tab"))]:
+            act()
+            R.step(nm, 1.0)
+            R.shot(nm.split(" (")[0].replace(" ", "_") + ("_1" if "fecha" in nm or "imagem" in nm else "_0"))
+        inp.click(745, 335)
+        R.step("Exit", 2.0)
+        R.save()
+
+
 def sc_inn(state="plagat_start", name="inn_plagat"):
     spots = flows.TOWN_SPOTS.get({"plagat_start": "plagat", "kaarg_30": "kaarg", "druids_60": "druids", "kaarg_30i": "kaarg", "druids_60m": "druids"}[state], flows.TOWN_SPOT)
     with ah.session(state) as (g, inp, hook):
@@ -348,7 +371,8 @@ def sc_mage_cast():
 CENARIOS = {"mission_warrior": sc_mission_warrior, "mission_idle": sc_mission_idle, "town_hover": sc_town_hover,
             "town_hover_kaarg": lambda: sc_town_hover("kaarg_30", "town_hover_kaarg"), "town_hover_druids": lambda: sc_town_hover("druids_60", "town_hover_druids"),
             "inn_plagat": sc_inn, "inn_kaarg": lambda: sc_inn("kaarg_30i", "inn_kaarg"), "inn_druids": lambda: sc_inn("druids_60m", "inn_druids"), "globalmap": sc_map, "mage_cast": sc_mage_cast, "globalmap2": sc_map2, "globalmap3": sc_map3,
-            "shop_plagat": sc_shop, "shop_kaarg": lambda: sc_shop("kaarg_30", "shop_kaarg"), "shop_druids": lambda: sc_shop("druids_60", "shop_druids")}
+            "shop_plagat": sc_shop, "shop_kaarg": lambda: sc_shop("kaarg_30", "shop_kaarg"), "shop_druids": lambda: sc_shop("druids_60", "shop_druids"),
+            "shop_panel": sc_shop_panel}
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ["mission_warrior"]:

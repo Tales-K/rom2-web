@@ -17,9 +17,9 @@ import { packNew } from "../sim/exe/sack";
 import { EXE_GLOBALS, PlayerRec, UnitRec, type ItemRec, type WorldRec } from "../sim/exe/types";
 import { VT_HERO } from "../sim/exe/vtables";
 import { CListPtrIter } from "../sim/exe/mfc";
-import { itemFromKey, itemKey, unitBody } from "../sim/itemkey";
+import { baseItemId, itemFromKey, itemKey, unitBody } from "../sim/itemkey";
 import { packIds, packSetIds } from "../sim/world";
-import { stockItemOf, townWorld, type ExeShopTables } from "./shops";
+import { gridCompare, stockItemOf, townWorld, type ExeShopTables } from "./shops";
 import type { StockItem, TownStock } from "./types";
 
 /** endereços do jogador e da unidade substitutos (identidade: o +0x14 dos itens do cliente na mesa) */
@@ -85,10 +85,13 @@ export class TownShop {
     return { key: itemKey(it), count: it.f42 & 0xffff, price: it.f1c | 0, idx, mine: (it.f14 >>> 0) !== 0 };
   }
 
-  /** a vista da prateleira i (0..3) da sessão: os itens com contagem (o esgotado fica na vista do exe; a cena não o mostra) */
+  /** a vista da prateleira i (0..3) da sessão: os itens com contagem (o esgotado fica na vista do exe; a cena não o mostra), na ordem da
+   *  grade do cliente: a lista que chega é ordenada pelo qsort 0x4b6a3c (Shop_GridSortCaller 0x4b8443, mensagem 0x413 casos 5..8) com
+   *  `gridCompare`; `idx` continua a posição na vista do servidor (a dos pacotes). Empate: a ordem do servidor [est: qsort não é estável]. */
   shelf(i: number): ShopCell[] {
     const v = this.session?.views[i]?.items ?? [];
-    return v.map((it, k) => this.cell(it, k)).filter(c => c.count > 0);
+    return v.map((it, k) => this.cell(it, k)).filter(c => c.count > 0)
+      .sort((a, b) => gridCompare(Number(baseItemId(a.key)), a.price, Number(baseItemId(b.key)), b.price) || a.idx - b.idx);
   }
 
   /** a mesa, na ordem */
