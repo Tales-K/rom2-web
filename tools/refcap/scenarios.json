@@ -12732,6 +12732,298 @@
    ]
   },
   {
+   "id": "shop_hover_grid0",
+   "desc": "Plagat/guerreiro: mouse sobre a 1a celula da grade (escudo): etiqueta do item",
+   "enter": "shop",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "shop"
+   },
+   "mouse": [
+    233,
+    215
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_hover_weapon",
+   "desc": "Plagat/guerreiro: prateleira 1 (armas), mouse sobre a 1a celula: etiqueta com dano",
+   "enter": "shop",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      592,
+      344
+     ],
+     [
+      "wait",
+      1.5
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     413,
+     344
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    233,
+    215
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_shelf3",
+   "desc": "Plagat/mago: prateleira 3 (livros, pergaminhos, pocoes): precos nas plaquetas, mouse na 1a celula",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      592,
+      344
+     ],
+     [
+      "wait",
+      1.5
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     432,
+     199
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    233,
+    215
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_shelf3_cell3",
+   "desc": "Plagat/mago: prateleira 3, mouse sobre a celula (1,1)",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      592,
+      344
+     ],
+     [
+      "wait",
+      1.5
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     432,
+     199
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    313,
+    295
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_click_grid",
+   "desc": "Plagat/guerreiro: um clique na 1a celula da grade (vai para a mesa?)",
+   "enter": "shop",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      744,
+      194
+     ],
+     [
+      "wait",
+      1.0
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     233,
+     215
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_dblclick_grid",
+   "desc": "Plagat/guerreiro: duplo clique na 1a celula da grade",
+   "enter": "shop",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      744,
+      194
+     ],
+     [
+      "wait",
+      1.0
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "dblclick",
+     233,
+     215
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_click_table",
+   "desc": "Plagat/guerreiro: arrasta a 1a celula da grade para a mesa e da um clique nela (volta?)",
+   "enter": "shop",
+   "town": 1,
+   "orig": {
+    "state": "plagat_start",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      744,
+      194
+     ],
+     [
+      "wait",
+      1.0
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "drag",
+     233,
+     215,
+     264,
+     487
+    ],
+    [
+     "wait",
+     1.0
+    ],
+    [
+     "click",
+     264,
+     487
+    ],
+    [
+     "wait",
+     1.0
+    ]
+   ],
+   "mouse": [
+    1000,
+    750
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
    "id": "shop_hit_plagat",
    "desc": "mapa de acerto da loja de plagat (nome da regiao em cada pixel 640x480): refs/ours/shop_hit_plagat.json"
   },

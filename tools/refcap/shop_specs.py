@@ -80,6 +80,23 @@ def build():
     # (0x4c2a2c/0x4c2df2); o post volta à prateleira 0 e espera a rampa descer
     out.append(sc("shop_mage_kaarg_shelf3", "kaarg/mago: prateleira 3 (armas) escolhida, fogo realçado (fire/select)", town="kaarg",
                   pre=[["click", 600, 279], ["wait", 3.0]], post=[["click", 391, 250], ["wait", 3.0]]))
+    # ---- etiqueta de item (F4 parte 5, #15): o estoque do original é sorteado a cada entrada, então compara-se o FORMATO das linhas
+    # (célula 0,0 da grade = (233,215); prateleiras de Plagat: 0 armaduras (592,344), 1 armas (413,344), 3 livros/pergaminhos/poções (432,199))
+    out.append(sc("shop_hover_grid0", "Plagat/guerreiro: mouse sobre a 1a celula da grade (escudo): etiqueta do item", hero="fighter", mouse=[233, 215]))
+    out.append(sc("shop_hover_weapon", "Plagat/guerreiro: prateleira 1 (armas), mouse sobre a 1a celula: etiqueta com dano", hero="fighter",
+                  pre=[["click", 413, 344], ["wait", 1.5]], mouse=[233, 215], post=[["click", 592, 344], ["wait", 1.5]]))
+    out.append(sc("shop_mage_shelf3", "Plagat/mago: prateleira 3 (livros, pergaminhos, pocoes): precos nas plaquetas, mouse na 1a celula",
+                  pre=[["click", 432, 199], ["wait", 1.5]], mouse=[233, 215], post=[["click", 592, 344], ["wait", 1.5]]))
+    out.append(sc("shop_mage_shelf3_cell3", "Plagat/mago: prateleira 3, mouse sobre a celula (1,1)",
+                  pre=[["click", 432, 199], ["wait", 1.5]], mouse=[313, 295], post=[["click", 592, 344], ["wait", 1.5]]))
+    # ---- clique × arrastar (#14): a 1a célula da grade (233,215), a 1a da mesa (264,487); o post desfaz (Undo em 744,194)
+    UNDO = [["click", 744, 194], ["wait", 1.0]]
+    out.append(sc("shop_click_grid", "Plagat/guerreiro: um clique na 1a celula da grade (vai para a mesa?)", hero="fighter",
+                  pre=[["click", 233, 215], ["wait", 1.0]], post=UNDO))
+    out.append(sc("shop_dblclick_grid", "Plagat/guerreiro: duplo clique na 1a celula da grade", hero="fighter",
+                  pre=[["dblclick", 233, 215], ["wait", 1.0]], post=UNDO))
+    out.append(sc("shop_click_table", "Plagat/guerreiro: arrasta a 1a celula da grade para a mesa e da um clique nela (volta?)", hero="fighter",
+                  pre=[["drag", 233, 215, 264, 487], ["wait", 1.0], ["click", 264, 487], ["wait", 1.0]], post=UNDO))
     # ---- mapas de acerto do NOSSO (recipes.mjs shopHitDump); sem `orig`: o original vem de shop_hit_extract.py
     for t in ("plagat", "kaarg", "druids"):
         out.append({"id": f"shop_hit_{t}", "desc": f"mapa de acerto da loja de {t} (nome da regiao em cada pixel 640x480): refs/ours/shop_hit_{t}.hit.json"})
