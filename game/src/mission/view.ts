@@ -11,7 +11,9 @@ import { makeText } from "../ui/text";
 import { TICK_MS, type SimEvent } from "../sim/types";
 import { sackFrame, type Unit, type World } from "../sim/world";
 import { corpseStage } from "../sim/necro";
-import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackTable, dyingSeq, idleSeq, moveSeq, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
+import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackTable, dyingSeq, idleSeq, idleTable, moveSeq, moveTable, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
+import { ClientUnit, type ClientDef } from "./clientunit";
+import { fn_0x5514ce } from "../sim/exe/walk";
 import { gameMinutes } from "./daynight";
 import { AREA_DARKNESS, AREA_LIGHT, AREA_WALL_OF_FIRE, VertexLight, areaReliefLight, areaShade, cellShadeAt, structureLight, wallOfFireLight } from "./lightmap";
 import { type BarKind, barFill, drawBar, hpKind } from "./bars";
@@ -26,6 +28,8 @@ import { SUN, WorldAnim, loadWorldJson, makeShadow, setSun, shadowB } from "./wo
 
 export const TILE = 32;
 const CHUNK = 16;
+/** O HP que o cliente recebe (+0x104): o da unidade viva, o do corpo depois da queda (sim/necro.ts `corpseHp`). */
+const clientHp = (u: Unit): number => (u.alive ? u.hp : u.corpseHp);
 /** Ordem do passe de cadáveres e sacos (exe 0x406f43): depois dos objetos rasos e ANTES de unidades vivas e objetos altos; célula a
  *  célula, linhas de cima para baixo e colunas da direita para a esquerda; na mesma célula o cadáver (grade +0x9c) antes do saco (+0x98).
  *  Célula do objeto = floor(x + (lado − 1)/2) (0x460591). */
@@ -76,6 +80,8 @@ interface UnitView {
   meta?: AnimMeta;
   offY: number;
   lift: number;
+  /** o quadro da folha desenhado no último updateSprite (índice, espelhado): para o harness (tools/refcap/spellvis) */
+  drawn?: [number, boolean];
 }
 
 interface Floater { t: Text; x0: number; y0: number; born: number; dx: number; }
@@ -142,9 +148,14 @@ export class MapView {
   /** graphics/units/humans/human.pal (16 paletas, base64 RGB; tools/pipeline/anim_world.py `human_pal.json`) */
   private humanPal?: string[];
   private views = new Map<number, UnitView>();
-  /** a animação de ataque do cliente por unidade (+0xa8 tiques restantes, +0x9c contador): o tique do pacote que a começou e a tabela
-   *  def+0x54 (`attackTable`); o pacote só a começa com +0xa8 = 0 (0x412907 0x71, 0x412a6e 0x72, 0x413b31 0x86 / 0x8a) */
-  private strikeAnim = new Map<number, { kind: "strike" | "turn" | "step"; start: number; len: number; table: number[]; c4: number; dir: number }>();
+  /** a unidade do lado do cliente (mission/clientunit.ts): o estado dos pacotes do servidor ('k' passo, 'm' giro, 0x71/0x72 golpe,
+   *  0x86/0x8a magia) andado 1 vez por tique como 0x46617c; o desenho (0x4632a1) sai dela, não do estado do servidor */
+  private client = new Map<number, ClientUnit>();
+  /** o último tique em que 0x46617c andou as unidades do cliente */
+  private clientDone = 0;
+  private clientDefs = new WeakMap<AnimMeta, ClientDef>();
+  /** o HP (+0x104) da última atualização da unidade que o cliente viu */
+  private clientHpSeen = new Map<number, number>();
   private lootGfx = new Map<number, Container>();
   private floaters: Floater[] = [];
   private worldAnim?: WorldAnim;
@@ -200,54 +211,66 @@ export class MapView {
     };
   }
 
-  /** Evento da simulação (chamado pelo gancho do construtor). */
+  /** Evento da simulação (chamado pelo gancho do construtor). Os pacotes do tique T chegam antes do 0x46617c do tique T. */
   onSimEvent(e: SimEvent): void {
-    if (e.type === "strike" || e.type === "cast") this.startStrikeAnim(e.unit);
-    // o giro (0x6d) e o passo (0x6b) passam por cima do que estiver correndo (só o registro "Overriding ...") com +0xa8 = os tiques; o
-    // giro põe +0xc4 = +0x70 << 4 (a direção do cliente; aqui a do servidor no pacote [est])
-    else if (e.type === "turn" || e.type === "step") {
-      const u = this.world.get(e.unit);
-      if (u) this.strikeAnim.set(e.unit, { kind: e.type, start: this.world.tick, len: e.ticks, table: [], c4: ((u.dir - 8) & 15) << 4, dir: e.type === "turn" ? e.dir : 0 });
+    if (e.type === "strike" || e.type === "cast" || e.type === "turn" || e.type === "step") {
+      this.clientAdvance(this.world.tick - 1);
+      const c = this.clientOf(e.unit);
+      if (c) {
+        if (e.type === "turn") c.turn(e.dir, e.ticks);
+        else if (e.type === "step") c.step(e.dir, e.ticks);
+        else c.strike(this.clientDefOf(e.unit), e.type === "cast" ? 8 : e.dir !== undefined ? 3 : 7, e.type === "strike" ? e.dir : undefined);
+      }
     }
     this.effects.onSimEvent(e);
   }
 
-  /** Os pacotes 0x71/0x72 (golpe, 0x504ab8) e 0x86/0x8a (magia, fim de Spell_SpendMana): estado 3/7/8, +0xa8 = def+0x68 e +0x9c = 0,
-   *  só se +0xa8 = 0 e def+0x1c (fases de ataque) ≠ 0. O tique do pacote é o do quadro 0 (o evento sai dentro do passo, já no tique novo). */
-  private startStrikeAnim(id: number): void {
-    if (this.clientAnim(id)) return;
-    const m = this.views.get(id)?.sheet?.meta;
-    const table = m ? attackTable(m) : [];
-    if (table.length) this.strikeAnim.set(id, { kind: "strike", start: this.world.tick, len: table.length, table, c4: 0, dir: 0 });
-  }
-  /** O estado do cliente pelo último pacote (+0xa8 > 0 no tique de agora), ou undefined (estado 0). */
-  private clientAnim(id: number): { kind: "strike" | "turn" | "step"; start: number; len: number; table: number[]; c4: number; dir: number } | undefined {
-    const a = this.strikeAnim.get(id);
-    if (!a) return undefined;
-    const k = this.world.tick - a.start;
-    if (k >= 0 && k < a.len) return a;
-    this.strikeAnim.delete(id);
-    return undefined;
-  }
-  /** A direção do sprite (0..15 do sul) no giro do cliente (0x46617c caso 5: a diferença para +0x8d × 16 em −127..128, +0xc4 +=
-   *  diferença / +0xa8, +0x70 = +0xc4 >> 4, desenhado parado em (+0x70 − 8) & 15), ou −1 fora do giro. */
-  private turnDir(id: number): number {
-    const a = this.clientAnim(id);
-    if (!a || a.kind !== "turn") return -1;
-    let c4 = a.c4;
-    for (let i = 0, n = a.len, k = this.world.tick - a.start; i <= k; i++, n--) {
-      let d = a.dir * 16 - c4;
-      if (d < -0x7f) d += 0x100;
-      if (0x80 < d) d -= 0x100;
-      c4 += Math.trunc(d / n);
-      if (c4 < 0) c4 += 0x100;
+  private clientOf(id: number): ClientUnit | undefined {
+    let c = this.client.get(id);
+    if (!c) {
+      const u = this.world.get(id);
+      if (!u) return undefined;
+      c = new ClientUnit(fn_0x5514ce(u.angle) & 15);   // +0x70 = (rumo + 8) >> 4 (conferido no despejo do original)
+      // a unidade que chega já caída/morta: o estágio do HP sem animar (como o 2..5 do pacote)
+      const hp = clientHp(u);
+      c.c184 = hp < -600 ? 5 : hp < -40 ? 4 : hp < -20 ? 3 : hp < -10 ? 2 : hp < 1 ? 1 : 0;
+      this.client.set(id, c); this.clientHpSeen.set(id, hp);
     }
-    return ((c4 >> 4) + 8) & 15;
+    return c;
   }
-  /** A fase da animação de ataque no tique de agora (0x46617c: +0x74 = +0x9c, depois +0x9c++ e +0xa8−−), ou −1 se acabou. */
-  private strikePhase(id: number): number {
-    const a = this.clientAnim(id);
-    return a?.kind === "strike" ? a.table[this.world.tick - a.start]! : -1;
+  /** A folha do morrer e dos ossos (o tipo def+0x94: a própria ou a emprestada, `dyingFallbackKey`) e a chave dela. */
+  private dyingSheetOf(u: Unit, sh: UnitSheet | undefined): [string | undefined, UnitSheet | undefined] {
+    if (sh?.meta.blocks.dying) return [undefined, sh];
+    const fk = this.dyingFallbackKey(u.kind);
+    if (!fk) return [undefined, undefined];
+    const ck = this.sheetKey(fk, undefined, u.player);
+    return this.sheets.has(ck) ? [ck, this.sheets.get(ck)] : [fk, this.sheets.get(fk)];
+  }
+  /** As tabelas por tique do def da unidade (a folha carregada; sem folha, vazias: o golpe não começa, como def+0x1c = 0). */
+  private clientDefOf(id: number): ClientDef {
+    const m = this.views.get(id)?.sheet?.meta;
+    if (!m) return { attack: [], move: [], idle: [] };
+    let d = this.clientDefs.get(m);
+    if (!d) { d = { attack: attackTable(m), move: moveTable(m), idle: idleTable(m) }; this.clientDefs.set(m, d); }
+    return d;
+  }
+  /** 0x46617c em todas as unidades do cliente até o tique `t` (a carga de um save volta o tique: recomeça). */
+  private clientAdvance(t: number): void {
+    if (t < this.clientDone) { this.client.clear(); this.clientHpSeen.clear(); this.clientDone = t; return; }
+    while (this.clientDone < t) {
+      this.clientDone++;
+      for (const u of this.world.units) {
+        const c = this.clientOf(u.id)!;
+        // a atualização da unidade (0x6c..0x70) com o HP novo chega antes do 0x46617c do tique [est: no tique em que o HP muda]
+        const hp = clientHp(u);
+        if (hp !== this.clientHpSeen.get(u.id)) {
+          this.clientHpSeen.set(u.id, hp);
+          const ds = this.dyingSheetOf(u, this.views.get(u.id)?.sheet)[1];
+          c.hp(hp, ds?.meta.blocks.dying?.phases ?? 0);
+        }
+        c.tick(this.clientDefOf(u.id));
+      }
+    }
   }
 
   async load(onProgress?: (s: string) => void): Promise<void> {
@@ -493,6 +516,7 @@ export class MapView {
   /** Atualiza a apresentação. `view` = retângulo visível em px do mundo; `now` = relógio em ms. */
   update(view: { x: number; y: number; w: number; h: number }, now: number): void {
     const t0 = performance.now();
+    this.clientAdvance(this.world.tick);
     // recorte do terreno por bloco
     const x0 = Math.max(0, Math.floor(view.x / (CHUNK * TILE))), x1 = Math.min(this.chunkCols - 1, Math.floor((view.x + view.w) / (CHUNK * TILE)));
     const y0 = Math.max(0, Math.floor(view.y / (CHUNK * TILE))), y1 = Math.floor((view.y + view.h) / (CHUNK * TILE));
@@ -524,7 +548,7 @@ export class MapView {
       for (const [id, v] of this.views) {
         if (this.world.get(id)) continue;
         v.root.destroy({ children: true }); v.shadow.destroy(); v.bar.destroy({ children: true });
-        this.views.delete(id); this.strikeAnim.delete(id);
+        this.views.delete(id); this.client.delete(id); this.clientHpSeen.delete(id);
       }
     }
     for (const u of this.world.units) {
@@ -757,15 +781,35 @@ export class MapView {
     let fromKey = this.sheetKey(u.kind, u.stats.level, u.player);
     // a morte emprestada (sprite de outro tipo) na cor do jogador, se carregada
     const fbSheet = (fk: string): [string, UnitSheet | undefined] => { const ck = this.sheetKey(fk, undefined, u.player); return this.sheets.has(ck) ? [ck, this.sheets.get(ck)] : [fk, this.sheets.get(fk)]; };
-    // golpe/magia do cliente (0x4632a1 nos estados 3/7/8): a tabela por tique desde o pacote, def+0x68 tiques, e depois o estado 0
-    // (parado/ocioso) até o próximo pacote — não o ciclo do servidor esticado. Andar e morrer trocam o estado do cliente [est: o
-    // pacote do passo/da morte zerando +0xa8 não foi lido]
-    const sp = u.state === "attack" || u.state === "cast" || u.state === "idle" ? this.strikePhase(u.id) : -1;
-    // o giro (caso 5): o parado da direção que o cliente integra, também sobre o "andar" do servidor (ação 1 parado no lugar)
-    const td = u.state === "attack" || u.state === "cast" || u.state === "idle" || u.state === "move" ? this.turnDir(u.id) : -1;
-    switch (sp >= 0 && m.blocks.attack ? "strike" : td >= 0 ? "turn" : u.state) {
-      case "strike": fr = sh.block("attack", u.dir, sp); break;
-      case "turn": fr = sh.still(td); break;
+    // a unidade viva: o desenho do cliente (0x4632a1 por +0x78, direção +0x70), não o estado do servidor — o passo pela distância
+    // andada (+0x9c / 16 na def+0x3c), o golpe/a magia pela def+0x54 desde o pacote, o giro parado na direção integrada, e o parado
+    // (ou o ócio def+0x6c) quando +0xa8 acaba. Morrer e os ossos pelo HP da atualização da unidade (+0x184,
+    // `ClientUnit.hp`); sem unidade do cliente (a vista antes do 1.º tique), o estado do servidor
+    const c = this.client.get(u.id);
+    const cd = c ? this.clientDefOf(u.id) : undefined;
+    const cdir = c ? c.viewDir : u.dir;
+    switch (c && cd ? "client" : u.state) {
+      case "client": {
+        const k = c!, d = cd!;
+        if (k.c184 >= 5) { fr = sh.still(cdir); v.sprite.alpha = 0; break; }
+        if (k.cur === 6 || (k.cur === 0 && k.c184 >= 1)) {
+          // 0x4632a1 caso 6 e caso 0 com +0x184: o morrer (+0x74 / 2; parado com +0x184 = 1: a última fase) e os ossos (+0x184 − 2)
+          // na folha do tipo def+0x94
+          const [dk, ds] = this.dyingSheetOf(u, sh), dying = ds?.meta.blocks.dying, bones = ds?.meta.blocks.bones;
+          if (dk) fromKey = dk;
+          if (ds && dying && (k.cur === 6 || k.c184 === 1)) fr = ds.block("dying", cdir, k.cur === 6 ? Math.min(dying.phases - 1, k.c74 >> 1) : dying.phases - 1);
+          else if (ds && bones) fr = ds.block("bones", cdir, Math.min(bones.phases - 1, k.c184 - 2));
+          // [est] sem ossos o exe desenha o parado da unidade; aqui a última fase do morrer (o servidor tira o corpo antes?)
+          else if (ds && dying) fr = ds.block("dying", cdir, dying.phases - 1);
+          else { fr = sh.still(cdir); v.sprite.alpha = 0; }
+          break;
+        }
+        if (k.cur === 1 && m.blocks.move && d.move.length) fr = sh.block("move", cdir, d.move[k.c74 % d.move.length]! + (m.blocks.move.begin ?? 0));
+        else if ((k.cur === 3 || k.cur === 7 || k.cur === 8) && m.blocks.attack && d.attack.length) fr = sh.block("attack", cdir, d.attack[Math.min(k.c74, d.attack.length - 1)]!);
+        else if (k.cur === 0 && m.blocks.idle && d.idle.length) fr = sh.block("idle", cdir, d.idle[k.c74 % d.idle.length]!);
+        else fr = sh.still(cdir);
+        break;
+      }
       // passo: MoveAnimTime em 1/16 s sobre o tempo andado (acompanha a velocidade do jogo); MoveBegin não é animado
       case "move": fr = sh.block("move", u.dir, phaseAt(moveSeq(m), Math.floor(simTicksToAnim(u.walkTime)), true)); break;
       case "dying": {
@@ -802,8 +846,9 @@ export class MapView {
         // original (heróis/humanos não têm quadros de ocioso — conferido nas capturas refs/original/mission10_idle_*)
         fr = m.blocks.idle ? sh.block("idle", u.dir, phaseAt(idleSeq(m), Math.floor((now + u.id * 337) / ANIM_UNIT_MS), true)) : null;
     }
-    if (stone && u.alive && u.state !== "dying") fr = sh.still(u.dir);
+    if (stone && u.alive && u.state !== "dying") fr = sh.still(cdir);
     if (!fr) fr = sh.still(u.dir);
+    v.drawn = [fr.i, fr.flipX];
     v.sprite.texture = fr.tex;
     v.sprite.scale.set(fr.flipX ? -1 : 1, 1);
     if (v.b) {

@@ -128,12 +128,13 @@ export type UnitState = "idle" | "move" | "attack" | "cast" | "dying" | "dead";
 /** Eventos emitidos pela simulação para a apresentação (render, sons, HUD). Consumidos e esvaziados a cada quadro. */
 export type SimEvent =
   | { type: "attack"; unit: number; target: number }
-  /** o pacote do golpe ao cliente (0x504ab8: 0x71/0x72): começa a animação de ataque (a do "cast" é o pacote da magia) */
-  | { type: "strike"; unit: number }
+  /** o pacote do golpe ao cliente (0x504ab8: 0x71 com a direção `dir` no corpo a corpo, 0x72 à distância): começa a animação de ataque
+   *  (a do "cast" é o pacote da magia) */
+  | { type: "strike"; unit: number; dir?: number }
   /** o pacote do giro 'm' (0x50ff2d): o cliente vira até `dir` (0..16, de 16 avos a partir do norte) em `ticks` tiques */
   | { type: "turn"; unit: number; dir: number; ticks: number }
-  /** o pacote do passo 'k' (0x50ff2d): o estado 1 do cliente por `ticks` tiques */
-  | { type: "step"; unit: number; ticks: number }
+  /** o pacote do passo 'k' (0x50ff2d): o estado 1 do cliente por `ticks` tiques na direção `dir` (16 avos do norte) */
+  | { type: "step"; unit: number; dir: number; ticks: number }
   | { type: "hit"; unit: number; target: number; amount: number; element?: string }
   | { type: "miss"; unit: number; target: number }
   /** a unidade caiu (vida ≤ 0): inconsciente (0) ou sangrando (< 0); ainda pode levantar com Heal */

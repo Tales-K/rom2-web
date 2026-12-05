@@ -1,7 +1,7 @@
 // F3.3 — o visual de cada magia no NOSSO jogo, tique a tique, na mesma cena do original (scene.json; notes/visual-magias.md).
 //
 //   node tools/refcap/spellvis/ours_spells.mjs [--spells 1,2|all] [--no-base] [--url http://127.0.0.1:5174/] [--out refs/spellvis/ours]
-//                                             [--browser caminho.exe] [--headful] [--minutes 1385] [--state refs/spellvis/state_m10_spellvis_s7.json]
+//                                             [--browser caminho.exe] [--headful] [--minutes 1385] [--state ARQ | --no-state]
 //
 // O jogo roda no servidor de desenvolvimento (Vite; `window.game`, `window.__mission`). Como em tools/refcap/ours/capture.mjs:
 // Chrome/Edge sem janela, WebGL por software (SwiftShader), relógio virtual (performance.now congelado, ticker do Pixi avançado à mão):
@@ -12,7 +12,8 @@
 // (células, como a vista +0x5c/+0x60 do original). Por tique: o quadro 848×768 e os efeitos que a tela desenha (mission/effects.ts:
 // projéteis, efeitos de uma vez, áreas, auras: sprite, quadro, posição em px de tela).
 // `--minutes`: a hora do dia no lançamento (como orig_spells.py; MapView.timeShift desloca a hora do relógio para cair nela).
-// `--state`: parte do MESMO estado do original (orig_state.mts: o tique 0 do episódio do oráculo, t16 21, importado como no
+// `--state` (o padrão desde 05/12: refs/spellvis/state_m10_spellvis_s7.json, se existir; `--no-state` volta à criação do herói):
+// parte do MESMO estado do original (orig_state.mts: o tique 0 do episódio do oráculo, t16 21, importado como no
 // tick_compare e gravado como save de missão) em vez da criação do herói e da abertura da missão 10: o mundo, o sorteio, o relógio (a
 // fase do pensamento 1×/s, snapshot `clock`) e o herói são os do original, e o 1.º projétil nasce no mesmo tique (t16 192; sem ele:
 // 194, e os seguintes mais).
@@ -25,10 +26,12 @@ const ROOT = path.resolve(HERE, "../../..");
 const require = (await import("node:module")).createRequire(path.join(ROOT, "tools/refcap/ours/package.json"));
 const puppeteer = require("puppeteer-core");   // instalado em tools/refcap/ours (npm i)
 const W = 1024, H = 768, VIEW_W = 848, TICK = 62.5;
+/** o estado do original da cena (orig_state.mts; gitignorado): o padrão de `--state` quando existe */
+const DEFAULT_STATE = (p => fs.existsSync(p) ? p : null)(path.join(ROOT, "refs/spellvis/state_m10_spellvis_s7.json"));
 
 function args(argv) {
   const a = { spells: "all", base: true, url: "http://127.0.0.1:5174/", out: path.join(ROOT, "refs/spellvis/ours"), browser: null, headful: false,
-    scene: path.join(HERE, "scene.json") };
+    scene: path.join(HERE, "scene.json"), state: DEFAULT_STATE };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = () => argv[++i];
     if (k === "--spells") a.spells = v();
@@ -40,6 +43,7 @@ function args(argv) {
     else if (k === "--scene") a.scene = v();
     else if (k === "--minutes") a.minutes = Number(v());
     else if (k === "--state") a.state = path.resolve(v());
+    else if (k === "--no-state") a.state = null;
     else throw new Error(`argumento desconhecido: ${k}`);
   }
   return a;
@@ -91,6 +95,11 @@ const FX_DUMP = () => {
   const u = m.hero;
   out.flags = { paused: m.paused, menu: m.menuPaused, user: m.userPaused, dialog: m.hud.dialogOpen, ended: m.ended, acc: m.acc, speed: m.gameSpeed, ready: m.ready, scene: game.scenes.name };
   out.hero = { id: u.id, x: u.x, y: u.y, hp: u.hp, mana: u.mana, state: u.state, buffs: u.buffs.map(b => b.spell ?? b.kind) };
+  // o quadro da folha desenhado (view.ts UnitView.drawn: índice, espelhado) do herói e do alvo
+  out.hero.frame = m.view.views?.get(u.id)?.drawn;
+  // a unidade do cliente de cada unidade viva (mission/clientunit.ts; como o "anim" do orig_spells.py): [id, tipo, x, y, +0x8c, +0x78,
+  // +0xa8, +0x9c, +0x74, +0x70, +0x184]
+  out.anim = [...(m.view.client ?? [])].map(([id, c]) => { const w = m.world.get(id); return [id, w?.typeId, w?.x, w?.y, c.st, c.cur, c.a8, c.c9c, c.c74, c.c70, c.c184]; });
   return out;
 };
 

@@ -1,14 +1,19 @@
 """F3.2: o quadro do sprite de uma unidade, tique a tique, numa captura (tools/refcap/spellvis), achado pelos pixels.
 
     python tools/refcap/anim_match.py --cap DIR --sheet hero_mage_st --at X Y [--pal N] [--ticks 0-64] [--vs DIR2]
+                                      [--follow hero|target] [--frames 0-15,76-85]
 
 Para cada tNNN.png de DIR recorta a janela em volta do ponto da unidade (células X, Y; câmera do log.json: `camera` em células no
 original, `cam` em px no nosso) e acha, entre todos os quadros da folha game/public/assets/ui/hud/anim/<sheet>.png (e os espelhados),
 o que melhor casa: correlação normalizada em cinza, só nos pixels opacos do quadro (o brilho da hora e o nível de sombra não
 importam). `--pal N` pinta a folha com a paleta N de human.pal (human_pal.json: a cor do jogador; o herói do jogador 1 é a 1) — sem
-isso a túnica azul × verde inverte o cinza. O deslocamento do quadro na janela sai do 1.º tique (busca em toda a janela) e depois
-±2 px. Saída: um quadro por tique, a margem para o 2.º melhor (> ~50 = seguro), e a sequência em blocos "quadro×tiques". Com `--vs`
+isso a túnica azul × verde inverte o cinza. O deslocamento do quadro na janela sai do 1.º tique (busca em toda a janela de 2 em 2
+px; de 1 em 1 com `--frames`, porque o pico da correlação é estreito e a busca de 2 em 2 erra os deslocamentos ímpares) e depois ±2
+px. Saída: um quadro por tique, a margem para o 2.º melhor (> ~50 = seguro), e a sequência em blocos "quadro×tiques". Com `--vs`
 roda também DIR2 (o nosso, por exemplo) e mostra as duas sequências lado a lado com os tiques que diferem.
+`--follow hero|target`: a janela anda com a posição da unidade no log.json de cada tique (a unidade andando; ajuste fino de ±3 px).
+`--frames 0-15,76-85`: só estes quadros (os parados e o bloco da direção, por exemplo): a unidade com partículas em volta (o efeito
+62 do herói do m10_mage) casa mal com a folha toda.
 
 Os índices são os da folha (units.json): parados 0..staticDirs−1, depois os blocos (move, attack, dying, bones) de `blocks`.
 """
@@ -40,10 +45,12 @@ def gray(a):
     return a[..., 0] * 0.299 + a[..., 1] * 0.587 + a[..., 2] * 0.114
 
 
-def candidates(frames):
-    """(quadro, espelho, cinza, máscara dos pixels opacos)"""
+def candidates(frames, only=None):
+    """(quadro, espelho, cinza, máscara dos pixels opacos); `only` = os índices aceitos (None = todos)"""
     out = []
     for i, f in enumerate(frames):
+        if only is not None and i not in only:
+            continue
         for flip in (False, True):
             g = f[:, ::-1] if flip else f
             m = g[..., 3] > 200
@@ -68,7 +75,7 @@ def score(win, cand, dx, dy):
     return 1e18 if d <= 0 else 1000 * (1 - float((a * b).sum()) / d)
 
 
-def run(cap, meta, cands, at, ticks, lift=0.0):
+def run(cap, meta, cands, at, ticks, lift=0.0, follow=None):
     log = json.load(open(os.path.join(cap, "log.json"), encoding="utf-8"))
     f0 = log["frames"][0]
     cam = f0.get("camera") or [f0["cam"][0] / 32, f0["cam"][1] / 32]
@@ -77,22 +84,29 @@ def run(cap, meta, cands, at, ticks, lift=0.0):
     R = 40
     x0, y0 = int(px - cw / 2 - R), int(py - ch - R)
     off, out = None, []
+    E = 3 if follow else 2
     for k in range(ticks[0], ticks[1] + 1):
         p = os.path.join(cap, f"t{k:03d}.png")
         if not os.path.exists(p):
             break
+        if follow:   # a unidade anda: a janela vai com a posição dela no log (`hero` ou `target`) do tique
+            u = log["frames"][k][follow]
+            x0, y0 = int((u["x"] - cam[0]) * 32 - cw / 2 - R), int((u["y"] - cam[1]) * 32 - lift - ch - R)
         im = np.asarray(Image.open(p).convert("RGB"), dtype=np.float32)
-        win = gray(im[y0:y0 + ch + 2 * R + 30, x0:x0 + cw + 2 * R])
-        if off is None:
+        P = cw + ch + 2 * R   # a janela pode passar da borda da tela (a unidade perto dela): borda preta
+        im = np.pad(im, ((P, P), (P, P), (0, 0)))
+        win = gray(im[y0 + P:y0 + P + ch + 2 * R + 30, x0 + P:x0 + P + cw + 2 * R])
+        if off is None:   # de 2 em 2 px com a folha toda; de 1 em 1 com `--frames`
+            st = 1 if len(cands) <= 160 else 2
             best = (1e18, (0, 0))
-            for dy in range(0, win.shape[0] - ch + 1, 2):
-                for dx in range(0, win.shape[1] - cw + 1, 2):
+            for dy in range(0, win.shape[0] - ch + 1, st):
+                for dx in range(0, win.shape[1] - cw + 1, st):
                     for c in cands[::2]:
                         s = score(win, c, dx, dy)
                         if s < best[0]:
                             best = (s, (dx, dy))
             off = best[1]
-        res = sorted((min((score(win, c, off[0] + ex, off[1] + ey), (ex, ey)) for ex in range(-2, 3) for ey in range(-2, 3)) + (c[0], c[1])
+        res = sorted((min((score(win, c, off[0] + ex, off[1] + ey), (ex, ey)) for ex in range(-E, E + 1) for ey in range(-E, E + 1)) + (c[0], c[1])
                       for c in cands), key=lambda r: r[0])
         b0 = res[0]
         b1 = next(r for r in res[1:] if (r[2], r[3]) != (b0[2], b0[3]))
@@ -122,13 +136,21 @@ def main():
     ap.add_argument("--ticks", default="0-64")
     ap.add_argument("--pal", type=int)
     ap.add_argument("--json")
+    ap.add_argument("--frames", help="só estes quadros da folha: '16-25,0-15' (a unidade com efeitos em volta casa mal com a folha toda)")
+    ap.add_argument("--follow", choices=["hero", "target"], help="a janela segue a posição da unidade no log.json a cada tique")
     a = ap.parse_args()
     meta, frames = load_sheet(a.sheet, a.pal)
-    cands = candidates(frames)
+    only = None
+    if a.frames:
+        only = set()
+        for part in a.frames.split(","):
+            lo, _, hi = part.partition("-")
+            only.update(range(int(lo), int(hi or lo) + 1))
+    cands = candidates(frames, only)
     ticks = tuple(int(v) for v in a.ticks.split("-"))
-    seqs = {a.cap: run(a.cap, meta, cands, a.at, ticks, a.lift)}
+    seqs = {a.cap: run(a.cap, meta, cands, a.at, ticks, a.lift, a.follow)}
     if a.vs:
-        seqs[a.vs] = run(a.vs, meta, cands, a.at, ticks, a.lift)
+        seqs[a.vs] = run(a.vs, meta, cands, a.at, ticks, a.lift, a.follow)
     for cap, seq in seqs.items():
         weak = [s["k"] for s in seq if s["margin"] < 50]
         print(f"{cap}: {' '.join(f'{lab}×{n}' for lab, n in blocks(seq))}" + (f"  (margem < 50 nos tiques {weak})" if weak else ""))

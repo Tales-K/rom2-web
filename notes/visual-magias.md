@@ -453,3 +453,46 @@ mana do original passa da caixa e cobre o cajado: orig_spells.py põe a mana em 
 em 2000/2000 — diferença da cena; à vista os dois quadros são iguais). [est] o +0x70
 do cliente no começo do giro = a direção do servidor no pacote. Falta da parte 3: o quadro do andar (caso 1: +0x74 = +0x9c >> 4 com
 +0x9c da distância andada).
+
+F3.2 parte 3 (o andar), 05/12: a unidade do cliente inteira num emulador (`mission/clientunit.ts`, sem Pixi): os pacotes 'k'/'m'
+(`clientStep`/`clientTurn` → eventos "step"/"turn"), o golpe 0x71 (com a direção fn_0x5514ce(walk.dir) de 0x504ab8, 3) ou o
+0x72 (7) pelo gancho `clientStrike` de unitStrikeExtra, e a magia (8) pelo evento "cast"; 0x46617c anda 1 vez por tique do mundo
+(`view.clientAdvance`, antes de cada evento e no update). Caso 1 (0x4663ca–0x46640e): dx/dy = o que falta / +0xa8 (truncado),
++0x9c = ftol(+0x9c + √(dx² + dy²)) (0x582b64 é o sqrt), +0x74 = +0x9c / 16, e 0x4632a1 desenha def+0x3c[+0x74 % def+0x50]
+depois das MoveBeginPhases (`animTiming.moveTable`: cada MoveAnimFrame repetido MoveAnimTime vezes). Ócio: +0xa8 = 0 → +0x9c++ e
+def+0x6c[+0x9c % def+0x80] (`idleTable`); sem IdlePhases, o parado de +0x70. Cena: `scene_walk.json` (scratch; a de sempre com
+cast_at 30 e sem stop_at: o herói anda para leste em y 41,5 do k0 ao k64; orig_spells.py agora não passa do stop_at quando ele
+vem depois do cast_at). Posições do herói no log iguais a ±0,06 célula (k0 12,953 × 12,969; k64 17,344 × 17,402).
+anim_match ganhou `--follow hero` (a janela anda com a unidade), a borda preta (a janela passa da tela: o herói começa em x 30 px)
+e `--frames` (só os quadros pedidos, com busca do deslocamento de 1 em 1 px: a de 2 em 2 errava o deslocamento ímpar (40, 45) e
+com a folha toda e as partículas do efeito 62 em volta dava quadros de ataque, margem < 50 em quase todo tique). Com
+`--frames 0-15,66-95 --follow hero`: base 65/65 iguais (81 82 83×2 84×2 85 78×2 ... com os ×1 da distância por tique nos mesmos
+tiques), margens 55–371; o quadro do nosso (o `hero.frame` novo do log, `UnitView.drawn`) é o mesmo nos 65. s01 (o mesmo andar)
+65/65. A cena do lançamento (l2_orig3_day/s01 × l2_p11_day/s01, `--frames 0-15,96-143`): 64/65, o k61 de antes.
+`ours_spells.mjs` parte agora do estado do original por padrão (refs/spellvis/state_m10_spellvis_s7.json quando existe;
+`--no-state` volta à criação do herói).
+
+F3.2 parte 4 (morrer, ossos, ócio), 05/12: o despejo da unidade do cliente nos dois lados — orig_spells.py lê a CMap vista+0x9D0
+(+0x24 tipo, +8/+0xc, +0x8c, +0x78, +0xa8, +0x9c, +0x74, +0x70, +0x184) e ours_spells.mjs o `view.client` — e a comparação
+campo a campo por tique (scratch animcmp.py: pares pelo tipo e a célula no k0). A atualização da unidade (0x6c/0x6e/0x6f/0x70 no
+laço do cliente) põe +0x184 pelo HP +0x104 (< −600 5, < −40 4, < −20 3, < −10 2, < 1 1); ao entrar em 1 vindo de 0: +0xa8 = 2 ×
+DyingPhases do tipo def+0x94, +0x8c = 6, +0x9c = 0; 0x46617c caso 6 +0x74 = +0x9c++; 0x4632a1 caso 6 a fase +0x74 / 2 do morrer,
+caso 0 com +0x184 = 1 a última fase, com 2..4 e ossos a fase +0x184 − 2 dos ossos, 5 nada. O corpo que cai direto em 2+ (o
+Fireball: 30 → −21) não anima. No nosso: `ClientUnit.hp` pelo HP visto (vivo `hp`, caído `corpseHp`) antes do tique, e o desenho
+pela unidade do cliente também nas mortas. A +0x70 inicial é fn_0x5514ce(rumo) ((rumo + 8) >> 4): com `Unit.dir` (rumo >> 4)
+1607 de 2015 direções iguais no s01, agora todas. Resultado (die_orig_day × die_p2_day, s01 Fire Arrow e s02 Fireball, 30 unidades
+× 65 tiques): +0x78, +0x74, +0x70, +0x9c e +0xa8 iguais em 1950/1950 nas duas — o morrer da cobra (k19–k28), o corpo, o ócio dos
+4 morcegos (+0x9c 160.. contínuo desde a carga) e o andar/golpe do herói. Pelos pixels (anim_match --sheet 75 --at 27.5 42.5
+--frames 0-8,74-113): s01 65/65 (parado 2 ×19, morrer 79–82 × 2, 83 ×31, ossos 103 ×7 no k58 com o HP −25); s02 53/65 — os k19–30
+são a explosão do Fireball por cima (no original mais a noroeste e ~4 tiques mais longa: F3.3), os ossos 103 nos dois. Fora
+(não visto no original): o ramo "+0x184 = 1 com o anterior 1" (+0xa8 = 4, +0x9c = 2 × DyingPhases − 4) — o HP do corpo 0 → −9 no
+k40 do s01 não o dispara no original; [est] o HP do corpo chega por outro pacote. O s03 (Wall of Fire) não serve: no original as
+unidades já viraram antes do k0 (o a2_lab ainda sorteia o olhar em volta), então o mundo dele diverge do nosso desde o começo.
+[est] sem ossos o exe desenha o parado da unidade com +0x184 ≥ 2; o nosso fica na última fase do morrer.
+
+F3.2 parte 5 (a mordida 0x71 por tique), 05/12: a cena de sempre com 200 tiques (scratch scene_melee.json, s01): as cobras chegam
+ao herói e mordem. A 1.ª rodada do original divergiu antes do k0 (unidades já viradas; nenhuma mordida); a 2.ª (melee_orig2_day) ×
+o nosso (melee_p2_day): 30 unidades × 201 tiques, +0x78/+0x74/+0x70/+0x9c/+0xa8/+0x184 iguais em 6030/6030 — 33 tiques de mordida
+(st 3; a 1.ª, no k109, cortada no 6.º tique pela morte da cobra: +0x8c = 6 passa por cima, como no original),
+24 de morrer, 191 de andar, 63 de giro, a magia do cajado do herói (8) 120, e o ócio de morcegos e dragão. O HP do herói fica em
+42 nos dois.
