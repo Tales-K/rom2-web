@@ -553,6 +553,10 @@ sol da hora (tan de 0x4a4429 sobre o ângulo DAT_006226d8 de 0x474d98, por px ac
 **A cena das capturas igual (2026-12-05)**: o ours_spells parte do t16 21 do estado m10_mage do original (antes do tique 34, com as falas
 fechadas em tempo real) e o herói para na mesma célula (21,5; 42,5); "stop" = "hold" (0x18 → 0x570b8b). Região do efeito de noite: Wall of
 Fire 45,0 → 25,2, Light 41,1 → 22,6, Fireball 34,8 → 21,5, Fire Arrow 26,3 → 19,7.
+**L1, a partida e o voo dos projéteis (2026-12-05)**: `mission/launch.ts` (0x46707e, 0x46c1d0, 0x46a215): o projétil de magia sai da
+mão (ShootOffset do def; o herói usa o do humano da pasta), anda dist/200 (ou /0x180 na Fireball) passos de (destino − posição)/restantes
+e vive pelos passos dele, não pelo projétil do sim. Fire Arrow e Fireball a < 1 px do original por passo e com o mesmo número de quadros
+(antes 17–24 px e um quadro a menos). Sobra: o nosso lança 2 tiques depois na cena (o ciclo do sim) e os raios sem captura.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

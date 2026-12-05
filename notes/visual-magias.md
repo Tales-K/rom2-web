@@ -209,6 +209,16 @@ Lacunas que valem para várias magias:
   - Para portar: `Effects` precisa do tipo e da direção (+0x70) de quem lançou no tique de lançar (o sim já dá `p.from`), dos
     ShootOffset/Center do units.json e de uma interpolação própria (não a posição do sim) por dist/200 (10/0x12/0x28) ou dist/0x180 (0xc)
     passos; os raios partem do mesmo ponto.
+  - **Portado (05/12, `mission/launch.ts`, `launch_test`):** `Effects` cria o voo do cliente nos projéteis 10/0xc/0x12/0x28 de magia
+    (o def pelo `defKind`: o herói vai ao humano da pasta; a partida por `launchPoint` com a direção `Unit.dir` de quem lança no tique
+    em que o projétil nasce; os passos por `launchSteps` da distância do centro de quem lança; um `flightStep` por tique desde o
+    nascimento, com o destino refeito do centro da unidade-alvo). O efeito vive pelos passos dele e não pelo projétil do sim: o último
+    passo (já no alvo) ainda se desenha depois do impacto, e com 0 restantes sai. Altura: o chão do ponto (z 0 → +0x10 do alvo não
+    entra [est]; a altura da mão já está no ShootOffset). Os raios 0x1c/0x1e partem de `launchPoint` na altura do chão do ponto.
+    Medido (cena p7, noite, `log.json` do original: sx, sy − alt): Fire Arrow 7 quadros, erro por passo 0,4–0,9 px (antes 18–24 px e 6
+    quadros); Fireball 3 quadros, 0,0–0,8 px (antes 17–21 px e 2 quadros). Os raios (10, 11) não têm captura do original ainda.
+    O que sobra fora do L1: o nosso projétil nasce 2 tiques depois (t16 194 × 192) e os lançamentos seguintes se afastam (218 × 213,
+    226 × 220): o ciclo de lançar do sim nesta cena, não o desenho.
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
@@ -302,22 +312,22 @@ Por magia (o que ainda não está fiel ao exe; "—" = nada pendente além da ca
 
 | id | magia | lacuna |
 |---|---|---|
-| 1 | Fire Arrow | L1 (partida e altura); L2 (luz raio 0, 0x10). Rastro, quadros e voo dist/200 = 7 tiques iguais |
-| 2 | Fireball | L1; L2 (luz do projétil raio 1 e da explosão pelo quadro; luz das brasas). Explosão 22 passos, som 513, chão queimado, chama e vapor iguais |
+| 1 | Fire Arrow | L2 (luz raio 0, 0x10). Rastro, quadros e voo dist/200 = 7 tiques iguais; partida e passos (L1) a < 1 px |
+| 2 | Fireball | L2 (luz do projétil raio 1 e da explosão pelo quadro; luz das brasas). Explosão 22 passos, som 513, chão queimado, chama e vapor iguais |
 | 3 | Wall of Fire | L2 (piscar 0/0xc por célula). Sprite 15 por célula, som ambiente 90, chão queimado iguais |
 | 4 | Protection from Fire | — |
-| 5 | Ice Missile | L1; L2 (luz raio 0) |
+| 5 | Ice Missile | L2 (luz raio 0); L1 portado sem captura |
 | 6 | Poison Cloud | — |
 | 7 | Blizzard | — |
 | 8 | Protection from Water | — |
 | 9 | Acid Stream | — |
-| 10 | Lightning | L1 (o raio parte do ponto do sim + 20 px, não da mão); L2 (quadro × 10 nas células dos pontos) |
-| 11 | Prismatic Spray | L1; L2 (como o 10) |
+| 10 | Lightning | L1 portado (parte da mão), sem captura do original; L2 (quadro × 10 nas células dos pontos) |
+| 11 | Prismatic Spray | L1 portado, sem captura; L2 (como o 10) |
 | 12 | Invisibility | L3 (alfa 0,5 [est]) |
 | 13 | Protection from Air | — |
 | 14 | Darkness | L2 (é todo o visual: sombra 0xc nas células e L = 0x50 no relevo) |
 | 15 | Light | L2 (é todo o visual: sombra 0 e L = 0) |
-| 16 | Stone Missile | L1; L2 (luz raio 0) |
+| 16 | Stone Missile | L2 (luz raio 0); L1 portado sem captura |
 | 17 | Wall of Earth | — |
 | 18 | Stone Curse | L3 (dessaturar [est]) |
 | 19 | Protection from Earth | — |
