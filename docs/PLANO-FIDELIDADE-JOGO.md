@@ -591,6 +591,27 @@ brilho +12,8 → +2,0 de noite). A cor da hora saiu do filtro do mundo para os c
 no sprite (a árvore na Light igual ao original). O azul da noite não faltava (o k0 das capturas é antes da hora; B/R 1,59 × 1,63);
 sobra +4 por canal de dia e de noite, parte do 565 do original. Falta: o momento da Darkness/Light (k2–4 no original, k16 no nosso).
 
+**F3.2 — plano (2026-12-05).** Medir o quadro desenhado em cada tique, pelos pixels, nas capturas dos dois lados
+(`tools/refcap/anim_match.py`: correlação de cada quadro da folha, com a cor do jogador de human.pal, na janela da unidade) e portar a
+regra do cliente. A regra (lida em 0x46617c e 0x4632a1): a unidade do cliente fica no estado do pacote (+0x8c) pelo número de tiques
+que o servidor manda (+0xa8, contado para baixo); no ataque/magia (estados 7 e 8) o quadro é `def+0x54[+0x74]`, a tabela por tique
+(AttackAnimFrame repetido AttackAnimTime vezes [est: a montagem da tabela não lida]), com +0x74 = o contador +0x9c que soma 1 por tique
+desde o início do estado; nos tiques def+0x11c (ShootDelay) e def+0x120 os ganchos da vtable (+0x5c/+0x60 na magia, +0x58/+100 no
+ataque); acabado o estado, o parado da direção (caso 0). Partes:
+1. A ferramenta e a 1.ª medida (herói mago com cajado, m10_mage, spellvis s01 de dia). **Feita.**
+2. Ataque e magia pela tabela por tique a partir do início do estado, pela duração do servidor, e o parado depois (hoje esticamos as
+   6 fases sobre o ciclo de ataque); o início da magia 2 tiques antes (k3 no original, k5 no nosso).
+3. Andar (caso 1: +0x74 do contador +0x9c >> 4 [est]) e virar (caso 5: +0xc4 anda 1/+0xa8 da diferença por tique, direção = +0xc4 >> 4).
+4. Morte e ossos (casos 3 e 6, def+0x120), ócio dos 5 tipos com IdlePhases.
+5. Capturas no `a2_lab` por tipo (espadachim, arqueiro, monstros dos pares synth): ataque, morte, andar, cada um com a sequência igual
+   por tique.
+Pronto quando: as sequências medidas iguais tique a tique nas cenas capturadas.
+**F3.2 parte 1 (2026-12-05):** `anim_match.py --cap refs/spellvis/l2_orig3_day/s01 --vs refs/spellvis/l2_p9_day/s01 --sheet
+hero_mage_st --at 21.5 42.5 --pal 1` (margem > 50 em 63 de 65 tiques do original e em todos do nosso). Original: parado 12 ×3, a
+magia 132–137 × 2 tiques cada (k3–k14), parado ×9, o golpe do cajado 132–137 × 2 (k24–k35), parado ×6, golpe (k42–k53), parado ×7 —
+um golpe a cada 18 tiques. Nosso: parado ×5, a magia 132 ×3, 133 ×2, 134 ×3, 135 ×2, 136 ×3, 137 ×10, e o cajado em pedaços (132 ×4,
+133 ×2, 134 ×2, recomeça) a cada 8–9 tiques. Iguais: 3 de 65 tiques. É a parte 2.
+
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
 encantar #13/#15, som do livro/olho #16), taverna dos druidas e regra dos nomes, escola de magia. Pronto quando: SSIM ≥ 0,98 nas
