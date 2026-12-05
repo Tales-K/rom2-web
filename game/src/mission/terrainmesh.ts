@@ -211,7 +211,7 @@ export class TerrainMesh {
     }
   }
 
-  /** Recorte por bloco e quadro da água (`step` 0..3). `view` em px do mundo. */
+  /** Recorte por bloco e quadro da água (`step` 0..3; 4 = "Object animations" desligada: o grupo 0 em toda água, 0x404e0e). `view` em px do mundo. */
   update(view: { x: number; y: number; w: number; h: number }, step: number): void {
     // a borda de baixo sobe até 127 px com o relevo: margem de 4 células
     const m = 4 * TILE;
@@ -226,7 +226,7 @@ export class TerrainMesh {
       const wl = this.water[i]!;
       if (wl.length && (fresh || step !== this.waterStep)) {
         const buf = this.uvBufs[i]!, uv = buf.data as Float32Array;
-        for (const wt of wl) this.writeUV(uv, wt.v, (32 + 4 * ((wt.g + step) & 3) + wt.w) * 16 + wt.r);
+        for (const wt of wl) this.writeUV(uv, wt.v, (32 + 4 * (step & 4 ? 0 : (wt.g + step) & 3) + wt.w) * 16 + wt.r);
         buf.update();
       }
     }

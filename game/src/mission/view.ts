@@ -524,13 +524,15 @@ export class MapView {
     for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const i = cy * this.chunkCols + cx; if (this.chunks[i]) vis.add(i); }
     for (const i of this.visibleChunks) if (!vis.has(i)) this.chunks[i]!.visible = false;
     // água: 4 quadros, um a cada 5 unidades de tempo (UnityAllods MapView: LevelTime % 20 / 5)
-    const step = Math.floor(now / (5 * ANIM_UNIT_MS)) & 3;
+    // "Object animations" desligada (DAT_005f17ec = 0): o exe usa o quadro 0 da água (0x404e0e) e dos objetos (0x406f43)
+    const frozen = this.game.state.settings.objectAnimations === false;
+    const step = frozen ? 4 : Math.floor(now / (5 * ANIM_UNIT_MS)) & 3;
     for (const i of vis) {
       const fresh = !this.visibleChunks.has(i);
       if (fresh) this.chunks[i]!.visible = true;
       if (fresh || step !== this.waterStep) {
         for (const wt of this.water[i] ?? []) {
-          const t = this.tileTex[(32 + 4 * ((wt.g + step) & 3) + wt.w) * 16 + wt.r];
+          const t = this.tileTex[(32 + 4 * (step & 4 ? 0 : (wt.g + step) & 3) + wt.w) * 16 + wt.r];
           if (t) wt.s.texture = t;
         }
       }
@@ -540,7 +542,7 @@ export class MapView {
     if (this.terrainMesh) { this.updateTerrainLight(false); this.terrainMesh.update(view, step); }
     this.updateShade(view);
     const t1 = performance.now();
-    this.worldAnim?.update(view, now);
+    this.worldAnim?.update(view, now, frozen);
     const t2 = performance.now();
     const margin = 160;
     // a unidade que saiu do mundo (o objeto desfeito que o Summon/Animate Dead reaproveita) leva a vista junto

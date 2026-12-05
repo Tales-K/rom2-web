@@ -13,8 +13,9 @@ import { SPEED_LEVELS, speedFactor, speedLevel } from "../mission/gamespeed";
  * "Game Options" como no original (refs/original/mission_game_options.png, 19/10): janela 576×416, "Game Speed" (controle de volume horizontal),
  * coluna esquerda Day/Night changes / Smoothing / Shadows / Dynamic lighting / Object animations, coluna direita Show Health / Display damage
  * points / Tips / Alt. message colors e "AutoCast for units:" (Own / Allies / Neutral), três grupos de opção (Formation Mode, Retreat Mode,
- * AutoCast mode) e Ok / Cancel (Cancel e Esc desfazem as mudanças). Têm efeito velocidade, suavização, dia/noite, vida, formação, recuo e AutoCast (Own/Allies/Neutral e
- * modo → byte AutoCasting, sim/behaviors.ts autocastBits; padrão do original: Own + Average); os demais campos são gravados em game.state.settings (ui/../core/state.ts).
+ * AutoCast mode) e Ok / Cancel (Cancel e Esc desfazem as mudanças). Todas têm efeito (o de cada uma, lido no exe e medido no original:
+ * tools/refcap/original/probe_options.py); AutoCast (Own/Allies/Neutral e modo) → byte AutoCasting, sim/behaviors.ts autocastBits; padrão do original:
+ * Own + Average.
  */
 export function openGameOptions(game: Game, parent: Container, opts: { onChange?: (s: Settings) => void; onClose?: () => void } = {}): MenuWindow {
   const W = 576, H = 416;
@@ -28,7 +29,8 @@ export function openGameOptions(game: Game, parent: Container, opts: { onChange?
     onClose: () => { if (!done) { Object.assign(st.settings, before); setTipsEnabled(tipsBefore); } opts.onClose?.(); },
   });
   const changed = () => { st.saveSettings(); opts.onChange?.(st.settings); };
-  const ok = () => { done = true; changed(); win.close(); };
+  // Ok (0x4417fa, ramo 0x445): com "Object animations" desligada o exe zera também "Dynamic lighting"
+  const ok = () => { done = true; if (st.settings.objectAnimations === false) st.settings.dynamicLighting = false; changed(); win.close(); };
   const cancel = () => { Object.assign(st.settings, before); setTipsEnabled(tipsBefore); changed(); done = true; win.close(); };
   void loadMenuKit().then(kit => {
     if (win.closed) return;
