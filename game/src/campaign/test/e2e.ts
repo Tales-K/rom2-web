@@ -9,8 +9,10 @@
  *   A  partida direta, com verificação a cada etapa (missão oferecida, ordem, vars gravadas, vídeos, grupo, ouro/XP/itens, galeria);
  *   B  a mesma partida RECARREGANDO do save (slot -> JSON -> slot) em cada ponto de salvamento: o resultado final tem de ser idêntico ao de A;
  *   C  derrota (10 e 30) -> a campanha não muda e o herói volta ao da entrada; mid-mission: snapshot da 10, recarregar e terminar igual.
- * Vitórias: 10 e 20 são "reais" (o herói anda; o script decide); as outras 44 são "forçadas" (ver e2e_pilot.ts: o script roda 3 s e a vitória é
- * declarada com as variáveis de cenário que o script gravaria) porque os pilotos de src/sim/test/missions_*.ts não têm API reutilizável.
+ * Vitórias (F6): toda missão com plano em realpilot.ts tenta primeiro a vitória REAL (o piloto só dá ordens ao grupo; combate do sim, o
+ * script decide; ouro, XP e skillExp do herói vêm da missão, como MissionScene.leave); sem plano ou sem vitória, ela é "forçada" (o script
+ * roda 3 s e a vitória é declarada com as variáveis que o script gravaria) e o relatório lista o motivo. Na loja o jogador se equipa (a peça
+ * mais cara que cabe em 60 % do ouro por slot) e compra poções de cura; o estoque é o do servidor portado (as tabelas do exe).
  */
 import { addToFameHall, campaignCtx, enterTown, hallStatsOf, hallXp, loadItemPool, loadShopsData, routeTownArrival } from "../runtime";
 import {
@@ -18,7 +20,7 @@ import {
   hiredMercs, innPatrons, isDone, leaveTown, rng, stageOf, talkTo, toggleHire,
 } from "../engine";
 import { syncLegacy } from "../progress";
-import { shopStock, takeFromStock } from "../shops";
+import { shopStock, takeFromStock, type ExeShopTables } from "../shops";
 import { readMask, unlockedCutscenes } from "../../ui/cutsceneGallery";
 import { GameState } from "../../core/state";
 import { SaveManager } from "../../core/save";
@@ -37,10 +39,17 @@ import { ARROW_SPRITES, auraVisible, spellSpriteId } from "../../mission/fxrules
 import type { Unit } from "../../sim/world";
 
 import { TICKS_PER_SEC } from "../../sim/types";
+import { HeroInventory } from "../../mission/inventory";
+import type { MissionData } from "../../mission/setup";
 console.info = () => { /* mudo: o jogo registra cada autosave */ };
 const QUICK = proc.argv.includes("--rapido");
 const SHOPS = json<ShopsData>("data/campaign-shops.json")!;
-const POOL = Object.values(json<Record<string, PoolItem>>("data/items.json") ?? {});
+const ITEMS = json<Record<string, unknown>>("data/items.json") ?? {};
+const POOL = Object.values(ITEMS) as PoolItem[];
+/** Small Potion of Healing */
+const HEAL_POTION = "3654";
+/** as tabelas do exe: o estoque sai do servidor portado (Shop_Generate 0x522767, campaign/shops.ts generateStockExe), como na ShopScene */
+const EXE_SHOP = ((items, spells) => (items && spells ? { items, spells } : undefined))(json<ExeShopTables["items"]>("data/item-tables.json"), json<ExeShopTables["spells"]>("data/spells.json"));
 
 // ------------------------------------------------------------------ oráculos independentes do motor (notes/campaign.md)
 /** Vídeos que a campanha original toca, na ordem das vitórias: 10 teleport; 30 stars; crown na 2ª de 70/80; 110 knights (779=0) ou druids (779=1). */
@@ -68,6 +77,8 @@ interface Report {
   sig: string; fame?: { rank: number; score: number }; gallery: string[]; missions: number;
   /** missões jogadas com Igles / Dina / ao menos um mercenário, e itens comprados */
   withIgles: number; withDina: number; withMercs: number; maxMercs: number; bought: number;
+  /** vitórias reais (realpilot.ts) e as missões com piloto real que não venceram, com o motivo */
+  realWins: number[]; realFails: string[];
 }
 
 /**
@@ -118,6 +129,7 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
   let goldExp = hero.gold, expExp = 0;
   const bought: string[] = [];
 
+  const realWins: number[] = [], realFails: string[] = [];
   let real = 0, forced = 0, points = 0, reloads = 0, withIgles = 0, withDina = 0, withMercs = 0, maxMercs = 0;
   let scene = "town" as "town" | "globalmap" | "mission" | "end";
   let params: unknown;
@@ -175,11 +187,11 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
     }
     const added = availableMissions(st).filter(m => !before.has(m));
     if (diligent && town === 2 && stage === 30) ex(availableMissions(st).includes(30) && (added.includes(30) || before.has(30)), `Kaarg estágio 30: Igles oferece a 30 (${[...availableMissions(st)]})`);
-    if (diligent && town === 2 && stage === 30) ex(st.party.includes(22), "Igles entra no grupo ao falar na 30");
+    if (diligent && town === 2 && stage === 30) ex(st.party.includes(22), "Igles entra no grupo ao chegar a Kaarg no 30 (exe 0x4f312a)");
     // loja: uma compra por cidade e estágio (o item mais barato que cabe em 1/4 do ouro)
     if (town !== 1 || stage === 10 || true) {
       const fkey = `e2e_shop_${town}_${stage}`;
-      const stock = shopStock(st, SHOPS, town, POOL);
+      const stock = shopStock(st, SHOPS, town, POOL, EXE_SHOP);
       ex(stock.shelves.length === 4 && stock.shelves.some(s => s.length > 0), `loja ${town} estágio ${stage}: estoque gerado (${stock.shelves.map(s => s.length)})`);
       if (!g.state.progress.flags[fkey]) {
         g.state.progress.flags[fkey] = 1;
@@ -193,13 +205,34 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
           const inv = g.state.hero!.inventory.find(i => i.id === b.id);
           if (inv) inv.count = (inv.count ?? 1) + 1; else g.state.hero!.inventory.push({ id: b.id });
           ex(takeFromStock(st, town, b.shelf, b.id), `loja ${town}: item ${b.id} sai do estoque`);
-          const left = shopStock(st, SHOPS, town, POOL).shelves[b.shelf].find(i => i.id === b.id)?.count ?? 0;
+          const left = shopStock(st, SHOPS, town, POOL, EXE_SHOP).shelves[b.shelf].find(i => i.id === b.id)?.count ?? 0;
           ex(left === count0 - 1, `loja ${town}: estoque ${count0} -> ${left}`);
           bought.push(b.id);
         }
+        // o jogador se equipa para as vitórias reais: por slot, a peça mais cara que cabe em 60 % do ouro e vale 30 % mais que a vestida;
+        // depois poções de cura pequenas (até 15) com até 1/10 do ouro cada
+        const hero = g.state.hero!, inv = new HeroInventory(hero, { items: ITEMS } as unknown as MissionData);
+        const priceOf = (id: string | undefined): number => (id ? Number((ITEMS[id] as { price?: number } | undefined)?.price ?? 0) : 0);
+        const cands = stock.shelves.flatMap((sh, i) => sh.map(it => ({ shelf: i, it }))).filter(c => c.it.count > 0 && inv.slotOf(c.it.id) && inv.usableByHero(c.it.id))
+          .sort((a, b) => b.it.price - a.it.price);
+        for (const c of cands) {
+          const slot = inv.slotOf(c.it.id)!;
+          if (c.it.price > hero.gold * 0.6 || c.it.price <= priceOf(hero.equipment[slot]) * 1.3 || inv.canEquip(c.it.id)) continue;
+          if (!takeFromStock(st, town, c.shelf, c.it.id)) continue;
+          hero.gold -= c.it.price; goldExp -= c.it.price;
+          inv.equip(c.it.id);
+          bought.push(c.it.id);
+        }
+        const pot = stock.shelves.flatMap((sh, i) => sh.map(it => ({ shelf: i, it }))).find(c => c.it.id === HEAL_POTION);
+        for (let n = 0; pot && n < 15 && pot.it.price <= hero.gold / 10 && (inv.hero.inventory.find(e => e.id === HEAL_POTION)?.count ?? 0) < 15; n++) {
+          if (!takeFromStock(st, town, pot.shelf, HEAL_POTION)) break;
+          hero.gold -= pot.it.price; goldExp -= pot.it.price;
+          inv.add(HEAL_POTION);
+          bought.push(HEAL_POTION);
+        }
       } else {
         // reabrir a loja no mesmo estágio mostra o mesmo estoque (guardado no save)
-        ex(shopStock(st, SHOPS, town, POOL) === st.stock[String(town)], `loja ${town}: estoque estável`);
+        ex(shopStock(st, SHOPS, town, POOL, EXE_SHOP) === st.stock[String(town)], `loja ${town}: estoque estável`);
       }
     }
     st0().progress.flags[`e2e_visit_${town}`] = st.log.length + 1;
@@ -325,7 +358,8 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
       ex(res.outcome === "complete", `missão ${m}: vitória do piloto ${res.mode} (${res.outcome}, causa ${res.cause}, ${res.ticks} tiques)`);
       if (res.outcome !== "complete") { scene = "end"; break; }
       if (res.mode === "real") checkFx(m, res, v, ex);
-      if (res.mode === "real") real++; else forced++;
+      if (res.mode === "real") { real++; realWins.push(m); } else forced++;
+      if (res.realFail) realFails.push(`${m}: ${res.realFail}`);
       if (res.party.companions.includes(22)) withIgles++;
       if (res.party.companions.includes(23)) withDina++;
       if (res.party.mercs) withMercs++;
@@ -385,12 +419,12 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
   /** Resumo da partida (antes do teste de "novo jogo", que troca o herói). */
   function finish(): Report {
     ex(g.state.hero!.gold === goldExp && (g.state.hero!.exp ?? 0) === expExp, `ouro/XP finais ${g.state.hero!.gold}/${g.state.hero!.exp} = ${goldExp}/${expExp}`);
-    ex(bought.every(id => g.state.hero!.inventory.some(i => i.id === id)), `itens comprados continuam no inventário (${bought.length})`);
+    ex(bought.every(id => id === HEAL_POTION || g.state.hero!.inventory.some(i => i.id === id) || Object.values(g.state.hero!.equipment).includes(id)), `itens comprados continuam no inventário ou no corpo (${bought.length})`);
     const fin = camp();
     return {
       label: o.label, hero: v.label, problems, checks, log: [...fin.log], videos: [...g.video.played], real, forced, points, reloads,
       sig: stable({ hero: g.state.hero, progress: g.state.progress, videos: g.video.played }), fame,
-      gallery: unlockedCutscenes(G).map(c => c.id), missions: fin.log.length, withIgles, withDina, withMercs, maxMercs, bought: bought.length,
+      gallery: unlockedCutscenes(G).map(c => c.id), missions: fin.log.length, withIgles, withDina, withMercs, maxMercs, bought: bought.length, realWins, realFails,
     };
   }
 }
@@ -446,10 +480,12 @@ for (const v of E2E_VARIANTS) {
   const rp = await playthrough(v, { label: `${v.label} (final druidas)`, ending: 1, reload: false, failAt: [10, 30] });
   reports[v.id] = rp;
   report(rp);
+  check(rp.realWins.includes(10) && (v.mage && !v.female || rp.realWins.includes(20)), `${v.label}: vitórias reais no sim (piso da F6: 10${v.mage && !v.female ? "" : " e 20"}): ${rp.realWins.join(",")}`);
   const canon = D.validation?.canonical?.[v.id];
   check(!!canon && stable(rp.log) === stable(canon.order), `${v.label}: ordem das missões = ordem canônica do original (${rp.log.join(",")})`);
   console.log(`      vídeos: ${rp.videos.join(" > ")}; galeria: ${rp.gallery.join(",")}; hall: posição ${rp.fame?.rank}
-      grupo: Igles em ${rp.withIgles}, Dina em ${rp.withDina}, mercenários em ${rp.withMercs} missões (até ${rp.maxMercs}); ${rp.bought} compras`);
+      grupo: Igles em ${rp.withIgles}, Dina em ${rp.withDina}, mercenários em ${rp.withMercs} missões (até ${rp.maxMercs}); ${rp.bought} compras
+      vitórias reais: ${rp.realWins.join(",")}${rp.realFails.length ? `\n      sem vitória real: ${rp.realFails.join("\n        ")}` : ""}`);
 }
 console.log(`  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 

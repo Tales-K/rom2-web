@@ -687,6 +687,26 @@ continuam baratos; DLL casos 0x5a/100, `local_c != 2`). O mapa-múndi entre miss
 sem cidade, e o local atual), as ofertas da taverna, os mercenários (estado, cidade, contrato), os vídeos e as variáveis gravadas
 batem nos 20 traços.
 
+**Parte 2 feita em parte (2026-12-05): vitórias reais no e2e.** game/src/campaign/test/realpilot.ts: planos por missão (10, 20, 21, 30,
+31, 32, 40–43, 50–52; ids e pontos dos scripts e dos pilotos de sim/test/missions_*.ts) executados só com ordens ao grupo — andar
+(caminho em largura nas células andáveis e o clique ~8 células adiante, como o jogador: a caminhada do exe desiste em alvo longe e fica
+com a ordem pendurada), atacar o inimigo a ≤ 7 células (o inimigo que não perde vida em 20 s fica de lado), pegar saco, beber poção de
+cura abaixo de 45 % da vida (pacote 0x22 2 → 1). Sem teletransporte, `kill`, vida travada ou vitória declarada; o script decide. O
+e2e tenta a real e, sem vitória, cai na forçada (missão nova) e lista o motivo; ouro (o +0x3c do jogador menos o da entrada), XP e
+skillExp vêm da missão como na MissionScene.leave; a loja é a do servidor portado (tabelas do exe) e o jogador se equipa. Resultado
+(as 4 partidas diligentes): guerreiro, guerreira e maga vencem de verdade 10 e 20; o mago, a 10. Sem vitória real, com o motivo:
+20 (mago) e 21 (todos) o herói morre na luta (com 1000 de ouro não há poção de cura: a pequena custa 1000 em Plagat; com 10 poções o
+mago vence a 20 e um herói que sobrevive vence a 21); 30–52 encadeiam a fraqueza do herói, porque as forçadas não dão skillExp: morte
+do herói (31, 32, 40, 41, 51), de Igles/Dina (causas 3/4 em 30, 42, 43, 50, 52), o espadachim chega à saída (32, causa 5) e o
+ancião sem o estágio 4 no prazo (30). Falta para fechar: planos das 53–110, e o herói forte o bastante (vitórias reais em cadeia ou
+um herói da campanha medido no original nos pontos de passagem).
+
+**Parte 3 (2026-12-05): entre missões.** Mapa global (locais disponíveis em ordem, local atual), prateleiras das 4 cidades por
+estágio ({min, max, count, qty, mask}) e entrada de Igles/Dina conferidos contra o Scenario.dll em todos os passos dos 20 traços
+(dll_oracle.ts, parte 1: as 3 divergências corrigidas lá). O estoque de cada visita vem do gerador do servidor portado sobre essas
+prateleiras (tabelas do exe); a recompensa vem da missão jogada (ouro +0x3c, XP, skillExp). [est] em aberto: saves do original nos
+pontos de passagem não capturados (só os do início; o bloco do cenário é coberto pelo oráculo do DLL); formato do save fica na F7.
+
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos
 extras (F10, Home, =, −, H, F: manter só se o usuário quiser), formato do save e o que ele guarda (névoa).
