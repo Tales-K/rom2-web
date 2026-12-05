@@ -23,8 +23,8 @@ frente F2 abaixo.
 | Cidades | 95 cenários `town_*` (SSIM médio 0,985 na linha de base de 05/12; fixos 0,985, hovers 0,986, falas 0,986, cliques 0,981) | verificado (F4 fechada); overlay 100 % nas 3 cidades, Esc e falas |
 | Taverna | 26 cenários `inn_*` (SSIM 0,958), `inn_ssim.py` | quase (frequentadores sorteados; cartas sem animação; `card_3` a mais em Kaarg, overlay 91,4 %; taverna dos druidas espera save) |
 | Loja | 39 cenários `shop_*` (SSIM 0,964, interface 0,928), `shop_hit_compare.py` | verificado fora do estoque sorteado (#13–#16 iguais; overlay 100 %) |
-| HUD da missão | 68 cenários + 4 `mfix_*` de câmera e tique fixos (vista 0,90, painel 0,975, minimapa 0,97–0,98) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; overlay de cliques da missão 99,86 %; seleção/hover no relógio virtual do original abertos) |
-| Render do mapa | m10/m20 tela cheia (SSIM 0,90–0,95) | parcial (borda da névoa #27, ordem de desenho, altitude #26) |
+| HUD da missão | 68 cenários + 6 `mfix_*` de câmera e tique fixos (vista 0,91, painel 0,98–0,998, minimapa 0,97–0,98) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; overlay de cliques da missão 99,86 %; hover 0x4180c6 e seleção 0x417986 no relógio virtual feitos) |
+| Render do mapa | m10/m20 tela cheia (SSIM 0,90–0,95) | parcial (borda da névoa #27, ordem de desenho, altitude #26; névoa explorada 0x4582bc e o 565 feitos; anéis do relevo a conferir na m20) |
 | Sprites e animação | `units_audit.ts` (regra) | regras sim; sequências quadro a quadro não conferidas |
 | Comportamento/combate | tickcmp 100,0/99,9/100,0 %, golden 79,4 %, loadcmp | verificado onde portado; partida real ainda usa carregador e atributos antigos |
 | Visual das magias | `fxaudit.ts` (só a regra do sprite) | **não conferido** |
@@ -690,6 +690,21 @@ original) e a borda da névoa. (6) Fireball (s02): a explosão no mesmo lugar (1
 voltava ao 0. Abertos: seleção e hover no relógio virtual do original (cursor de amigo/inimigo e unidade selecionada não saem no
 arnês), as 16 unidades só do cliente (esquilos etc.) que o nosso não tem, w5cef88, a cena de espadachim/arqueiro (0x72, outra
 missão). (7) Os pontos do minimapa (0x465f3f): a cor 164 da human.pal do jogador e as 4 células vistas; herói e cobras como no original.
+
+**HUD da missão e vista, a rodada seguinte (2026-12-05):** (1) As "16 unidades só do cliente" da lista +0x9d0 são as 16 ESTRUTURAS
+do mapa (CStructure, vtable 0x5cd520, ids 0x6000 + id: torre, ponte, esfinges, casas, placa): no minimapa 0x46213e desenha cada uma
+como um retângulo tw × th << escala a partir do canto, na cor do dono (o nosso não as desenhava). Os bits de névoa do cliente são em
+2 × 2 (0x460b76 marca 0xc000 na célula vista e nas 3 vizinhas de baixo/direita) e o teste dos pontos é QUALQUER das 4 células; o
+nosso minimapa usa o mesmo (as células vistas iguais em 172/172 no despejo). Minimapa |d| 0,56 → 0,39 (k120) e 0,55 → 0,37 (k200).
+(2) A faixa escura em x < 90 da vista é a névoa explorada: por vértice 0 / 8 / 0x10 (0x406f43), a célula toda em 8 com pixel >> 1 &
+máscara (0x4582bc), toda em 0x10 preta, as mistas pela tabela de 16 níveis (0x457da7/0x457f5b); o nosso: alfa 128 e o filtro 565 no
+fim da vista. Vista mfix 0,9085 → 0,9116 / 0,9044 → 0,9078 / 0,905 → 0,9075; m10_hud 0,9465 → 0,9506. Os anéis do relevo não
+aparecem no mfix [aberto: m20]. (3) Hover e seleção: o hover 0x4180c6 pelos retângulos de seleção do desenho (vista +0x10c, a
+definição +0x84..+0x90; o último desenhado ganha) — os tiros miram 38 px acima do pé e `MapView.pickAmong` usa o mesmo retângulo; o
+clique sem seleção (0x4175c7 → 0x417986) só seleciona, de qualquer dono, sem ordem; o cursor sem seleção é o de seleção sobre
+unidade e o normal no resto (0x40b2b8); os comandos seguem a seleção, não o hover; a barra no inimigo selecionado. Cenas
+`mfix_k120_enemy` (painel 0,9976) e `mfix_k120_selected` (0,9968). Abertos: a cena de espadachim/arqueiro (0x72, outra missão),
+w5cef88, os anéis do relevo na m20, a seleção que morre [est].
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

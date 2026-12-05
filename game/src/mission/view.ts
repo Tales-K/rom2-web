@@ -189,6 +189,8 @@ export class MapView {
   /** unidades PRÓPRIAS selecionadas (a ativa + as demais), mantida pela cena a cada quadro: são elas que mostram a barra de seleção,
    *  mesmo enquanto `selectedId` aponta para o inimigo clicado (o painel mostra o alvo, mas a seleção do jogador continua — bug 11 de 28/10) */
   readonly selectedOwn = new Set<number>();
+  /** unidade de outro dono SELECIONADA de fato (clique sem seleção, 0x417986; não o alvo do clique de ataque): mostra a barra também */
+  selectedForeign = 0;
   /** unidade visível para o jogador (névoa de guerra); padrão: todas */
   isVisible: (u: Unit) => boolean = () => true;
   /** célula visível para o jogador (névoa de guerra); padrão: todas — projéteis, impactos, áreas e auras não se desenham sobre a névoa */
@@ -598,9 +600,9 @@ export class MapView {
       // os efeitos que mudam o desenho (Stone Curse, Invisibility: a invisível de quem não divide a visão não se desenha, 0x4632a1)
       const fx = this.effects.lookOf(u);
       v.root.visible = !u.phased && onScreen && this.isVisible(u) && !(fx.invis && !this.effects.invisSeen(u)) && !(u.state === "dead" && !v.sheet?.meta.blocks.bones && !v.sheet?.meta.blocks.dying && !this.dyingFallbackKey(u.kind));
-      // barra de vida/mana só na unidade PRÓPRIA selecionada (capturas do original m10: nenhum inimigo, nem selecionado, nem o herói sem seleção,
-      // mostra barra; o exe 0x465... desenha as dos demais em modo "apagado" que não aparece)
-      v.bar.visible = v.root.visible && u.alive && u.state !== "dying" && (this.selectedOwn.has(u.id) || u.id === this.selectedId || this.selectedExtra.has(u.id)) && !this.world.hostile(u.player, 1);
+      // barra de vida/mana na unidade PRÓPRIA selecionada e na de outro dono selecionada pelo clique sem seleção (mfix_k120_selected: a cobra
+      // selecionada com a barra verde, o herói sem); o alvo do clique de ataque não (a seleção do jogador continua, bug 11 de 28/10)
+      v.bar.visible = v.root.visible && u.alive && u.state !== "dying" && (((this.selectedOwn.has(u.id) || u.id === this.selectedId || this.selectedExtra.has(u.id)) && !this.world.hostile(u.player, 1)) || u.id === this.selectedForeign);
       // sombra só de unidade não morta (o UnityAllods a esconde nos mortos)
       v.shadow.visible = v.root.visible && u.state !== "dead";
       if (!v.root.visible) continue;
@@ -956,21 +958,26 @@ export class MapView {
     return this.pickAmong(wx, wy, filter, false) ?? (downed === "none" ? undefined : this.pickAmong(wx, wy, u => (downed === "all" || this.world.hostile(u.player, 1) || this.world.hostile(1, u.player)) && (!filter || filter(u)), true));
   }
 
-  /** `down` = só os caídos (inconscientes/sangrando: continuam alvo de golpe e de Heal), que só entram se não houver ninguém em pé sob o cursor. */
+  /** `down` = só os caídos (inconscientes/sangrando: continuam alvo de golpe e de Heal), que só entram se não houver ninguém em pé sob o cursor.
+   *  Como o cliente (0x4180c6): o desenho de cada unidade (0x406f43 → 0x404d99) guarda o retângulo de seleção do tipo (def +0x84..+0x90 =
+   *  SelectionX1, Y1, X2, Y2) no ponto desenhado menos CenterX/CenterY e a altura (o mesmo das barras, `barGeometry`); o hover cruza
+   *  o quadrado 3 × 3 do mouse com eles do último desenhado para o primeiro: acerta com X1 ≤ x ≤ X2 e Y1 ≤ y ≤ Y2. Medido no original
+   *  (mfix_k000_friend): o herói [288,341,320,383] e o mouse a 16 px do pé (y 384) fora dele. */
   private pickAmong(wx: number, wy: number, filter: ((u: Unit) => boolean) | undefined, down: boolean): Unit | undefined {
-    let best: Unit | undefined, bd = Infinity;
+    let best: Unit | undefined, bi = -Infinity;
+    const mx = Math.round(wx), my = Math.round(wy);
     for (const u of this.world.units) {
       if (!(down ? u.downed : u.active) || !this.isVisible(u)) continue;
       if (filter && !filter(u)) continue;
       const v = this.views.get(u.id);
-      const cy = u.y * TILE - this.unitLift(u) - (v ? v.offY + v.lift : 0);
-      const hw = Math.max(12, Math.min(28, (v?.sheet?.meta.cellW ?? 32) * 0.35));
-      const hh = Math.max(16, Math.min(40, (v?.sheet?.meta.cellH ?? 40) * 0.45));
-      const dx = wx - u.x * TILE, dy = wy - cy;
-      if (Math.abs(dx) <= hw && Math.abs(dy) <= hh) {
-        const d = dx * dx + dy * dy;
-        if (d < bd) { bd = d; best = u; }
-      }
+      const m = v?.meta as (AnimMeta & { SelectionY2?: number }) | undefined;
+      const { x1, x2, y: y1 } = this.barGeometry(u, v);
+      const cy = m?.CenterY ?? (m?.Height ?? 64) / 2;
+      const y2 = y1 + ((m?.SelectionY2 ?? cy + 12) - ((m as { SelectionY1?: number } | undefined)?.SelectionY1 ?? cy - 30));
+      if (mx < x1 || mx > x2 || my < y1 || my > y2) continue;
+      // o desenhado por último ganha: a ordem do desenho é o zIndex (sortableChildren), empate pela posição na lista
+      const i = v && v.root.parent === this.sorted ? v.root.zIndex * 4096 + this.sorted.children.indexOf(v.root) : -1;
+      if (i > bi || best === undefined) { bi = i; best = u; }
     }
     return best;
   }

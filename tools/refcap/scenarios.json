@@ -2808,6 +2808,18 @@
    "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_ours"
   },
   {
+   "id": "mfix_k120_enemy",
+   "desc": "Missao 10, cena fixa (camera [12,30], tique fixo; tools/refcap/spellvis/scene_fight.json): tique 120: mouse sobre a cobra mais perto do heroi (cursor de inimigo, retangulo de selecao 0x4180c6)",
+   "orig_by": "tools/refcap/spellvis/orig_spells.py --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_orig",
+   "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_ours"
+  },
+  {
+   "id": "mfix_k120_selected",
+   "desc": "Missao 10, cena fixa (camera [12,30], tique fixo; tools/refcap/spellvis/scene_fight.json): tique 120: botao direito no terreno e clique esquerdo na cobra viva mais perto (inimigo selecionado, 0x417986: o painel), mouse no painel; depois o heroi e selecionado de novo",
+   "orig_by": "tools/refcap/spellvis/orig_spells.py --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_orig",
+   "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_ours"
+  },
+  {
    "id": "mfix_k200_hurt",
    "desc": "Missao 10, cena fixa (camera [12,30], tique fixo; tools/refcap/spellvis/scene_fight.json): tique 200: o heroi (selecionado) ferido pelas mordidas (a vida do painel), mouse no painel",
    "orig_by": "tools/refcap/spellvis/orig_spells.py --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_orig",

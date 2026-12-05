@@ -52,6 +52,18 @@
    "mouse": "away"
   },
   {
+   "id": "mfix_k120_enemy",
+   "k": 120,
+   "mouse": "enemy"
+  },
+  {
+   "id": "mfix_k120_selected",
+   "k": 120,
+   "select": "enemy",
+   "mouse": "away",
+   "reselect": "hero"
+  },
+  {
    "id": "mfix_k200_hurt",
    "k": 200,
    "mouse": "away"

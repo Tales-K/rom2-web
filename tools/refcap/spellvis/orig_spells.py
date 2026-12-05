@@ -21,8 +21,9 @@ A corrida "base" (sem magia) dá o fundo: a diferença quadro a quadro isola o e
 `shots` na cena (scene_fight.json; `--no-shots` desliga): telas INTEIRAS (1024×768, com o HUD e o cursor desenhado pelo jogo) em
 tiques fixos, para o visualcmp — refs/original/<id>.png (o par do ours_spells.mjs em refs/ours/<id>.png). O mouse vai a `mouse`
 ("hero", "enemy" = a unidade do tipo do alvo viva mais perto do herói, "away" = (940,497) no painel, ou [x, y]), com a mesma conta
-de tela nos dois lados (célula − câmera) × 32, 16 px acima do pé; `select` (mesmos valores) antes da tela: botão direito no terreno
-(60,470), que tira a seleção, e clique esquerdo na unidade — a seleção fica para o resto da corrida; `step` tiques depois do clique
+de tela nos dois lados (célula − câmera) × 32, 38 px acima do pé (o centro do retângulo de seleção); `select` (mesmos valores) antes da tela: botão direito no terreno
+(60,470), que tira a seleção, e clique esquerdo na unidade — a seleção fica para o resto da corrida; `step` tiques depois do clique;
+`reselect` (mesmos valores) depois da tela: a mesma seleção, para os tiros seguintes
 (a seleção do original só aparece com o servidor andando), nos dois lados.
 
 Trava ABSOLUTA da pasta principal (scratch/refcap.lock da cópia de trabalho principal, também a partir de um worktree); o jogo fecha
@@ -209,7 +210,7 @@ def shot_pos(sc: dict, f: dict, mouse) -> tuple[int, int]:
     """A posição de tela do mouse de um tiro (a mesma conta no ours_spells.mjs)."""
     def px(x: float, y: float) -> tuple[int, int]:
         cx, cy = sc["camera"]
-        return int(round((x - cx) * 32)), int(round((y - cy) * 32)) - 16
+        return int(round((x - cx) * 32)), int(round((y - cy) * 32)) - 38   # o centro do retângulo de seleção (herói [288,341,320,383] com o pé em 400; 0x4180c6)
     if mouse == "hero":
         return px(f["hero"]["x"], f["hero"]["y"])
     if mouse == "enemy":
@@ -234,19 +235,34 @@ def fog_rows(rig: Rig) -> list[str]:
     return ["".join(str(v[y * w + x] >> 14) for x in range(w)) for y in range(h)]
 
 
+def select_unit(rig: Rig, f: dict, target) -> dict:
+    """Botão direito no terreno (tira a seleção) e clique esquerdo na unidade `target` (valores do shot_pos). No cliente o clique é a
+    seleção do retângulo 0x417986 (chamada pelo soltar do botão, 0x4175c7, sem seleção ou fora do cursor de ação): sem Shift tira a
+    seleção e marca a ÚLTIMA desenhada cujo retângulo (vista +0x10c) cruza o do clique, de qualquer dono, se não é estrutura (0x5cd398)
+    — no próprio quadro, sem o servidor. Devolve [quantas +0x140, a 1.ª +0x138, a sob o mouse +0x994] em cada passo."""
+    s, vc = rig.s, rig.vc
+    sel = lambda: [rig.p.i32(rig.view() + 0x140), rig.p.u32(rig.view() + 0x138), rig.p.u32(rig.view() + 0x994)]
+    dbg = {"before": sel()}
+    s.inp.click(*SHOT_TERRAIN, button="right")
+    vc.wait_gate(2)
+    dbg["right"] = sel()
+    # o cliente acha a unidade sob o mouse ao desenhar (vista +0x994): um quadro com o mouse em cima antes do clique
+    q = shot_pos(rig.sc, f, target)
+    s.inp.move(*q)
+    vc.wait_gate(3)
+    dbg["pos"], dbg["moved"] = list(q), sel()
+    s.inp.click(*q)
+    vc.wait_gate(2)
+    dbg["left"] = sel()
+    return dbg
+
+
 def take_shot(rig: Rig, sh: dict, f: dict, out: str) -> dict:
     s, vc = rig.s, rig.vc
+    seldbg = None
     if sh.get("select"):
-        s.inp.click(*SHOT_TERRAIN, button="right")
-        vc.wait_gate(2)
-        # o cliente acha a unidade sob o mouse ao desenhar (vista +0x994): sem um quadro com o mouse em cima, o clique cai no chão
-        q = shot_pos(rig.sc, f, sh["select"])
-        s.inp.move(*q)
-        vc.wait_gate(3)
-        s.inp.click(*q)
-        vc.wait_gate(2)
-        # a seleção só aparece depois de o servidor andar (a 1.ª corrida, sem isso: "No units selected" nos dois cliques): `step`
-        # tiques aqui e no nosso — os quadros seguintes ficam `step` tiques à frente nos dois lados
+        seldbg = select_unit(rig, f, sh["select"])
+        # `step` tiques aqui e no nosso — os quadros seguintes ficam `step` tiques à frente nos dois lados
         for _ in range(int(sh.get("step", 0))):
             vc.step(1, alive=s.g.check_alive)
         vc.wait_gate(2)
@@ -258,6 +274,18 @@ def take_shot(rig: Rig, sh: dict, f: dict, out: str) -> dict:
     meta = {"id": sh["id"], "k": f["k"], "t16": f["t16"], "mouse": list(pos), "select": sh.get("select"), "hero": f["hero"],
             "by": "tools/refcap/spellvis/orig_spells.py (shots)"}
     meta["fog"] = fog_rows(rig)
+    if seldbg is not None:
+        meta["select_dbg"] = seldbg
+    app = rig.vc.call(GET_APP)
+    meta["app404"] = rig.p.u32(app + 0x404)                 # estado da aplicação: == 1 liga o mouse da vista (0x40b2b8) e o hover 0x4180c6
+    meta["hover"] = rig.p.u32(rig.view() + 0x994)           # unidade sob o cursor (0x4180c6)
+    view = rig.view()
+    meta["mouse_app"] = [rig.p.i32(0x604510), rig.p.i32(0x604514)]   # o mouse da aplicação (0x604500 +0x10/+0x14)
+    n = rig.p.i32(view + 0x134)                                       # retângulos de seleção desenhados (+0x10c, ids +0x120)
+    rd, ids = rig.p.u32(view + 0x10C + 4), rig.p.u32(view + 0x120 + 4)
+    meta["sel_rects"] = [[rig.p.i16(ids + 2 * i)] + list(struct.unpack("<4i", rig.p.read(rd + 16 * i, 16))) for i in range(max(0, min(n, 64)))]
+    if sh.get("reselect"):                                   # devolve a seleção (ex.: o herói) para os tiros seguintes
+        meta["reselect_dbg"] = select_unit(rig, f, sh["reselect"])
     with open(os.path.join(out, f"{sh['id']}.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=1)
     s.inp.move(*flows.MOUSE_AWAY)

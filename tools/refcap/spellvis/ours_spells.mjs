@@ -74,9 +74,9 @@ const CLOCK_SCRIPT = `(() => {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SHOT_AWAY = [940, 497], SHOT_TERRAIN = [60, 470];
 
-/** a posição de tela do mouse de um tiro: a mesma conta do orig_spells.py (shot_pos) — (célula − câmera) × 32, 16 px acima do pé */
+/** a posição de tela do mouse de um tiro: a mesma conta do orig_spells.py (shot_pos) — (célula − câmera) × 32, 38 px acima do pé (o centro do retângulo de seleção, 0x4180c6) */
 function shotPos(sc, f, mouse) {
-  const px = (x, y) => [Math.round((x - sc.camera[0]) * 32), Math.round((y - sc.camera[1]) * 32) - 16];
+  const px = (x, y) => [Math.round((x - sc.camera[0]) * 32), Math.round((y - sc.camera[1]) * 32) - 38];
   if (mouse === "hero") return px(f.hero.x, f.hero.y);
   if (mouse === "enemy") {
     const alive = f.anim.filter(a => a[1] === sc.target.type && a[10] === 0);
@@ -275,14 +275,18 @@ async function main() {
           frames.push({ k, ...(await page.evaluate(FX_DUMP)) });
           for (const sh of shots.get(k) ?? []) {
             const f = frames[frames.length - 1], pos = shotPos(sc, f, sh.mouse ?? "away");
-            if (sh.select) {
+            // botão direito no terreno (tira a seleção) e clique esquerdo na unidade (o select_unit do orig_spells.py)
+            const selectUnit = async target => {
               await page.mouse.click(SHOT_TERRAIN[0], SHOT_TERRAIN[1], { button: "right" });
               await redraw();
-              const q = shotPos(sc, f, sh.select);
+              const q = shotPos(sc, f, target);
               await page.mouse.move(q[0], q[1]);
               await redraw();
               await page.mouse.click(q[0], q[1]);
               await redraw();
+            };
+            if (sh.select) {
+              await selectUnit(sh.select);
               for (let i = 0; i < Number(sh.step ?? 0); i++) await stepTick();   // como no original (o servidor anda)
             }
             await page.mouse.move(pos[0], pos[1]);
@@ -300,6 +304,7 @@ async function main() {
                 return rows; }) };
             fs.writeFileSync(path.join(a.shotsOut, `${sh.id}.json`), JSON.stringify(meta, null, 1));
             (f.shots ??= []).push(meta);
+            if (sh.reselect) await selectUnit(sh.reselect);   // devolve a seleção (ex.: o herói) para os tiros seguintes
             await page.mouse.move(1000, 750);
             await redraw();
           }

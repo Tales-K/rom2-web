@@ -590,3 +590,20 @@ original desenha tudo numa superfície 565 (cada cópia trunca): a vista do noss
 0,947, mission_hud_full 0,9486 → 0,9498 (|d| ~1,5 → ~1,15). A borda da névoa fica no mesmo lugar nos dois (perfis por coluna/linha
 iguais até 1 px). Os "anéis do relevo" não aparecem na diferença filtrada do mfix (o que sobra são as cobras em outro lugar, os
 números de dano e as barras) [aberto: conferir numa cena com relevo forte, m20].
+
+Hover e seleção no relógio virtual (05/12). O hover do cliente (0x4180c6) não é pela célula: o desenho (0x406f43 → 0x404d99) guarda
+o retângulo de seleção de cada unidade em vista +0x10c (16 bytes; ids i16 em +0x120, quantas em +0x134) — o SelectionX1/Y1/X2/Y2 da
+definição (+0x84..+0x90) no ponto desenhado menos CenterX/CenterY, a altura (+0x6c) e +0x10 — e o hover cruza a caixa 3 × 3 do mouse
+(0x604510/14) do ÚLTIMO desenhado para o primeiro. O tiro antigo (16 px acima do pé) ficava 1 px abaixo do herói [288,341,320,383]:
+por isso o cursor de amigo/inimigo não saía no arnês (app +0x404 = 1, o mouse da vista estava ligado). Agora os dois arneses miram 38 px
+acima do pé (o centro do retângulo) e `MapView.pickAmong` usa o mesmo retângulo (as bordas da barra, Y2 − Y1 da definição) e o maior
+na ordem de desenho. O clique: o soltar do botão (0x4175c7) com a vista +0x140 == 0 (nada selecionado) vai direto à seleção do
+retângulo 0x417986 — sem Shift tira a seleção e marca a última unidade desenhada sob o clique, de QUALQUER dono (não estrutura,
+0x5cd398), no próprio quadro (select_dbg: +0x140 0 → 1 no clique, sem passo do servidor; o "No units selected" de antes era o mouse
+fora do retângulo). O cursor com nada selecionado (0x40b2b8): o de seleção (graphics/cursors/select, DAT_00626ccc) sobre unidade e o
+normal (default, DAT_00626cb8) no resto. O nosso dava ordem de ataque/andar sem seleção; agora só seleciona, e os comandos (e as
+cabeças no lugar deles) seguem a seleção, não o hover; a cobra selecionada mostra a barra verde e o herói não. Cenas novas:
+mfix_k120_enemy (mouse sobre a cobra viva mais perto: hover 24598 nos dois, cursor de ataque) e mfix_k120_selected (botão direito,
+clique na cobra; `reselect: "hero"` devolve o herói para o k200). Painel: 0,9976 e 0,9968 (SSIM, 176 × 768); o k200_hurt segue com o
+herói selecionado. [est] a seleção que morre: o nosso volta à ativa; o original não conferido. A cobra no k200 tem +0x184 = 1 (HP < 1,
+caindo): o "enemy" do shot_pos usa só +0x184 == 0.

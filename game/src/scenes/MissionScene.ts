@@ -120,6 +120,8 @@ export default class MissionScene extends Scene {
   private mode: Mode = null;
   private spell: string | null = null;
   private selected?: Unit;
+  /** unidade de outro dono selecionada pelo clique sem seleção (0x417986): enquanto for a `selected`, nenhuma própria está selecionada */
+  private foreignSel?: Unit;
   /** unidade do jogador que recebe as ordens (a última unidade própria selecionada; o herói por padrão). `selected` pode ser um
    *  inimigo/NPC só para ver o painel (como no original, o painel "Heads" aparece no lugar dos comandos) sem tirar o comando de `active`. */
   private active!: Unit;
@@ -765,7 +767,7 @@ export default class MissionScene extends Scene {
 
   /** Unidades do jogador selecionadas: a ativa e as demais (vivas e em jogo); vazio se nada está selecionado (botão direito). */
   private selectedOwn(): Unit[] {
-    if (!this.selected) return [];
+    if (!this.selected || this.selected === this.foreignSel) return [];
     const out: Unit[] = [this.actor];
     for (const id of this.extra.list) {
       const u = this.world.get(id);
@@ -914,6 +916,14 @@ export default class MissionScene extends Scene {
         this.orderMove(cx, cy, false);
         this.setMode(null);
         return;
+    }
+    // nada selecionado (botão direito): o soltar do botão (0x4175c7) com a vista +0x140 == 0 vai direto à seleção do retângulo 0x417986,
+    // que tira a seleção e marca a ÚLTIMA unidade desenhada sob o clique, de qualquer dono (não estrutura), sem ordem nenhuma; no chão
+    // nada fica selecionado (sem andar, sem saco, sem alavanca)
+    if (!this.selected) {
+      if (target && isOwn(this.hero, target) && !hostileTo(target)) { this.selectUnit(target); this.voice(target, "select"); }
+      else if (target) { this.selected = target; this.view.selectedId = target.id; this.foreignSel = target; }
+      return;
     }
     // Alt+clique: força mover (ignora o que estiver sob o cursor: unidade, saco, alavanca)
     if (ck === "forceMove") { this.orderMove(cx, cy, false); return; }
@@ -1589,8 +1599,10 @@ export default class MissionScene extends Scene {
     if (p.x < PANEL_X && !overUi) {
       const w = this.worldPoint(p.x, p.y);
       const { cx: cellX, cy: cellY } = this.groundCell(w);
-      const overSack = !this.mode && !!sackAtCell(this.world, cellX, cellY, this.actor);
-      const overLever = !this.mode && !overSack && (switchAtCell(this.host, cellX, cellY) !== undefined || this.usableAt(cellX, cellY) !== undefined);
+      // nada selecionado: 0x40b2b8 com a vista +0x140 == 0 dá só o cursor de seleção sobre unidade e o normal no resto
+      const none = !this.mode && !this.selected;
+      const overSack = !this.mode && !none && !!sackAtCell(this.world, cellX, cellY, this.actor);
+      const overLever = !this.mode && !none && !overSack && (switchAtCell(this.host, cellX, cellY) !== undefined || this.usableAt(cellX, cellY) !== undefined);
       const u = overSack || overLever ? undefined : this.view.pick(w.x, w.y, undefined, this.mode === "cast" ? "all" : "hostile");
       this.view.hoverId = u?.id ?? 0;
       if (overSack || overLever) name = "pickup";   // sem cursor próprio de alavanca nas notas: a mão de "pegar" (interação)
@@ -1598,6 +1610,7 @@ export default class MissionScene extends Scene {
       else if (this.mode === "attack") name = "attack";
       else if (this.mode === "swarm") name = "swarm";
       else if (this.mode === "move") name = "move";
+      else if (none) name = u ? "select" : "default";
       else if (u) name = u !== this.actor && (this.world.hostile(u.player, 1) || this.world.hostile(1, u.player)) ? "attack" : "select";
       else name = "move";   // (o cursor "cantput" é do arrastar de itens, não do terreno intransitável)
     } else this.view.hoverId = 0;
@@ -1688,6 +1701,7 @@ export default class MissionScene extends Scene {
       if (this.extra.size) this.setExtra(this.extra.list.filter(id => { const x = this.world.get(id); return !!x && x.alive && x.active && isOwn(this.hero, x); }));
       // seleção PRÓPRIA (ativa + demais) para as barras de seleção: não some quando o painel passa a mostrar o inimigo clicado (bug 11 de 28/10)
       this.view.selectedOwn.clear();
+      this.view.selectedForeign = this.selected && this.selected === this.foreignSel ? this.selected.id : 0;
       for (const u of this.selectedOwn()) this.view.selectedOwn.add(u.id);
       this.hud.setParty(partyMembers(this.world, this.hero).map(u => ({
         id: u.id, name: u.name, hp: u.hp, maxHp: u.maxHp, alive: u.alive, portrait: this.portraitFor(u),
@@ -1696,7 +1710,9 @@ export default class MissionScene extends Scene {
       const hov = this.view.hoverId ? this.world.get(this.view.hoverId) : undefined;
       const show = hov && hov.alive && !this.itemUi.dragging ? hov : sel;
       this.infoUnit = show;
-      this.hud.showInfo(show ? this.infoFor(show) : undefined, this.portraitFor(show), !!show && show.player === this.hero.player);
+      // a barra de comandos (e as cabeças no lugar dela) segue a SELEÇÃO, não o hover: no original, com o herói selecionado e o mouse
+      // sobre a cobra, o painel mostra a cobra e os comandos ficam (mfix_k120_enemy); com a cobra selecionada, as cabeças (mfix_k120_selected)
+      this.hud.showInfo(show ? this.infoFor(show) : undefined, this.portraitFor(show), !!sel && sel.player === this.hero.player);
     }
     this.itemUi.update(this.pointer.x, this.pointer.y, this.pointer.inside, now);
     this.hud.updateHint(this.pointer.x, this.pointer.y, this.pointer.inside, this.itemUi.hintLines(this.pointer.x, this.pointer.y, this.pointer.inside));
