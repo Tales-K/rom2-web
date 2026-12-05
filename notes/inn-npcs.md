@@ -17,9 +17,11 @@ e clique em cada cartão; o sprite de cada cartão foi casado por NCC com os 8 q
 5. **Desenho** (Plagat 0x497adf): mercenários primeiro; 6 cartões por fileira em (176+48k, 416) do quadro 640×480, a 7ª em diante
    uma fileira ACIMA (y − 64); fundo `manback` (mercenário) / `manbacktalk` (demais); o cartão escolhido (`+0xb8`) avança
    `(i+1) % n` quando passaram > 125 ms (0x4980ad); os outros ficam no quadro em que pararam; ninguém é escurecido.
-6. **Nome** (painel verde; observado): linha 1 = `npcnames.txt[npc−1]`; linha vazia → humano "Mercenary" + 2ª linha = tipo
-   (`unitname.txt`), monstro → só o tipo na 2ª linha. O trecho do exe que troca o vazio por "Mercenary" não foi achado (o painel da
-   MISSÃO 0x494832 usa `npcnames[id−1]` com `flags & 0x11`, senão `unitname[tipo]` + "[nível]").
+6. **Nome** (painel verde): linha 1 = `npcnames.txt[npc−1]`; linha vazia → humano "Mercenary" + 2ª linha = tipo (`unitname.txt`),
+   monstro → só o tipo na 2ª linha. **Lido do exe (05/12)**: a ficha da unidade 0x46aa1d (a mesma da missão) com o nome +0xec vazio
+   escreve a linha 2 = `unitname[tipo]` e, se `flags & 0x11`, a linha 1 = main.txt 84 "Mercenary" quando o dono não é hostil (bit 1 da
+   diplomacia, 0x41e830) ou 83 "Enemy" quando é e o tipo < 0x40; nome não vazio → +0xec / +0xf8 (o nome do mapa partido no "|", ou
+   `npcnames[npc−1]` quando vazio e npc ≠ 0: 0x40d9b2). Na taverna ninguém é hostil.
 
 ## Tabela (memória do original; ✔ = cartão casado na captura)
 | npc | quem | template (serverId) | tipo +0x24 | flags | retrato | nome no painel | onde visto |

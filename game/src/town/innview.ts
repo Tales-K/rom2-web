@@ -11,6 +11,10 @@
  * - Cartão escolhido gira pelos 8 quadros a cada 125 ms (exe 0x4980ad `cmp 0x7d`, índice (i+1) % n); os outros ficam parados no quadro em
  *   que estavam (não voltam ao 0) e NÃO são escurecidos (brilho igual nas capturas).
  * - Nome no painel verde: `npcs[].innTitle` = [npcnames[n−1]] ou, com a linha vazia, ["Mercenary", tipo] (humano) / ["", tipo] (monstro).
+ *   Regra do exe (ficha da unidade 0x46aa1d, a mesma da missão): nome (+0xec) não vazio → linhas +0xec / +0xf8 (o nome do mapa partido
+ *   no "|", ou npcnames[npc−1] por 0x40d9b2); vazio → linha 2 = unitname[tipo] e, se `flags & 0x11` (humano/grupo), linha 1 =
+ *   main.txt 84 "Mercenary" quando o dono NÃO é hostil (bit 1 da diplomacia, 0x41e830) ou 83 "Enemy" quando é e o tipo < 0x40.
+ *   Na taverna ninguém é hostil, então a regra observada vale inteira.
  */
 
 export const INN_CARD = { x0: 176, y0: 416, step: 48, rowStep: 64, perRow: 6, w: 48, h: 64 } as const;
