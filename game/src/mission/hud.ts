@@ -538,6 +538,8 @@ export class Hud {
         damage: info.dmg ?? [0, 0], absorb: f.absorb, attack: info.attack ?? 0, defense: f.defense,
         skills: f.skills.map(x => x[1]), resists: f.resist.map(x => x[1]),
         weight: f.weight ?? 0, xp: f.exp ?? 0, sight: f.sight, speed: f.speed,
+        // o mago sem a linha Attack (mfix_k200_hurt: só DEFENSE na 2.ª linha; como a ficha da cidade e da taverna)
+        hideAttack: this.sheet.mage, hideDmg: !info.dmg,
       }, -12, 0);
       return;
     }

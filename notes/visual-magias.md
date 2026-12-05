@@ -607,3 +607,24 @@ mfix_k120_enemy (mouse sobre a cobra viva mais perto: hover 24598 nos dois, curs
 clique na cobra; `reselect: "hero"` devolve o herói para o k200). Painel: 0,9976 e 0,9968 (SSIM, 176 × 768); o k200_hurt segue com o
 herói selecionado. [est] a seleção que morre: o nosso volta à ativa; o original não conferido. A cobra no k200 tem +0x184 = 1 (HP < 1,
 caindo): o "enemy" do shot_pos usa só +0x184 == 0.
+
+Números de dano, a ficha do herói e a seleção que morre (05/12).
+(1) O "11" do k120 que o original não mostrava: o número do cliente (CArray vista +0x3f54, 0x24 bytes, 0x45c4ea) vive 1000 ms de
+timeGetTime REAL (0x45c6cd: agora − nascido < 1001) — o relógio virtual só mexe no tempo do servidor —, então no arnês ele some
+pelo tempo que os tiros e as esperas levam (numa corrida o "11" do k114 vai até o k120, na seguinte nem aparece; o "13" do k96 vai
+até o k117). Diferença do arnês, não do jogo. O que era do jogo: o lugar, o andar e a fonte. orig_spells grava `nums` por tique
+(valor, dx, dy, nascido, lado, selo, a unidade +0x64/+0x68/+0x6c): nasce em (∓16 × tamanho, −48 × tamanho) do ponto da unidade
+(+0x64, +0x68 − altura +0x6c; a vtable +0x20 tida como o tamanho [est]), anda (∓1, −2) a cada tique (0x401 → 0x40bcd8 → 0x45c7c5 →
+0x45c67b), também no tique em que nasce (dx −17, dy −50 no k114), segue a unidade, soma ao da mesma unidade com o mesmo selo (o
+tique, app +0x408; 0x45c801) e é desenhado em font2 (DAT_00620500, não font3). O nosso: `MapView.damageNumber` com isso; o texto do
+font2 desce 1 px a mais que 0x45d536 (topo do "11" no y 291 do original). Os "Skill up!"/escudo seguem como antes.
+(2) A ficha (0x46aa1d) copia o bloco do servidor (0x4699d2): ataque +0xa6, dano +0xb4/+0xb5, defesa +0xbe, absorção +0xc0. O mago
+(+0x1b8 & 2) não tem a linha Attack, e a DMG dele é a da magia da ARMA (o slot 0 +0x188: o castSpell 0x29 do cajado, Spell_Instance
+0x5195b1 com o poder do efeito) — sem a linha se não há magia ou o dano é 0. O nosso lia os stats antigos (DMG 0-0, absorção 0,
+Attack 4); agora, com o registro do exe, os campos dele (hero_srv nos dois: [16, 5, 0, 0, 4] do load ao k200) e o `weaponSpell` do
+mago (Wood Staff, Fire Arrow 20 → 8-16). Abertos: o peso 2.2 × 2.1; a mana 100/99 do original no k200 (99/99 no nosso).
+(3) A selecionada que morre: o pacote da unidade, com o +0x184 novo em 2..5 (vida < −10), tira a seleção dela (vtable +0x14(0)) e
+refaz a seleção das que sobram (0x4167c2); a caída (+0x184 = 1) continua selecionada. Tiros: mfix_k120_seldown (clique na cobra
+caída: selecionada nos dois) e mfix_k140_seldead (a mesma morta: "No units selected" nos dois; o select_dbg do original: +0x140 = 0).
+O nosso voltava à ativa; agora tira a seleção (a de outro dono pelo clique sem seleção) ou refaz das próprias que sobram; o alvo do
+clique de ataque (só no painel) ainda volta à ativa. [est] o herói fica selecionado (a derrota).

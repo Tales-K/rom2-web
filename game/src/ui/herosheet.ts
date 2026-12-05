@@ -23,6 +23,8 @@ export interface HeroSheet {
   inn?: { name2?: string; hideAttack?: boolean; footer?: string };
   /** Sem a linha ATTACK, mantendo WEIGHT/XP (ficha do mago na loja: refs/original/shop_mage_stats.png) */
   hideAttack?: boolean;
+  /** Sem a linha DMG (o mago sem magia na arma, ou com dano 0: a ficha do cliente 0x46aa1d) */
+  hideDmg?: boolean;
 }
 
 /** Cores do original (RGB565): rótulos dourados, valores verdes, títulos laranja. */
@@ -44,7 +46,7 @@ export function drawHeroSheet(g: Container, s: HeroSheet, ox = 0, oy = 0): void 
   L.attrs.forEach((lb, i) => { put(lb, 18, 43 + 10 * i, GOLD); put(String(s.attrs[i]), 92, 43 + 10 * i, GREEN, "right"); });
   put(L.health, 127, 43, GOLD, "center"); put(`${s.health[0]}/${s.health[1]}`, 127, 53, GREEN, "center");
   put(L.mana, 127, 63, GOLD, "center"); put(`${s.mana[0]}/${s.mana[1]}`, 127, 73, GREEN, "center");
-  put(L.dmg, 18, 87, GOLD); put(`${s.damage[0]}-${s.damage[1]}`, 82, 87, GREEN, "right");
+  if (!s.hideDmg) { put(L.dmg, 18, 87, GOLD); put(`${s.damage[0]}-${s.damage[1]}`, 82, 87, GREEN, "right"); }
   put(L.absorb, 86, 87, GOLD); put(String(s.absorb), 152, 87, GREEN, "right");
   if (!s.inn?.hideAttack && !s.hideAttack) { put(L.attack, 18, 97, GOLD); put(String(s.attack), 82, 97, GREEN, "right"); }
   put(L.defense, 86, 97, GOLD); put(String(s.defense), 152, 97, GREEN, "right");

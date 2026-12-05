@@ -1415,10 +1415,21 @@ export default class MissionScene extends Scene {
     const sx = u.heroInfo?.skillExp ?? {};
     const sk = (k: string) => skillFromExp(sx[k] ?? 0);
     const names = mage ? ["Fire", "Water", "Air", "Earth", "Astral"] : ["Blade", "Axe", "Bludgeon", "Pike", "Shooting"];
-    const absorb = st.absorption + u.buffs.filter(b => b.kind === "absorption").reduce((a, b) => a + b.amount, 0);
+    let absorb = st.absorption + u.buffs.filter(b => b.kind === "absorption").reduce((a, b) => a + b.amount, 0), defense = st.defense;
+    // a ficha do cliente copia o bloco da unidade do servidor (0x4699d2): ataque +0xa6, dano +0xb4 (mínimo) e +0xb5 (espalhamento),
+    // defesa +0xbe e absorção +0xc0 (byte) — com o registro do exe, os dele (a Shield já está em +0xc0; mfix: absorção 5 do load ao k200)
+    const r = u.rec;
+    if (r) {
+      absorb = r.fc0 & 0xff; defense = (r.fbe << 16) >> 16; base.attack = (r.dmg.atk << 16) >> 16;
+      base.dmg = [r.dmg.dmin & 0xff, (r.dmg.dmin & 0xff) + (r.dmg.dadd & 0xff)];
+    }
+    // a ficha do cliente (0x46aa1d): o mago (+0x1b8 & 2) não tem a linha Attack e a DMG é a da magia da ARMA (o slot 0 +0x188: o castSpell
+    // 0x29 do cajado, Spell_Instance 0x5195b1 com o poder do efeito: mínimo +0xe, mínimo + espalhamento +0xf), sem a linha se não há
+    // magia na arma ou o dano é 0 (mfix_k200_hurt: o Wood Staff com Fire Arrow 20 → 8-16)
+    if (mage) { const ws = u.weaponSpell; base.dmg = ws && ws.min + ws.max > 0 ? [ws.min, ws.max] : undefined; }
     base.full = {
       attrs: [["Body", hs.stats.body], ["Agility", hs.stats.agility], ["Mind", hs.stats.mind], ["Spirit", hs.stats.spirit]],
-      absorb, defense: st.defense,
+      absorb, defense,
       skillsTitle: "Skills", skills: names.map(n => [n, sk(n.toLowerCase())] as [string, number]),
       resist: [["Fire", st.resist.fire], ["Water", st.resist.water], ["Air", st.resist.air], ["Earth", st.resist.earth], ["Astral", st.resist.astral]],
       weight: this.inv.weight() / 10,   // itens guardam o peso em décimos (painel do original: 23.6)
@@ -1694,9 +1705,17 @@ export default class MissionScene extends Scene {
       // morte da unidade ativa: o comando volta ao herói; selecionada morta: volta à ativa
       const wasActive = this.active;
       if (this.actor !== this.active) { this.active = this.actor; this.refreshSpellUi(); }
-      // sem seleção (botão direito, como no original): o painel mostra "No units selected"; selecionada morta volta à ativa
-      const sel = !this.selected ? undefined : this.selected.alive || this.selected === this.hero ? this.selected : this.active;
-      if (sel !== this.selected) { this.selected = sel; this.view.selectedId = sel?.id ?? 0; }
+      // sem seleção (botão direito, como no original): o painel mostra "No units selected". A selecionada que MORRE (o +0x184 do cliente
+      // em 2..5, vida < −10: o pacote da unidade, g_400000 casos 2–5) sai da seleção (vtable +0x14(0)) e a seleção é refeita das que
+      // sobram (0x4167c2) — sem elas, nada selecionado; a caída (+0x184 = 1, vida < 1) continua selecionada. [est] o herói fica (a derrota)
+      const sel0 = this.selected;
+      if (sel0 && sel0 !== this.hero && !sel0.alive && !sel0.downed) {
+        if (sel0 === this.foreignSel) { this.selected = undefined; this.view.selectedId = 0; this.setExtra([]); }
+        // o alvo do clique de ataque só está no painel (a seleção do jogador continua no original): volta à ativa
+        else if (!isOwn(this.hero, sel0)) { this.selected = this.active; this.view.selectedId = this.active.id; }
+        else this.setSelection(this.extra.list.map(id => this.world.get(id)).filter((x): x is Unit => !!x && x !== sel0));
+      }
+      const sel = this.selected;
       if (wasActive !== this.active) this.setMode(null);
       if (this.extra.size) this.setExtra(this.extra.list.filter(id => { const x = this.world.get(id); return !!x && x.alive && x.active && isOwn(this.hero, x); }));
       // seleção PRÓPRIA (ativa + demais) para as barras de seleção: não some quando o painel passa a mostrar o inimigo clicado (bug 11 de 28/10)
@@ -1729,7 +1748,7 @@ export default class MissionScene extends Scene {
   private flyingHp(): void {
     for (const u of this.world.units) {
       const hp = u.hp, was = this.hpSeen.get(u.id);
-      if (was !== undefined && hp < was) this.view.floatText(u, String(was - hp), undefined, u.player === this.hero.player);
+      if (was !== undefined && hp < was) this.view.damageNumber(u, was - hp, u.player === this.hero.player);
       this.hpSeen.set(u.id, hp);
     }
   }

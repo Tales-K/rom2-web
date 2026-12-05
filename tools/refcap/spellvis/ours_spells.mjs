@@ -84,6 +84,12 @@ function shotPos(sc, f, mouse) {
     const a = alive.sort((p, q) => d(p) - d(q))[0];
     return px(Math.floor(a[2]) + 0.5, Math.floor(a[3]) + 0.5);   // o centro da célula, como no orig_spells.py
   }
+  if (mouse === "downed") {   // a caída (+0x184 = 1) do tipo do alvo mais perto do herói (o "downed" do orig_spells.py)
+    const down = f.anim.filter(a => a[1] === sc.target.type && a[10] === 1);
+    const d = a => (a[2] - f.hero.x) ** 2 + (a[3] - f.hero.y) ** 2;
+    const a = down.sort((p, q) => d(p) - d(q))[0];
+    return px(Math.floor(a[2]) + 0.5, Math.floor(a[3]) + 0.5);
+  }
   if (mouse === "away" || mouse === undefined) return SHOT_AWAY;
   return [Number(mouse[0]), Number(mouse[1])];
 }
@@ -115,6 +121,8 @@ const FX_DUMP = () => {
   const u = m.hero;
   out.flags = { paused: m.paused, menu: m.menuPaused, user: m.userPaused, dialog: m.hud.dialogOpen, ended: m.ended, acc: m.acc, speed: m.gameSpeed, ready: m.ready, scene: game.scenes.name };
   out.hero = { id: u.id, x: u.x, y: u.y, hp: u.hp, mana: u.mana, state: u.state, buffs: u.buffs.map(b => b.spell ?? b.kind) };
+  // o bloco do servidor que a ficha copia (o hero_srv do orig_spells: defesa +0xbe, absorção +0xc0, dano +0xb4/+0xb5, ataque +0xa6)
+  if (u.rec) out.hero.srv = [u.rec.fbe, u.rec.fc0 & 0xff, u.rec.dmg.dmin & 0xff, u.rec.dmg.dadd & 0xff, u.rec.dmg.atk];
   // o quadro da folha desenhado (view.ts UnitView.drawn: índice, espelhado) do herói e do alvo
   out.hero.frame = m.view.views?.get(u.id)?.drawn;
   // a unidade do cliente de cada unidade viva (mission/clientunit.ts; como o "anim" do orig_spells.py): [id, tipo, x, y, +0x8c, +0x78,

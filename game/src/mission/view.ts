@@ -103,15 +103,12 @@ interface UnitView {
   drawn?: [number, boolean];
 }
 
-interface Floater { t: Text; x0: number; y0: number; born: number; dx: number; }
-/** texto de dano do original (m10 combate, 19/10): algarismos font3 salmão 0xe77152 com sombra, a 2 px da ponta direita da barra e 10 px abaixo do trilho,
- *  subindo ~27 px/s por 1 s */
+interface Floater { t: Text; x0: number; y0: number; born: number; }
+/** textos que não são do 0x73 ("Skill up!", escudo): sobem ~27 px/s por 1 s a partir da barra */
 const DAMAGE_COLOR = 0xe77152, DAMAGE_LIFE_MS = 1000, DAMAGE_RISE_PX_S = 27;
-/** o comando 0x73 do cliente (0x412907..0x412a07 → 0x45c4ea; o andar 0x45c67b a cada quadro do cliente, 0x45c7c5): o número da unidade
- *  de outro jogador (+0x18 = 1) nasce 16 px × tamanho (vtable+0x20) à esquerda e anda x − 1, y − 2 por quadro; o da unidade do próprio
- *  jogador nasce 16 px à direita e anda x + 1, y − 2; vive 1000 ms (0x45c6cd). [est] a posição de base e a subida vêm da captura acima
- *  (tida como de uma unidade de outro jogador); a deriva lateral = metade da subida; o tamanho 1. */
-const DAMAGE_OWN_SHIFT_PX = 32, DAMAGE_DRIFT_PX_S = DAMAGE_RISE_PX_S / 2;
+/** Um número de dano do cliente (CArray vista +0x3f54, 0x24 bytes; 0x45c4ea): o valor (+4), o lado (+0x18: 1 = unidade de outro jogador),
+ *  o deslocamento (+0xc/+0x10, andado por tique), a hora em que nasceu (+0x14, timeGetTime) e o selo (+0x20 = o tique, app +0x408). */
+interface DamageNum { t: Text; unit: number; value: number; side: number; dx: number; dy: number; born: number; tick: number; moved: number; }
 
 export class MapView {
   readonly root = new Container();
@@ -177,6 +174,7 @@ export class MapView {
   private clientHpSeen = new Map<number, number>();
   private lootGfx = new Map<number, Container>();
   private floaters: Floater[] = [];
+  private dmgNums: DamageNum[] = [];
   private worldAnim?: WorldAnim;
   /** terreno: sprites de água por bloco (4 quadros, UnityAllods: arquivos tile3-00..15 = 4 grupos × 4 formas) */
   private water: { s: Sprite; w: number; g: number; r: number }[][] = [];
@@ -642,9 +640,9 @@ export class MapView {
       const f = this.floaters[i]!;
       const age = performance.now() - f.born;
       f.t.y = Math.round(f.y0 - age * DAMAGE_RISE_PX_S / 1000);
-      if (f.dx) f.t.x = Math.round(f.x0 + f.dx * age * DAMAGE_DRIFT_PX_S / 1000);
       if (age >= DAMAGE_LIFE_MS) { f.t.destroy(); this.floaters.splice(i, 1); }
     }
+    this.updateDamageNumbers();
     const t4 = performance.now();
     const a = 0.1;
     this.perf.update += (t4 - t0 - this.perf.update) * a;
@@ -938,19 +936,58 @@ export class MapView {
     for (const l of this.world.loot) { const c = this.lootGfx.get(l.id); if (c) c.tint = SHADE_TINT[this.shadeAt(Math.floor(l.x), Math.floor(l.y))]!; }
   }
 
-  /** `own`: o número de dano do 0x73 — true na unidade do próprio jogador, false na de outro (o lado e a deriva); sem ele, os textos que
-   *  não são do 0x73 (sobem sem deriva, como antes). */
-  floatText(u: Unit, text: string, _color?: number, own?: boolean): void {
+  /** Textos que não são do 0x73 ("Skill up!", escudo): sobem sem deriva a partir da barra. */
+  floatText(u: Unit, text: string, _color?: number): void {
     if (this.game.state.settings.damagePoints === false) return;
     const v = this.views.get(u.id);
     const g = this.barGeometry(u, v);
     const t = makeText(text, { font: "font3", color: DAMAGE_COLOR });
-    const x = g.x2 + 2 + (own ? DAMAGE_OWN_SHIFT_PX : 0);
-    // vários números do mesmo alvo no mesmo instante não se sobrepõem: desloca 8 px para baixo cada um
+    const x = g.x2 + 2;
+    // vários textos do mesmo alvo no mesmo instante não se sobrepõem: desloca 8 px para baixo cada um
     const stack = this.floaters.filter(f => f.x0 === x && performance.now() - f.born < 150).length;
     t.position.set(x, g.y + 10 + stack * 8);
     this.fx.addChild(t);
-    this.floaters.push({ t, x0: x, y0: t.y, born: performance.now(), dx: own === undefined ? 0 : own ? 1 : -1 });
+    this.floaters.push({ t, x0: x, y0: t.y, born: performance.now() });
+  }
+
+  /**
+   * O número de dano do comando 0x73 do cliente (g_400000 "Take damage" → 0x45c4ea): com a opção +0xabc (Display damage points) e a
+   * vida nova abaixo da guardada, `value` = guardada − nova; `own` = a unidade é do próprio jogador (+0x18 = 0). Nasce em
+   * (16 × tamanho à direita se própria, à esquerda se de outro; 48 × tamanho acima) do ponto da unidade (+0x64, +0x68 − altura +0x6c) — o
+   * tamanho pela vtable +0x20 [est: o `size` do tipo] — e 0x45c801 soma ao número da MESMA unidade com o mesmo selo (o tique). A cada
+   * tique (0x401 → 0x40bcd8 → 0x45c7c5/0x45c67b) anda x + 1 (própria) ou x − 1 (de outro) e y − 2, também no tique em que nasce; segue a
+   * unidade; vive 1000 ms de relógio (0x45c6cd: timeGetTime − nascido < 1001); font2 (DAT_00620500) com o canto no ponto. Medido no
+   * original (orig_spells `nums`, mfix): a cobra em (336, 368) com altura 28: dx −17, dy −50 no tique em que nasce, −1/−2 por tique.
+   */
+  damageNumber(u: Unit, value: number, own: boolean): void {
+    if (this.game.state.settings.damagePoints === false) return;
+    const tick = this.world.tick;
+    const same = this.dmgNums.find(n => n.unit === u.id && n.tick === tick);
+    if (same) { same.value += value; same.t.text = String(same.value); return; }
+    const size = u.stats.size ?? 1;
+    const t = makeText(String(value), { font: "font2", color: DAMAGE_COLOR });
+    this.fx.addChild(t);
+    const n: DamageNum = { t, unit: u.id, value, side: own ? 1 : -1, dx: (own ? 16 : -16) * size, dy: -48 * size, born: performance.now(), tick, moved: tick - 1 };
+    this.dmgNums.push(n);
+    this.placeDamageNumber(n);
+  }
+
+  private placeDamageNumber(n: DamageNum): void {
+    const now = this.world.tick;
+    while (n.moved < now) { n.dx += n.side; n.dy -= 2; n.moved++; }
+    const u = this.world.get(n.unit);
+    if (!u) return;
+    // o texto do makeText(font2) desce 1 px a mais que o 0x45d536 (mfix t114: o "11" do original com o topo em y 291, o nosso em 292)
+    n.t.position.set(Math.round(u.x * TILE + n.dx), Math.round(u.y * TILE - this.unitLift(u) + n.dy) - 1);
+  }
+
+  private updateDamageNumbers(): void {
+    const now = performance.now();
+    for (let i = this.dmgNums.length - 1; i >= 0; i--) {
+      const n = this.dmgNums[i]!;
+      if (now - n.born >= 1001 || !this.world.get(n.unit)) { n.t.destroy(); this.dmgNums.splice(i, 1); continue; }
+      this.placeDamageNumber(n);
+    }
   }
 
   /** Unidade sob o ponto (px do mundo), usando a caixa do sprite. */

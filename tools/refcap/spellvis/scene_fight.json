@@ -64,6 +64,18 @@
    "reselect": "hero"
   },
   {
+   "id": "mfix_k120_seldown",
+   "k": 120,
+   "select": "downed",
+   "mouse": "away"
+  },
+  {
+   "id": "mfix_k140_seldead",
+   "k": 140,
+   "mouse": "away",
+   "reselect": "hero"
+  },
+  {
    "id": "mfix_k200_hurt",
    "k": 200,
    "mouse": "away"

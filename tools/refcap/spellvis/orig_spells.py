@@ -195,6 +195,24 @@ class Rig:
             out.append([key, i(0x24), i(8) / 256, i(0xC) / 256, b[0x8C], i(0x78), i(0xA8), i(0x9C), i(0x74), i(0x70), b[0x184]])
         return sorted(out)
 
+    def damage_numbers(self, view: int) -> list[list]:
+        """Os números de dano do cliente (CArray vista +0x3f54: dados +4, quantos +8, 0x24 bytes cada; 0x45c4ea): [valor +4, dx +0xc,
+        dy +0x10, nascido +0x14 (timeGetTime), lado +0x18 (1 = outro jogador), selo +0x20 e, da unidade +0x1c,
+        unidade +0x64, +0x68, +0x6c, +0x7c] — a unidade como no desenho 0x45c6cd."""
+        out = []
+        n = self.p.i32(view + 0x3F54 + 8)
+        data = self.p.u32(view + 0x3F54 + 4)
+        for i in range(max(0, min(n, 32))):
+            b = self.p.read(data + 0x24 * i, 0x24)
+            v = struct.unpack_from("<9i", b, 0)
+            cu = v[7] & 0xFFFFFFFF
+            try:
+                u = struct.unpack("<4i", self.p.read(cu + 0x64, 16)) + (self.p.i32(cu + 0x7C),)
+            except OSError:
+                u = ()
+            out.append([v[1], v[3], v[4], v[5] & 0xFFFFFFFF, v[6], v[8]] + list(u))
+        return out
+
     def client_unit(self, view: int, uid: int) -> dict | None:
         for key, cu in cmap_values(self.p, view + 0x9D0):
             if key == uid:
@@ -218,6 +236,11 @@ def shot_pos(sc: dict, f: dict, mouse) -> tuple[int, int]:
         alive = [a for a in f["anim"] if a[1] == sc["target"]["type"] and a[10] == 0]
         a = min(alive, key=lambda a: (a[2] - h["x"]) ** 2 + (a[3] - h["y"]) ** 2)
         # o centro da CÉLULA da unidade (a cobra andando em x 25,996 com o mouse na célula 26: o original não a acha sob o cursor)
+        return px(int(a[2]) + 0.5, int(a[3]) + 0.5)
+    if mouse == "downed":                                 # a caída (+0x184 = 1) do tipo do alvo mais perto do herói
+        h = f["hero"]
+        down = [a for a in f["anim"] if a[1] == sc["target"]["type"] and a[10] == 1]
+        a = min(down, key=lambda a: (a[2] - h["x"]) ** 2 + (a[3] - h["y"]) ** 2)
         return px(int(a[2]) + 0.5, int(a[3]) + 0.5)
     if mouse == "away":
         return SHOT_AWAY
@@ -302,7 +325,10 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict, shots_out: str |
     vc.time_on(oe.VTIME0)
     units = s.rd.units()
     hero = s.hero_id(units)
+    ha0 = s.unit_addr(hero)
+    srv0 = [p.i16(ha0 + 0xBE), p.read(ha0 + 0xC0, 1)[0], p.read(ha0 + 0xB4, 1)[0], p.read(ha0 + 0xB5, 1)[0], p.i16(ha0 + 0xA6)]   # antes do setup
     ha = s.setup({"spells": list(range(1, 30))}, hero)["hero_addr"]
+    srv1 = [p.i16(ha + 0xBE), p.read(ha + 0xC0, 1)[0], p.read(ha + 0xB4, 1)[0], p.read(ha + 0xB5, 1)[0], p.i16(ha + 0xA6)]   # depois
     for sph in range(1, 6):                               # habilidades das esferas (+0xa8 + 2i): poder alto e igual nas corridas
         p.write(ha + 0xA8 + 2 * sph, struct.pack("<h", int(sc["skills"])))
     tgt = int(sc["target"]["id"])
@@ -327,7 +353,7 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict, shots_out: str |
         vc.wait_gate(3)
         rig.set_camera(view, cx, cy)
         vc.wait_gate(3)
-    meta = {"spell": sid, "light": light, "hero": hero, "hero_addr": hex(ha), "t16": s.srv.time16(), "units": s.rd.units()}
+    meta = {"spell": sid, "light": light, "hero": hero, "hero_addr": hex(ha), "t16": s.srv.time16(), "units": s.rd.units(), "hero_srv_load": srv0, "hero_srv_setup": srv1}
     if sid is not None:
         spec = sc["spells"][str(sid)]
         if sc.get("mana", True):                              # (a cena das telas inteiras não: a barra de mana do original sai
@@ -369,6 +395,12 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict, shots_out: str |
         img.save(os.path.join(out_dir, f"t{k:03d}.png"))
         f = {"k": k, "t16": s.srv.time16(), "camera": rig.camera(view), "fx": rig.effects(view), "ufx": rig.unit_fx(view),
              "hero": rig.client_unit(view, hero), "target": rig.client_unit(view, tgt), "anim": rig.client_anim(view)}
+        try:
+            f["nums"] = rig.damage_numbers(view)
+        except OSError:
+            f["nums"] = None
+        # o bloco do herói no servidor que a ficha do cliente copia (0x4699d2): defesa +0xbe, absorção +0xc0, dano +0xb4/+0xb5, ataque +0xa6
+        f["hero_srv"] = [p.i16(ha + 0xBE), p.read(ha + 0xC0, 1)[0], p.read(ha + 0xB4, 1)[0], p.read(ha + 0xB5, 1)[0], p.i16(ha + 0xA6)]
         frames.append(f)
         for sh in shots.get(k, []):
             f.setdefault("shots", []).append(take_shot(rig, sh, f, shots_out))
