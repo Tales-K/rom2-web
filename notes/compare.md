@@ -164,3 +164,19 @@ conversas pela mesma janela de mensagem) quebra em 0x45ccbb e desenha em 0x45e01
   0,938, `shop_tip` 0,921 → 0,965, criação A/B 0,988/0,972 → 0,993/0,993.
 - fica: a variante sem retrato da janela de mensagem ("Game paused…") e o rótulo "Show tips next time" seguem no `justified` antigo;
   o painel de texto do HUD da missão (`mission/hud.ts`) é da outra frente.
+
+**Parte 3: as janelas de conversa da cidade (Kaarg, acampamento dos druidas, Plagat) e da taverna.** Moldura, retrato e botão já
+casavam (0 px nos 4 cantos e no retrato); o texto entrou na parte 2. O que faltava:
+- o fundo escurece sob a conversa: cada canal vira floor(v × 13/16) — a tabela inteira dos 5 bits (R, B) e 6 bits (G) casa entre
+  `town_kaarg_talk_*` e `town_kaarg` do original (0→0 1→0 2→1 … 16→13 17→13 … 31→25, 63→51), e o mesmo em `inn_messenger_talk` ×
+  `inn_default` e `town_click_gate_guard` × `town_default`. É o nível 3 da tabela de escurecer (preto com alfa 3/16). As dicas não
+  escurecem (`town_tip` × cidade). `ui/talkwin.ts`: o escudo modal passa de alfa 0,001 a 3/16.
+- o "Ok" fica 1 px à direita e 1 acima do centro do botão 80×26 (casamento do rótulo, normal/hover/apertado, cidade, taverna e
+  `m20_dialog_*`): `bevelButton(..., { nudge: [1, -1] })` na janela de mensagem. [est] a regra de centragem do botão (0x44ee70,
+  vtable 0x5ccdf8) não foi lida; é a medida.
+- Resultado (SSIM antes → depois, com a parte 2): `town_kaarg_talk_kaargman` 0,976 → 0,989 (18,4 % → 1,0 % divergente),
+  `kaargguard` 0,965 → 0,988, `kaargwoman` 0,972 → 0,985, `kaargwoman2` 0,974 → 0,988, `kaargwoman_line2` 0,975 → 0,987,
+  druidas 0,955/0,966 → 0,982/0,984, guarda do portão 0,964 → 0,981, `inn_messenger_talk` 0,929 → 0,955; hover/apertado do Ok
+  0,956–0,973 → 0,981–0,988. Erro médio dentro da janela 1,6–7,5 → 0,9–1,7; no botão 3,8–6,0 → 0,9–1,6.
+- fica: o fundo nosso é 8 bits (o escurecido sai v × 13/16 arredondado, o original trunca em 5/6 bits: ~3 níveis de diferença) e
+  os figurantes animados por baixo.

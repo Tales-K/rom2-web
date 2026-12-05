@@ -53,7 +53,8 @@ export class MessageWindow extends Container {
     const build = () => { this.fr.removeChildren().forEach(c => c.destroy({ children: true })); this.fr.addChild(frame(menuKitNow() ?? { ok: false, lm: [], scr: [], radio: [] }, MSG_W, MSG_H, false, 1)); };
     build();
     if (!menuKitNow()?.ok) void loadMenuKit().then(k => { if (k.ok && !this.destroyed) build(); });
-    this.btn = bevelButton(opts.button ?? "Ok", BTN.w, BTN.h, () => opts.onOk(), { font: "font1" });
+    // rótulo 1 px à direita e 1 acima do centro (town_kaarg_talk_*, town_druids_talk_*, normal/hover/press: casamento do "Ok")
+    this.btn = bevelButton(opts.button ?? "Ok", BTN.w, BTN.h, () => opts.onOk(), { font: "font1", nudge: [1, -1] });
     this.btn.position.set(BTN.x, BTN.y);
     this.addChild(this.btn);
   }
@@ -66,7 +67,7 @@ export class MessageWindow extends Container {
     this.fr.addChild(frame(menuKitNow() ?? { ok: false, lm: [], scr: [], radio: [] }, MSG_W, on ? PLAIN.h : MSG_H, false, 1));
     this.position.y = this.homeY + this.dy;
     this.btn.destroy({ children: true });
-    this.btn = bevelButton(this.opts.button ?? "Ok", on ? PLAIN.btnW : BTN.w, BTN.h, () => this.opts.onOk(), { font: "font1" });
+    this.btn = bevelButton(this.opts.button ?? "Ok", on ? PLAIN.btnW : BTN.w, BTN.h, () => this.opts.onOk(), { font: "font1", nudge: on ? undefined : [1, -1] });
     this.btn.position.set(on ? PLAIN.btnX : BTN.x, on ? PLAIN.btnY : BTN.y);
     this.addChild(this.btn);
     const t = this.text; this.text = ""; this.setText(t);

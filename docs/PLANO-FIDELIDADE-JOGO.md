@@ -20,7 +20,7 @@ frente F2 abaixo.
 | Menu, opções | cenários `menu_*`, overlay de cliques 100 % | visual verificado; a maioria das opções não tem efeito (#28) |
 | Criação de personagem | 39 cenários `chargen_*` (SSIM ≥ 0,997) | verificado; mínimos e efeito da dificuldade estimados |
 | Mapa global | 54 cenários `gm_*` | parcial (âncoras das bandeiras) |
-| Cidades | 96 cenários `town_*` (55 fixos: SSIM médio 0,975 em 05/12) | quase; janela de dica medida (F4 parte 1); justificação do texto, falas, animações e ritmo do exe, marca de hover |
+| Cidades | 96 cenários `town_*` (55 fixos: SSIM médio 0,975 em 05/12) | quase; janela de dica, texto do exe e falas medidos (F4 partes 1–3: dicas 0,964–0,993, falas 0,981–0,989); animações e ritmo do exe, marca de hover, loja |
 | Taverna | `inn_*`, `inn_ssim.py` | parcial (taverna dos druidas, regra dos nomes) |
 | Loja | `shop_*`, `shop_hit_compare.py` | parcial (clique × arrastar #14, rótulos, encantar #13/#15) |
 | HUD da missão | 65 cenários (SSIM de região 0,76 → 0,92) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; telas da missão fora do overlay de cliques) |
@@ -578,8 +578,8 @@ cenas fixas e mesmas regiões de clique (overlay 100 %).
 cenas paradas e os hovers já estão em 0,984–0,994; os piores são as telas com a janela de dica (0,89–0,95) e as falas (0,955–0,975).
 Partes, cada uma medida nas capturas do original (casamento de molde, bordas) antes e depois (notes/compare.md, seção F4):
 1. Janela de dica (cidade, taverna, loja, criação): moldura, caixa, rótulo, botão. **Feita.**
-2. Texto justificado do corpo das dicas e das falas (a regra de espaçamento do original; as falas de Kaarg divergem ~19 %).
-3. Falas das cidades (janela, posição, botão Ok) em Kaarg e no acampamento.
+2. Texto justificado do corpo das dicas e das falas (a regra de espaçamento do original; as falas de Kaarg divergem ~19 %). **Feita.**
+3. Falas das cidades (janela, posição, botão Ok) em Kaarg e no acampamento. **Feita.**
 4. Animações e ritmo da cidade pelo exe (#40, #41) e a marca de hover.
 5. Loja (#14, #13/#15, #16, rótulos e preços dos pergaminhos); taverna dos druidas e regra dos nomes.
 
@@ -589,6 +589,18 @@ Partes, cada uma medida nas capturas do original (casamento de molde, bordas) an
 (w − 111, h − 31). Erro médio dentro da janela: cidade 21,8 → 9,8, taverna 25,9 → 11,5, criação 13,5 → 12,3 e 5,5 → 4,2, loja
 27,8 → 26,1; fora dela igual. SSIM: `town_tip` 0,950 → 0,973, `inn_tip` 0,916 → 0,945, `town_press_inn` 0,916 → 0,944,
 `town_kaarg_press_inn` 0,891 → 0,919, `shop_tip` 0,924 → 0,926, `mp_chargen_a/b_tip` 0,985/0,969 → 0,988/0,972.
+
+**Partes 2 e 3 (2026-12-05): o texto do controle do exe e as falas.** Regra lida do exe (0x4d4e9b; quebra 0x45ccbb, desenho
+0x45e01d/0x45da67, medida 0x45cb59) e portada em `ui/tipwin.ts` `exeText` para as dicas e a janela de mensagem: cabe a palavra cujo
+prefixo com o espaço seguinte mede < largura do retângulo; só a 1ª linha recua (o '@' da fonte) e todas menos a última justificam,
+folga em double e cada palavra em trunc(x) com x ABSOLUTO na tela; espaço do exe = 7 no font2, 9 no font1. Palavras fora do lugar
+(início por linha, original × nosso): dicas 31–44 por tela → 0 (2 sob o cursor), falas 2–18 → 0. A loja e a criação B tinham a janela
+deslocada (agora 164,162 304×128 e 160,280 304×192). Nas falas o fundo escurece para floor(v × 13/16) (tabela dos 5/6 bits casada em
+3 telas; as dicas não escurecem) e o "Ok" fica 1 px à direita e acima do centro. SSIM: `town_tip` 0,974 → 0,990, `shop_tip` 0,921 →
+0,965, `inn_tip` 0,945 → 0,964, criação 0,988/0,972 → 0,993/0,993, falas de Kaarg 0,965–0,976 → 0,985–0,989 (18 % → 1 % divergente),
+druidas 0,955/0,966 → 0,982/0,984, guarda do portão 0,964 → 0,981, `inn_messenger_talk` 0,929 → 0,955. Fica: o espaço 6 do .fnt do
+font2 no resto do jogo (`tools/pipeline`), a variante sem retrato e o rótulo "Show tips next time" no `justified` antigo, e a regra de
+centragem do botão chanfrado (medida, não lida).
 
 ### F5 — Scripts de missão no original (1–2 sessões) — fechada
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões
