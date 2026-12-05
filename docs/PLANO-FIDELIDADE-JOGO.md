@@ -581,8 +581,8 @@ Partes, cada uma medida nas capturas do original (casamento de molde, bordas) an
 2. Texto justificado do corpo das dicas e das falas (a regra de espaçamento do original; as falas de Kaarg divergem ~19 %). **Feita.**
 3. Falas das cidades (janela, posição, botão Ok) em Kaarg e no acampamento. **Feita.**
 4. Animações e ritmo da cidade pelo exe (#40, #41) e a marca de hover. **Feita.**
-5. Loja (#14, #13/#15, #16, rótulos e preços dos pergaminhos); taverna dos druidas e regra dos nomes. **Em parte** (#14, #15,
-   rótulos, preços e nomes feitos; ficam #13, #16, `flags & 2`, plaqueta em bitmap e a taverna dos druidas).
+5. Loja (#14, #13/#15, #16, rótulos e preços dos pergaminhos); taverna dos druidas e regra dos nomes. **Feita, menos a taverna dos
+   druidas** (espera um save real do acampamento).
 
 **Parte 1 (2026-12-05): a janela de dica.** A caixa "Show tips next time" é o quadro pequeno do `radiob.256` (`radio_05`/`radio_04`,
 16×16), casado com erro 0,1 nas 5 telas (o nosso era um quadrado desenhado); o rótulo começa 21 px à direita dela, 2 px abaixo, com
@@ -624,6 +624,12 @@ pergaminhos a 100/1000 na plaqueta (preço do servidor); um clique não move, o 
 Ficam: a plaqueta de preço em bitmap (`costs*.bmp`), o encantamento (#13), a chave `flags & 2`, livro/olho (#16), a taverna dos
 druidas com frequentadores (o save derivado derruba o original; precisa de um save real do acampamento) e, na frente da missão, a
 etiqueta sob o retrato (`hud.hintBar` abaixo do painel) e "Enemy" no humano inimigo sem nome.
+
+**Parte 6 (2026-12-05): plaquetas, encantamento, ordem da grade, livro/olho.** Plaquetas de preço pelos bitmaps `costs`/`costm` do
+exe (0x4b796f/0x4b18e2; erro na aba 23,9 → 11,5 e 30,2 → 15,7); etiqueta do item encantado pela lista de modificadores do servidor
+("Magic: / casts Stone Missile / Damage: 5-10 / Range: 5"; erro 23,7 → 18,4 com estoque diferente) e o brilho magenta 0x4a285a
+([est] 12 quadros/s); a chave `flags & 2` é o byte +4 do itemname.pkt (regra conferida nos 491 ids) e a loja viva agora ordena a grade
+como o cliente (qsort 0x4b6a3c); livro/olho medidos com o anel de som: o olho toca click00 (faltava). Fica a taverna dos druidas.
 
 ### F5 — Scripts de missão no original (1–2 sessões) — fechada
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões
