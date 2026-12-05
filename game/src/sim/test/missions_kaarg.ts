@@ -304,7 +304,7 @@ async function m40(): Promise<void> {
   check(has(r, 9), "chefe: msg 9 (troca o estandarte pelo mapa)");
   check(hasItemId(h.items, "3669") && !hasItemId(h.items, "3662"), `herói recebe o mapa 3669 e perde o estandarte (itens ${h.items.join(",")})`);
   check(!r.outcome, "ainda falta mostrar o mapa a Dina");
-  beside(r, h, 89); settle(r, 30);
+  beside(r, h, 89); settle(r, 50);   // + até 16 tiques: o desfecho sai no relógio ≡ 0xf (0x4f856a)
   check(r.outcome?.ok === true, `mapa levado a Dina: Mission Complete (${JSON.stringify(r.outcome)})`);
   check(has(r, 13) && !hasItemId(h.items, "3669"), "msg 13 e o mapa é retirado do herói");
   check(noUnsupported(r), "script sem ações sem suporte");

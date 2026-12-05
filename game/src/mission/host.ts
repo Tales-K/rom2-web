@@ -196,8 +196,13 @@ export class MissionHost implements ScriptHost {
   onMessage?: (n: number) => void;
   sendMessage(n: number): void { this.cb.message(n); this.onMessage?.(n); }
   setSubobjective(n: number, value: number): void { this.cb.subobjective(n, value); }
-  missionComplete(): void { this.cb.complete(); }
-  missionFail(cause: number): void { this.cb.fail(cause); }
+  /** 0x577cb0 / 0x577cd2: os contadores do mundo; o desfecho sai do servidor 1×/s (0x4f856a, sim/exe/outcome.ts → `outcome`) */
+  missionComplete(): void { const wd = this.world.exeWorld; wd.fbe0c = (wd.fbe0c + 1) | 0; }
+  missionFail(cause: number): void { this.world.exeWorld.fbe14 = cause | 0; }
+  /** 0x577600: o VIP morto (ação +0x54 = 0x10) soma 1 ao +0xbe14 a cada ciclo do script */
+  exeVip(ref: number): void { const u = this.u(ref), wd = this.world.exeWorld; if (u && (u.rec.act >>> 0) === 0x10) wd.fbe14 = (wd.fbe14 + 1) | 0; }
+  /** o estado +0x40 do jogador humano (mensagens 0xb4/0xb5): 1 → Complete, ≥ 2 → falha com a causa */
+  outcome(state: number): void { if (state === 1) this.cb.complete(); else if (state >= 2) this.cb.fail(state & 0xff); }
   setDiplomacy(a: number, b: number, value: number): void { this.world.setDiplomacy(a, b, value); }
   giveMoney(p: number, amount: number): void {
     this.world.money[p] = (this.world.money[p] ?? 0) + amount;

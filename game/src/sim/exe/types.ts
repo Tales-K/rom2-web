@@ -209,7 +209,8 @@ export class PlayerRec {
   autocast = 0;
   f38 = 0;        // +0x38 u32 unidade-herói do jogador (endereço; 0x50f12c, 0x510a70)
   f3c = 0;        // +0x3c i32 dinheiro do jogador (Cheat_CreateGold 0x516238, do saco recolhido 0x5108fa)
-  f40 = 0;        // +0x40 u8  (0x510a70: id do modelo − 0x13)
+  f40 = 0;        // +0x40 u8  estado da missão do jogador: 0 em jogo, 1 Complete, ≥ 2 falha com a causa (0x4f856a; 0x510a70: +0x14c − 0x13)
+  f41 = 0;        // +0x41 u8  ≠ 0 = jogador humano em jogo (o desfecho 0x4f856a só olha estes; 1 no jogador do herói)
   fa54 = 0;       // +0xa54 i32 contagem de mortes do herói (0x510a70)
   fa6c = 0;       // +0xa6c u16 célula (x | y << 8) da unidade ao entrar na loja/taverna (pacotes 0x32/0x38 de 0x4f515d)
   fa5c = 0;       // +0xa5c i32 % da mana máxima que vira +0xa0 da unidade (0x51366b)
@@ -771,6 +772,10 @@ export class WorldRec {
   /** não é do exe: endereços das unidades "vida 0" do mapa/script (reféns; `World.knockOut`) que a escolha de inimigos ignora [est] */
   readonly helpless = new Set<number>();
   fbbe8 = 0;                         // +0xbbe8 u32 0 → 0x56dca2 testa o grupo dormindo (tipo+0x45)
+  /** +0xbe0c i32 os "Force Mission Complete" do script (0x577cb0 soma 1); o desfecho 0x4f856a o lê */
+  fbe0c = 0;
+  /** +0xbe14 i32 a causa da falha do script (0x577cd2 = a causa; o VIP morto 0x577600 soma 1 a cada ciclo); ≥ 1 = falha em 0x4f856a */
+  fbe14 = 0;
   /** +0xbbec CList<Event> dos eventos para a IA (0x57b210 AddTail no despachante; 0x57b2b0 RemoveAll no pensamento 0x57485b). */
   events = new CListEvent();
   /** +0xbd98 rascunho do evento (0x54 bytes). */

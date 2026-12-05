@@ -12,6 +12,7 @@
  * = stub: os ids são do motor) para +0x4a < 2); mudança de estado → Server_Event 1 (stub).
  * Os sorteios saem nos sítios 0x510cbc, 0x510cf3, 0x510d19 e 0x510ddf (o item da loja) pelo `Rng` do mundo.
  */
+import type { OutcomeHooks } from "./outcome";
 import { unitRemoveFromCells } from "./walk_action";
 import { mapObjCenterFraction } from "./walk";
 import { randInclusive } from "./rand";
@@ -25,7 +26,7 @@ import { packAddItem, packDelete, packNew, unitDeathLoot, type SackHooks } from 
 import { shopDelete, shopGen, shopInit, shopNew } from "./shop";
 
 /** Ganchos da morte para o que vive no motor antigo (efeitos) e para a apresentação. Sem gancho → a porta. */
-export interface DieHooks extends SackHooks {
+export interface DieHooks extends SackHooks, OutcomeHooks {
   /** laço dos efeitos +0x20 na morte: os com flags 0x5d07e0/0x5d07e4 (0x51cc53) expiram (+0x42 = 1, vtable+0x38, 0x542540 → tira). */
   effectsOnDie?(u: UnitRec): void;
   /** Server_Event 0x2400000 (herói do dono morreu) e 0x4e9e97 (perfil em arquivo): stub de cliente com gancho para a apresentação. */
@@ -124,7 +125,7 @@ export function unitDie(wd: WorldRec, u: UnitRec, h: DieHooks = {}): void {
   }
   if ((EXE_GLOBALS.f74 | 0) === 0 && (u.owner.f2c | 0) === 0 && 0x20 < (u.f0e & 0xffff) && (u.f0e & 0xffff) < 0x40) {
     u.owner.f40 = ((u.f14c & 0xffff) - 0x13) & 0xff;
-    // stub: cliente (0x505347, mensagem 0xb4)
+    h.outcome?.(u.owner, u.owner.f40);   // a mensagem 0xb4 ao cliente (0x505347)
   }
   corpseDecay(u, h, wd);
   h.died?.(u);

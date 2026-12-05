@@ -449,6 +449,9 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
     const instants = data.script!.actionList.filter(a => a.kind < 0x10002);
     world.onScriptAction = n => { const a = instants[n]; if (a) rt.execute(a); };
   }
+  // o desfecho do servidor (0x4f856a 1×/s, sim/exe/outcome.ts; e a morte consumada 0x510a70 do herói/Igles/Dina, sim/exe/death.ts): o
+  // estado +0x40 do jogador humano vira o fim da missão (saiu o `wireOutcome` [est]: herói/Igles/Dina/VIP na queda)
+  world.onOutcome = (p, s) => { if (p !== world.humanPlayer) return; runtime?.noteOutcome(s); host.outcome(s); };
   const drop = map.heroEntry?.[0] ?? runtime?.dropLocation ?? { x: Math.floor(map.w / 2), y: Math.floor(map.h / 2) };
   const hkind = heroSpriteKey(hero, data.anim, data.items);
   // o herói da ficha pela criação portada (0x4ea6ab: "Start_XX" com herói = 1 e a ficha por cima): o registro é a fonte (`exeBase`)
@@ -629,16 +632,3 @@ export function refreshHero(u: Unit, hero: HeroState, data: MissionData, world?:
   u.weaponSpell = sp.weaponSpell;   // alcance = o do item, sem o da magia do cajado (0x5290cc; ver buildMission)
 }
 
-/** Companheiros da campanha cuja morte encerra a missão: Igles (10002) = causa 3, Dina (10003) = causa 4 (todas as missões 30+ têm
- *  `failure3`/`failure4` nos textos e nenhum script as dispara: "Igles is dead!", "Dina died!"; regra do exe, estimada — docs/GAPS.md). */
-export const COMPANION_FAIL: Record<number, number> = { 10002: 3, 10003: 4 };
-
-/** Regras de desfecho fora do script: herói morto → falha (texto failure2); Igles/Dina mortos → falha 3/4; unidade VIP do script morta → falha (causa 0). */
-export function wireOutcome(b: BuiltMission, fail: (cause: number, who: Unit) => void): void {
-  const vips = new Set(b.runtime?.vipUnits ?? []);
-  b.world.onDeath = (u) => {
-    if (u === b.hero) fail(2, u);
-    else if (COMPANION_FAIL[u.scriptId]) fail(COMPANION_FAIL[u.scriptId]!, u);
-    else if (u.scriptId && vips.has(u.scriptId)) fail(0, u);
-  };
-}

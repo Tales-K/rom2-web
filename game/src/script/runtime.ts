@@ -148,11 +148,6 @@ export class ScriptRuntime {
       .map(a => ({ x: this.p(a, 0), y: this.p(a, 1), radius: this.p(a, 2), delay: this.p(a, 3), group: this.p(a, 4) }));
   }
 
-  /** Unidades marcadas como VIP (valor "VIP"); o host pode falhar a missão se uma delas morrer. */
-  get vipUnits(): UnitRef[] {
-    return this.script.valueList.filter(v => v.kind === CheckKind.Vip).map(v => this.p(v, 0));
-  }
-
   // ------------------------------------------------------------------------------------------ laço
 
   /** Avança o relógio do script; roda um ciclo no primeiro chamado e depois a cada `cyclePeriod` segundos. */
@@ -301,7 +296,7 @@ export class ScriptRuntime {
   /** O valor como 0x574955 o escreve no vetor; null = o exe não escreve (a posição guarda o que tinha). */
   private exeValue(v: ScriptRecord): number | null {
     switch (v.kind) {
-      case CheckKind.Vip: return null;                                        // 0x577600: só +0xbe14 += 1 se a unidade morreu
+      case CheckKind.Vip: this.host.exeVip?.(this.p(v, 0)); return null;    // 0x577600: só +0xbe14 += 1 se a unidade morreu
       case CheckKind.UnitParameter:                                           // 0x5771a8: só o parâmetro 6 (a vida +0x94)
         return this.p(v, 1) === 6 ? this.host.exeValue?.(v.kind, v.params.map(q => q.value)) ?? this.evaluate(v.seq) : null;
       case CheckKind.Variable: return this.getVariable(this.p(v, 0));          // 0x57762e: o vetor na posição p0
@@ -415,11 +410,15 @@ export class ScriptRuntime {
       case InstantKind.IncrementVariable:
         this.setVariable(p(0), this.getVariable(p(0)) + 1);
         break;
+      // no exe (`exeStore`) as duas só mexem nos contadores do mundo (0x577cb0: +0xbe0c += 1; 0x577cd2: +0xbe14 = a causa) e o desfecho
+      // sai do servidor 1×/s (0x4f856a, sim/exe/outcome.ts → `noteOutcome`)
       case InstantKind.MissionComplete:
-        this.setOutcome({ result: "complete" });
+        if (this.options.exeStore) this.host.missionComplete();
+        else this.setOutcome({ result: "complete" });
         break;
       case InstantKind.MissionFail:
-        this.setOutcome({ result: "fail", cause: p(0) });
+        if (this.options.exeStore) this.host.missionFail(p(0));
+        else this.setOutcome({ result: "fail", cause: p(0) });
         break;
       case InstantKind.GroupCommand: {
         const { group, cmd } = this.groupCommand(a);
@@ -623,6 +622,13 @@ export class ScriptRuntime {
   private dist(a: Cell, b: Cell): number {
     const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
     return this.options.distance === "chebyshev" ? Math.max(dx, dy) : Math.sqrt(dx * dx + dy * dy);
+  }
+
+  /** O estado +0x40 do jogador humano que o servidor decidiu (`exeStore`; 0x4f856a e a morte consumada 0x510a70): 1 Complete, ≥ 2 falha
+   *  com a causa. A falha pode vir depois do Complete (o +0xbe14 ≥ 1 vence); com +0x40 ≥ 2 o servidor não muda mais. */
+  noteOutcome(state: number): void {
+    this.outcome = state === 1 ? { result: "complete" } : { result: "fail", cause: state & 0xff };
+    this.emit({ type: "outcome", time: this.time, cycle: this.cycle, outcome: this.outcome });
   }
 
   private setOutcome(o: ScriptOutcome): void {

@@ -12,7 +12,7 @@
  */
 import { parseScript } from "../../script";
 import type { HeroState } from "../../core/state";
-import { buildMission, defaultHero, wireOutcome, type BuiltMission, type MissionData } from "../../mission/setup";
+import { buildMission, defaultHero, type BuiltMission, type MissionData } from "../../mission/setup";
 import type { Unit } from "../world";
 import { installMissionAi } from "../behaviors";
 
@@ -84,7 +84,6 @@ function start(hero: HeroState): Run {
     money: (p, a) => { if (p === 1) r.gold += a; },
     log: () => { /* silêncio */ },
   });
-  wireOutcome(r.b, c => { r.outcome ??= { ok: false, cause: c }; });
   // comportamentos automáticos + magias completas (o que a MissionScene faz depois de buildMission)
   installMissionAi(r.b.world, { spells: data.spells, difficulty: hero.difficulty, heroSpellIds: (hero.spells ?? []).map(Number) });
   return r;

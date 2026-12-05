@@ -600,7 +600,7 @@ e os contadores 0x57792a (+0xc710, +0xd59c), 0x577cb0 (+0xbe0c++) e 0x577cd2 (+0
 dono, vida e ordens e de trocar os ids (a forma verdadeira fica viva fora de fase na célula dela e os valores do script a seguem, como
 no exe: 31 e 42), o Phase Out/In Group percorre o grupo do exe, e o Follow do script manda o alcance cru (a 30 manda 0, que o 0x56d638
 troca por 3; o host mandava 1). Fica [est]: o desfecho (0x4f856a, por jogador: herói morto → 2; senão +0xbe14 ≥ 1 → falha com a causa
-mesmo depois do Complete; senão +0xbe0c → Complete) — o runtime fica com o primeiro desfecho; o comando de grupo ainda passa pelo AiMode
+mesmo depois do Complete; senão +0xbe0c → Complete) — o runtime fica com o primeiro desfecho (feito na parte 4a); o comando de grupo ainda passa pelo AiMode
 do host até o `World.exeApplyGroupCmd` (o código 2 Swarm vira o 5, nenhum script usa o 2); "Change group's owner" percorre o grupo do
 host; a diplomacia do mundo guarda os bits de visão e larga alvos no fim da guerra.
 
@@ -610,6 +610,19 @@ pelos pontos que o script mede, o seguinte a ≤ 2 células ou depois de 480 tiq
 7@1078 5@1430 8@1446), m41_walk (as pontes: 1@150 4@166) e m90_walk (a força dos cavaleiros e o druida ferido: 3@438 1@822). Os quatro
 sem divergência na corrida livre e com o script igual em todos os 2400 tiques (os gatilhos no tique certo). Tentados e deixados de
 fora: m40_join e m82_join (o ataque só dispara o Start), m62_walk (só os gatilhos do 1.º ciclo).
+
+**Parte 4a feita (2026-12-04): o desfecho pelo servidor.** Portado o 0x4f856a (sim/exe/outcome.ts; 0x4f8967 → 0x4f8922 percorre os
+jogadores, chamado do Server_Tick 0x4f08c0 depois do Server_ClockTick com o relógio de 16/s ≡ 0xf): por jogador com +0x41 ≠ 0 e +0x2c
+= 0 e +0x40 < 2, sem herói ou o herói com +0x13c ≠ 0 (caído ou morto) → +0x40 = 2; senão, +0xbe14 < 1 e +0xbe0c ≠ 0 → 1 (Complete);
+senão (+0xbe14 ≥ 1) → o byte do +0xbe14 (a falha vence o Complete). Medido no oráculo (m30): Complete no relógio 7 → +0x40 = 1 no 15;
++0xbe14 = 7 no 31 → 7 no 47; Igles morto → 3 no tique da morte (Unit_Die 0x510a70, já portado: +0x14c − 0x13 nos modelos 0x21..0x3f
+do lado humano, só herói/Igles/Dina) e o +0xbe14 intacto. No jogo: "Mission Complete"/"Mission Fail" do script só mexem nos contadores
+(MissionHost, 0x577cb0/0x577cd2), o VIP soma 1 ao +0xbe14 a cada ciclo com a unidade morta (0x577600), e o `World.onOutcome` do jogador
+humano (o hook das mensagens 0xb4/0xb5, do 0x4f856a e do 0x510a70) encerra a missão (`ScriptRuntime.noteOutcome`, `MissionHost.outcome`
+→ a cena; a cena segura 1,2 s com o herói caído). Saiu o `wireOutcome` [est] (herói/Igles/Dina/VIP na QUEDA, VIP com causa 0): Igles e
+Dina só falham na morte consumada, o herói caído falha no ≡ 0xf seguinte, o VIP com a causa = o contador (1 no 1.º ciclo). Teste:
+game/src/sim/test/outcome.ts (no test:sim). Fica [est]: o +0x41 dos jogadores do despejo (não vem no `exeApplyPlayers`: 1 no humano) e o
+renascer do jogo em rede (+0x40 ≥ 2, não portado).
 
 ### F6 — Campanha de ponta a ponta
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do

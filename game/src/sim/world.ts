@@ -101,6 +101,7 @@ import {
 } from "./exe/orders";
 import { fn_0x570c84 } from "./exe/tasks";
 import { scriptPhaseInAt } from "./exe/script";
+import { missionOutcome } from "./exe/outcome";
 import { canRevive, onFell, summonCreature, CORPSE } from "./necro";
 import { selectedSpellRange } from "./spellattack";
 import {
@@ -661,6 +662,9 @@ export class World {
   scriptThink?: () => void;
   /** chamado quando uma unidade morre (o host do script e a cena usam) */
   onDeath?: (u: Unit, killer: Unit | undefined) => void;
+  /** o estado da missão +0x40 de um jogador mudou (as mensagens 0xb4/0xb5 do servidor: o desfecho 0x4f856a, 1×/s, e a morte consumada
+   *  0x510a70 do herói/Igles/Dina): 1 Complete, ≥ 2 falha com a causa (exe/outcome.ts) */
+  onOutcome?: (player: number, state: number) => void;
   /** áreas progressivas do exe (Blizzard) que já dissiparam as nuvens do motor antigo */
   /** a placa usada pela ação 0xf da máquina (0x574f3f): a ação instantânea n do script (n-ésima de tipo < 0x10002, a partir de 0) */
   onScriptAction?: (n: number) => void;
@@ -793,6 +797,7 @@ export class World {
     if (!r) {
       r = new PlayerRec();
       r.addr = (0x30000000 + p * 0x1000) >>> 0; r.f04 = p; r.f08 = p; r.f32 = (1 << p) & 0xffff; r.f2c = p === this.humanPlayer ? 0 : 1;
+      r.f41 = p === this.humanPlayer ? 1 : 0;
       r.f3c = (this.money?.[p] ?? 0) | 0;   // o dinheiro dado antes do registro existir
       this.exePlayers.set(p, r);
       this.exeWorld.playersByAddr.set(r.addr, r);
@@ -1128,7 +1133,7 @@ export class World {
     const byUnit = new Map<number, UnitTypeRec>();
     for (const p of players) {
       const pr = new PlayerRec();
-      pr.addr = p.a >>> 0; pr.f04 = p.id; pr.f08 = p.id; pr.f2c = p.f2c >>> 0; pr.f32 = p.f32 & 0xffff; pr.f38 = p.f38 >>> 0;
+      pr.addr = p.a >>> 0; pr.f04 = p.id; pr.f08 = p.id; pr.f2c = p.f2c >>> 0; pr.f41 = pr.f2c === 0 ? 1 : 0 /* [est] o despejo não traz +0x41 */; pr.f32 = p.f32 & 0xffff; pr.f38 = p.f38 >>> 0;
       for (const g of p.groups) {
         const gr = new UnitTypeRec();
         gr.addr = g.a >>> 0;
@@ -1460,7 +1465,7 @@ export class World {
     for (const [p, r] of this.exePlayers) r.autocast = (this.playerAi[p]?.autocast ?? 0) & 0xff;
     if (this.exeExact) { for (const u of this.units) { u.rec.owner.f04 = u.player; u.rec.owner.f38 = heroOf.get(u.player) ?? 0; } return; }
     this.exeSyncGroups();
-    for (const [p, r] of this.exePlayers) { r.f04 = p; r.f38 = heroOf.get(p) ?? 0; r.f2c = p === this.humanPlayer ? 0 : 1; }
+    for (const [p, r] of this.exePlayers) { r.f04 = p; r.f38 = heroOf.get(p) ?? 0; r.f2c = p === this.humanPlayer ? 0 : 1; r.f41 = p === this.humanPlayer ? 1 : 0; }
     // ordem de criação do exe: o herói ANTES das unidades do mapa (despejos m10/m20: [0x68d2dc]+4 começa no herói; o nosso o cria depois
     // do mapa) — 0x52b459 roda a unidade inteira (pensar, golpe, passo) na ordem da lista: com o herói por último, quem o persegue media a
     // distância com o passo dele por acabar (golden `pos|t75`). [est] O resto segue a nossa ordem (a do original não é a dos ids)
@@ -2109,6 +2114,9 @@ export class World {
       // o pensamento que DECIDE (alvo, magia, fuga) é 1×/s, no `exeThink` (pelo porte: grupos, tarefas por unidade e ordens do cliente)
       this.act(u);
     }
+    // Server_Tick 0x4f08c0: com o relógio de 16/s já ≡ 0xf depois de Server_ClockTick, o desfecho de cada jogador (0x4f8967 → 0x4f8922
+    // → 0x4f856a; exe/outcome.ts)
+    if (serverTick && ((this.absClock16() % 16) + 16) % 16 === 15) missionOutcome(this.exeWorld, this.exeHooks);
     this.stepProjectiles();
     if (this.areas.length) this.stepAreas();
     // a guerra por agressão que a porta marcou na tabela do exe neste passo (0x56e6b8 → 0x57977a: impacto do projétil e dano preso ao
@@ -2503,6 +2511,8 @@ export class World {
 
 
   private readonly exeHooks: MachineHooks = {
+    // as mensagens 0xb4/0xb5 do desfecho (0x4f856a e Unit_Die 0x510a70)
+    outcome: (p, s) => this.onOutcome?.(p.f04, s),
     // a placa usada (o caso 0xf da máquina, 0x574f3f): a ação instantânea n do script (motor de script: src/script)
     scriptAction: n => this.onScriptAction?.(n),
     // laço dos efeitos (+0x20) no começo da máquina: os `buffs` expiram aqui

@@ -142,10 +142,14 @@ export interface ScriptHost {
   sendMessage(n: number): void;
   /** "Set Subobjective": mostrar/atualizar o subobjetivo N (0 oculto, 1 ativo, 2 cumprido). */
   setSubobjective(n: number, value: number): void;
-  /** "Force Mission Complete": o runtime chama uma só vez (o primeiro desfecho vence). */
+  /** "Force Mission Complete": sem `exeStore`, o runtime chama uma só vez (o primeiro desfecho vence); com `exeStore`, a cada ação
+   *  (0x577cb0: +0xbe0c += 1 no mundo; o desfecho é do servidor, 0x4f856a). */
   missionComplete(): void;
-  /** "Force Mission Fail" com a causa (texto `failure<cause>`; 0 = genérica). Chamado uma só vez. */
+  /** "Force Mission Fail" com a causa (texto `failure<cause>`; 0 = genérica). Sem `exeStore`, uma só vez; com `exeStore`, a cada ação
+   *  (0x577cd2: +0xbe14 = a causa). */
   missionFail(cause: number): void;
+  /** O valor "VIP" no ciclo do script (`exeStore`; 0x577600): com a unidade morta (ação +0x54 = 0x10) o +0xbe14 do mundo soma 1. */
+  exeVip?(unit: UnitRef): void;
   /** "Change diplomacy": diplomacia de `a` para `b` passa a `value` (a relação é direcional, como no script). */
   setDiplomacy(a: PlayerRef, b: PlayerRef, value: DiplomacyValue): void;
   /** "Give money to player". */

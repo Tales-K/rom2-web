@@ -36,7 +36,7 @@ import { SPEED_MSG_BASE, SPEED_NORMAL, SPEED_TEXT, migrateSpeedFactor, speedFact
 import { normalizeQuick, setQuick, type QuickKind } from "../mission/quickkeys";
 import { switchAtCell } from "../mission/interact";
 import {
-  buildMission, defaultHero, loadMissionData, refreshHero, spawnCompanions, spawnFromTemplate, spellDef, summonFactoryFor, wireOutcome,
+  buildMission, defaultHero, loadMissionData, refreshHero, spawnCompanions, spawnFromTemplate, spellDef, summonFactoryFor,
   type BuiltMission, type MissionData,
 } from "../mission/setup";
 import { skillFromExp } from "../sim/stats";
@@ -194,7 +194,8 @@ export default class MissionScene extends Scene {
       message: n => this.showMessage(n),
       subobjective: (n, v) => this.setObjective(n, v),
       complete: () => this.endMission(true, 0),
-      fail: c => this.endMission(false, c),
+      // o herói caído/morto (+0x40 = 2, 0x4f856a/0x510a70): a falha depois da animação de morte
+      fail: c => { if (this.hero && !this.hero.alive) setTimeout(() => this.endMission(false, c), 1200); else this.endMission(false, c); },
       giveAll: (_from, to) => { if (to.isHero) { this.documents = true; this.hud.say("You received Skrakan's documents.", 4000); } },
       // o "Give money" (0x57830f → Cheat_CreateGold) já pôs no dinheiro do jogador (`World.money`); sem som no original
       money: (p, amount) => { if (p === 1) this.hud.say(`Picked up ${amount} gold`, 3000); },
@@ -207,8 +208,6 @@ export default class MissionScene extends Scene {
     this.hero = built.hero;
     this.selected = this.hero;
     this.active = this.hero;
-    // herói morto → falha (depois da animação de morte); VIP morto → falha
-    wireOutcome(built, (cause, who) => { if (who === this.hero) setTimeout(() => this.endMission(false, cause), 1200); else this.endMission(false, cause); });
     this.collectSubNames();
     // inventário: game.state.hero é a verdade; Unit.items do herói é o espelho que o script/saques usam
     this.inv = new HeroInventory(this.heroState, this.data);
