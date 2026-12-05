@@ -105,6 +105,7 @@ export function applyMissionResult(g: FakeGame, res: PilotResult): MissionResult
   if (res.outcome === "complete" && st.hero) {
     st.hero.gold += res.gold;
     st.hero.exp = (st.hero.exp ?? 0) + res.exp;
+    if (res.skillExp) st.hero.skillExp = { ...res.skillExp };     // MissionScene.leave: o heroInfo.skillExp do herói da missão
     const camp = st.progress.campaign;
     if (camp) recordHallStats(camp, res.ticks * TICK_MS, res.kills);
     st.completeMission(res.id, [], res.vars);

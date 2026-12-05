@@ -10,7 +10,8 @@
  *    direto no 1º local da lista [exe 0x486d45];
  *  - sem `scenarioVars` no resultado, as variáveis que o script da missão gravaria assumem o último valor listado em
  *    `missions[M].scenarioVarsSet` (20 → 772=1, 50 → 780=1, 110 → 779=1), como a simulação de tools/data/campaign.py;
- *  - Igles (npc 22) entra no grupo ao falar com ele na 30 (npc22talk30) — estimado.
+ *  - (resolvido na F6) Igles entra no grupo ao chegar a Kaarg no 30 (exe 0x48b885 → 0x4f312a, `joinFromInn`); o motor inteiro é
+ *    conferido passo a passo contra o Scenario.dll rodando no Unicorn (campaign/test/dll_oracle.ts).
  */
 import type {
   CampaignData, CampaignState, Cond, Effect, InnPatron, Loc, MapNode, MissionOutcome, MissionResultIn, ShelfCfg,
@@ -145,7 +146,11 @@ function advanceStage(st: CampaignState, data: CampaignData, by: number): void {
   const p = data.shopRules.stagePrices[String(s)];
   if (!p) return;
   const set = (town: string, max: number | null, min: number | null) => {
-    for (const sh of st.shops[town] ?? []) { if (max !== null) sh.max = max; if (min !== null) sh.min = min; }
+    // o DLL escreve no bloco fixo shops[cidade] (0x10037420 + 0x50·cidade) mesmo antes de a loja ser configurada: a druida recebe o
+    // máximo do estágio 50 (60 000) ainda zerada, no fim da 40 (conferido no DLL rodando, refs/oracle/campaign)
+    const shelves = st.shops[town] ??= [0, 1, 2, 3].map(() => ({ min: 0, max: 0, count: 0, qty: 0, mask: 0 }));
+    // o mínimo (90: 12 000, 100: 40 000) pula a prateleira 2, a dos livros/pergaminhos/poções (DLL, casos 0x5a e 100: `local_c != 2`)
+    shelves.forEach((sh, i) => { if (max !== null) sh.max = max; if (min !== null && i !== 2) sh.min = min; });
   };
   set("2", p.kaargMax, p.kaargMin);
   if (p.druidMax !== null) set("3", p.druidMax, null);
@@ -218,9 +223,21 @@ export function talkTo(st: CampaignState, data: CampaignData, p: InnPatron): Tal
     applyEffects(st, data, rule.effects, log);
     res.effects = true;
   }
-  // Igles entra no grupo a partir da conversa da missão 30 (estimado: notes/campaign.md, "Lacunas")
-  if (p.npc === 22 && p.talk === 30 && !st.party.includes(22)) { st.party.push(22); res.joined.push(22); }
   return res;
+}
+
+/** npc que o exe põe no grupo do herói (Igles 22, Dina 23): a faixa 0x15..0x1e de Server_InnNpcCreate 0x4f312a. */
+export const isPartyNpc = (npc: number): boolean => npc >= 0x15 && npc <= 0x1e;
+
+/**
+ * Entrada numa cidade da campanha (exe 0x48b885, cliente+0x5d8 = 2): a lista do ScenarioEnterInn vai ao Server_InnNpcCreate
+ * 0x4f312a, que cria no jogador do herói, num grupo novo, cada frequentador com npc 0x15..0x1e que ainda não está lá (+0x14c = npc).
+ * É assim que o Igles entra: ao chegar a Kaarg no estágio 30 (ele é frequentador, oferece a 30), sem precisar da conversa.
+ */
+export function joinFromInn(st: CampaignState, data: CampaignData, town: number): number[] {
+  const joined: number[] = [];
+  for (const p of innPatrons(st, data, town)) if (isPartyNpc(p.npc) && !st.party.includes(p.npc)) { st.party.push(p.npc); joined.push(p.npc); }
+  return joined;
 }
 
 export interface HireResult { hired: boolean; refused: boolean; textKey?: string }
@@ -327,8 +344,10 @@ export function onMissionResult(st: CampaignState, data: CampaignData, r: Missio
     out.next = firstLocation(st);
     return out;
   }
-  // variáveis de cenário gravadas pelo script (Set Scenario Variable / Set Subobjective)
+  // variáveis de cenário gravadas pelo script (Set Scenario Variable / Set Subobjective), durante a missão
   for (const [i, v] of toPairs(r.scenarioVars) ?? defaultScenarioVars(data, m)) if (i >= 0 && i < 1024 && i !== V_STAGE) setVar(st, i, v);
+  // vars[773] é de uma volta só: o DLL a zera no começo de cada conclusão (0x10001da5: `[0x10036c3c] = 0`); a 40 a põe de novo em 23
+  setVar(st, V_JOIN, 0);
   // mercenários: quem foi descansa (estado 2), os demais voltam a 1 [DLL 0x100020b0]
   for (let i = 0; i < MERC_COUNT; i++) {
     const s = getVar(st, V_MERC_STATE + i);

@@ -2,9 +2,9 @@
  * Pilotos de missão do teste de ponta a ponta da campanha. `pilotMission` monta a missão como a MissionScene (loader.ts startRun) com o grupo
  * que o motor de campanha manda (partyForMission: Igles/Dina = unidades 10002/10003, mercenários pelo template do estágio) e as variáveis
  * de cenário da campanha semeadas, e vence:
- *   - "real": 10 (ponte até Skrakan) e 20 (estrada até Kaarg, passando pelo bom bandido = vars[772]=1): o herói ANDA e o script decide a vitória;
- *   - "forçado": as outras 44 (os pilotos específicos de src/sim/test/missions_*.ts provam cada uma por teletransporte + abates, mas são scripts
- *     sem API reutilizável): roda o script 3 s com o grupo vivo e, sem falha, declara a vitória; as variáveis que o script gravaria
+ *   - "real": as missões com plano em realpilot.ts (o grupo só recebe ordens: andar, atacar, pegar, beber poção; o script decide a vitória);
+ *   - "forçado": as outras e as reais que não venceram (`realFail` diz por quê): roda o script 3 s com o grupo imortal e, sem falha, declara a
+ *     vitória; as variáveis que o script gravaria
  *     (missions[id].scenarioVarsSet, ex.: 780 na 50, 779 na 110 conforme o final pedido) entram no resultado como o MissionScene.leave() faria.
  * Vitória/derrota também podem ser pedidas: `fail` mata o herói (falha causa 2 do motor).
  */
@@ -17,6 +17,7 @@ import type { CampaignState } from "../types";
 import { loadData, run, startRun, type Run } from "../../sim/test/loader";
 import { campaignData, makeImmortal, sceneVars, settle } from "../../sim/test/pilot";
 import { fxAuditor, type FxAudit } from "./fxaudit";
+import { PLANS, runPlan } from "./realpilot";
 
 import { TICKS_PER_SEC } from "../../sim/types";
 export interface PilotGame { state: { hero?: HeroState; progress: { campaign?: CampaignState } } }
@@ -24,6 +25,10 @@ export interface PilotOpts { /** final da 110: 0 = cavaleiros (knights), 1 = dru
 export interface PilotResult {
   id: number; outcome: "complete" | "fail"; mode: "real" | "forçado"; vars: Record<string, number>;
   gold: number; exp: number; kills: number; ticks: number; cause: number;
+  /** experiência por habilidade do herói ao fim (MissionScene.leave grava `heroInfo.skillExp`) */
+  skillExp?: Record<string, number>;
+  /** a missão tem piloto real (realpilot.ts) e ele não venceu: o motivo (a missão seguiu no modo forçado) */
+  realFail?: string;
   /** quem o motor mandou e quem realmente apareceu no mundo da missão */
   party: { companions: number[]; mercs: number; companionUnits: number[]; mercUnits: number };
   /** a execução da missão (mundo, host, desfecho) para inspeção */
@@ -36,22 +41,11 @@ export interface PilotResult {
 export const syntheticReward = (id: number): { gold: number; exp: number } => ({ gold: id, exp: 100 + id });
 
 const SKRAKAN = { x: 62, y: 36 };
-const ROAD_TO_KAARG = [{ x: 44, y: 55 }, { x: 55, y: 52 }, { x: 60, y: 44 }, { x: 56, y: 34 }, { x: 47, y: 29 }, { x: 43, y: 20 }, { x: 42, y: 10 }];
 
 /** Piloto real da 10: anda até Skrakan (a ordem é reemitida quando o herói para; o motor revida sozinho). Sem estado próprio: serve para restaurar de um snapshot. */
 export function walkToSkrakan(r: Run): () => boolean | void {
   const h = r.b.hero, w = r.b.world;
   return () => { if (!h.alive) return true; if (h.order.type !== "move") w.command(h, { type: "move", x: SKRAKAN.x, y: SKRAKAN.y }); };
-}
-
-function walkRoadToKaarg(r: Run): () => boolean | void {
-  const h = r.b.hero, w = r.b.world;
-  let wp = 0;
-  return () => {
-    if (!h.alive) return true;
-    while (wp < ROAD_TO_KAARG.length - 1 && Math.hypot(h.x - ROAD_TO_KAARG[wp]!.x, h.y - ROAD_TO_KAARG[wp]!.y) < 4) wp++;
-    if (h.order.type !== "move") w.command(h, { type: "move", x: ROAD_TO_KAARG[wp]!.x, y: ROAD_TO_KAARG[wp]!.y });
-  };
 }
 
 /** Monta a missão `id` com o grupo da campanha. */
@@ -79,45 +73,29 @@ export async function buildMissionRun(game: PilotGame, id: number): Promise<{ r:
 const killsOf = (r: Run): number => r.b.world.units.filter(u => u.player !== r.b.hero.player && !u.alive && r.b.world.hostile(r.b.hero.player, u.player)).length;
 
 export async function pilotMission(game: PilotGame, id: number, o: PilotOpts = {}): Promise<PilotResult> {
-  const { r, party, seed } = await buildMissionRun(game, id);
+  const plan = PLANS[id];
+  let realFail: string | undefined;
+  if (plan && !o.fail) {
+    // vitória real: o piloto só dá ordens (realpilot.ts); o combate é o do sim e o script decide
+    const { r, party, seed } = await buildMissionRun(game, id);
+    const fx = fxAuditor(r.b.world, r.data);
+    const pr = runPlan(r, plan, undefined, t => fx.tick(t));
+    if (pr.ok) return result(game, id, r, party, seed, "real", fx.audit, o, { gold: 0, exp: 0 });
+    realFail = pr.why;
+  }
+  const res = await forcedMission(game, id, o);
+  res.realFail = realFail;
+  return res;
+}
+
+/** O resultado como a MissionScene.leave() o grava: ouro = o +0x3c do jogador (world.money) menos o da entrada, XP e skillExp do herói. */
+function result(game: PilotGame, id: number, r: Run, party: PilotResult["party"], seed: Record<number, number>, mode: PilotResult["mode"], fx: FxAudit, o: PilotOpts,
+  extra: { gold: number; exp: number }): PilotResult {
   const h = r.b.hero, w = r.b.world;
-  let mode: PilotResult["mode"] = "forçado";
-  const fx = fxAuditor(w, r.data);
-  const audited = (each: (t: number) => boolean | void) => (t: number): boolean | void => { fx.tick(t); return each(t); };
-  const out = (outcome: "complete" | "fail", vars: Record<string, number>, extra: { gold: number; exp: number }): PilotResult => ({
-    id, outcome, mode, vars, gold: r.gold + h.gold + extra.gold, exp: h.exp + extra.exp, kills: killsOf(r), ticks: r.ticks,
-    cause: r.outcome && !r.outcome.ok ? r.outcome.cause : 0, party, run: r, fx: fx.audit,
-  });
-
-  if (o.fail) {                                           // derrota: o herói morre (falha causa 2)
-    settle(r, 20);
-    w.kill(h);
-    run(r, 80);
-    return out(r.outcome && !r.outcome.ok ? "fail" : "complete", {}, { gold: 0, exp: 0 });
-  }
-
-  if (id === 10) {
-    mode = "real";
-    run(r, TICKS_PER_SEC * 60 * 6, audited(walkToSkrakan(r)));
-  } else if (id === 20) {
-    mode = "real";
-    // o bom bandido (unidade 62) abre o subobjetivo 1 e grava vars[772]=1 (libera a 21); depois a estrada até Kaarg
-    const good = r.b.host.units.get(62);
-    if (good) { w.teleport(h, good.cx + 2, good.cy); run(r, 20); w.teleport(h, 41, 67); }
-    run(r, TICKS_PER_SEC * 300, audited(walkRoadToKaarg(r)));
-  } else {
-    // grupo do jogador praticamente imortal: o fluxo de sorteios (rand() do exe) decide se um Blizzard da IA acerta o herói na 110, e um
-    // golpe só (> HP do mago) mata antes do `keep` restaurar a vida; o piloto forçado não testa combate. `makeImmortal` (pilot.ts): a vida
-    // do registro é short (1e6 virava 32767) e o recálculo dos atributos (0x51366b: o herói, e os companheiros criados pelo exe) refazia
-    // a vida máxima — o `keep` do `settle` a repõe a cada tique
-    for (const u of r.b.world.units) if (u.player === h.player && u.alive) makeImmortal(u);
-    settle(r, 60);                                        // o script roda 3 s com o grupo vivo; sem falha, a vitória é declarada
-    if (!r.outcome) r.outcome = { ok: true, cause: 0 };
-  }
-
-  if (!r.outcome?.ok) return out("fail", {}, { gold: 0, exp: 0 });
-  const vars = sceneVars(r, seed);
-  if (mode === "forçado") {
+  const gold0 = game.state.hero?.gold ?? 0;
+  const ok = !!r.outcome?.ok;
+  const vars = ok ? sceneVars(r, seed) : {};
+  if (ok && mode === "forçado") {
     // variáveis de cenário que o script da missão grava (campaign.json missions[id].scenarioVarsSet); a 110 escolhe o final
     const sets = campaignData.missions[String(id)]?.scenarioVarsSet ?? [];
     for (const s of sets) {
@@ -127,5 +105,30 @@ export async function pilotMission(game: PilotGame, id: number, o: PilotOpts = {
       vars[String(s.var)] = s.value;
     }
   }
-  return out("complete", vars, mode === "forçado" ? syntheticReward(id) : { gold: 0, exp: 0 });
+  return {
+    id, outcome: ok ? "complete" : "fail", mode, vars, gold: ok ? (w.money[h.player] ?? gold0) - gold0 + extra.gold : 0, exp: ok ? h.exp + extra.exp : 0,
+    kills: killsOf(r), ticks: r.ticks, cause: r.outcome && !r.outcome.ok ? r.outcome.cause : 0, party, run: r, fx,
+    skillExp: ok && h.heroInfo ? { ...h.heroInfo.skillExp } : undefined,
+  };
+}
+
+/** Sem piloto real (ou ele não venceu): o script roda 3 s com o grupo imortal e a vitória é declarada; `fail` mata o herói. */
+async function forcedMission(game: PilotGame, id: number, o: PilotOpts): Promise<PilotResult> {
+  const { r, party, seed } = await buildMissionRun(game, id);
+  const h = r.b.hero, w = r.b.world;
+  const fx = fxAuditor(w, r.data);
+  if (o.fail) {                                           // derrota: o herói morre (falha causa 2)
+    settle(r, 20);
+    w.kill(h);
+    run(r, 80);
+    return result(game, id, r, party, seed, "forçado", fx.audit, o, { gold: 0, exp: 0 });
+  }
+  // grupo do jogador praticamente imortal: o fluxo de sorteios (rand() do exe) decide se um Blizzard da IA acerta o herói na 110, e um
+  // golpe só (> HP do mago) mata antes do `keep` restaurar a vida; o piloto forçado não testa combate. `makeImmortal` (pilot.ts): a vida
+  // do registro é short (1e6 virava 32767) e o recálculo dos atributos (0x51366b: o herói, e os companheiros criados pelo exe) refazia
+  // a vida máxima — o `keep` do `settle` a repõe a cada tique
+  for (const u of w.units) if (u.player === h.player && u.alive) makeImmortal(u);
+  settle(r, 60);                                          // o script roda 3 s com o grupo vivo; sem falha, a vitória é declarada
+  if (!r.outcome) r.outcome = { ok: true, cause: 0 };
+  return result(game, id, r, party, seed, "forçado", fx.audit, o, syntheticReward(id));
 }

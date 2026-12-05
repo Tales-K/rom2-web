@@ -6,7 +6,7 @@
 import type { Game } from "../core/game";
 import type { MissionResult } from "../core/state";
 import {
-  FINAL_STAGE, availableTowns, enterLocation, isTownAvailable, nextAfterMission, stageOf, takePendingVideos,
+  FINAL_STAGE, availableTowns, enterLocation, isTownAvailable, joinFromInn, nextAfterMission, stageOf, takePendingVideos,
 } from "./engine";
 import { applyQueue, ensureCampaign, queueResult, syncLegacy } from "./progress";
 import { markCutscene } from "../ui/cutsceneGallery";
@@ -120,9 +120,10 @@ function missionRoute(game: Game, ctx: CampaignCtx, mission: number): Route {
   return { scene: "mission", mission };
 }
 
-/** Entrar numa cidade (ScenarioEnterLocation) e gravar. */
+/** Entrar numa cidade (ScenarioEnterLocation) e gravar; o Igles/a Dina da taverna entram no grupo (exe 0x48b885 → Server_InnNpcCreate 0x4f312a). */
 export function enterTown(game: Game, ctx: CampaignCtx, town: number): void {
   enterLocation(ctx.st, ["T", town]);
+  joinFromInn(ctx.st, ctx.data, town);
   syncLegacy(game.state.progress, ctx.data);
 }
 

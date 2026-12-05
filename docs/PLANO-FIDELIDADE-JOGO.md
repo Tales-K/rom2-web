@@ -664,6 +664,54 @@ renascer do jogo em rede; e a recaptura do golden com o bloco exe.fx (tarefa pr�
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do
 Igles, mapa global entre missões; conferir contra saves do original nos pontos de passagem.
 
+**Plano (2026-12-05).** O estado da campanha do original é o bloco do Scenario.dll (vars[1024], lojas 4×4, lista de locais, local
+atual — exatamente o que o save guarda, DLL 0x10003585); a cidade, o grupo e a geração do estoque são do exe. Em vez de saves tirados
+à mão em pontos de passagem (só há saves genuínos do começo: plagat_start, plagat_mage, m10_*; os demais são derivados), o oráculo é o
+próprio DLL rodando no Unicorn dentro da imagem do oráculo, chamado pelas exportações como o exe chama: o bloco do save do original
+em cada passo, sem jogar. Partes:
+1. **Oráculo do DLL** (tools/re/oracle/campaign_dll.py → refs/oracle/campaign): campanhas inteiras pelas exportações (NewGame,
+   EnterLocation, EnterInn, TalkTo, SetVar do script, LeaveLocation = vitória) para os 4 heróis × 2 finais (jogador diligente) e 12
+   descuidados (conversas/contratos/missões ao acaso), com o estado do DLL depois de cada passo; game/src/campaign/test/dll_oracle.ts
+   leva os mesmos passos ao motor (campaign/engine.ts) e exige igualdade em tudo: vars, locais na ordem, local atual, lojas,
+   frequentadores, vídeo. O grupo (Igles/Dina) pelo exe lido (0x48b885/0x4852d8 → Server_InnNpcCreate 0x4f312a).
+2. **Vitórias reais no e2e** (campaign/test/e2e.ts): pilotos por missão que só dão ordens (andar, atacar, pegar, usar; nada de
+   teletransporte, `kill`, imortalidade ou vitória declarada), com o herói da campanha (ouro e XP reais das missões anteriores) e o
+   grupo que o motor manda; o script decide. Onde não vence, a missão segue forçada e entra na lista com o motivo.
+3. **Recompensas, estoque e mapa**: ouro e XP vindos da missão real (não a recompensa sintética), o estoque pelo servidor portado
+   (Shop_Generate 0x522767) com a configuração conferida no passo 1, o mapa-múndi pela lista de locais do DLL.
+
+**Parte 1 feita (2026-12-05): o motor contra o Scenario.dll rodando.** 20 traços (4 heróis × 2 finais diligentes + 12 descuidados,
+308–523 passos, 26–36 vitórias, todos até o estágio 120) e o motor igual ao DLL em todos os passos depois de três correções: (a) o
+**Igles entra no grupo ao chegar a Kaarg no estágio 30**, não na conversa [est antigo]: a entrada na cidade da campanha (exe 0x48b885)
+manda a lista do ScenarioEnterInn ao Server_InnNpcCreate 0x4f312a, que cria no jogador do herói cada frequentador com npc 0x15..0x1e
+ainda ausente (`joinFromInn`, chamado em `enterTown`); a volta de uma vitória (0x4852d8) faz o mesmo com o npc de vars[773]
+(0x493de0); (b) o DLL **zera vars[773] no começo de cada conclusão** (0x10001da5, `[0x10036c3c] = 0`): a Dina não fica "entrando" depois
+da 41; (c) as lojas: o preço do estágio vale para o bloco fixo shops[cidade] mesmo antes de a loja existir (a druida tem máx. 60 000
+zerada desde o fim da 40) e **o mínimo de Kaarg nos estágios 90/100 (12 000/40 000) pula a prateleira 2** (livros, pergaminhos e poções
+continuam baratos; DLL casos 0x5a/100, `local_c != 2`). O mapa-múndi entre missões (a lista de locais na ordem do DLL, que dá o destino
+sem cidade, e o local atual), as ofertas da taverna, os mercenários (estado, cidade, contrato), os vídeos e as variáveis gravadas
+batem nos 20 traços.
+
+**Parte 2 feita em parte (2026-12-05): vitórias reais no e2e.** game/src/campaign/test/realpilot.ts: planos por missão (10, 20, 21, 30,
+31, 32, 40–43, 50–52; ids e pontos dos scripts e dos pilotos de sim/test/missions_*.ts) executados só com ordens ao grupo — andar
+(caminho em largura nas células andáveis e o clique ~8 células adiante, como o jogador: a caminhada do exe desiste em alvo longe e fica
+com a ordem pendurada), atacar o inimigo a ≤ 7 células (o inimigo que não perde vida em 20 s fica de lado), pegar saco, beber poção de
+cura abaixo de 45 % da vida (pacote 0x22 2 → 1). Sem teletransporte, `kill`, vida travada ou vitória declarada; o script decide. O
+e2e tenta a real e, sem vitória, cai na forçada (missão nova) e lista o motivo; ouro (o +0x3c do jogador menos o da entrada), XP e
+skillExp vêm da missão como na MissionScene.leave; a loja é a do servidor portado (tabelas do exe) e o jogador se equipa. Resultado
+(as 4 partidas diligentes): guerreiro, guerreira e maga vencem de verdade 10 e 20; o mago, a 10. Sem vitória real, com o motivo:
+20 (mago) e 21 (todos) o herói morre na luta (com 1000 de ouro não há poção de cura: a pequena custa 1000 em Plagat; com 10 poções o
+mago vence a 20 e um herói que sobrevive vence a 21); 30–52 encadeiam a fraqueza do herói, porque as forçadas não dão skillExp: morte
+do herói (31, 32, 40, 41, 51), de Igles/Dina (causas 3/4 em 30, 42, 43, 50, 52), o espadachim chega à saída (32, causa 5) e o
+ancião sem o estágio 4 no prazo (30). Falta para fechar: planos das 53–110, e o herói forte o bastante (vitórias reais em cadeia ou
+um herói da campanha medido no original nos pontos de passagem).
+
+**Parte 3 (2026-12-05): entre missões.** Mapa global (locais disponíveis em ordem, local atual), prateleiras das 4 cidades por
+estágio ({min, max, count, qty, mask}) e entrada de Igles/Dina conferidos contra o Scenario.dll em todos os passos dos 20 traços
+(dll_oracle.ts, parte 1: as 3 divergências corrigidas lá). O estoque de cada visita vem do gerador do servidor portado sobre essas
+prateleiras (tabelas do exe); a recompensa vem da missão jogada (ouro +0x3c, XP, skillExp). [est] em aberto: saves do original nos
+pontos de passagem não capturados (só os do início; o bloco do cenário é coberto pelo oráculo do DLL); formato do save fica na F7.
+
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos
 extras (F10, Home, =, −, H, F: manter só se o usuário quiser), formato do save e o que ele guarda (névoa).
