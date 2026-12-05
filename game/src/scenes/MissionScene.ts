@@ -160,6 +160,8 @@ export default class MissionScene extends Scene {
   private fog!: Fog;
   /** zoom discreto (1 ou 2) */
   private zoom = 1;
+  /** o restore do save falhou no meio: esta cena não segue (a missão recomeça numa cena nova) */
+  private abandoned = false;
   private get vw(): number { return VIEW_W / this.zoom; }
   private get vh(): number { return VIEW_H / this.zoom; }
   private get settings(): Settings { return this.game.state.settings; }
@@ -183,6 +185,8 @@ export default class MissionScene extends Scene {
     this.audio = new MissionAudio(this.game, this.data.anim);
     if (this.data.objectSound) this.ambience = new MissionAmbience(this.data.map, this.data.objectSound, { audio: this.game.audio, rand: Math.random, now: () => performance.now() });
     await this.build();
+    if (this.abandoned) return;            // o save falhou no meio do restore: a cena nova (já na fila do SceneManager) recomeça a missão
+    if (p?.resumeFailed) this.hud.say("The saved game could not be restored; the quest starts over.", 6000);
     lt.text = "";
     this.loading.destroy({ children: true });
     this.loading = undefined;
@@ -324,9 +328,19 @@ export default class MissionScene extends Scene {
     this.root.addChild(this.cursor);
     this.centerOn(this.hero.x, this.hero.y);
     if (this.resume) {
-      try { this.applyResume(this.resume); }
-      catch (e) { console.error("[missão] save incompatível, começando do início:", e); this.hud.say("The saved game could not be restored; the quest starts over.", 6000); }
+      const save = this.resume;
       this.resume = undefined;
+      try { this.applyResume(save); }
+      catch (e) {
+        // o restore parou no meio: o mundo montado ficou meio restaurado (antes seguia nele: lista e itens do build com unidades do save).
+        // A missão recomeça de verdade, numa cena nova sem o save, com o herói da entrada (como o Restart), e avisa lá
+        console.error("[missão] o save não pôde ser restaurado; a missão recomeça do início numa cena nova:", e);
+        if (save.ui.startHero) this.startHero = JSON.parse(JSON.stringify(save.ui.startHero)) as HeroState;
+        this.revertHero();
+        this.abandoned = true;
+        void this.game.go("mission", { id: this.id, resumeFailed: true } satisfies MissionParams);
+        return;
+      }
     }
     this.applySettings();
     this.bindInput();

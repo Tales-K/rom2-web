@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "tickcmp": "tsx ../tools/refcap/diff/tick_compare.mts",
     "loadcmp": "tsx ../tools/refcap/diff/load_compare.mts",
+    "test:saveload": "tsx ../tools/refcap/diff/tick_compare.mts --episode m10_start_s1,m10_mage_s102,m20_start_s203 --save-at 100 && tsx ../tools/refcap/diff/tick_compare.mts --episode m10_spellvis_s7 --save-at 175 && tsx ../tools/refcap/diff/tick_compare.mts --episode m96_join --save-at 200 && tsx ../tools/refcap/diff/tick_compare.mts --episode m53_join,m30_join --save-at 300",
     "fuzz": "node ../tools/fuzz/fuzz.mjs",
     "golden": "node ../tools/refcap/diff/golden_run.mjs",
     "fuzz:report": "node ../tools/fuzz/report.mjs",

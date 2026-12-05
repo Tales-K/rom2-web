@@ -2646,6 +2646,8 @@ export class World {
       for (const [x, y] of cells) this.events.push({ type: "blast", spell: String(id), x: x + 0.5, y: y + 0.5, radius: 0.5, unit: src?.id ?? 0 });
     },
     clientHit: (a, t, dmg) => this.hookHit(a, t, dmg),
+    // 0x504ab8 (pacotes 0x71/0x72 ao cliente): a animação de ataque da apresentação começa aqui
+    clientStrike: r => { const u = this.unitByAddr(r.addr); if (u) this.events.push({ type: "strike", unit: u.id }); },
     xpOnHit: (a, t, dmg, p3) => this.exeXp(a, () => unitXpOnHit(this.exeWorld, a, t, dmg, p3, this.exeHooks)),
     fell: r => this.hookFell(r),
     actionDone: r => this.hookDone(r),

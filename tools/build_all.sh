@@ -38,6 +38,6 @@ echo "== 7/8 interface: menu/criação de personagem, cidade/taverna/loja, HUD d
 "$PY" tools/pipeline/menu.py
 "$PY" tools/pipeline/town.py
 "$PY" tools/pipeline/gamemenu.py
-"$PY" tools/pipeline/mission.py
+"$PY" tools/pipeline/mission.py   # inclui assets/ui/hud/anim/human_pal.json (as 16 paletas de human.pal: a cor do jogador)
 
 echo "== 8/8 pronto. Rode:  cd game && npm install && npm run dev   (http://127.0.0.1:5173/)"

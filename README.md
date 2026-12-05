@@ -51,6 +51,7 @@ npm run typecheck
 ```
 Os assets e dados do jogo em `game/public/{assets,data}` são **gerados** pelos scripts de `tools/` (não versionados, uso local):
 `tools/sync_game_assets.sh` (mapas/sprites), `tools/texts_export.py` (textos), `tools/pipeline/*.py` (mídia, menus, cidade, missão).
+Num checkout novo rode `tools/build_all.sh` inteiro; para só refazer as paletas dos humanos por cor do jogador (`human_pal.json`): `python tools/pipeline/anim_world.py --only humanpal`.
 Pacotes baixados: [docs/DOWNLOADS.md](docs/DOWNLOADS.md). Aproximações e lacunas: [docs/GAPS.md](docs/GAPS.md).
 
 ## Próximos passos

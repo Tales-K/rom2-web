@@ -11,12 +11,13 @@ import { makeText } from "../ui/text";
 import { TICK_MS, type SimEvent } from "../sim/types";
 import { sackFrame, type Unit, type World } from "../sim/world";
 import { corpseStage } from "../sim/necro";
-import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackSeq, dyingSeq, idleSeq, moveSeq, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
+import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackTable, dyingSeq, idleSeq, moveSeq, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
 import { gameMinutes } from "./daynight";
 import { AREA_DARKNESS, AREA_LIGHT, AREA_WALL_OF_FIRE, VertexLight, areaReliefLight, areaShade, cellShadeAt, structureLight, wallOfFireLight } from "./lightmap";
 import { type BarKind, barFill, drawBar, hpKind } from "./bars";
 import { Effects } from "./effects";
 import { loadPaletted } from "./palette";
+import { defKind } from "./launch";
 import { Relief, lightParamsAt, shadowShear } from "./relief";
 import { Scorch, burnVariant, isWaterTile } from "./scorch";
 import type { MissionData } from "./setup";
@@ -38,10 +39,12 @@ const WORLD_GAIN = 1.55;
 /** O ganho do filtro do mundo: a paleta de nível k = 0 das 16 do sprite (0x42339e caso 2: cor × 2·(16 − k)/16). O sprite com sombra
  *  (unidades, objetos, estruturas, sacos) leva o tint (16 − k)/16 do nível da célula (mission/lightmap.ts `cellShade`: de dia k = 3
  *  → × 1,625, de noite k = 8 → × 1, a unidade sob o cursor k = 0 → × 2); o terreno tem o seu (a malha divide por este ganho) e o que
- *  não tem nível (terreno plano, efeitos) fica no ganho medido `WORLD_GAIN` [est]. */
+ *  não tem nível (terreno plano, flechas e catapultas .256) fica no ganho medido `WORLD_GAIN` [est]; os efeitos .16a vão a × 1 (exe). */
 const PALETTE_GAIN = 2;
 const gray = (f: number): number => { const c = Math.max(0, Math.min(255, Math.round(255 * f))); return (c << 16) | (c << 8) | c; };
 const BASE_TINT = gray(WORLD_GAIN / PALETTE_GAIN);
+/** Os efeitos .16a (paleta própria em modo 4, 0x47cb3b): a cor × 1, sem a cor da hora — com o ganho do filtro do mundo, × 1/2. */
+const FX16A_TINT = gray(1 / PALETTE_GAIN);
 /** tint do nível de sombra k (0..16) */
 const SHADE_TINT = Array.from({ length: 17 }, (_, k) => gray((16 - k) / 16));
 
@@ -95,6 +98,27 @@ export class MapView {
   /** mundo iluminado (terreno, chão, sombras, objetos, unidades, luz): recebe o ganho de brilho do original */
   readonly lit = new Container();
   private litFilter = (() => { const f = new ColorMatrixFilter(); f.brightness(PALETTE_GAIN, false); return f; })();
+  /** A cor da hora dos sprites com paleta (objetos, estruturas, unidades: 0x42339e modo 2 com o 4.º argumento 1) e do terreno plano:
+   *  somada só a eles (os efeitos .16a e as sombras não a levam), ligada só quando a cor não é 0 (`applyTint`). */
+  private hourFilters = [new ColorMatrixFilter(), new ColorMatrixFilter(), new ColorMatrixFilter()];
+  /** A cor da hora (0..255) e o nível do ambiente da última `applyTint`; o que falta somar ao sprite de nível k além do contêiner:
+   *  tint·(kAmb − k)/16 (antes do ganho), um filtro por nível, só quando k ≠ kAmb e há cor. Negativo (Darkness) satura em 0 antes da
+   *  soma do contêiner: erro ≤ tint·(k − kAmb)/16 no canal escuro [est]. */
+  private hourTint: readonly [number, number, number] = [0, 0, 0];
+  private hourK = 0;
+  private hourDelta: ({ f: ColorMatrixFilter; list: ColorMatrixFilter[] } | undefined)[] = [];
+  private hourDeltaOf(k: number): ColorMatrixFilter[] | null {
+    const t = this.hourTint;
+    if (k === this.hourK || (t[0] === 0 && t[1] === 0 && t[2] === 0)) return null;
+    let d = this.hourDelta[k];
+    if (!d) { const f = new ColorMatrixFilter(); d = this.hourDelta[k] = { f, list: [f] }; this.setDelta(k); }
+    return d.list;
+  }
+  private setDelta(k: number): void {
+    const d = this.hourDelta[k]; if (!d) return;
+    const m = d.f.matrix, g = (this.hourK - k) / 16 / 255, t = this.hourTint;
+    m[4] = t[0] * g; m[9] = t[1] * g; m[14] = t[2] * g; d.f.matrix = m;
+  }
   /** a sombra por célula dos sprites (0x404a2a; `updateShade`) e a assinatura do que a fez (ambiente, áreas Light/Darkness) */
   private base: Uint8Array | null = null;
   private areaMask: Uint16Array | null = null;
@@ -115,7 +139,12 @@ export class MapView {
   private tileTex: Texture[] = [];
   private sheets = new Map<string, UnitSheet>();
   private sheetsB = new Map<string, UnitSheet>();
+  /** graphics/units/humans/human.pal (16 paletas, base64 RGB; tools/pipeline/anim_world.py `human_pal.json`) */
+  private humanPal?: string[];
   private views = new Map<number, UnitView>();
+  /** a animação de ataque do cliente por unidade (+0xa8 tiques restantes, +0x9c contador): o tique do pacote que a começou e a tabela
+   *  def+0x54 (`attackTable`); o pacote só a começa com +0xa8 = 0 (0x412907 0x71, 0x412a6e 0x72, 0x413b31 0x86 / 0x8a) */
+  private strikeAnim = new Map<number, { start: number; table: number[] }>();
   private lootGfx = new Map<number, Container>();
   private floaters: Floater[] = [];
   private worldAnim?: WorldAnim;
@@ -158,7 +187,7 @@ export class MapView {
     // cliente e a Poison Cloud, e só então as unidades/objetos (as partículas presas à unidade vão dentro dela)
     this.lit.addChild(this.terrain, this.ground, this.effects.groundLayer, this.shadows, this.effects.layer, this.sorted);
     // sem nível de sombra no exe conhecido: o ganho medido (os sprites com nível levam o tint deles; `updateShade`)
-    this.ground.tint = BASE_TINT; this.effects.groundLayer.tint = BASE_TINT; this.effects.layer.tint = BASE_TINT;
+    this.ground.tint = BASE_TINT; this.effects.tint16a = FX16A_TINT; this.effects.tint256 = BASE_TINT;
     this.lit.filters = [this.litFilter];
     this.root.addChild(this.lit, this.bars, this.fx);
     // os eventos da simulação são consumidos (e esvaziados) pela cena antes do desenho: espiamos o push para os efeitos
@@ -172,7 +201,29 @@ export class MapView {
   }
 
   /** Evento da simulação (chamado pelo gancho do construtor). */
-  onSimEvent(e: SimEvent): void { this.effects.onSimEvent(e); }
+  onSimEvent(e: SimEvent): void {
+    if (e.type === "strike" || e.type === "cast") this.startStrikeAnim(e.unit);
+    this.effects.onSimEvent(e);
+  }
+
+  /** Os pacotes 0x71/0x72 (golpe, 0x504ab8) e 0x86/0x8a (magia, fim de Spell_SpendMana): estado 3/7/8, +0xa8 = def+0x68 e +0x9c = 0,
+   *  só se +0xa8 = 0 e def+0x1c (fases de ataque) ≠ 0. O tique do pacote é o do quadro 0 (o evento sai dentro do passo, já no tique novo). */
+  private startStrikeAnim(id: number): void {
+    const a = this.strikeAnim.get(id), tick = this.world.tick;
+    if (a && tick - a.start < a.table.length) return;
+    const m = this.views.get(id)?.sheet?.meta;
+    const table = m ? attackTable(m) : [];
+    if (table.length) this.strikeAnim.set(id, { start: tick, table }); else this.strikeAnim.delete(id);
+  }
+  /** A fase da animação de ataque no tique de agora (0x46617c: +0x74 = +0x9c, depois +0x9c++ e +0xa8−−), ou −1 se acabou. */
+  private strikePhase(id: number): number {
+    const a = this.strikeAnim.get(id);
+    if (!a) return -1;
+    const k = this.world.tick - a.start;
+    if (k >= 0 && k < a.table.length) return a.table[k]!;
+    this.strikeAnim.delete(id);
+    return -1;
+  }
 
   async load(onProgress?: (s: string) => void): Promise<void> {
     const d = this.data, map = d.map;
@@ -285,15 +336,36 @@ export class MapView {
     }
   }
 
-  /** Chave da folha de uma unidade: tipo + nível quando há paleta própria do nível (monsters/<x>/paletteN.pal). */
-  private sheetKey(kind: string, level?: number): string {
+  /** A cor do jogador `player` quando o def de `kind` tem Palette 0 (humanos e heróis; o def do herói é o do humano da pasta, 0x46a215):
+   *  0x4632a1 desenha esses com a paleta [DAT_00622960][+0xc do jogador] = human.pal da cor (0x479b1e). O +0xc do jogador no cliente =
+   *  a cor do .alm [est; o herói do jogador 1 (cor 1) da m10 sai de túnica verde no original, a paleta 1, e azul na embutida, a 0]. */
+  private colorOf(kind: string, player?: number): number | undefined {
+    if (!this.humanPal || player === undefined) return undefined;
+    const def = this.data.anim[defKind(kind)] ?? this.data.anim[kind];
+    if (!def || Number(def.Palette ?? -1) !== 0) return undefined;
+    const c = Number(this.data.map.players.find(p => p.id === player)?.color ?? NaN);
+    return Number.isInteger(c) && c >= 0 && c < this.humanPal.length ? c : undefined;
+  }
+
+  /** Chave da folha de uma unidade: tipo + a cor do jogador (def com Palette 0) ou + o nível quando há paleta própria do nível
+   *  (monsters/<x>/paletteN.pal). */
+  private sheetKey(kind: string, level?: number, player?: number): string {
+    const c = this.colorOf(kind, player);
+    if (c !== undefined) return `${kind}#c${c}`;
     const m = this.data.anim[kind];
     const lv = level && level > 1 ? String(Math.min(9, level)) : "";
     return lv && m?.palettes?.[lv] ? `${kind}#${lv}` : kind;
   }
 
+  /** A paleta (base64 RGB) da variante `v` da chave (`c<cor>` = human.pal, senão o nível). */
+  private paletteOf(m: AnimMeta, v: string): string | undefined {
+    return v.startsWith("c") ? this.humanPal?.[Number(v.slice(1))] : v ? m.palettes?.[v] : undefined;
+  }
+
   private async loadUnitSheets(): Promise<void> {
     const d = this.data;
+    this.humanPal = (await this.game.data.tryJson<string[]>(ANIM_BASE + "human_pal.json")) ?? undefined;
+    if (!this.humanPal) console.warn("human_pal.json ausente: humanos com a paleta embutida (cor 0). Gere com tools/build_all.sh ou anim_world.py --only humanpal");
     const kinds = [...new Set(this.world.units.map(u => u.kind))];
     // sprites de morte emprestados: humanos/heróis sem bloco "morrer" usam o do tipo `Dying` de units.reg (4 = espadachim com escudo;
     // magos: 24 = Human Mage)
@@ -305,13 +377,16 @@ export class MapView {
     const keys = new Map<string, { kind: string; level: string }>();
     for (const k of kinds) keys.set(k, { kind: k, level: "" });
     for (const u of this.world.units) {
-      const key = this.sheetKey(u.kind, u.stats.level);
+      const key = this.sheetKey(u.kind, u.stats.level, u.player);
       if (!keys.has(key)) keys.set(key, { kind: u.kind, level: key.split("#")[1] ?? "" });
+      // a morte emprestada também na cor do jogador
+      const fb = this.dyingFallbackKey(u.kind), fk = fb ? this.sheetKey(fb, undefined, u.player) : undefined;
+      if (fb && fk && !keys.has(fk)) keys.set(fk, { kind: fb, level: fk.split("#")[1] ?? "" });
     }
     await Promise.all([...keys].map(async ([key, { kind, level }]) => {
       const m = d.anim[kind];
       if (!m) return;
-      const pal = level ? m.palettes?.[level] : undefined;
+      const pal = this.paletteOf(m, level);
       try { this.sheets.set(key, new UnitSheet(m, await loadPaletted(ANIM_BASE + m.image, pal, level))); } catch { /* sem atlas */ }
       if (this.smoothing && m.imageB) {
         try { this.sheetsB.set(key, new UnitSheet(m, await loadPaletted(ANIM_BASE + m.imageB, pal, level))); } catch { /* sem camada B */ }
@@ -330,13 +405,13 @@ export class MapView {
 
   private pendingSheets = new Set<string>();
   /** Carrega sob demanda a folha de um tipo criado durante a missão; ao chegar, descarta as vistas sem folha desse tipo (são refeitas). */
-  private requestSheet(kind: string, level?: number): void {
-    const key = this.sheetKey(kind, level);
+  private requestSheet(kind: string, level?: number, player?: number): void {
+    const key = this.sheetKey(kind, level, player);
     const m = this.data.anim[kind];
     if (!m || this.sheets.has(key) || this.pendingSheets.has(key)) return;
     this.pendingSheets.add(key);
     const lv = key.split("#")[1] ?? "";
-    void loadPaletted(ANIM_BASE + m.image, lv ? m.palettes?.[lv] : undefined, lv).then(tex => {
+    void loadPaletted(ANIM_BASE + m.image, this.paletteOf(m, lv), lv).then(tex => {
       this.sheets.set(key, new UnitSheet(m, tex));
       for (const u of this.world.units) {
         const v = this.views.get(u.id);
@@ -358,12 +433,12 @@ export class MapView {
   private viewFor(u: Unit): UnitView {
     let v = this.views.get(u.id);
     if (v) return v;
-    const key = this.sheetKey(u.kind, u.stats.level);
+    const key = this.sheetKey(u.kind, u.stats.level, u.player);
     const sheet = this.sheets.get(key) ?? this.sheets.get(u.kind);
     const sheetB = this.sheetsB.get(key) ?? this.sheetsB.get(u.kind);
     // tipo que não estava no mapa (Summon: esquilo/tartaruga/pé; Animate Dead: zumbi/esqueleto/fantasma): carrega a folha agora e
     // refaz a vista quando chegar
-    if (!sheet) this.requestSheet(u.kind, u.stats.level);
+    if (!sheet) this.requestSheet(u.kind, u.stats.level, u.player);
     const meta = sheet?.meta;
     const root = new Container();
     const sprite = new Sprite(Texture.EMPTY);
@@ -424,7 +499,7 @@ export class MapView {
       for (const [id, v] of this.views) {
         if (this.world.get(id)) continue;
         v.root.destroy({ children: true }); v.shadow.destroy(); v.bar.destroy({ children: true });
-        this.views.delete(id);
+        this.views.delete(id); this.strikeAnim.delete(id);
       }
     }
     for (const u of this.world.units) {
@@ -448,8 +523,11 @@ export class MapView {
       this.updateSprite(u, v, now, fx.stone);
       // o nível de sombra da célula (0x404a2a, view+0xb0 → 3.º argumento do desenho 0x4632a1, vtable+0x28); só a unidade sob o cursor
       // vai a 0 (0x4632a1: view+0x994 == this e sem item na mão app+0x3f4 → nível 0; aqui `hoverId` já é 0 ao arrastar); a selecionada não
-      v.root.tint = SHADE_TINT[u.id === this.hoverId ? 0 : this.shadeAt(u.cx, u.cy)]!;
-      v.sprite.filters = null;
+      // no sprite (e na camada B, filha dele), não no contêiner: as partículas presas à unidade não levam nível (0x4632a1 → +0x18 com a
+      // paleta 0, modo 4)
+      const k = u.id === this.hoverId ? 0 : this.shadeAt(u.cx, u.cy);
+      if (v.sheet) v.sprite.tint = SHADE_TINT[k]!;
+      v.sprite.filters = this.hourDeltaOf(k);
       this.effects.unitLook(fx, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
       if (v.shadow.visible) {
         v.shadow.texture = v.sprite.texture;
@@ -510,16 +588,22 @@ export class MapView {
   }
 
   /** A cor da hora (0x474d98 DAT_006226c0..c2) somada à paleta antes do nível (0x42339e): o sprite com nível k fica (cor + tint)·2(16 − k)/16.
-   *  Aqui o filtro do mundo soma tint·2(16 − k)/16 com o k do ambiente (b >> 2) a tudo o que é desenhado — exato no ambiente, um pouco
-   *  menos azul nas células acesas e na unidade sob o cursor [est] —, e o terreno desconta isso e soma o tint antes do brilho (exato). */
+   *  Aqui o filtro da hora (`hourFilters`, nos contêineres dos objetos/unidades, do chão e do terreno plano) soma tint·2(16 − k)/16 com o
+   *  k do ambiente (b >> 2) — exato no ambiente, um pouco menos azul nas células acesas e na unidade sob o cursor [est] —, o terreno em
+   *  malha soma o tint antes do brilho (exato), e os efeitos .16a (modo 4) e as sombras (a tabela k sobre o que já está na tela) não a
+   *  levam. As partículas presas às unidades e o vapor/as brasas ficam no contêiner das unidades e levam a do ambiente [est]. */
   private applyTint(tint: readonly [number, number, number], b: number): void {
     const k = Math.min(16, b >> 2), f = (2 * (16 - k)) / 16;
     const off = [tint[0] * f / 255, tint[1] * f / 255, tint[2] * f / 255] as const;
-    const mtx = this.litFilter.matrix;
-    mtx[4] = off[0]; mtx[9] = off[1]; mtx[14] = off[2];
-    this.litFilter.matrix = mtx;
+    for (const f of this.hourFilters) { const m = f.matrix; m[4] = off[0] / PALETTE_GAIN; m[9] = off[1] / PALETTE_GAIN; m[14] = off[2] / PALETTE_GAIN; f.matrix = m; }
+    const on = off.some(v => v !== 0), [fs, fg, ft] = this.hourFilters as [ColorMatrixFilter, ColorMatrixFilter, ColorMatrixFilter];
+    this.hourTint = [tint[0], tint[1], tint[2]]; this.hourK = k;
+    for (let i = 0; i < this.hourDelta.length; i++) this.setDelta(i);
+    this.sorted.filters = on ? [fs] : null;
+    this.ground.filters = on ? [fg] : null;
+    this.terrain.filters = on && !this.terrainMesh ? [ft] : null;
     this.effects.stoneBias(off, PALETTE_GAIN);   // o cinza do Stone Curse não leva a cor da hora (modo 5 sem ela)
-    this.terrainMesh?.setTint(tint, off, PALETTE_GAIN);
+    this.terrainMesh?.setTint(tint, [0, 0, 0], PALETTE_GAIN);
   }
 
   /** Altura (px) da unidade no seu ponto (bilinear do exe). */
@@ -589,8 +673,9 @@ export class MapView {
       }
       this.terrainMesh?.setLights(m);
     } else this.terrainMesh?.setLights(null);
-    if (all) this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!);
-    else if (this.win || hadLights) this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!, true);
+    const tintAt = (x: number, y: number) => SHADE_TINT[this.shadeAt(x, y)]!, deltaAt = (x: number, y: number) => this.hourDeltaOf(this.shadeAt(x, y));
+    if (all) this.worldAnim?.applyShade(tintAt, false, deltaAt);
+    else if (this.win || hadLights) this.worldAnim?.applyShade(tintAt, true, deltaAt);
   }
   /** nível de sombra (0..16) da célula: o das luzes na vista, senão a base; fora do mapa ou antes da 1.ª conta, o de dia (14 >> 2) */
   private shadeAt(x: number, y: number): number {
@@ -644,34 +729,37 @@ export class MapView {
     if (!sh) { v.sprite.texture = Texture.WHITE; v.sprite.width = 16; v.sprite.height = 24; v.sprite.tint = PLAYER_COLORS[u.player % PLAYER_COLORS.length]!; return; }
     const m = sh.meta;
     let fr: UnitFrame | null = null;
-    let fromKey = this.sheetKey(u.kind, u.stats.level);
-    switch (u.state) {
+    let fromKey = this.sheetKey(u.kind, u.stats.level, u.player);
+    // a morte emprestada (sprite de outro tipo) na cor do jogador, se carregada
+    const fbSheet = (fk: string): [string, UnitSheet | undefined] => { const ck = this.sheetKey(fk, undefined, u.player); return this.sheets.has(ck) ? [ck, this.sheets.get(ck)] : [fk, this.sheets.get(fk)]; };
+    // golpe/magia do cliente (0x4632a1 nos estados 3/7/8): a tabela por tique desde o pacote, def+0x68 tiques, e depois o estado 0
+    // (parado/ocioso) até o próximo pacote — não o ciclo do servidor esticado. Andar e morrer trocam o estado do cliente [est: o
+    // pacote do passo/da morte zerando +0xa8 não foi lido]
+    const sp = u.state === "attack" || u.state === "cast" || u.state === "idle" ? this.strikePhase(u.id) : -1;
+    switch (sp >= 0 && m.blocks.attack ? "strike" : u.state) {
+      case "strike": fr = sh.block("attack", u.dir, sp); break;
       // passo: MoveAnimTime em 1/16 s sobre o tempo andado (acompanha a velocidade do jogo); MoveBegin não é animado
       case "move": fr = sh.block("move", u.dir, phaseAt(moveSeq(m), Math.floor(simTicksToAnim(u.walkTime)), true)); break;
-      case "attack": case "cast": {
-        // a animação de ataque é esticada para o ciclo de ataque da unidade (charge+relax)
-        const seq = attackSeq(m), total = seq.reduce((a, e) => a + e.t, 0) || 1;
-        fr = sh.block("attack", u.dir, phaseAt(seq, Math.floor(u.stateTime / Math.max(1, u.timing.attackTicks) * total), false));
-        break;
-      }
       case "dying": {
         const fk = m.blocks.dying ? undefined : this.dyingFallbackKey(u.kind);
-        const ds = fk ? this.sheets.get(fk) : sh;
+        const [fkey, fsh] = fk ? fbSheet(fk) : ["", undefined];
+        const ds = fk ? fsh : sh;
         const dm = ds?.meta;
         if (ds && dm?.blocks.dying) {
           const seq = dyingSeq(dm), total = seq.reduce((a, e) => a + e.t, 0) || 1;
           fr = ds.block("dying", u.dir, phaseAt(seq, Math.floor(u.stateTime / Math.max(1, u.timing.dyingTicks) * total), false));
-          if (fk) fromKey = fk;
+          if (fk) fromKey = fkey;
         }
         if (!fr) { fr = sh.still(u.dir); v.sprite.alpha = Math.max(0, 1 - u.stateTime / u.timing.dyingTicks); }
         break;
       }
       case "dead": {
         const fk = m.blocks.dying ? undefined : this.dyingFallbackKey(u.kind);
-        const ds = fk ? this.sheets.get(fk) : sh;
+        const [fkey, fsh] = fk ? fbSheet(fk) : ["", undefined];
+        const ds = fk ? fsh : sh;
         const dm = ds?.meta;
         const b = dm?.blocks.bones;
-        if (fk) fromKey = fk;
+        if (fk) fromKey = fkey;
         // ossos: corpo → esqueleto → pó pelo estado do corpo do servidor (+0x13c 2/3/4: sim/necro.ts `corpseStage`, tempos medidos no
         // original); 5 = sumiu (consumido por Animate Dead, invocação morta, voador, decomposto)
         const stage = corpseStage(u);

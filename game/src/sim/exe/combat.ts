@@ -39,6 +39,8 @@ export interface CombatHooks extends SpellHooks {
   clientHit?(a: UnitRec, t: UnitRec, dmg: number): void;
   /** 0x513128 Unit_XPOnHit (vtable +0x6c dos humanos): experiência pelo golpe (motor antigo). */
   xpOnHit?(a: UnitRec, t: UnitRec, dmg: number, p3: number): void;
+  /** 0x504ab8 (stub de cliente): o pacote do golpe (0x71 corpo a corpo, 0x72 à distância) que começa a animação de ataque. */
+  clientStrike?(a: UnitRec): void;
 }
 
 /** 0x542560 (fastcall): a unidade não tem modelo (+0x3c nulo). */
@@ -356,6 +358,7 @@ export function unitStrikeExtra(wd: WorldRec, a: UnitRec | null, t: UnitRec | nu
     }
     if (1 < local_8) out.v = Math.trunc(((local_8 * 0x100 + 0x80) | 0) / 200);
     fn_0x504ab8(a);
+    h.clientStrike?.(a);   // não é do exe: o pacote de 0x504ab8 à apresentação
   }
 }
 

@@ -205,7 +205,9 @@ async function main() {
         const meta = { spell: sid, tick0: t0, castTick: await page.evaluate(() => __mission.world.tick), light, walk };
         if (sid !== null) {
           const spec = sc.spells[String(sid)];
-          await page.evaluate((sp, spec, sc) => {
+          // as magias fora da tabela do cliente (0x5f8120: o índice que o botão manda; sem 9, 14, 15, 28, 29) o original não tem como
+          // mandar por ordem: orig_spells.py chama Spell_Apply 0x519db8 direto, sem lançamento — aqui também (exe/spells.ts spellApply)
+          meta.how = await page.evaluate(async (sp, spec, sc) => {
             const m = __mission, h = m.hero;
             h.maxMana = 2000; h.mana = 2000;
             if (spec.hurt) h.hp = Math.max(1, Math.floor(h.maxHp / 3));
@@ -213,9 +215,18 @@ async function main() {
               ?? m.world.units.filter(u => u.typeId === sc.target.type && u.alive).sort((p, q) => Math.hypot(p.x - sc.target.cell[0], p.y - sc.target.cell[1]) - Math.hypot(q.x - sc.target.cell[0], q.y - sc.target.cell[1]))[0];
             const o = spec.to === "unit" ? { type: "cast", spell: String(sp), target: tgt.id } : spec.to === "self" ? { type: "cast", spell: String(sp), target: h.id }
               : { type: "cast", spell: String(sp), x: sc.point[0], y: sc.point[1] };
+            if (![1, 2, 3, 4, 24, 20, 21, 26, 13, 12, 11, 10, 5, 6, 7, 8, 25, 22, 23, 27, 19, 18, 17, 16].includes(sp)) {
+              const { spellApply } = await import("/src/sim/exe/spells.ts");
+              const w = m.world, s = h.rec.book.spells.find(e => e && (e.id & 0xff) === sp);
+              if (!s) throw new Error(`magia ${sp} fora do livro`);
+              const t = spec.to === "unit" ? tgt : spec.to === "self" ? h : null;
+              const [x, y] = t ? [t.cx, t.cy] : sc.point;
+              spellApply(w.exeWorld, s, h.rec, t ? t.rec : null, x & 0xff, y & 0xff, w.exeHooks);
+              return "Spell_Apply";
+            }
             m.giveOrder(o, h);
+            return "order";
           }, sid, spec, sc);
-          meta.how = "order";
         }
         const frames = [];
         for (let k = 0; k <= sc.ticks; k++) {

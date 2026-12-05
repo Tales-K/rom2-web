@@ -78,7 +78,7 @@ interface OneShot {
 interface UnitFx { list: UnitFxEntry[]; parts: Particle[]; back?: Container; front?: Container; }
 /** Raio do Lightning (0x1c, sprite 28) / Prismatic Spray (0x1e, sprite 30, cor i % 7) (mission/rayfx.ts): parado no ponto de lançar (px do
  *  mundo, `lift` acima do chão), até a unidade `to`; os pontos do último tique e os sprites deles. */
-interface RayFx { id: string; atlas: GridAtlas; born: number; tick: number; frame: number; color: number; from: number; x: number; y: number; lift: number; to: number; pts: [number, number][]; sprites: Sprite[]; }
+interface RayFx { id: string; atlas: GridAtlas; born: number; placed: boolean; tick: number; frame: number; color: number; from: number; x: number; y: number; lift: number; to: number; pts: [number, number][]; sprites: Sprite[]; }
 /** Projéteis desenhados como raio (id da magia → sprite): o efeito do cliente 0x1c/0x1e (0x46707e). */
 const RAYS: Record<number, string> = { 10: "28", 11: "30" };
 
@@ -87,6 +87,13 @@ interface AreaFx { sprites: { s: Sprite; cx: number; cy: number }[]; atlas: Grid
 export class Effects {
   /** efeitos do cliente (0x406f43: depois das sombras e antes das unidades) e a Poison Cloud */
   readonly layer = new Container();
+  /** O tint dos sprites .16a (todos os efeitos do cliente: Palette 1 no projectiles.reg) e dos .256 (flechas e catapultas), posto pela
+   *  vista. O .16a é desenhado com a paleta própria em modo 4 (0x47cb3b: 0x42339e(0x10, 4, 0) — a cor × (n + 1)/16, sem a cor da hora e
+   *  sem nível de sombra) pelo blit 0x45889b (+ fundo × (15 − n)/16): 0x427ef0 com a paleta 0 em todos os desenhos (a lista de efeitos
+   *  0x406f43 → +0x28(0, 0, 0) → 0x46cb7b → +0x18; as áreas 0x40af69; o vapor e as brasas no passe dos objetos). */
+  tint16a = 0xffffff;
+  tint256 = 0xffffff;
+  private fxTint(def: PrDef | undefined): number { return def?.src.endsWith(".256") ? this.tint256 : this.tint16a; }
   /** áreas do passe do chão (Wall of Fire, Wall of Earth: 0x40af69 com o passe 1, junto dos ladrilhos) */
   readonly groundLayer = new Container();
   private wj?: WorldJson;
@@ -95,6 +102,8 @@ export class Effects {
   private flying = new Map<number, FlyFx>();
   private shots: OneShot[] = [];
   private rays: RayFx[] = [];
+  /** tique em que o projétil-raio apareceu (o efeito conta dele, não de quando o atlas terminou de carregar) */
+  private raySeen = new Map<number, number>();
   /** projéteis do sim já trocados por um raio (Lightning, Prismatic Spray) */
   private rayed = new Set<number>();
   private areas = new Map<number, AreaFx>();
@@ -189,6 +198,7 @@ export class Effects {
     if (!def || !atlas) return;
     const s = new Sprite(atlas.frame(0));
     s.anchor.set(0.5);
+    s.tint = this.fxTint(def);
     const baseY = y * TILE - (opts.lift ?? 0) - this.heightAt(x, y);
     s.position.set(x * TILE, baseY);
     s.visible = this.isCellVisible(x, y);
@@ -326,7 +336,14 @@ export class Effects {
     for (const p of this.world.projectiles) {
       if (p.done) continue;
       const ray = RAYS[Number(p.spell?.id)];
-      if (ray) { if (!this.rayed.has(p.id) && this.addRay(p, ray)) this.rayed.add(p.id); continue; }
+      if (ray) {
+        if (!this.rayed.has(p.id)) {
+          const seen = this.raySeen.get(p.id) ?? this.world.tick;
+          this.raySeen.set(p.id, seen);
+          if (this.addRay(p, ray, seen)) { this.rayed.add(p.id); this.raySeen.delete(p.id); }
+        }
+        continue;
+      }
       alive.add(p.id);
       let f = this.flying.get(p.id);
       if (!f) {
@@ -337,6 +354,7 @@ export class Effects {
         if (def && atlas) {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
+          s.tint = this.fxTint(def);
           f = { sprite: s, def, atlas, born: this.world.tick, lastX: p.x, lastY: p.y, spell: p.spell?.id, type: Number(id),
             px: p.x, py: p.y, ptx: p.x, pty: p.y };
           f.fl = this.flightOf(p, Number(id));
@@ -374,25 +392,40 @@ export class Effects {
       const live = new Set(this.world.projectiles.map(p => p.id));
       for (const id of this.rayed) if (!live.has(id)) this.rayed.delete(id);
     }
+    if (this.raySeen.size) { const live = new Set(this.world.projectiles.map(p => p.id)); for (const id of this.raySeen.keys()) if (!live.has(id)) this.raySeen.delete(id); }
     this.updateRays();
     this.updateAreas(now);
     this.updateSteam();
     this.updateUnitFx();
   }
 
-  /** O raio do projétil `p` (0x46707e: efeito 0x1c/0x1e parado no ponto de lançar, 13 passos); false = o atlas ainda está carregando. */
-  private addRay(p: Projectile, id: string): boolean {
+  /** O raio do projétil `p` (0x46707e: efeito 0x1c/0x1e parado no ponto de lançar, 13 passos); false = o atlas ainda está carregando.
+   *  Lightning: o servidor manda o 0x86 no começo do lançamento e o projétil dele nasce depois da carga; o efeito do cliente nasce no mesmo
+   *  tique do projétil (os dois a 8 tiques do pacote no herói mago). Prismatic Spray: o transporte do servidor nasce JÁ no começo, com o
+   *  pacote 0x8a (0x40d9b2: +0xa8 = def+0x68, +0x8c = 8, alvos +0xb0, +0xac = 0x1e), e o cliente cria o efeito no estado 8 quando o
+   *  contador +0x9c chega ao ShootDelay do def de quem lança (def+0x11c; 0x46617c, caso 8: vtable+0x5c = 0x46707e [est: a vaga]) — 8 no
+   *  "Human Mage" (24), o def do herói com cajado (0x46a215). Medido: o raio 30 do original nos tiques 11–23; o nosso ia nos 4–16, agora 11–23. */
+  private addRay(p: Projectile, id: string, tick: number): boolean {
     const atlas = this.ensure(id);
     if (!atlas) return false;
-    const tick = this.world.tick;
-    // Prismatic Spray: um efeito com todos os alvos (+0xb0), cada raio com a cor = a ordem do alvo % 7 (0x46d46a)
-    const color = id === "30" ? this.rays.filter(r => r.id === id && r.from === p.from && r.born === tick).length % 7 : 0;
-    // L1: parte da mão de quem lança (0x46707e), na altura do chão do ponto de partida (+0x6c do efeito); sem quem lança, o ponto do sim
     const u = this.world.get(p.from);
-    const [sx, sy] = u ? launchPoint(u.x * 256, u.y * 256, u.dir, this.launchDef(u.kind), Number(id)) : [p.x * 256, p.y * 256];
-    const lift = u ? this.heightAt(sx / 256, sy / 256) : FLY_H + this.heightAt(p.x, p.y);
-    this.rays.push({ id, atlas, born: tick, tick: tick - 1, frame: 0, color, from: p.from, x: sx / 8, y: sy / 8, lift, to: p.to, pts: [], sprites: [] });
+    const delay = id === "30" && u ? Math.max(0, Number(this.anim[defKind(u.kind)]?.ShootDelay ?? 0) | 0) : 0;
+    // Prismatic Spray: um efeito com todos os alvos (+0xb0), cada raio com a cor = a ordem do alvo % 7 (0x46d46a)
+    const color = id === "30" ? this.rays.filter(r => r.id === id && r.from === p.from && r.born === tick + delay).length % 7 : 0;
+    const r: RayFx = { id, atlas, born: tick + delay, placed: false, tick: tick + delay - 1, frame: 0, color, from: p.from, x: p.x * TILE, y: p.y * TILE, lift: FLY_H + this.heightAt(p.x, p.y), to: p.to, pts: [], sprites: [] };
+    this.rays.push(r);
+    if (tick + delay <= this.world.tick) this.placeRay(r);
     return true;
+  }
+
+  /** L1: o raio parte da mão de quem lança (0x46707e, no tique em que o efeito nasce), na altura do chão do ponto de partida (+0x6c do
+   *  efeito); sem quem lança, fica o ponto do sim. */
+  private placeRay(r: RayFx): void {
+    r.placed = true;
+    const u = this.world.get(r.from);
+    if (!u) return;
+    const [sx, sy] = launchPoint(u.x * 256, u.y * 256, u.dir, this.launchDef(u.kind), Number(r.id));
+    r.x = sx / 8; r.y = sy / 8; r.lift = this.heightAt(sx / 256, sy / 256);
   }
 
   /** Um projétil em voo na tela: o voo do cliente (L1) ou a posição do sim, o quadro pela direção e o rastro. */
@@ -457,6 +490,8 @@ export class Effects {
     for (let i = this.rays.length - 1; i >= 0; i--) {
       const r = this.rays[i]!;
       if (tick - r.born >= RAY_STEPS) { for (const s of r.sprites) s.destroy(); this.rays.splice(i, 1); continue; }
+      if (tick < r.born) continue;                     // Prismatic Spray: o efeito ainda não nasceu (o contador do lançar não chegou ao ShootDelay)
+      if (!r.placed) this.placeRay(r);
       for (let k = Math.max(r.tick + 1, tick - 63); k <= tick; k++) {
         r.frame = rayFrame(k - r.born + 1, r.frame);
         const t = r.to ? this.world.get(r.to) : undefined;
@@ -469,7 +504,7 @@ export class Effects {
       r.tick = tick;
       const vis = this.isCellVisible(r.x / TILE, r.y / TILE) || (!!r.to && !!this.world.get(r.to) && this.isVisible(this.world.get(r.to)!));
       const tex = r.atlas.frame(r.frame + r.color * 5);
-      while (r.sprites.length < r.pts.length) { const s = new Sprite(tex); s.anchor.set(0.5); this.layer.addChild(s); r.sprites.push(s); }
+      while (r.sprites.length < r.pts.length) { const s = new Sprite(tex); s.anchor.set(0.5); s.tint = this.tint16a; this.layer.addChild(s); r.sprites.push(s); }
       r.sprites.forEach((s, j) => {
         const pt = r.pts[j];
         s.visible = vis && !!pt;
@@ -517,6 +552,7 @@ export class Effects {
         for (const [cx, cy] of cells) {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
+          s.tint = this.fxTint(def);
           (look.ground ? this.groundLayer : this.layer).addChild(s);
           fx.sprites.push({ s, cx, cy });
         }
@@ -551,7 +587,7 @@ export class Effects {
       const k = y * this.scorch.w + x;
       live.add(k);
       let s = this.steamFx.get(k);
-      if (!s) { s = new Sprite(atlas.frame(0)); s.anchor.set(0.5); s.zIndex = (y + 1) * TILE - 7; this.objLayer.addChild(s); this.steamFx.set(k, s); }
+      if (!s) { s = new Sprite(atlas.frame(0)); s.anchor.set(0.5); s.tint = this.tint16a; s.zIndex = (y + 1) * TILE - 7; this.objLayer.addChild(s); this.steamFx.set(k, s); }
       s.texture = atlas.frame(frame);
       s.position.set((x + 0.5) * TILE, (y + 0.5) * TILE - this.heightAt(x + 0.5, y + 0.5));
       s.visible = this.isCellVisible(x + 0.5, y + 0.5);
@@ -564,7 +600,7 @@ export class Effects {
       const k = y * this.scorch.w + x;
       lit.add(k);
       let s = this.flameFx.get(k);
-      if (!s) { s = new Sprite(fire.frame(0)); s.anchor.set(0.5); s.zIndex = (y + 1) * TILE - 5; this.objLayer.addChild(s); this.flameFx.set(k, s); }
+      if (!s) { s = new Sprite(fire.frame(0)); s.anchor.set(0.5); s.tint = this.tint16a; s.zIndex = (y + 1) * TILE - 5; this.objLayer.addChild(s); this.flameFx.set(k, s); }
       s.texture = fire.frame(frame);
       s.position.set((x + 0.5) * TILE, (y + 0.5) * TILE - this.heightAt(x + 0.5, y + 0.5));
       s.visible = this.isCellVisible(x + 0.5, y + 0.5);
@@ -587,7 +623,7 @@ export class Effects {
     if (!atlas) return;
     for (let i = 0; i < tr.pts.length; i++) {
       let s = tr.sprites[i];
-      if (!s) { s = new Sprite(); s.anchor.set(0.5); this.layer.addChild(s); tr.sprites[i] = s; }
+      if (!s) { s = new Sprite(); s.anchor.set(0.5); s.tint = this.tint16a; this.layer.addChild(s); tr.sprites[i] = s; }
       const [px, py] = tr.pts[i]!;
       s.texture = atlas.frame(i);
       s.position.set(px * TILE, py * TILE - FLY_H - this.heightAt(x, y));
@@ -610,7 +646,7 @@ export class Effects {
    */
   private updateUnitFx(): void {
     const tick = this.world.tick;
-    if (this.fxTick < 0) this.fxTick = tick - 1;
+    if (this.fxTick < 0) { this.fxTick = tick - 1; this.seedUnitFx(); }
     const steps = Math.min(64, tick - this.fxTick);
     this.fxTick = tick;
     for (const [id, fx] of this.unitFx) {
@@ -619,6 +655,27 @@ export class Effects {
       for (let k = 0; k < steps; k++) fx.parts = unitFxTick(fx.list, fx.parts, u.stats.size ?? 1, this.rand);
       if (!fx.list.length && !fx.parts.length) { this.dropUnitFx(id, fx); continue; }
       this.drawUnitFx(id, fx);
+    }
+  }
+
+  /** A cena começa (missão nova ou carregada de um save): os efeitos com duração já ativos entram na lista +0x130 das unidades. No
+   *  original o servidor manda o 0x88 de cada efeito da lista +0x20 (id +0xc ≠ 0) na primeira vez que manda a unidade a um jogador
+   *  (Server_Event 0x502019: unidade+0x18 & jogador+0x30 = 0, depois 0x50d947 marca o bit) — no save carregado, todas. Conferido na captura
+   *  do original (refs/spellvis/l3_orig_night, o m10_mage recarregado pelo F3): o Shield da abertura no herói e na unidade 24608 com o
+   *  contador 0xffff − 160 no tique 160 depois da carga, isto é, posto na carga. Unidades vistas só depois: o contador conta da carga e não
+   *  do 1.º avistamento [est]. */
+  private seedUnitFx(): void {
+    const wd = this.world.exeWorld, it = new CListPtrIter();
+    for (const u of this.world.units) {
+      if (!u.alive) continue;
+      for (let a = it.first(u.rec.fx); a !== 0; a = it.next()) {
+        const e = wd.payloadAt(a);
+        if ((e.f3d & 0x80) !== 0) continue;
+        const id = (e.fc << 16) >> 16;
+        if (id === 0) continue;
+        const fx = this.fxOf(u.id);
+        if (!fx.list.some(x => x.type === id * 2 + 8)) fx.list.push({ type: id * 2 + 8, cnt: 0xffff });
+      }
     }
   }
 
@@ -642,7 +699,7 @@ export class Effects {
       const c = p.z > 0 ? fx.back : fx.front!;
       const i = p.z > 0 ? nb++ : nf++;
       let s = c.children[i] as Sprite | undefined;
-      if (!s) { s = new Sprite(); s.anchor.set(0.5); c.addChild(s); }
+      if (!s) { s = new Sprite(); s.anchor.set(0.5); s.tint = this.fxTint(def); c.addChild(s); }
       s.texture = atlas.frame(Math.min(p.frame, def.count - 1));
       s.position.set(p.x, p.y - p.z);
       s.visible = true;

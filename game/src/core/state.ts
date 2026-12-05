@@ -216,7 +216,9 @@ export class GameState {
 }
 
 /** Parâmetros/resultado trocados entre cenas de missão. `resume`: continuar do save carregado (`state.takeMissionResume`). */
-export interface MissionParams { id: number; resume?: boolean; }
+export interface MissionParams { id: number; resume?: boolean;
+  /** a cena anterior não conseguiu restaurar o save (o restore parou no meio) e recomeçou a missão: avisa o jogador */
+  resumeFailed?: boolean; }
 export interface MissionResult {
   id: number;
   outcome: "complete" | "fail" | "abort";

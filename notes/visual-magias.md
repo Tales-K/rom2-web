@@ -165,7 +165,7 @@ Pendente da captura do original (a trava `scratch/refcap.lock` de 03/12 13:12 ai
 | 24 | Heal | não capturada (original pendente) |
 | 25 | Summon | não capturada (original pendente) |
 | 26 | Drain Life | não capturada (original pendente); nosso: a ordem no alvo a 6,5 células não saiu na cena |
-| 27 | Shield | não capturada (original pendente) |
+| 27 | Shield | lançamento não capturado; a aura da abertura (u62, posta na carga do save) na cena do 10: igual (l3_orig_night × l5_ours_night) |
 | 28 | Curse | não capturada (original pendente) |
 | 29 | Slow | não capturada (original pendente); exe: o tipo 0x42 vai para +0x130 mas 0x4676de não desenha nada para ele |
 
@@ -245,6 +245,46 @@ Lacunas que valem para várias magias:
     animação acaba, em 0x46707e (o L1: a partida da mão) — 8 tiques depois do pacote. O nosso cria o raio no nascimento do projétil do
     sim (163/164). Porta: atrasar o efeito do ramo da animação até o fim de def+0x68 contado do pacote (o início do lançamento), e não
     do projétil — no Fire Arrow/Lightning os dois caem no mesmo tique (a carga do servidor também é de 8).
+  - **O atraso do Prismatic Spray portado (05/12):** relido — o efeito não nasce no fim da animação (def+0x68 = a soma dos
+    AttackAnimTime, 12 no "Human Mage"), e sim no estado 8 da unidade do cliente (0x46617c) quando o contador +0x9c chega ao
+    ShootDelay do def (def+0x11c; vtable+0x5c → 0x46707e [est: a vaga]); 8 no "Human Mage" (24), o def do herói com cajado (0x46a215).
+    O nosso: o raio do 0x8a nasce no tique em que o projétil apareceu + ShootDelay de quem lança, e a partida da mão é tomada nesse tique;
+    o tique do projétil é o de quando ele apareceu, não o de quando o atlas terminou de carregar (era o 164 × 163 do sim: o pr_30 ainda
+    carregando). Captura nova (l4_ours_night, 10 e 11): Prismatic 30 nos tiques 11–23, fases iguais, partida a 0,5 px (máx. 1); o
+    Lightning segue 11–23. Sobra nos dois: o Shield u62 do original (o herói da cena ainda no Shield da abertura) não aparece no nosso.
+  - **A túnica do herói (05/12):** verde no original, azul no nosso. 0x4632a1 escolhe a paleta pelo Palette do def (units.reg, def+0x98,
+    lido em 0x479b1e): 0 = [DAT_00622960][+0xc do jogador], as 16 paletas de graphics/units/humans/human.pal (B, G, R, 0 por cor: 0x42339e
+    lê o byte +2 como vermelho), 1 = a do def, 2+ = pelo nível +0x28. Todos os humanos e heróis têm Palette 0; a embutida dos sprites é a
+    paleta 0 (túnica azul), e o herói do jogador 1 (cor 1 no .alm da m10) sai com a 1 (verde) — o +0xc do jogador = a cor do .alm [est].
+    Portado: `human_pal.json` (tools/pipeline/anim_world.py `--only humanpal`) e a folha `<tipo>#c<cor>` na vista (a morte emprestada
+    também). Pixels verdes/azuis no corpo do herói (caixa 50 × 70, com as barras): original de dia 273/96, nosso 96/267 → 274/96.
+  - **O Shield da carga (05/12):** o servidor manda o 0x88 de cada efeito ativo (lista +0x20 da unidade, id +0xc ≠ 0) na primeira vez
+    que manda a unidade a um jogador (Server_Event 0x502019: unidade+0x18 & jogador+0x30 = 0; 0x50d947 marca o bit) — no save carregado,
+    todas as unidades. Na captura do original (l3_orig_night, m10_mage recarregado pelo F3) o herói e a unidade 24608 têm u62 com o
+    contador 0xffff − 160 no tique 160 depois da carga: posto na carga. Portado: no início da cena os efeitos com id ≠ 0 entram na lista
+    +0x130 (contador 0xffff). Captura nova (l5_ours_night): u62 nos tiques 0–64 nos dois, a aura igual; SSIM do quadro 0,788 → 0,803.
+    Unidades vistas só depois: o contador conta da carga e não do 1.º avistamento [est].
+  - **O azul da noite (05/12):** não falta azul. O "bem menos azul" era o quadro k0 das nossas capturas: o arnês põe a hora
+    (`view.timeShift`) e a vista só a desenha depois do 1.º tique — do k1 em diante a razão B/R da vista é 1,59 (original 1,63),
+    pixel a pixel (k30, m10, 23:05): N − O = +3,9 / +3,6 / +4,9 (R, G, B), e de dia +4,4 / +3,0 / +4,8 — a mesma sobra de dia e de
+    noite. Parte dela é a tela de 16 bits do original (565: R e B em passos de 8,23, G de 4,05 — os valores 0, 8, 16, 24, 33, 41…
+    da captura; o truncamento tira ~2,5 de R/B e ~1,5 de G em média), não portada.
+  - **O brilho dos efeitos e a cor da hora por nível (05/12):** os .16a (todos os efeitos do cliente, Palette 1 no projectiles.reg)
+    ganham a paleta própria em modo 4 (0x47cb3b → 0x42339e(0x10, 4, 0): cor × (n + 1)/16, sem a cor da hora e sem nível) e o blit
+    0x45889b soma o fundo × (15 − n)/16 (a tabela DAT_0061f5b8, bloco 1 + n); todo desenho passa a paleta 0 a 0x427ef0 (a lista de
+    efeitos 0x406f43 → +0x28(0, 0, 0) → 0x46cb7b → +0x18; Wall of Fire / Wall of Earth / Poison Cloud em 0x40af69; vapor e brasas no
+    passe dos objetos; as partículas presas à unidade em 0x4632a1). O nosso desenhava × 1,55 (o ganho medido) mais a cor da hora: a
+    Wall of Fire saía branca. Agora × 1 sem a cor (as partículas da unidade também sem o nível dela: o nível foi do contêiner para o
+    sprite). A cor da hora saiu do filtro do mundo: soma-se nos contêineres dos objetos/unidades e do chão (filtro só quando ≠ 0), o
+    terreno em malha a põe inteira antes do brilho, as sombras ficam sem ela (a tabela k sobre a tela) e o sprite de nível k ≠ ambiente
+    ganha o que falta, tint·(kAmb − k)/16 (Light: a árvore acesa (93,5; 108,9; 102,8) → (93,5; 117,4; 137,1), original (92,2;
+    117,6; 137,3)). Números (região / brilho N − O), p6 → p9: noite base 2,67 → 2,59; 1 19,9/−1,1 → 20,3/−0,6; 2 21,0/+0,2 →
+    19,4/0,0; 3 25,6/+12,8 → 16,8/+2,0; 14 14,2/+10,4 → 12,2/+8,0; 15 22,6/−14,8 → 21,1/−13,8. Dia base 2,93 → 2,87; 1 21,7/+2,7 →
+    19,4/+0,2; 2 19,7/+3,9 → 16,8/+0,9; 3 24,5/+13,6 → 16,6/+2,8; 14 12,8/+9,5 → 12,3/+9,0; 15 14,5/−4,2 → 14,0/−4,8. O que sobra na
+    Darkness não é a cor: no original o escuro cai no k2–k4 (o efeito u36 no alvo 24597 já no k2), no nosso só no k16 — o momento da
+    magia, a conferir; a Light de noite, idem (a área). **Resolvido (05/12, F3.2 parte 2):** era a cena — o original aplica 14/15
+    por Spell_Apply direto (fora da tabela de magias do cliente 0x5f8120) e o nosso lançava por ordem; com o `spellApply` direto e o
+    `--state` o u36 bate tique a tique (k2, some no k17, volta no k18) e a região da Darkness cai para 5,9 de noite / 5,1 de dia.
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
@@ -366,7 +406,7 @@ Por magia (o que ainda não está fiel ao exe; "—" = nada pendente além da ca
 | 8 | Protection from Water | — |
 | 9 | Acid Stream | — |
 | 10 | Lightning | L2 (quadro × 10 nas células dos pontos). Raio 28: tiques, fases e partida iguais ao original (05/12) |
-| 11 | Prismatic Spray | o raio 30 nasce 7 tiques antes do original (k 4 × 11); L2 (como o 10) |
+| 11 | Prismatic Spray | L2 (como o 10). Raio 30: tiques 11–23, fases e partida (0,5 px, máx. 1) iguais ao original (05/12, o atraso do 0x8a portado) |
 | 12 | Invisibility | — (L3 portado: 50 % para quem tem o bit 8 da tabela do cliente, oculta para os outros) |
 | 13 | Protection from Air | — |
 | 14 | Darkness | L2 (é todo o visual: sombra 0xc nas células e L = 0x50 no relevo) |

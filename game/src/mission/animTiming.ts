@@ -35,6 +35,8 @@ export interface AnimMeta {
   Z?: number;
   Sound?: number[];
   AttackDelay?: number;
+  /** units.reg ShootDelay (def +0x11c): no estado de lançar (+0x8c = 8) do cliente, o tique do contador +0x9c em que o efeito nasce (0x46707e) */
+  ShootDelay?: number;
   InfoPicture?: string;
   Projectile?: number;
   TileSize?: number;
@@ -42,6 +44,8 @@ export interface AnimMeta {
   Dying?: number;
   /** camada B ("spritesb": contorno de suavização desenhado a 50%; opção Smoothing) */
   imageB?: string;
+  /** units.reg Palette (def+0x98; 0x4632a1): 0 = human.pal da cor do jogador (humanos, heróis), 1 = a do def, 2+ = pelo nível +0x28 */
+  Palette?: number;
   /** variantes de paleta (nível do monstro → RGB×256 em base64; tools/pipeline/anim_world.py) */
   palettes?: Record<string, string>;
   /** índice transparente do PNG indexado */
@@ -91,6 +95,18 @@ export function moveSeq(m: AnimMeta): { f: number; t: number }[] {
 export function attackSeq(m: AnimMeta): { f: number; t: number }[] {
   const b = m.blocks.attack;
   return b ? seq(m.AttackAnimFrame, m.AttackAnimTime, b.phases) : [];
+}
+/** A tabela de ataque por tique do cliente (def+0x54, comprimento def+0x68; carga 0x479b1e): AttackAnimFrame[i] repetido
+ *  AttackAnimTime[i] vezes. É a mesma para golpe e magia: o pacote (0x71/0x72/0x86/0x8a) põe +0xa8 = def+0x68 e +0x9c = 0, e 0x46617c
+ *  desenha a fase def+0x54[+0x9c] e conta 1 por tique até +0xa8 zerar. Sem as listas no units.reg: as fases × 2 [est]. */
+export function attackTable(m: AnimMeta): number[] {
+  const b = m.blocks.attack;
+  if (!b) return [];
+  const fr = m.AttackAnimFrame, tm = m.AttackAnimTime;
+  if (!Array.isArray(fr) || !fr.length || !Array.isArray(tm) || !tm.length) return seq(undefined, undefined, b.phases).flatMap(e => Array<number>(e.t).fill(e.f));
+  const out: number[] = [];
+  for (let i = 0; i < Math.min(fr.length, tm.length); i++) for (let k = 0; k < tm[i]!; k++) out.push(Math.min(b.phases - 1, fr[i]!));
+  return out;
 }
 export function idleSeq(m: AnimMeta): { f: number; t: number }[] {
   const b = m.blocks.idle;
