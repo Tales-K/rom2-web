@@ -17,16 +17,23 @@ import type { CampaignState } from "../types";
 import { loadData, run, startRun, type Run } from "../../sim/test/loader";
 import { campaignData, makeImmortal, sceneVars, settle } from "../../sim/test/pilot";
 import { fxAuditor, type FxAudit } from "./fxaudit";
-import { PLANS, runPlan } from "./realpilot";
+import { PLANS, partyOf, runPlan } from "./realpilot";
+import { HeroInventory } from "../../mission/inventory";
+import { packEntries, unitBody } from "../../sim/itemkey";
 
 import { TICKS_PER_SEC } from "../../sim/types";
 export interface PilotGame { state: { hero?: HeroState; progress: { campaign?: CampaignState } } }
-export interface PilotOpts { /** final da 110: 0 = cavaleiros (knights), 1 = druidas */ ending?: 0 | 1; fail?: boolean }
+export interface PilotOpts {
+  /** final da 110: 0 = cavaleiros (knights), 1 = druidas */ ending?: 0 | 1; fail?: boolean;
+  /** quais missões tentam a vitória real (padrão: todas com plano) */ real?: (id: number) => boolean;
+}
 export interface PilotResult {
   id: number; outcome: "complete" | "fail"; mode: "real" | "forçado"; vars: Record<string, number>;
   gold: number; exp: number; kills: number; ticks: number; cause: number;
   /** experiência por habilidade do herói ao fim (MissionScene.leave grava `heroInfo.skillExp`) */
   skillExp?: Record<string, number>;
+  /** a mochila e o corpo do herói ao fim (MissionScene.leave → syncItems: lidos do registro, sem os itens de missão) */
+  items?: { inventory: HeroState["inventory"]; equipment: HeroState["equipment"] };
   /** a missão tem piloto real (realpilot.ts) e ele não venceu: o motivo (a missão seguiu no modo forçado) */
   realFail?: string;
   /** quem o motor mandou e quem realmente apareceu no mundo da missão */
@@ -72,14 +79,37 @@ export async function buildMissionRun(game: PilotGame, id: number): Promise<{ r:
 
 const killsOf = (r: Run): number => r.b.world.units.filter(u => u.player !== r.b.hero.player && !u.alive && r.b.world.hostile(r.b.hero.player, u.player)).length;
 
+/**
+ * Resultados já jogados, pela entrada (missão, opções, herói e campanha): a simulação é determinística, então a mesma entrada dá a mesma
+ * missão; a partida que recarrega o save (E2E-B) e a do outro final só reaproveitam quando o estado recarregado é idêntico (qualquer
+ * diferença muda a chave e a missão roda de novo, e a assinatura final das partidas acusa).
+ */
+const played = new Map<string, PilotResult>();
+
 export async function pilotMission(game: PilotGame, id: number, o: PilotOpts = {}): Promise<PilotResult> {
+  const realOn = !!PLANS[id] && !o.fail && (o.real?.(id) ?? true);
+  // o final só entra nas variáveis da 110
+  const key = JSON.stringify([id, id === 110 ? o.ending ?? 1 : 1, !!o.fail, realOn, game.state.hero, game.state.progress.campaign]);
+  const hit = played.get(key);
+  if (hit) return copyOf(hit);
+  const res = await pilotMissionOnce(game, id, o, realOn);
+  played.set(key, copyOf(res));
+  return res;
+}
+/** cópia dos campos que o estado do jogo absorve (o jogo não pode mexer no resultado guardado) */
+const copyOf = (r: PilotResult): PilotResult =>
+  ({ ...r, vars: { ...r.vars }, skillExp: r.skillExp && { ...r.skillExp }, items: r.items && JSON.parse(JSON.stringify(r.items)) as PilotResult["items"] });
+
+async function pilotMissionOnce(game: PilotGame, id: number, o: PilotOpts, realOn: boolean): Promise<PilotResult> {
   const plan = PLANS[id];
   let realFail: string | undefined;
-  if (plan && !o.fail) {
+  if (plan && realOn) {
     // vitória real: o piloto só dá ordens (realpilot.ts); o combate é o do sim e o script decide
     const { r, party, seed } = await buildMissionRun(game, id);
     const fx = fxAuditor(r.b.world, r.data);
-    const pr = runPlan(r, plan, undefined, t => fx.tick(t));
+    const trace = TRACE === id ? tracer(r) : undefined;
+    const pr = runPlan(r, plan, undefined, t => { fx.tick(t); trace?.(t); });
+    if (trace) console.log(`  [traço ${id}] ${JSON.stringify(pr)}`);
     if (pr.ok) return result(game, id, r, party, seed, "real", fx.audit, o, { gold: 0, exp: 0 });
     realFail = pr.why;
   }
@@ -87,6 +117,25 @@ export async function pilotMission(game: PilotGame, id: number, o: PilotOpts = {
   res.realFail = realFail;
   return res;
 }
+
+/** E2E_TRACE=<missão>: o grupo e os inimigos perto a cada 5 s e a cada morte (depuração dos planos). */
+const TRACE = Number((globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.E2E_TRACE ?? 0);
+/** E2E_WATCH=<id,id>: unidades de script mostradas no traço */
+const WATCH = ((globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.E2E_WATCH ?? "").split(",").filter(Boolean).map(Number);
+function tracer(r: Run): (t: number) => void {
+  const w = r.b.world, dead = new Set<Unit>();
+  const show = (u: Unit) => `${u.id}:${(u as { name?: string }).name ?? ""}${u.hp}/${u.maxHp}@${u.cx},${u.cy}`;
+  return t => {
+    const party = partyOf(r);
+    const died = w.units.filter(u => !u.alive && !dead.has(u) && (u.player === r.b.hero.player || party.some(p => d2(p, u) < 8)));
+    died.forEach(u => dead.add(u));
+    if (t % 100 && !died.length) return;
+    const foes = w.units.filter(e => e.alive && !e.phased && w.hostile(r.b.hero.player, e.player) && party.some(p => d2(p, e) < 9));
+    const watch = WATCH.map(id => r.b.host.units.get(id)).filter((u): u is Unit => !!u).map(u => `${show(u)}${u.phased ? "(fase)" : ""} ai ${JSON.stringify(u.ai)?.slice(0, 60)} ordem ${JSON.stringify(u.order).slice(0, 50)}`);
+    console.log(`  [${t}]${watch.length ? " vigiados " + watch.join(" ") + " |" : ""} grupo ${party.map(show).join(" ")} | perto ${foes.map(show).join(" ")}${died.length ? " | morreu " + died.map(show).join(" ") : ""} | herói ${JSON.stringify(r.b.hero.order)} sacos ${w.loot.filter(l => Math.hypot(l.x - r.b.hero.x, l.y - r.b.hero.y) < 6).map(l => `${l.x},${l.y}`).join(" ")}`);
+  };
+}
+const d2 = (a: Unit, b: Unit): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** O resultado como a MissionScene.leave() o grava: ouro = o +0x3c do jogador (world.money) menos o da entrada, XP e skillExp do herói. */
 function result(game: PilotGame, id: number, r: Run, party: PilotResult["party"], seed: Record<number, number>, mode: PilotResult["mode"], fx: FxAudit, o: PilotOpts,
@@ -109,7 +158,19 @@ function result(game: PilotGame, id: number, r: Run, party: PilotResult["party"]
     id, outcome: ok ? "complete" : "fail", mode, vars, gold: ok ? (w.money[h.player] ?? gold0) - gold0 + extra.gold : 0, exp: ok ? h.exp + extra.exp : 0,
     kills: killsOf(r), ticks: r.ticks, cause: r.outcome && !r.outcome.ok ? r.outcome.cause : 0, party, run: r, fx,
     skillExp: ok && h.heroInfo ? { ...h.heroInfo.skillExp } : undefined,
+    items: ok && mode === "real" ? itemsOf(game, r) : undefined,
   };
+}
+
+/** A mochila e o corpo do herói lidos do registro (HeroInventory.pull, como a cena com o herói do exe) sem os itens de missão. */
+function itemsOf(game: PilotGame, r: Run): PilotResult["items"] {
+  const h = r.b.hero, w = r.b.world;
+  if (!h.exeBase || !h.rec?.f7c) return undefined;
+  const hero = JSON.parse(JSON.stringify(game.state.hero)) as HeroState;
+  const inv = new HeroInventory(hero, r.data);
+  inv.exe = { move: () => undefined, pack: () => packEntries(w.exeWorld, h.rec.f7c), body: () => unitBody(h.rec) };
+  inv.pull();
+  return { inventory: hero.inventory.filter(e => !inv.isQuest(e.id)), equipment: hero.equipment };
 }
 
 /** Sem piloto real (ou ele não venceu): o script roda 3 s com o grupo imortal e a vitória é declarada; `fail` mata o herói. */

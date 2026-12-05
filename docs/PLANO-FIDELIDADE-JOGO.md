@@ -722,6 +722,28 @@ estágio ({min, max, count, qty, mask}) e entrada de Igles/Dina conferidos contr
 prateleiras (tabelas do exe); a recompensa vem da missão jogada (ouro +0x3c, XP, skillExp). [est] em aberto: saves do original nos
 pontos de passagem não capturados (só os do início; o bloco do cenário é coberto pelo oráculo do DLL); formato do save fica na F7.
 
+**Parte 4 (2026-12-05): vitórias reais em cadeia.** A vitória real leva para a próxima missão o que a MissionScene.leave leva: ouro,
+XP, skillExp e também a mochila e o corpo lidos do registro (syncItems, sem itens de missão). O dinheiro das poções: a Potion of Health
+Regeneration custa 100 em Plagat (a pequena de cura, 1000): o jogador compra até 10 e bebe abaixo de 70 % (a de cura abaixo de 45 %).
+O mago conjura as magias do criador como o jogador: Shield (27) com inimigo perto e Heal (24) no mais ferido do grupo. Planos: a 20
+vai ao bom bandido pela estrada do leste e pela linha 31 (os espíritos ficam em 11..30 × 42..56 e o ogro velho em 37,40); a 21 tira o
+grupo de cima do saco para o herói pegar; a 30 espera o filho seguir Igles (T22: Igles a < 3 com o comandante morto), anda com ele
+(escolta: o grupo para se ele fica a > 8) e espera o esquadrão (grupo 13, entra no estágio 3) em 40,107, à frente da aldeia (na aldeia
+ele mata o ancião: causa 8). Igles e Dina recuam abaixo de 35 % da vida com inimigo a ≤ 4 [est]; o inimigo atacado que não perde vida
+em 20 s fica de lado por 60 s [est]. Resultado (4 partidas diretas e as que recarregam, idênticas): 10, 20 e 21 reais para os quatro
+(piso do teste) e a 30 para guerreiro, guerreira e mago. A loja do e2e equipa só na cidade de menor id do mapa (a partida que recarrega
+volta à cidade do save e muda a ordem das visitas); missões já jogadas com a mesma entrada são reaproveitadas no processo.
+`npm run test:campaign:reais` (só as partidas diretas; `--heroi=N`, `--recarga`) e `E2E_TRACE=<missão>` para depurar um plano.
+
+**Parte 5 (2026-12-05): planos do bloco 60–83.** Planos para 60 (Dina na cratera, orcs, Greenpeace), 61 (orcs e o ancião), 62
+(fugitivos, jogador 2), 73 (defensores, jogador 6), 81 e 82 (os 5 bandos) e 83 (grupo 15), lidos dos gatilhos de vitória/falha de
+cada script. O passo de matar anda pelo caminho em largura até o alvo longe (> 10 células) e só clica nele perto. A 32 passa ao sul
+do ponto de enxame e espera o espadachim no caminho dele: ele foge para (71,13) quando sobram ≤ 2 bandidos (T1) ou o herói chega a
+4 dele (T5), e a luta com os bandidos (que enxameiam para 27,35, T4) ainda o deixa escapar (causa 5). Sem vitória real de 31 em
+diante: o herói que chega lá é o da 30 (as forçadas não dão XP, skillExp nem itens), e morre ou perde Igles/Dina (causas 3/4) nos
+combates longos; a 53 e as 63–110 seguem sem plano. Falta: um herói forte o bastante para o meio da campanha (medir no original o
+herói nos pontos de passagem, ou recompensa real das forçadas) e planos das restantes.
+
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos
 extras (F10, Home, =, −, H, F: manter só se o usuário quiser), formato do save e o que ele guarda (névoa).

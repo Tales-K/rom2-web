@@ -10,9 +10,13 @@
  *   B  a mesma partida RECARREGANDO do save (slot -> JSON -> slot) em cada ponto de salvamento: o resultado final tem de ser idêntico ao de A;
  *   C  derrota (10 e 30) -> a campanha não muda e o herói volta ao da entrada; mid-mission: snapshot da 10, recarregar e terminar igual.
  * Vitórias (F6): toda missão com plano em realpilot.ts tenta primeiro a vitória REAL (o piloto só dá ordens ao grupo; combate do sim, o
- * script decide; ouro, XP e skillExp do herói vêm da missão, como MissionScene.leave); sem plano ou sem vitória, ela é "forçada" (o script
- * roda 3 s e a vitória é declarada com as variáveis que o script gravaria) e o relatório lista o motivo. Na loja o jogador se equipa (a peça
- * mais cara que cabe em 60 % do ouro por slot) e compra poções de cura; o estoque é o do servidor portado (as tabelas do exe).
+ * script decide; ouro, XP, skillExp, mochila e corpo do herói vêm da missão, como MissionScene.leave, e seguem para a próxima); sem plano
+ * ou sem vitória, ela é "forçada" (o script roda 3 s e a vitória é declarada com as variáveis que o script gravaria) e o relatório lista o
+ * motivo. Piso: 10, 20 e 21 reais para os 4 heróis. Na loja (só na cidade de menor id do mapa, para não depender da ordem das visitas) o
+ * jogador se equipa (a peça mais cara que cabe em 60 % do ouro por slot) e compra poções de regeneração (100) e de cura; o estoque é o do
+ * servidor portado (as tabelas do exe). As missões já jogadas com a mesma entrada (herói + campanha) são reaproveitadas (e2e_pilot.ts).
+ * Opções: --reais (só E2E-A; `npm run test:campaign:reais`), --heroi=0..3, --recarga (com --reais, também E2E-B), --dbg (compras);
+ * E2E_TRACE=<missão> imprime o grupo e os inimigos a cada 5 s dessa missão.
  */
 import { addToFameHall, campaignCtx, enterTown, hallStatsOf, hallXp, loadItemPool, loadShopsData, routeTownArrival } from "../runtime";
 import {
@@ -33,6 +37,7 @@ import {
   type FakeGame, type Variant,
 } from "./e2e_harness";
 import { buildMissionRun, pilotMission, walkToSkrakan, type PilotResult } from "./e2e_pilot";
+import { REGEN } from "./realpilot";
 import { fxAuditor, visibleToPlayer, type FxSample } from "./fxaudit";
 import { auditUnits } from "./units_audit";
 import { ARROW_SPRITES, auraVisible, spellSpriteId } from "../../mission/fxrules";
@@ -43,6 +48,14 @@ import { HeroInventory } from "../../mission/inventory";
 import type { MissionData } from "../../mission/setup";
 console.info = () => { /* mudo: o jogo registra cada autosave */ };
 const QUICK = proc.argv.includes("--rapido");
+const DBG = proc.argv.includes("--dbg");
+/** só as partidas diretas (E2E-A) com as vitórias reais de todos os planos; `--heroi=N` (0..3) escolhe um herói */
+const REAIS = proc.argv.includes("--reais");
+/** vitórias reais exigidas de todos os heróis */
+const FLOOR = [10, 20, 21];
+/** com `--reais`: também a partida que recarrega o save (E2E-B) dos heróis escolhidos */
+const RELOAD = proc.argv.includes("--recarga");
+const ONLY = Number(proc.argv.find(a => a.startsWith("--heroi="))?.slice(8) ?? -1);
 const SHOPS = json<ShopsData>("data/campaign-shops.json")!;
 const ITEMS = json<Record<string, unknown>>("data/items.json") ?? {};
 const POOL = Object.values(ITEMS) as PoolItem[];
@@ -210,21 +223,32 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
           bought.push(b.id);
         }
         // o jogador se equipa para as vitórias reais: por slot, a peça mais cara que cabe em 60 % do ouro e vale 30 % mais que a vestida;
-        // depois poções de cura pequenas (até 15) com até 1/10 do ouro cada
+        // depois poções de cura pequenas (até 15) com até 1/10 do ouro cada. Só na cidade de menor id do mapa: o resultado não depende da
+        // ordem das visitas (a partida que recarrega volta à cidade do save e pode visitar as outras em outra ordem)
+        const outfit = town === Math.min(...availableTowns(st));
         const hero = g.state.hero!, inv = new HeroInventory(hero, { items: ITEMS } as unknown as MissionData);
         const priceOf = (id: string | undefined): number => (id ? Number((ITEMS[id] as { price?: number } | undefined)?.price ?? 0) : 0);
         const cands = stock.shelves.flatMap((sh, i) => sh.map(it => ({ shelf: i, it }))).filter(c => c.it.count > 0 && inv.slotOf(c.it.id) && inv.usableByHero(c.it.id))
           .sort((a, b) => b.it.price - a.it.price);
-        for (const c of cands) {
+        for (const c of outfit ? cands : []) {
           const slot = inv.slotOf(c.it.id)!;
           if (c.it.price > hero.gold * 0.6 || c.it.price <= priceOf(hero.equipment[slot]) * 1.3 || inv.canEquip(c.it.id)) continue;
           if (!takeFromStock(st, town, c.shelf, c.it.id)) continue;
           hero.gold -= c.it.price; goldExp -= c.it.price;
           inv.equip(c.it.id);
           bought.push(c.it.id);
+          if (DBG) console.log(`  [loja] ${o.label} cidade ${town} estágio ${stage}: ${c.it.id} por ${c.it.price} (ouro ${hero.gold}, log ${st.log})`);
+        }
+        // poções de regeneração (100 em Plagat) até 10, com até 1/4 do ouro cada
+        const reg = stock.shelves.flatMap((sh, i) => sh.map(it => ({ shelf: i, it }))).find(c => c.it.id === REGEN);
+        for (let n = 0; outfit && reg && reg.it.price <= hero.gold / 4 && (inv.hero.inventory.find(e => e.id === REGEN)?.count ?? 0) < 10; n++) {
+          if (!takeFromStock(st, town, reg.shelf, REGEN)) break;
+          hero.gold -= reg.it.price; goldExp -= reg.it.price;
+          inv.add(REGEN);
+          bought.push(REGEN);
         }
         const pot = stock.shelves.flatMap((sh, i) => sh.map(it => ({ shelf: i, it }))).find(c => c.it.id === HEAL_POTION);
-        for (let n = 0; pot && n < 15 && pot.it.price <= hero.gold / 10 && (inv.hero.inventory.find(e => e.id === HEAL_POTION)?.count ?? 0) < 15; n++) {
+        for (let n = 0; outfit && pot && n < 15 && pot.it.price <= hero.gold / 10 && (inv.hero.inventory.find(e => e.id === HEAL_POTION)?.count ?? 0) < 15; n++) {
           if (!takeFromStock(st, town, pot.shelf, HEAL_POTION)) break;
           hero.gold -= pot.it.price; goldExp -= pot.it.price;
           inv.add(HEAL_POTION);
@@ -419,7 +443,7 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
   /** Resumo da partida (antes do teste de "novo jogo", que troca o herói). */
   function finish(): Report {
     ex(g.state.hero!.gold === goldExp && (g.state.hero!.exp ?? 0) === expExp, `ouro/XP finais ${g.state.hero!.gold}/${g.state.hero!.exp} = ${goldExp}/${expExp}`);
-    ex(bought.every(id => id === HEAL_POTION || g.state.hero!.inventory.some(i => i.id === id) || Object.values(g.state.hero!.equipment).includes(id)), `itens comprados continuam no inventário ou no corpo (${bought.length})`);
+    ex(bought.every(id => id === HEAL_POTION || id === REGEN || g.state.hero!.inventory.some(i => i.id === id) || Object.values(g.state.hero!.equipment).includes(id)), `itens comprados continuam no inventário ou no corpo (${bought.length})`);
     const fin = camp();
     return {
       label: o.label, hero: v.label, problems, checks, log: [...fin.log], videos: [...g.video.played], real, forced, points, reloads,
@@ -476,11 +500,11 @@ function report(rp: Report): void {
 console.log("\n[E2E-A. campanha inteira por herói (novo jogo -> criação -> cidade -> taverna/loja -> mapa -> missões -> 110 -> hall da fama)]");
 const reports: Record<string, Report> = {};
 const t0 = Date.now();
-for (const v of E2E_VARIANTS) {
+for (const v of E2E_VARIANTS.filter((_v, i) => ONLY < 0 || i === ONLY)) {
   const rp = await playthrough(v, { label: `${v.label} (final druidas)`, ending: 1, reload: false, failAt: [10, 30] });
   reports[v.id] = rp;
   report(rp);
-  check(rp.realWins.includes(10) && (v.mage && !v.female || rp.realWins.includes(20)), `${v.label}: vitórias reais no sim (piso da F6: 10${v.mage && !v.female ? "" : " e 20"}): ${rp.realWins.join(",")}`);
+  check(FLOOR.every(m => rp.realWins.includes(m)), `${v.label}: vitórias reais no sim (piso da F6: ${FLOOR}): ${rp.realWins.join(",")}`);
   const canon = D.validation?.canonical?.[v.id];
   check(!!canon && stable(rp.log) === stable(canon.order), `${v.label}: ordem das missões = ordem canônica do original (${rp.log.join(",")})`);
   console.log(`      vídeos: ${rp.videos.join(" > ")}; galeria: ${rp.gallery.join(",")}; hall: posição ${rp.fame?.rank}
@@ -489,7 +513,7 @@ for (const v of E2E_VARIANTS) {
 }
 console.log(`  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 
-{
+if (!REAIS) {
   const all = new Set<number>();
   for (const rp of Object.values(reports)) rp.log.forEach(m => all.add(m));
   const ids = Object.keys(D.missions).map(Number);
@@ -499,14 +523,14 @@ console.log(`  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   check(has("male_fighter", 74) && has("female_fighter", 75) && has("female_mage", 76) && has("male_mage", 77), "Talena: guerreiro 74, guerreira 75, maga 76, mago 77");
 }
 
-{
+if (!REAIS) {
   console.log("\n[E2E-A2. final alternativo (cavaleiros) e dificuldade de caminho]");
   const rp = await playthrough(E2E_VARIANTS[0], { label: "guerreiro (final cavaleiros)", ending: 0, reload: false, failAt: [] });
   report(rp);
   check(rp.videos[rp.videos.length - 1] === "knights" && rp.gallery.includes("knights") && !rp.gallery.includes("druids"), `vídeo final knights; galeria ${rp.gallery}`);
 }
 
-{
+if (!REAIS) {
   console.log("\n[E2E-A3. jogador descuidado: fala com parte do povo, contrata ao acaso, escolhe missões ao acaso, volta à taverna quando trava]");
   const N = QUICK ? 2 : 6;
   let ok = 0, runs = 0, bad: string[] = [];
@@ -523,10 +547,10 @@ console.log(`  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   check(reached.size >= (QUICK ? 30 : 40), `as partidas descuidadas alcançam ${reached.size} das 46 missões`);
 }
 
-if (!QUICK) {
+if (!QUICK && (!REAIS || RELOAD)) {
   console.log("\n[E2E-B. a mesma partida recarregando o save em CADA ponto de salvamento = resultado idêntico]");
   const t1 = Date.now();
-  for (const v of E2E_VARIANTS) {
+  for (const v of E2E_VARIANTS.filter((_v, i) => ONLY < 0 || i === ONLY)) {
     const rp = await playthrough(v, { label: `${v.label} recarregando`, ending: 1, reload: true, failAt: [10, 30] });
     report(rp);
     const a = reports[v.id];
@@ -580,8 +604,10 @@ async function drawingScenarios(): Promise<void> {
   check(!auraVisible({ active: true, alive: true, phased: false, buffs: [{ spell: "27" }] }, () => false) && !auraVisible({ active: true, alive: true, phased: false, buffs: [] }, () => true), "regra pura: sem visão ou sem Shield → sem aura");
 }
 
-await drawingScenarios();
-await auditUnits();
-await midMissionResume();
+if (!REAIS) {
+  await drawingScenarios();
+  await auditUnits();
+  await midMissionResume();
+}
 
 proc.exitCode = summary();
