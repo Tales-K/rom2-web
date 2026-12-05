@@ -280,7 +280,9 @@ export function runPlan(r: Run, plan: Step[], limit = TICKS_PER_SEC * 60 * 30, e
       else if (ts.length && !fighting) for (const p of free) {
         if (p.order.type === "attack") continue;
         const near = ts.reduce((a, b) => (d2(p, a.x, a.y) <= d2(p, b.x, b.y) ? a : b));
-        w.command(p, { type: "attack", target: near.id });
+        // longe: o jogador anda até lá (a caminhada do exe desiste em alvo longe); perto: clica nele
+        if (d2(p, near.x, near.y) > 10) moveTo(w, p, near.cx, near.cy);
+        else w.command(p, { type: "attack", target: near.id });
       }
     } else if ("pickup" in s) {
       const [x, y] = s.pickup;
@@ -323,8 +325,9 @@ export const PLANS: Record<number, Step[]> = {
     { kill: { group: 13 }, appear: true, stay: [40, 107] }, { near: 49, who: "knight", r: 2 }],
   // os quatro da mina, os necromantes (jogador 4), os reféns e o ferreiro (a forma verdadeira 165 na célula do 101)
   31: [{ near: 100 }, { near: 101 }, { near: 102 }, { near: 105 }, { kill: { player: 4 } }, { near: 102 }, { near: 100 }, { near: 101 }],
-  // o espadachim 8 (leva a espada) antes de chegar a (71,13)
-  32: [{ kill: { units: [8] } }],
+  // o espadachim 8 (leva a espada, em 50,49) foge para (71,13) quando o grupo chega perto de 28,33: o grupo passa ao sul (24,40 e
+  // 36,41) e o espera no caminho dele (58,37): ele foge quando sobram ≤ 2 bandidos (T1) ou o herói chega a 4 dele (T5)
+  32: [{ go: [24, 40], r: 3 }, { go: [36, 41], r: 3 }, { go: [58, 37], r: 2 }, { kill: { units: [8] }, stay: [58, 37] }],
   // Bugor (57) e o estandarte, o 58, a Dina (89) e os gangsters (grupo 4), o chefe (50) e a Dina
   40: [{ near: 62 }, { near: 57 }, { kill: { units: [57] } }, { loot: 57 }, { near: 58 }, { near: 89, r: 4 }, { kill: { group: 4 } }, { near: 89 },
     { near: 50 }, { near: 89 }],
@@ -344,4 +347,18 @@ export const PLANS: Record<number, Step[]> = {
   // o ancião (42), o solitário (43), o caminho até o chefe (44), os morcegos (grupo 6) e os ossos (44,62)
   52: [{ near: 42 }, { near: 43 }, { go: [122, 97] }, { go: [107, 100] }, { near: 44 }, { go: [83, 107] }, { kill: { group: 6 } }, { go: [61, 117] },
     { go: [44, 115] }, { go: [44, 62] }],
+  // (missions_druids.ts) Dina na cratera (47,69), Greenpeace (60, em 122,19) e os orcs (grupo 5), Dina perto dele
+  60: [{ go: [47, 69], who: "dina", r: 2 }, { go: [122, 30], r: 4 }, { kill: { group: 5 } }, { near: 60, who: "dina", r: 3 }],
+  // os orcs (grupo 5) e o herói a ≤ 4 de (17,58), o ancião
+  61: [{ kill: { group: 5 } }, { go: [17, 58], r: 3 }],
+  // os fugitivos (jogador 2); os druidas não são atacados (falha 5)
+  62: [{ kill: { player: 2 } }],
+  // os defensores do castelo (jogador 6); os aldeões (jogador 5) não são atacados (falha 5)
+  73: [{ kill: { player: 6 } }],
+  // (só mago) os 5 bandos: astral 18, fogo 10, ar 14, terra 1, água 5
+  81: [{ kill: { group: 18 } }, { kill: { group: 10 } }, { kill: { group: 14 } }, { kill: { group: 1 } }, { kill: { group: 5 } }],
+  // (só guerreiro) os 5 bandos: machados 1, arcos 11, clavas 4, lanças 8, espadas 15
+  82: [{ kill: { group: 1 } }, { kill: { group: 11 } }, { kill: { group: 4 } }, { kill: { group: 8 } }, { kill: { group: 15 } }],
+  // o grupo 15 (necromantes e zumbis)
+  83: [{ kill: { group: 15 } }],
 };
