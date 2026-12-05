@@ -282,7 +282,9 @@ Lacunas que valem para várias magias:
     19,4/0,0; 3 25,6/+12,8 → 16,8/+2,0; 14 14,2/+10,4 → 12,2/+8,0; 15 22,6/−14,8 → 21,1/−13,8. Dia base 2,93 → 2,87; 1 21,7/+2,7 →
     19,4/+0,2; 2 19,7/+3,9 → 16,8/+0,9; 3 24,5/+13,6 → 16,6/+2,8; 14 12,8/+9,5 → 12,3/+9,0; 15 14,5/−4,2 → 14,0/−4,8. O que sobra na
     Darkness não é a cor: no original o escuro cai no k2–k4 (o efeito u36 no alvo 24597 já no k2), no nosso só no k16 — o momento da
-    magia, a conferir; a Light de noite, idem (a área).
+    magia, a conferir; a Light de noite, idem (a área). **Resolvido (05/12, F3.2 parte 2):** era a cena — o original aplica 14/15
+    por Spell_Apply direto (fora da tabela de magias do cliente 0x5f8120) e o nosso lançava por ordem; com o `spellApply` direto e o
+    `--state` o u36 bate tique a tique (k2, some no k17, volta no k18) e a região da Darkness cai para 5,9 de noite / 5,1 de dia.
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a

@@ -11,7 +11,7 @@ import { makeText } from "../ui/text";
 import { TICK_MS, type SimEvent } from "../sim/types";
 import { sackFrame, type Unit, type World } from "../sim/world";
 import { corpseStage } from "../sim/necro";
-import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackSeq, dyingSeq, idleSeq, moveSeq, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
+import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackTable, dyingSeq, idleSeq, moveSeq, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
 import { gameMinutes } from "./daynight";
 import { AREA_DARKNESS, AREA_LIGHT, AREA_WALL_OF_FIRE, VertexLight, areaReliefLight, areaShade, cellShadeAt, structureLight, wallOfFireLight } from "./lightmap";
 import { type BarKind, barFill, drawBar, hpKind } from "./bars";
@@ -142,6 +142,9 @@ export class MapView {
   /** graphics/units/humans/human.pal (16 paletas, base64 RGB; tools/pipeline/anim_world.py `human_pal.json`) */
   private humanPal?: string[];
   private views = new Map<number, UnitView>();
+  /** a animação de ataque do cliente por unidade (+0xa8 tiques restantes, +0x9c contador): o tique do pacote que a começou e a tabela
+   *  def+0x54 (`attackTable`); o pacote só a começa com +0xa8 = 0 (0x412907 0x71, 0x412a6e 0x72, 0x413b31 0x86 / 0x8a) */
+  private strikeAnim = new Map<number, { start: number; table: number[] }>();
   private lootGfx = new Map<number, Container>();
   private floaters: Floater[] = [];
   private worldAnim?: WorldAnim;
@@ -198,7 +201,29 @@ export class MapView {
   }
 
   /** Evento da simulação (chamado pelo gancho do construtor). */
-  onSimEvent(e: SimEvent): void { this.effects.onSimEvent(e); }
+  onSimEvent(e: SimEvent): void {
+    if (e.type === "strike" || e.type === "cast") this.startStrikeAnim(e.unit);
+    this.effects.onSimEvent(e);
+  }
+
+  /** Os pacotes 0x71/0x72 (golpe, 0x504ab8) e 0x86/0x8a (magia, fim de Spell_SpendMana): estado 3/7/8, +0xa8 = def+0x68 e +0x9c = 0,
+   *  só se +0xa8 = 0 e def+0x1c (fases de ataque) ≠ 0. O tique do pacote é o do quadro 0 (o evento sai dentro do passo, já no tique novo). */
+  private startStrikeAnim(id: number): void {
+    const a = this.strikeAnim.get(id), tick = this.world.tick;
+    if (a && tick - a.start < a.table.length) return;
+    const m = this.views.get(id)?.sheet?.meta;
+    const table = m ? attackTable(m) : [];
+    if (table.length) this.strikeAnim.set(id, { start: tick, table }); else this.strikeAnim.delete(id);
+  }
+  /** A fase da animação de ataque no tique de agora (0x46617c: +0x74 = +0x9c, depois +0x9c++ e +0xa8−−), ou −1 se acabou. */
+  private strikePhase(id: number): number {
+    const a = this.strikeAnim.get(id);
+    if (!a) return -1;
+    const k = this.world.tick - a.start;
+    if (k >= 0 && k < a.table.length) return a.table[k]!;
+    this.strikeAnim.delete(id);
+    return -1;
+  }
 
   async load(onProgress?: (s: string) => void): Promise<void> {
     const d = this.data, map = d.map;
@@ -474,7 +499,7 @@ export class MapView {
       for (const [id, v] of this.views) {
         if (this.world.get(id)) continue;
         v.root.destroy({ children: true }); v.shadow.destroy(); v.bar.destroy({ children: true });
-        this.views.delete(id);
+        this.views.delete(id); this.strikeAnim.delete(id);
       }
     }
     for (const u of this.world.units) {
@@ -707,15 +732,14 @@ export class MapView {
     let fromKey = this.sheetKey(u.kind, u.stats.level, u.player);
     // a morte emprestada (sprite de outro tipo) na cor do jogador, se carregada
     const fbSheet = (fk: string): [string, UnitSheet | undefined] => { const ck = this.sheetKey(fk, undefined, u.player); return this.sheets.has(ck) ? [ck, this.sheets.get(ck)] : [fk, this.sheets.get(fk)]; };
-    switch (u.state) {
+    // golpe/magia do cliente (0x4632a1 nos estados 3/7/8): a tabela por tique desde o pacote, def+0x68 tiques, e depois o estado 0
+    // (parado/ocioso) até o próximo pacote — não o ciclo do servidor esticado. Andar e morrer trocam o estado do cliente [est: o
+    // pacote do passo/da morte zerando +0xa8 não foi lido]
+    const sp = u.state === "attack" || u.state === "cast" || u.state === "idle" ? this.strikePhase(u.id) : -1;
+    switch (sp >= 0 && m.blocks.attack ? "strike" : u.state) {
+      case "strike": fr = sh.block("attack", u.dir, sp); break;
       // passo: MoveAnimTime em 1/16 s sobre o tempo andado (acompanha a velocidade do jogo); MoveBegin não é animado
       case "move": fr = sh.block("move", u.dir, phaseAt(moveSeq(m), Math.floor(simTicksToAnim(u.walkTime)), true)); break;
-      case "attack": case "cast": {
-        // a animação de ataque é esticada para o ciclo de ataque da unidade (charge+relax)
-        const seq = attackSeq(m), total = seq.reduce((a, e) => a + e.t, 0) || 1;
-        fr = sh.block("attack", u.dir, phaseAt(seq, Math.floor(u.stateTime / Math.max(1, u.timing.attackTicks) * total), false));
-        break;
-      }
       case "dying": {
         const fk = m.blocks.dying ? undefined : this.dyingFallbackKey(u.kind);
         const [fkey, fsh] = fk ? fbSheet(fk) : ["", undefined];

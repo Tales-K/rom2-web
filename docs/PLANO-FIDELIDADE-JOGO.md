@@ -589,18 +589,18 @@ Shield da abertura no herói da m10_mage, como no original). `human_pal.json` sa
 hora, sem nível; blit 0x45889b) — o nosso os clareava × 1,55 e somava a cor da hora (a Wall of Fire branca: região 25,6 → 16,8 e
 brilho +12,8 → +2,0 de noite). A cor da hora saiu do filtro do mundo para os contêineres dos objetos/unidades, com o que falta por nível
 no sprite (a árvore na Light igual ao original). O azul da noite não faltava (o k0 das capturas é antes da hora; B/R 1,59 × 1,63);
-sobra +4 por canal de dia e de noite, parte do 565 do original. Falta: o momento da Darkness/Light (k2–4 no original, k16 no nosso).
+sobra +4 por canal de dia e de noite, parte do 565 do original. O momento da Darkness/Light era da cena, não do jogo: ver F3.2 parte 2.
 
 **F3.2 — plano (2026-12-05).** Medir o quadro desenhado em cada tique, pelos pixels, nas capturas dos dois lados
 (`tools/refcap/anim_match.py`: correlação de cada quadro da folha, com a cor do jogador de human.pal, na janela da unidade) e portar a
 regra do cliente. A regra (lida em 0x46617c e 0x4632a1): a unidade do cliente fica no estado do pacote (+0x8c) pelo número de tiques
 que o servidor manda (+0xa8, contado para baixo); no ataque/magia (estados 7 e 8) o quadro é `def+0x54[+0x74]`, a tabela por tique
-(AttackAnimFrame repetido AttackAnimTime vezes [est: a montagem da tabela não lida]), com +0x74 = o contador +0x9c que soma 1 por tique
+(AttackAnimFrame repetido AttackAnimTime vezes, lido na carga 0x479b1e), com +0x74 = o contador +0x9c que soma 1 por tique
 desde o início do estado; nos tiques def+0x11c (ShootDelay) e def+0x120 os ganchos da vtable (+0x5c/+0x60 na magia, +0x58/+100 no
 ataque); acabado o estado, o parado da direção (caso 0). Partes:
 1. A ferramenta e a 1.ª medida (herói mago com cajado, m10_mage, spellvis s01 de dia). **Feita.**
 2. Ataque e magia pela tabela por tique a partir do início do estado, pela duração do servidor, e o parado depois (hoje esticamos as
-   6 fases sobre o ciclo de ataque); o início da magia 2 tiques antes (k3 no original, k5 no nosso).
+   6 fases sobre o ciclo de ataque); o início da magia 2 tiques antes (k3 no original, k5 no nosso). **Feita.**
 3. Andar (caso 1: +0x74 do contador +0x9c >> 4 [est]) e virar (caso 5: +0xc4 anda 1/+0xa8 da diferença por tique, direção = +0xc4 >> 4).
 4. Morte e ossos (casos 3 e 6, def+0x120), ócio dos 5 tipos com IdlePhases.
 5. Capturas no `a2_lab` por tipo (espadachim, arqueiro, monstros dos pares synth): ataque, morte, andar, cada um com a sequência igual
@@ -611,6 +611,25 @@ hero_mage_st --at 21.5 42.5 --pal 1` (margem > 50 em 63 de 65 tiques do original
 magia 132–137 × 2 tiques cada (k3–k14), parado ×9, o golpe do cajado 132–137 × 2 (k24–k35), parado ×6, golpe (k42–k53), parado ×7 —
 um golpe a cada 18 tiques. Nosso: parado ×5, a magia 132 ×3, 133 ×2, 134 ×3, 135 ×2, 136 ×3, 137 ×10, e o cajado em pedaços (132 ×4,
 133 ×2, 134 ×2, recomeça) a cada 8–9 tiques. Iguais: 3 de 65 tiques. É a parte 2.
+**F3.2 parte 2 (2026-12-05):** a animação de ataque do cliente pelos pacotes. Os pacotes 0x71/0x72 (o golpe: 0x504ab8, chamado por
+Unit_StrikeExtra 0x516b2f na fase 0; gancho novo `clientStrike` → evento "strike") e 0x86/0x8a (a magia: fim de Spell_SpendMana
+0x519998, o evento "cast") põem +0xa8 = def+0x68 e +0x9c = 0 só com +0xa8 = 0; 0x46617c desenha def+0x54[+0x9c] e conta até +0xa8
+zerar; depois o estado 0 (o parado). A tabela (`attackTable`, mission/animTiming.ts) é a da carga 0x479b1e (cada AttackAnimFrame
+repetido AttackAnimTime vezes). Fora: a fase esticada sobre `stateTime/attackTicks` — o "8–9 tiques" era a vista recomeçando a
+animação a cada troca de estado do servidor (o herói passa de 13 a 3 e volta a 13 no nascimento do projétil: o `stateTime` zerava);
+o servidor já lançava no ritmo do original. Os 2 tiques de atraso da magia eram da cena, não do jogo: sem `--state`, o
+ours_spells.mjs anda da abertura até o t16 21 e a fase do pensamento (1×/s) fica outra; com o estado do original
+(refs/spellvis/state_m10_spellvis_s7.json) a mana cai no k3 e o projétil nasce no k11, como no original e no Oráculo (castscene:
+tarefa 13 no passo 161, ato 13 e mana 1997 no 163, o objeto 0x5d1120 no 171 = t16 184/192). `anim_match.py --cap
+refs/spellvis/l2_orig3_day/s01 --vs <nosso com --state>`: **64 de 65 tiques iguais** (era 3); sobra o k61, um quadro de virar/andar
+(parte 3). O momento da Darkness/Light: o original não manda as magias fora da tabela do cliente 0x5f8120 (9, 14, 15, 28, 29) por
+ordem — orig_spells.py chama Spell_Apply 0x519db8 direto, sem lançamento — e o nosso as lançava por ordem (10 tiques de carga: u36 no
+k13/k15). O ours_spells.mjs agora chama `spellApply` direto nelas: u36 nos alvos 24597/24596 no k2, some no k17 e volta no k18
+(65534), o projétil do cajado no k10–16 — tudo igual ao original. Região/brilho N − O (lightdiff, p9 → p10 com `--state`): noite
+1 20,3/−0,6 → 14,3/+1,9; 2 19,4/0,0 → 12,8/+1,7; 3 16,8/+2,0 → 16,1/+4,1; 14 12,2/+8,0 → 5,9/+3,8; 15 21,1/−13,8 → 7,5/+1,5; dia
+1 19,4/+0,2 → 14,0/+1,2; 2 16,8/+0,9 → 11,7/+1,9; 3 16,6/+2,8 → 16,0/+4,3; 14 12,3/+9,0 → 5,1/+3,2; 15 14,0/−4,8 → 7,3/+2,6.
+[est] os pacotes de andar/morrer zerando +0xa8 (a animação de ataque só vale nos estados parado/ataque/magia do servidor); a condição
++0x104 > 0 do 0x71; o +0x9c do ócio seguindo depois do ataque.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

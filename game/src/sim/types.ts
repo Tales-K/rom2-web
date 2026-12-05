@@ -128,6 +128,8 @@ export type UnitState = "idle" | "move" | "attack" | "cast" | "dying" | "dead";
 /** Eventos emitidos pela simulação para a apresentação (render, sons, HUD). Consumidos e esvaziados a cada quadro. */
 export type SimEvent =
   | { type: "attack"; unit: number; target: number }
+  /** o pacote do golpe ao cliente (0x504ab8: 0x71/0x72): começa a animação de ataque (a do "cast" é o pacote da magia) */
+  | { type: "strike"; unit: number }
   | { type: "hit"; unit: number; target: number; amount: number; element?: string }
   | { type: "miss"; unit: number; target: number }
   /** a unidade caiu (vida ≤ 0): inconsciente (0) ou sangrando (< 0); ainda pode levantar com Heal */
