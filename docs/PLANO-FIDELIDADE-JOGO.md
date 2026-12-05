@@ -19,7 +19,7 @@ frente F2 abaixo.
 |---|---|---|
 | Menu, opções | cenários `menu_*`, overlay de cliques 100 % | visual verificado; a maioria das opções não tem efeito (#28) |
 | Criação de personagem | 39 cenários `chargen_*` (SSIM ≥ 0,997) | verificado; mínimos e efeito da dificuldade estimados |
-| Mapa global | 54 cenários `gm_*` | parcial (âncoras das bandeiras) |
+| Mapa global | 56 cenários `gm_*`/`globalmap*` (SSIM 0,980, overlay 100 %) | quase (texto pelo exe; a fase das bandeiras é sorteada) |
 | Cidades | 95 cenários `town_*` (SSIM médio 0,985 na linha de base de 05/12; fixos 0,985, hovers 0,986, falas 0,986, cliques 0,981) | verificado (F4 fechada); overlay 100 % nas 3 cidades, Esc e falas |
 | Taverna | 26 cenários `inn_*` (SSIM 0,958), `inn_ssim.py` | quase (frequentadores sorteados; cartas sem animação; `card_3` a mais em Kaarg, overlay 91,4 %; taverna dos druidas espera save) |
 | Loja | 39 cenários `shop_*` (SSIM 0,964, interface 0,928), `shop_hit_compare.py` | verificado fora do estoque sorteado (#13–#16 iguais; overlay 100 %) |
@@ -60,6 +60,10 @@ taverna 0,958, missão 0,912, briefing 0,361. Topo da lista: `map_view` da miss�
 `shop_grid` (estoque sorteado), `inn_plagat`, `town_plagat`, `mp_newchar` (`mp2_dblclick_row` 0,661). Overlay 100 % em 26 de 27
 telas (`inn_kaarg` 91,4 %, `card_3` a mais). A missão tem a árvore do HUD do original (`hit_regions/mission_hud.json`), mas falta o
 `debugHitAt` da `MissionScene` para o overlay (frente da missão).
+Segunda medida (05/12, ff74fee/0a1b00a): `briefing_10` 0,361 → 0,916 (par errado: o original não tem briefing na missão 10),
+mapa-múndi 0,975 → 0,980 (quebra e centragem do texto pelo exe; a 20 sem texto), multijogador 0,982 → 0,990 (sem o duplo clique =
+Accept), giro do cartão da taverna com a cadência do original (31 trocas em 47 × 83 ms), overlay 100 % nas 27 telas (a árvore da
+taverna de Kaarg era antiga) e as referências antigas renovadas menos as 7 da taverna dos druidas (notes/visual-baseline-2026-12.md).
 
 ### F1 — Rodadas de bugs do usuário (contínua)
 Cada lista do usuário vira `notes/bugs-<data>.md` com veredito por ponto (diferente/igual ao original), em duas sessões: apresentação e

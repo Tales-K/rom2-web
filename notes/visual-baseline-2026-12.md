@@ -162,3 +162,25 @@ Sem original (13): `chargen_a_pick_*` (3), `town_anim_long`, `inn_kaarg_anim_lon
 5. **Cidades**: `town_plagat` 29,3 em 46 (ritmo das animações sorteadas), `town_druids_press_inn` 0,955.
 6. **Multijogador**: `mp2_dblclick_row` (estado diferente depois do duplo clique na linha), `mp_left` 4,6, `char_list` 3,5, botões 1,3–1,9.
 7. **Menu/créditos/fama**: `credits#1110` 6,0, `hall_of_fame` 3,0 (referências antigas; recapturar antes de mexer).
+
+## Segunda medida (05/12, depois de ff74fee e 0a1b00a)
+
+O nosso recapturado inteiro (451/451) no 0a1b00a e as referências antigas do original renovadas: 14 cenários pelos grupos novos do
+`run_groups.py` (`stale_menu`, `stale_server`, `stale_credits`, `stale_m10`, `stale_druids`; os quadros batem com os de 19/10, 0–0,6 %
+dos pixels, os créditos tardios 3,5 % pela rolagem), `m10_defeat` (`run_defeat.py`, quadro 06, igual ao antigo) e `m10_fight_seq`
+(`run_combat.py --full --frames 40 --ms 100`). Antigas agora: só as 7 da taverna dos druidas (`dr_inn*`, `innprobe_druids_60m_*`;
+o save derivado derruba o original e o estado `druids_60m` não está na biblioteca).
+
+| item | antes | depois | o que era |
+|---|---|---|---|
+| `briefing_10` | 0,361 | 0,916 | o par estava errado: o original não tem tela de briefing na missão 10 (o "briefing" dele é Esc > Quest Objectives); o nosso ia ao atalho `#cena=briefing` |
+| mapa-mundi (56) | 0,975, gravidade 68,8 | 0,980, 46,4 | a descrição: quebra e centragem pela regra do texto do exe (largura em (317, 320], 320 [est]); a missão 20 sem texto, como no original; o resto é a fase das bandeiras (sorteada) |
+| `mp2_dblclick_row` | 0,661 | 0,993 | nosso "duplo clique = Accept" (extra); o original fica na lista |
+| multijogador (40) | 0,982 | 0,990 | idem |
+| giro do cartão da taverna | 24 trocas em 47 × 83 ms | 31/32/31 (original 31) | o acumulado era zerado (166 ms nas capturas, 133 ms a 60 quadros/s); `inn_cards` segue na lista pela fase do quadro, não pela cadência |
+| overlay `inn_kaarg` | 91,42 % | 100 % | a árvore do original era de um estado com 3 cartões; recapturada tem o `card_3` |
+
+Topo da lista agora: `map_view` da missão 224,8 (outra frente), `shop_grid` 47,8 (estoque sorteado), `globalmap` 46,4 (fase das
+bandeiras), `inn_plagat` 34,4 e `town_plagat` 28,3 (frequentadores e animações sorteadas), loja 13,8, `shop_druids` 13,4. Fora da
+missão, abaixo de 0,95 ficam só `credits_late` 0,912 (a rolagem, 9,3 % divergente), `briefing_10` 0,916 (a janela sobre o mapa da
+missão) e a loja dos druidas 0,940–0,944 (estoque sorteado). Overlay de cliques: 100 % nas 27 telas.
