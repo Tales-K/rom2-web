@@ -14,7 +14,10 @@ export function showTalk(parent: Container, opts: {
   framedPortrait?: Texture;
 }): TalkWindow {
   const root = new Container();
-  const shield = new Graphics().rect(-2000, -2000, 5000, 5000).fill({ color: 0x000000, alpha: 0.001 });
+  // o fundo escurece sob a conversa: cada canal × 13/16 (preto com alfa 3/16, o nível 3 da tabela de escurecer do blit), tabela inteira
+  // dos 5/6 bits casada nas capturas: town_kaarg_talk_* × town_kaarg, inn_messenger_talk × inn_default, town_click_gate_guard ×
+  // town_default (as janelas de dica não escurecem: town_tip)
+  const shield = new Graphics().rect(-2000, -2000, 5000, 5000).fill({ color: 0x000000, alpha: 3 / 16 });
   shield.eventMode = "static";
   root.addChild(shield);
   const win = new MessageWindow({ button: opts.button, onOk: () => ok() });

@@ -9,7 +9,8 @@ import { makeText, type PixelFont } from "./text";
  * m20_dialog_press_ok (missão 20, 19/10).
  * ÚNICO componente: ui/tipwin.ts, ui/talkwin.ts e as cenas da cidade/taverna usam esta função.
  */
-export interface BevelOpts { font?: PixelFont; bold?: boolean; color?: number }
+/** `nudge` = desvio do rótulo medido numa janela (px, somado ao centro) */
+export interface BevelOpts { font?: PixelFont; bold?: boolean; color?: number; nudge?: [number, number] }
 
 const HOVER_COLOR = 0x945900;
 
@@ -25,7 +26,7 @@ export function bevelButton(label: string, w: number, h: number, onTap: () => vo
       .rect(w - 2, 1, 2, h - 2).fill(dk).rect(2, h - 2, w - 2, 2).fill(dk);
     (t.style as { fill: number }).fill = hov || down ? HOVER_COLOR : base;
   };
-  t.anchor.set(0.5); t.position.set(Math.round(w / 2) - 1, Math.round(h / 2) - 1);
+  t.anchor.set(0.5); t.position.set(Math.round(w / 2) - 1 + (o.nudge?.[0] ?? 0), Math.round(h / 2) - 1 + (o.nudge?.[1] ?? 0));
   t.eventMode = "none";
   draw(false, false);
   c.addChild(bg, t);

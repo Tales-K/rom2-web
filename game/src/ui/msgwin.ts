@@ -1,6 +1,6 @@
 import { Assets, Container, Rectangle, Sprite, Texture, Graphics } from "pixi.js";
 import { frame, loadMenuKit, menuKitNow } from "./menukit";
-import { justified } from "./tipwin";
+import { exeText, justified } from "./tipwin";
 import { bevelButton } from "./bevelbtn";
 
 /**
@@ -53,7 +53,8 @@ export class MessageWindow extends Container {
     const build = () => { this.fr.removeChildren().forEach(c => c.destroy({ children: true })); this.fr.addChild(frame(menuKitNow() ?? { ok: false, lm: [], scr: [], radio: [] }, MSG_W, MSG_H, false, 1)); };
     build();
     if (!menuKitNow()?.ok) void loadMenuKit().then(k => { if (k.ok && !this.destroyed) build(); });
-    this.btn = bevelButton(opts.button ?? "Ok", BTN.w, BTN.h, () => opts.onOk(), { font: "font1" });
+    // rótulo 1 px à direita e 1 acima do centro (town_kaarg_talk_*, town_druids_talk_*, normal/hover/press: casamento do "Ok")
+    this.btn = bevelButton(opts.button ?? "Ok", BTN.w, BTN.h, () => opts.onOk(), { font: "font1", nudge: [1, -1] });
     this.btn.position.set(BTN.x, BTN.y);
     this.addChild(this.btn);
   }
@@ -66,7 +67,7 @@ export class MessageWindow extends Container {
     this.fr.addChild(frame(menuKitNow() ?? { ok: false, lm: [], scr: [], radio: [] }, MSG_W, on ? PLAIN.h : MSG_H, false, 1));
     this.position.y = this.homeY + this.dy;
     this.btn.destroy({ children: true });
-    this.btn = bevelButton(this.opts.button ?? "Ok", on ? PLAIN.btnW : BTN.w, BTN.h, () => this.opts.onOk(), { font: "font1" });
+    this.btn = bevelButton(this.opts.button ?? "Ok", on ? PLAIN.btnW : BTN.w, BTN.h, () => this.opts.onOk(), { font: "font1", nudge: on ? undefined : [1, -1] });
     this.btn.position.set(on ? PLAIN.btnX : BTN.x, on ? PLAIN.btnY : BTN.y);
     this.addChild(this.btn);
     const t = this.text; this.text = ""; this.setText(t);
@@ -75,12 +76,12 @@ export class MessageWindow extends Container {
   /** y do canto da janela na variante com retrato (definido por quem posiciona a janela) */
   homeY = 0;
 
-  /** Texto justificado (font1) da fala. */
+  /** Texto justificado (font1) da fala: o controle de texto do exe (ui/tipwin.ts exeText; recuo 10, passo 17, coluna 300). */
   setText(text: string): void {
     if (text === this.text) return;
     this.text = text;
     this.body.removeChildren().forEach(c => c.destroy({ children: true }));
-    const t = this.plain ? justified(text, PLAIN.textW, TEXT_COLOR, 17, "font1", false, 11, 0, 9) : justified(text, TEXT_W, TEXT_COLOR, 17, "font1", false, 11, 10, 9);
+    const t = this.plain ? justified(text, PLAIN.textW, TEXT_COLOR, 17, "font1", false, 11, 0, 9) : exeText(text, TEXT_W, { font: "font1", color: TEXT_COLOR, pitch: 17, absX: MSG_X + TEXT_X });
     t.position.set(this.plain ? PLAIN.textX : TEXT_X, this.plain ? PLAIN.textY : TEXT_Y);
     this.body.addChild(t);
   }

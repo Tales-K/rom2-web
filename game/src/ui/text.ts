@@ -1,4 +1,4 @@
-import { Assets, BitmapText, Text, TextStyle } from "pixi.js";
+import { Assets, BitmapText, Text, TextStyle, type BitmapFont } from "pixi.js";
 
 /** Fontes bitmap originais desenhadas pixel a pixel (sem reamostragem), para as telas em 640×480 (ui/frame640.ts):
  *  font1 16×15 decorativa · font2 8×10 maiúsculas (painel de estatísticas, HUD) · font3 8×6 algarismos · font4 Times 16 px. */
@@ -59,6 +59,22 @@ export function loadFonts(): Promise<boolean> {
 }
 
 export function fontsReady(): boolean { return ready; }
+
+/** Espaço do exe (0x45cb59: .dat do espaço (0) + espaçamento (2) + metade da altura da célula): font2 7 (10/2), font1 9 (15/2).
+ *  Conferido na última linha (corrida) e nas quebras das dicas (town_tip: "…ITEMS AND" quebra antes de "ARMOR," só com 7).
+ *  A BitmapFont gerada (tools/pipeline/menu.py) traz 6 no font2. */
+const EXE_SPACE: Partial<Record<PixelFont, number>> = { font1: 9, font2: 7 };
+
+/** Largura de `s` como o exe a mede (0x45cb59: largura do .dat + espaçamento por letra; o espaço em EXE_SPACE), lida dos
+ *  avanços da BitmapFont gerada (tools/pipeline/menu.py: avanço = .dat + 2). `undefined` enquanto a fonte não carregou. */
+export function pixelAdvance(font: PixelFont, s: string): number | undefined {
+  if (!pixelReady) return undefined;
+  const f = Assets.get<BitmapFont>(`${BASE}${PIXEL_FAMILY[font]}s.fnt`);
+  if (!f?.chars) return undefined;
+  let w = 0;
+  for (const ch of s) w += ch === " " ? EXE_SPACE[font] ?? f.chars[ch]?.xAdvance ?? 0 : f.chars[ch]?.xAdvance ?? 0;
+  return w;
+}
 
 if (typeof window !== "undefined") void loadFonts();
 
