@@ -1,7 +1,7 @@
 # Atalhos de teclado do original — allods2.exe + original rodando (frente HOTKEYS, 19/10)
 
 Fonte: README.TXT ("Hotkeys"), `text/help.txt` (janela F1), leitura estática de `allods2.exe` e o harness (`scratch/hk/x1..x5.py`, `probe_magic.py eval`; mensagens e
-cores medidas em 1024×768). Implementação: registro único `game/src/ui/hotkeymap.ts`; efeitos em `MissionScene.runHotkey` (missão) e `ui/hotkeys.ts` (F1/F2/F3/F10).
+cores medidas em 1024×768). Implementação: registro único `game/src/ui/hotkeymap.ts`; efeitos em `MissionScene.runHotkey` (missão) e `ui/hotkeys.ts` (F1/F2/F3).
 Testes: `game/src/sim/test/hotkeys.ts`.
 
 ## Onde o exe trata as teclas

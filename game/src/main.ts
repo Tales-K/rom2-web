@@ -20,7 +20,7 @@ async function start(): Promise<void> {
   const game = new Game(app);
   (window as unknown as { game: Game }).game = game;   // depuração no console: game.go("mission", { id: 10 })
   installHitDebug(game);      // áreas clicáveis: #debug=hit / __hitdebug (ui/hitdebug.ts)
-  installGameHotkeys(game);   // F2 salvar, F3 carregar, F10 menu em qualquer cena
+  installGameHotkeys(game);   // F2 salvar, F3 carregar, F1 ajuda em qualquer cena
   if (import.meta.env.DEV) installQa(game);   // window.__qa: estado somente-leitura para o fuzzer (tools/fuzz); fora do build de produção
   await loadFonts();   // fonte bitmap original: pronta antes da primeira cena
   await game.go("boot");

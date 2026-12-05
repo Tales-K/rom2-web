@@ -1045,9 +1045,9 @@ O nosso toca sem fade [est: a captura da abertura não viu o fade]; não mexido.
 CArchive comprimido) e a ordem do 0x4ec732 (jogadores com a tabela de 0xa00 bytes +0x44 = o +0x3f70 do cliente pelo pacote 0xba, o
 conhecimento dos itens [est]; unidades; o mapa recarregado do .alm com as células mudadas; IA; …): só o servidor, a névoa explorada
 do cliente não está no save [est] — o nosso grava a névoa (`ui.fog`) e a câmera. (5) Os atalhos (0x484a76/0x48509b/0x40c8a0): F10 é o
-7.º atalho de magia/item no original (no nosso abre o menu e sombreia o atalho), Home/=/−/H/F sem Ctrl não fazem nada no original, E
-e I iguais; a tabela em notes/visual-magias.md; nada mudado (decisão do usuário). (6) `pickMusicTrack` com teste
-(mission/music_test.ts, a regra do 0x4754e9). Abertos: os fades dos vídeos, a névoa no save, o F10.
+7.º atalho de magia/item no original, Home/=/−/H/F sem Ctrl não fazem nada no original, E
+e I iguais; a tabela em notes/visual-magias.md; o nosso agora igual (pedido do usuário em 05/12; o exportar/importar dos saves fica). (6) `pickMusicTrack` com teste
+(mission/music_test.ts, a regra do 0x4754e9). Os fades dos vídeos e a névoa no save: feitos (2131e40); o F10: feito.
 
 ### F8 — Dificuldades fácil e difícil (por último, pedido do usuário em 31/10)
 Só o normal (`[0x6044c4]+0xd8` = 2) está conferido. Ler no exe os fatores de vida de 1 e 3 (0x561bf9, 0x4a2908; hoje 0,5/1,5

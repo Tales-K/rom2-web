@@ -682,16 +682,16 @@ numérico 0..9 vira dígito; Keypad+/− mudam a velocidade (+0x41c; com Ctrl, o
 
 | tecla | original | nosso |
 |---|---|---|
-| F10 | 7.º atalho de magia/item (0x79 − 0x73 = 6, como F4..F12) | abre o menu do jogo (`gameMenu`, antes do `quickUse`: o atalho F10 fica inacessível) |
-| Home | repassada à vista, mas 0x40c8a0 não tem caso 0x24: nada | centra no herói (`centerHero`) |
-| = e − (teclado principal) | não repassadas (0xbb/0xbd fora da lista): nada | zoom (`zoomIn`/`zoomOut`) |
-| H sem Ctrl | só Ctrl+H (barras de vida, 0x41f0e0): nada | poção rápida (`quickPotion`) |
-| F sem Ctrl | só Ctrl+F (formação, 0x41f040): nada | liga/desliga a névoa (`toggleFog`) |
+| F10 | 7.º atalho de magia/item (0x79 − 0x73 = 6, como F4..F12) | igual (`quickUse` 6); antes abria o menu |
+| Home | repassada à vista, mas 0x40c8a0 não tem caso 0x24: nada | igual (nada); antes centrava no herói |
+| = e − (teclado principal) | não repassadas (0xbb/0xbd fora da lista): nada | igual (nada); antes dava zoom (a roda do mouse ainda dá) |
+| H sem Ctrl | só Ctrl+H (barras de vida, 0x41f0e0): nada | igual (nada); antes poção rápida |
+| F sem Ctrl | só Ctrl+F (formação, 0x41f040): nada | igual (nada); antes ligava/desligava a névoa |
 | E | seleciona as próprias unidades vivas (0x416717: dono local, estágio ≤ 1, sem o bit 0x80) | igual (`selectMercs`) |
 | I e ` | inventário (msg 0x40e) | igual |
 | E/I na janela de saves | não existe | exportar/importar save (ui/saveui.ts) |
 
-Nada mudado nos atalhos (decisão do usuário).
+Em 05/12 o usuário pediu os atalhos iguais ao original, menos o exportar/importar da janela de saves (fica).
 
 **A névoa no save e os fades dos vídeos, medidos no original (05/12).** (1) tools/refcap/original/probe_fogsave.py (a2_diff, F3): o
 m10_start carrega com 155 células exploradas e 0 vistas (antes do 1.º tique); o herói anda 20 células (11,41 → 31,41) em 400 tiques:

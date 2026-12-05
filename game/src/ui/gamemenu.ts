@@ -1,5 +1,5 @@
 /**
- * Menu do jogo (Esc / estátua da cidade / F10), como no original (main/text/dialogs.txt):
+ * Menu do jogo (Esc / estátua da cidade), como no original (main/text/dialogs.txt):
  *   ~Save Game / ~Load Game / Game ~Options / Sou~nd Options / [~Quest Objectives / ~Restart Quest / ~End Quest / ~Victory!] /
  *   ~Return to Game / ~Exit to Main Menu / Exit to ~Windows
  * Os itens entre colchetes só aparecem dentro de uma missão (`ctx.mission`).
@@ -129,7 +129,7 @@ export function openGameMenu(game: Game, ctx: GameMenuContext = {}): MenuWindow 
   m?.setPaused?.(true);
   const win = openWindow(parent, kit, {
     w: W, h: H, dim: m ? 0 : SUBDIM, artScale: 1, offset: -4,
-    onKey: e => { if (e.key === "F10") close(); else col.key(e); },
+    onKey: e => col.key(e),
     onClose: () => { m?.setPaused?.(false); ctx.onClose?.(); },
   });
   function close(): void { win.close(); }

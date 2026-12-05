@@ -60,11 +60,11 @@ console.log("\n[registro] casamento de teclas e modificadores");
 {
   check(id(K("KeyO", { ctrl: true })) === "smoothing", "Ctrl+O = smoothing");
   check(id(K("KeyH", { ctrl: true })) === "showHealth", "Ctrl+H = show health");
-  check(id(K("KeyH")) === "quickPotion", "H sozinho = poção (extra nosso)");
+  check(id(K("KeyH")) === undefined && id(K("KeyF")) === undefined && id(K("Home", {}, "Home")) === undefined, "H, F e Home sozinhos não fazem nada (como no original)");
   check(id(K("KeyL", { ctrl: true })) === "flyingDamage" && id(K("KeyL")) === "still", "Ctrl+L = flying damage; L = stand still");
   check(id(K("KeyW", { ctrl: true })) === "retreatMode" && id(K("KeyW")) === "questLog", "Ctrl+W = retreat mode; W = quest log (só multiplayer)");
   check(id(K("KeyW", { ctrl: true, alt: true })) === "retreatMode", "Ctrl+Alt+W (alias: o Chrome reserva Ctrl+W)");
-  check(id(K("KeyF", { ctrl: true })) === "formationMode" && id(K("KeyF")) === "toggleFog", "Ctrl+F = formation mode");
+  check(id(K("KeyF", { ctrl: true })) === "formationMode", "Ctrl+F = formation mode");
   check(id(K("KeyN", { ctrl: true })) === "dayNight" && id(K("KeyU", { ctrl: true })) === "autocastMode" && id(K("KeyC", { ctrl: true })) === "messageColors", "Ctrl+N / Ctrl+U / Ctrl+C");
   check(id(K("KeyA", { ctrl: true })) === "chooseAttackSpell" && id(K("KeyA")) === "attack" && id(K("KeyA", { shift: true })) === "attack", "Ctrl+A = magia de ataque; A / Shift+A = attack");
   check(["move", "attack", "guard", "defend", "cast", "swarm", "stand", "retreat", "pickupAll", "still", "selectMercs"].join() ===
@@ -75,7 +75,7 @@ console.log("\n[registro] casamento de teclas e modificadores");
   check(id(K("KeyQ")) === "spellbook" && id(K("KeyB")) === "spellbook", "Q e B");
   check(id(K("Space", {}, " ")) === "panels" && id(K("Tab", {}, "Tab")) === "infoMode" && id(K("Pause", {}, "Pause")) === "pause", "Espaço / Tab / Pause");
   check(id(K("NumpadAdd", {}, "+")) === "speedUp" && id(K("NumpadSubtract", {}, "-")) === "speedDown", "Keypad+ / Keypad-");
-  check(id(K("Equal", { shift: true }, "+")) === "zoomIn" && id(K("Minus", {}, "-")) === "zoomOut", "+ e - da linha principal ainda dão zoom (não são velocidade)");
+  check(id(K("Equal", { shift: true }, "+")) === undefined && id(K("Minus", {}, "-")) === undefined, "+ e - da linha principal não fazem nada (só os do teclado numérico mudam a velocidade)");
   check(id(K("Backspace", {}, "Backspace")) === "clearMessages" && id(K("Enter", {}, "Enter")) === "console", "Backspace / Enter");
   check(matchHotkey(K("F1", {}, "F1"), "mission")?.id === "help" && matchHotkey(K("F2", {}, "F2"), "global")?.id === "save" && matchHotkey(K("F3", {}, "F3"), "global")?.id === "load", "F1 / F2 / F3 (globais)");
   check(matchHotkey(K("KeyO", { ctrl: true }), "global") === undefined, "escopo global não pega teclas da missão");
@@ -87,7 +87,7 @@ console.log("\n[registro] casamento de teclas e modificadores");
   check(matchHotkey(K("Numpad7", {}, "7"), "mission")?.arg === 7, "teclado numérico também faz grupos");
   // F4..F12
   const f = (n: number, mods: { ctrl?: boolean; shift?: boolean }) => { const h = matchHotkey(K(`F${n}`, mods, `F${n}`), "mission"); return `${h?.id}:${h?.arg}`; };
-  check(f(4, {}) === "quickUse:0" && f(12, {}) === "quickUse:8" && f(5, { ctrl: true }) === "quickSetSpell:1" && f(9, { shift: true }) === "quickSetItem:5", "F4..F12: usa / Ctrl define magia / Shift define item");
+  check(f(4, {}) === "quickUse:0" && f(10, {}) === "quickUse:6" && f(12, {}) === "quickUse:8" && f(5, { ctrl: true }) === "quickSetSpell:1" && f(9, { shift: true }) === "quickSetItem:5", "F4..F12 (F10 incluída): usa / Ctrl define magia / Shift define item");
   check(matchHotkey(K("F3", {}, "F3"), "mission")?.id === "load", "F3 não vira atalho de magia");
   // cliques
   check(clickKind({ altKey: true }) === "forceMove" && clickKind({ ctrlKey: true }) === "forceAttack" && clickKind({ shiftKey: true }) === "toggleSelect" && clickKind({}) === "normal", "Alt/Ctrl/Shift+clique");

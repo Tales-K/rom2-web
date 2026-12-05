@@ -566,7 +566,7 @@ export default class MissionScene extends Scene {
       return;
     }
     if (this.hud.dialogOpen) { if (k === " " || k === "enter") { e.preventDefault(); this.hud.nextLine(); } return; }
-    // ÚNICO ponto de entrada das teclas da missão: registro ui/hotkeymap.ts (F1/F2/F3/F10 são globais: ui/hotkeys.ts)
+    // ÚNICO ponto de entrada das teclas da missão: registro ui/hotkeymap.ts (F1/F2/F3 são globais: ui/hotkeys.ts)
     const hit = matchHotkey(e, "mission");
     if (hit && hit.def.scope === "mission") this.runHotkey(hit, e);
   }
@@ -613,11 +613,6 @@ export default class MissionScene extends Scene {
       case "quickSetSpell": stop(); this.quickSet("spell", hit.arg ?? 0); return;
       case "quickSetItem": stop(); this.quickSet("item", hit.arg ?? 0); return;
       case "quickUse": stop(); this.quickUse(hit.arg ?? 0); return;
-      case "centerHero": stop(); this.centerOn(this.actor.x, this.actor.y); return;
-      case "zoomIn": this.setZoom(2); return;
-      case "zoomOut": this.setZoom(1); return;
-      case "quickPotion": this.quickPotion(); return;
-      case "toggleFog": this.fog.enabled = !this.fog.enabled; this.fog.update(this.world); return;
       default: return;
     }
   }
@@ -1287,13 +1282,6 @@ export default class MissionScene extends Scene {
     const o = this.hero.order;
     const pending = o.type === "cast" && o.spell === sc.spell;
     if (this.hero.castSpell?.id === sc.spell || (sc.ordered !== undefined && !pending && this.world.tick > sc.ordered + TICKS_PER_SEC)) this.dropScrollSpell();
-  }
-
-  /** Usa a primeira poção de cura da mochila (tecla H). */
-  private quickPotion(): void {
-    const i = this.heroState.inventory.findIndex(x => this.inv.useEffect(x.id)?.health);
-    if (i < 0) { this.hud.say("No healing potions"); return; }
-    this.useItem(i);
   }
 
   /** Larga itens/ouro num saco na célula do herói (junta com um saco que já esteja ali). */

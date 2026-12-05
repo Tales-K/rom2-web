@@ -277,7 +277,7 @@ export default class TownScene extends Scene implements HitProbe {
     });
 
     this.removeKey = onKey(e => { if (e.key === "Escape") this.toggleMenu(); });
-    installGameHotkeys(game);                          // F2 = Save Game, F3 = Load Game, F10 = menu (ui/hotkeys.ts)
+    installGameHotkeys(game);                          // F2 = Save Game, F3 = Load Game (ui/hotkeys.ts)
 
     if (result && result.outcome !== "complete") this.showFailure(result);
     else this.openTip();

@@ -53,7 +53,7 @@ Formato: `- [FRENTE] pedido (arquivo/assunto)`
   this.gameSpeed = this.game.state.settings.gameSpeed;          // e nas teclas [ ]: this.game.state.settings.gameSpeed = this.gameSpeed; this.game.state.saveSettings();
   // build(): no fim (depois de this.centerOn(...) e antes de this.ready = true)
   if (this.resume) { try { this.applyResume(this.resume); } catch (e) { console.error("[missão] save incompatível, começando do início:", e); } }
-  setMissionMenuContext(this.menuContext()); installGameHotkeys(this.game);   // F2 salvar, F3 carregar, F10 menu
+  setMissionMenuContext(this.menuContext()); installGameHotkeys(this.game);   // F2 salvar, F3 carregar
   // onKey: trocar `else { this.hud.showMenu(); this.paused = true; }` por
   else openGameMenu(this.game, { parent: this.root, mission: this.menuContext() });
   // exit(): setMissionMenuContext(undefined);

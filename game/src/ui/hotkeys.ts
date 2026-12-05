@@ -1,5 +1,5 @@
 /**
- * Atalhos globais do jogo (um jogador, como no original): F1 = ajuda (janela "Hotkeys:"), F2 = Save Game, F3 = Load Game, F10 = menu do jogo.
+ * Atalhos globais do jogo (um jogador, como no original): F1 = ajuda (janela "Hotkeys:"), F2 = Save Game, F3 = Load Game (F10 é o 7º atalho de magia/item, como no original).
  * As teclas vêm do REGISTRO ÚNICO de atalhos (ui/hotkeymap.ts; os da missão são tratados por MissionScene.runHotkey).
  * `installGameHotkeys(game)` é idempotente; hoje é chamado pela TownScene e pelo MenuScene (pedido em docs/REQUESTS.md para o
  * orquestrador chamá-lo uma vez no construtor do Game ou em main.ts).
@@ -11,7 +11,7 @@
  */
 import type { Game } from "../core/game";
 import { modalOpen } from "./modal";
-import { openGameMenu, sceneRoot, type MissionMenuContext } from "./gamemenu";
+import { sceneRoot, type MissionMenuContext } from "./gamemenu";
 import { openLoadGame, openSaveGame } from "./saveui";
 import { openHotkeyHelp } from "./helpwin";
 import { matchHotkey } from "./hotkeymap";
@@ -32,7 +32,7 @@ export function installGameHotkeys(game: Game): void {
     if (e.defaultPrevented || modalOpen() || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
     const hit = matchHotkey(e, "global");
     const id = hit?.id;
-    if (id !== "save" && id !== "load" && id !== "gameMenu" && id !== "help") return;
+    if (id !== "save" && id !== "load" && id !== "help") return;
     const scene = game.scenes.name;
     const inMission = scene === "mission" && !!missionCtx;
     const inTown = TOWN_SCENES.has(scene) && !!game.state.hero;
@@ -45,7 +45,6 @@ export function installGameHotkeys(game: Game): void {
     const resume = () => m?.setPaused?.(false);
     if (id === "save") openSaveGame(game, parent, { mission: m ? () => m.snapshot() : undefined, missionTitle: m?.title, onClose: resume });
     else if (id === "load") openLoadGame(game, parent, { onClose: resume });
-    else if (id === "help") openHotkeyHelp(game, parent, { onClose: resume });
-    else openGameMenu(game, { parent, mission: m });
+    else openHotkeyHelp(game, parent, { onClose: resume });
   });
 }

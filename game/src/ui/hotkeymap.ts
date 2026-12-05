@@ -5,7 +5,7 @@
  *
  * Cada entrada diz QUAL tecla (por `KeyboardEvent.code`, independe do layout, ou pelo `key` quando o `code` não vem) com QUAIS modificadores
  * (true = exigido, false = proibido, ausente = indiferente, como as flags 0x6227d8 Ctrl / 0x6227dc Shift / 0x6227e0 Alt do exe) e qual `id`
- * de ação ela dispara. As cenas só traduzem o `id` em efeito (MissionScene.runHotkey; ui/hotkeys.ts para F2/F3/F10). Para acrescentar
+ * de ação ela dispara. As cenas só traduzem o `id` em efeito (MissionScene.runHotkey; ui/hotkeys.ts para F1/F2/F3). Para acrescentar
  * uma tecla: uma linha em HOTKEYS (e, se for do README, em README_HOTKEYS).
  *
  * Aliases do navegador: Ctrl+W/N/T e Ctrl+1..9 são reservados pelo Chrome (a página não os recebe). Como o exe ignora Alt nos atalhos com Ctrl,
@@ -13,13 +13,12 @@
  */
 
 export type HotkeyId =
-  | "menu" | "help" | "save" | "load" | "gameMenu" | "inventory" | "spellbook" | "questLog" | "panels" | "infoMode" | "pause"
+  | "menu" | "help" | "save" | "load" | "inventory" | "spellbook" | "questLog" | "panels" | "infoMode" | "pause"
   | "smoothing" | "showHealth" | "flyingDamage" | "retreatMode" | "formationMode" | "dayNight" | "autocastMode" | "chooseAttackSpell"
   | "playerNames" | "netStats" | "messageColors" | "speedUp" | "speedDown" | "clearMessages" | "console"
   | "move" | "attack" | "guard" | "defend" | "cast" | "swarm" | "stand" | "retreat" | "pickupAll" | "still" | "selectMercs"
   | "groupSave" | "groupSaveMulti" | "groupRestore" | "groupCenter" | "groupAdd"
-  | "quickSetSpell" | "quickSetItem" | "quickUse"
-  | "centerHero" | "zoomIn" | "zoomOut" | "quickPotion" | "toggleFog";
+  | "quickSetSpell" | "quickSetItem" | "quickUse";
 
 export type HotkeyScope = "mission" | "global";
 export interface Mods { ctrl?: boolean; alt?: boolean; shift?: boolean }
@@ -52,7 +51,6 @@ export const HOTKEYS: readonly HotkeyDef[] = [
   { id: "help", scope: "global", readme: "F1 - help menu", chords: [code("F1", {}, ["f1"])] },
   { id: "save", scope: "global", readme: "F2 - save game", chords: [code("F2", {}, ["f2"])] },
   { id: "load", scope: "global", readme: "F3 - load game (single player) / diplomacy (multiplayer)", chords: [code("F3", {}, ["f3"])] },
-  { id: "gameMenu", scope: "global", readme: "", extra: true, chords: [code("F10", {}, ["f10"])] },
   { id: "inventory", scope: "mission", readme: "~ or I - open/close inventory", chords: [letter("i"), code("Backquote", {}, ["`", "~"])] },
   { id: "spellbook", scope: "mission", readme: "Q or B - open/close spellbook", chords: [letter("q"), letter("b")] },
   { id: "questLog", scope: "mission", readme: "W - open/close quest log (multiplayer only)", mp: true, chords: [letter("w", { ctrl: false })] },
@@ -93,16 +91,11 @@ export const HOTKEYS: readonly HotkeyDef[] = [
   { id: "groupRestore", scope: "mission", readme: "<1..9> - restore group selection", arg: "digit", chords: [{ codes: DIGITS, mods: { ctrl: false, alt: false, shift: false } }] },
   { id: "groupCenter", scope: "mission", readme: "ALT+<1..9> - restore group selection with screen centering", arg: "digit", chords: [{ codes: DIGITS, mods: { ctrl: false, alt: true } }] },
   { id: "groupAdd", scope: "mission", readme: "SHIFT+<1..9> - add group to selection", arg: "digit", chords: [{ codes: DIGITS, mods: { ctrl: false, alt: false, shift: true } }] },
-  // ---- atalhos de magia/item (9 posições F4..F12 gravadas no personagem)
+  // ---- atalhos de magia/item (9 posições F4..F12 gravadas no personagem; F10 é a 7ª como as outras: tecla − 0x73 nos tratadores 0x484a76/0x40c8a0)
   { id: "quickSetSpell", scope: "mission", readme: "CTRL+<F4..F12> - set spell shortcut", arg: "fkey", chords: [{ codes: FKEYS, mods: { ctrl: true } }] },
   { id: "quickSetItem", scope: "mission", readme: "SHIFT+<F4..F12> - set inventory item shortcut", arg: "fkey", chords: [{ codes: FKEYS, mods: { ctrl: false, shift: true } }] },
   { id: "quickUse", scope: "mission", readme: "<F4..F12> - use spell/item shortcut", arg: "fkey", chords: [{ codes: FKEYS, mods: { ctrl: false, shift: false } }] },
-  // ---- extras do rework (fora do README)
-  { id: "centerHero", scope: "mission", readme: "", extra: true, chords: [code("Home", {}, ["home"])] },
-  { id: "zoomIn", scope: "mission", readme: "", extra: true, chords: [code("Equal", { ctrl: false }, ["=", "+"])] },
-  { id: "zoomOut", scope: "mission", readme: "", extra: true, chords: [code("Minus", { ctrl: false }, ["-", "_"])] },
-  { id: "quickPotion", scope: "mission", readme: "", extra: true, chords: [letter("h", { ctrl: false })] },
-  { id: "toggleFog", scope: "mission", readme: "", extra: true, chords: [letter("f", { ctrl: false })] },
+  // sem extras do rework: Home, = / − da linha principal, H e F sozinhos e F10 (menu) não fazem nada no original (0x484a76/0x48509b/0x40c8a0)
 ];
 
 /** As linhas do bloco "Hotkeys" do README.TXT (o que `README_COVERAGE` confere nos testes). Só as teclas; "ALT/CTRL/SHIFT+CLICK" são do mouse. */
