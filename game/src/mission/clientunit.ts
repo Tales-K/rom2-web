@@ -5,7 +5,8 @@
  * Campos com o nome do exe (a unidade do cliente, vtable 0x5cd410):
  *   +0x8c estado do pacote, +0x78 o estado desenhado (= +0x8c enquanto +0xa8 > 0; 0 depois), +0xa8 tiques restantes, +0x9c contador,
  *   +0x74 o índice na tabela do estado, +0x70 a direção (16 avos a partir do norte), +0x8d a direção do pacote, +0xc4 a direção fina do
- *   giro, +0x90/+0x94 o deslocamento que falta do passo (1/256 de célula).
+ *   giro, +0x90/+0x94 o deslocamento que falta do passo (1/256 de célula), +8/+0xc a posição do desenho (1/256 de célula: 0x46617c soma
+ *   o dx/dy de cada tique, 0x4632a1 desenha nela).
  * Pacotes (0x412xxx no laço do cliente):
  *   'k' 0x6b passo e 'm' 0x6d giro passam por cima de tudo (só registram "Overriding ..."): +0xa8 = tiques, +0x8c = 1/5, +0x8d = direção;
  *   o passo põe +0x90/+0x94 = os vetores 0x5f81c0/0x5f8200 da direção << 8; o giro +0xc4 = +0x70 << 4 e +0x9c = 0.
@@ -51,12 +52,13 @@ export class ClientUnit {
   /** +0x8d */ d8d = 0;
   /** +0x90/+0x94 */ r90 = 0; r94 = 0;
   /** +0x184: o estágio do corpo pelo HP (0 vivo, 1 caído/morrendo, 2..4 ossos, 5 sumiu) */ c184 = 0;
+  /** +8/+0xc no começo do passo (1/256 de célula; a vista dá a célula de partida no pacote 'k') */ s8 = 0; sc = 0;
 
   constructor(dir16North: number) { this.c70 = dir16North; }
 
   /** 'k' 0x6b: o passo de `ticks` tiques na direção `dir` (o servidor manda a direção do passo × 2). */
-  step(dir: number, ticks: number): void {
-    this.a8 = ticks; this.st = 1; this.d8d = (dir << 24) >> 24;
+  step(dir: number, ticks: number, x256 = 0, y256 = 0): void {
+    this.a8 = ticks; this.st = 1; this.d8d = (dir << 24) >> 24; this.s8 = x256; this.sc = y256;
     this.r90 = (STEP_X[this.d8d & 15] ?? 0) << 8; this.r94 = (STEP_Y[this.d8d & 15] ?? 0) << 8;
   }
   /** 'm' 0x6d: o giro até `dir` (0..16) em `ticks` tiques. */
@@ -117,6 +119,14 @@ export class ClientUnit {
     }
     this.cur = this.st;
     this.a8--;
+  }
+
+  /** +8/+0xc durante o passo (1/256 de célula): a partida + o vetor − o que falta (+0x90/+0x94). O 0x46617c anda o que falta / +0xa8
+   *  inteiro a cada tique (23, 23, …, 24, 24 num passo de 11 tiques), o servidor anda por igual (25 por tique): no meio do passo o
+   *  desenho do original fica até 2 px atrás da unidade do servidor (scene_melee.json). Fora do passo, undefined (= a do servidor). */
+  get stepPos(): [number, number] | undefined {
+    if (this.st !== 1 || this.a8 <= 0) return undefined;
+    return [this.s8 + ((STEP_X[this.d8d & 15] ?? 0) << 8) - this.r90, this.sc + ((STEP_Y[this.d8d & 15] ?? 0) << 8) - this.r94];
   }
 
   /** A direção do sprite da vista (0..15 a partir do SUL, `Unit.dir`) pela +0x70 do cliente (0x4632a1: (+0x70 − 8) & 15). */

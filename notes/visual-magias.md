@@ -628,3 +628,22 @@ refaz a seleção das que sobram (0x4167c2); a caída (+0x184 = 1) continua sele
 caída: selecionada nos dois) e mfix_k140_seldead (a mesma morta: "No units selected" nos dois; o select_dbg do original: +0x140 = 0).
 O nosso voltava à ativa; agora tira a seleção (a de outro dono pelo clique sem seleção) ou refaz das próprias que sobram; o alvo do
 clique de ataque (só no painel) ainda volta à ativa. [est] o herói fica selecionado (a derrota).
+
+**O golpe e o passo do cliente (scene_melee.json, 05/12).** A cena de golpe: o guerreiro Aldor do m10_start (semente 1, t16 21;
+o estado refs/spellvis/state_m10_start_s1.json pelo orig_state.mts) ataca a cobra 24597 (tipo 75, célula 27,42) no tique 0, 260
+tiques, sem magia (`--spells none`; o setup do original só dá o livro com magias na cena, o guerreiro não tem livro). O herói chega
+no k168 e golpeia em ciclos de 11 tiques com 2..5 de folga: o estado do cliente é o 3 (+0x8c), o do pacote 0x71 — o corpo a corpo do
+humano é o MESMO pacote das mordidas; o 0x72 (estado 7) é o à distância e pede um arqueiro, que o m10 não tem [est]. A unidade do
+cliente (estado, desenhado, tiques, contador, índice, direção, +0x184) já batia nos 260 tiques do herói e nas 2600 das cobras; o que
+não batia era a POSIÇÃO no meio do passo: o original desenha no +8/+0xc do cliente, que o 0x46617c anda o que falta (+0x90/+0x94) /
++0xa8 inteiro a cada tique (23, 23, …, 24, 24 num passo de 11 tiques; 19.. num de 13), e o nosso desenhava na unidade do servidor
+(25 por tique) — até 2 px à frente. Agora `ClientUnit.stepPos` (a partida + o vetor − o que falta) e `MapView.drawPos` no sprite, na
+sombra, na ordem, nas barras/seleção, no número de dano e na altura do relevo: as 7800 linhas do cliente das unidades que os dois têm
+iguais nos 260 tiques, posição incluída (as 16 só do cliente seguem de fora). [est] a partida é o centro da célula do servidor no
+pacote 'k' (o +8 do original é contínuo). Tiros mfix_melee_k140 (andando) e mfix_melee_k200 (golpeando).
+O peso da ficha: 0x46aa1d escreve o +0x10e do cliente ("%d.%d" com /10 e %10), que 0x4699d2 copia do +0x90 do servidor (a carga; o
+pacote com o bit 0x2000 também). Medido na carga viva do original: mago 22/22/22 (+0x8e, +0x90, cliente +0x10e), guerreiro
+236/236/236. A ficha agora usa o +0x90 do registro; a diferença que sobra nas cenas fixas é do estado importado (o orig_state.mts dá
++0x90 = 21 no mago e 237 no guerreiro: 2.1 e 23.7 contra 2.2 e 23.6) [est: o estado do episódio do oráculo × a carga do jogo].
+O w5cef88 (a ficha, [864,480,1024,768]) nas cenas fixas: só o peso difere (81 px; no k120_enemy/selected, 0 px). O "extra no nosso" da linha de base era o m10_fight_seq,
+referência antiga (7211 px no quadro 0, 47..76 no 20/39), não refeita; e o nome no arnês (`hero_name` da cena: o estado não traz o nome).

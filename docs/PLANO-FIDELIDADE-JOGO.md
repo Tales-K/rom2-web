@@ -23,7 +23,7 @@ frente F2 abaixo.
 | Cidades | 95 cenários `town_*` (SSIM médio 0,985 na linha de base de 05/12; fixos 0,985, hovers 0,986, falas 0,986, cliques 0,981) | verificado (F4 fechada); overlay 100 % nas 3 cidades, Esc e falas |
 | Taverna | 26 cenários `inn_*` (SSIM 0,958), `inn_ssim.py` | quase (frequentadores sorteados; cartas sem animação; `card_3` a mais em Kaarg, overlay 91,4 %; taverna dos druidas espera save) |
 | Loja | 39 cenários `shop_*` (SSIM 0,964, interface 0,928), `shop_hit_compare.py` | verificado fora do estoque sorteado (#13–#16 iguais; overlay 100 %) |
-| HUD da missão | 68 cenários + 6 `mfix_*` de câmera e tique fixos (vista 0,91, painel 0,98–0,998, minimapa 0,97–0,98) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; overlay de cliques da missão 99,86 %; hover 0x4180c6 e seleção 0x417986 no relógio virtual feitos) |
+| HUD da missão | 68 cenários + 10 `mfix_*` de câmera e tique fixos (vista 0,91, painel 0,98–0,998, minimapa 0,97–0,98; a ficha w5cef88 só o peso) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; overlay de cliques da missão 99,86 %; hover 0x4180c6, seleção 0x417986, números de dano 0x45c4ea, ficha 0x4699d2/0x46aa1d, seleção que morre e o passo do cliente feitos) |
 | Render do mapa | m10/m20 tela cheia (SSIM 0,90–0,95) | parcial (borda da névoa #27, ordem de desenho, altitude #26; névoa explorada 0x4582bc e o 565 feitos; anéis do relevo a conferir na m20) |
 | Sprites e animação | `units_audit.ts` (regra) | regras sim; sequências quadro a quadro não conferidas |
 | Comportamento/combate | tickcmp 100,0/99,9/100,0 %, golden 79,4 %, loadcmp | verificado onde portado; partida real ainda usa carregador e atributos antigos |
@@ -705,6 +705,21 @@ clique sem seleção (0x4175c7 → 0x417986) só seleciona, de qualquer dono, se
 unidade e o normal no resto (0x40b2b8); os comandos seguem a seleção, não o hover; a barra no inimigo selecionado. Cenas
 `mfix_k120_enemy` (painel 0,9976) e `mfix_k120_selected` (0,9968). Abertos: a cena de espadachim/arqueiro (0x72, outra missão),
 w5cef88, os anéis do relevo na m20, a seleção que morre [est].
+
+**HUD da missão: números, ficha, seleção que morre e o golpe (2026-12-05):** (1) Os números de dano do cliente (CArray vista +0x3f54,
+0x45c4ea): nascem em (∓16, −48) × tamanho do ponto da unidade, andam (∓1, −2) por tique (0x45c67b), somam no mesmo selo (0x45c801), em
+font2, e vivem 1000 ms de timeGetTime REAL (0x45c6cd) — o "11" do k120 que o original não mostrava é do arnês (o tempo real dos
+tiros), não do jogo. (2) A ficha (0x46aa1d) copia o bloco do servidor (0x4699d2): ataque +0xa6, dano +0xb4/+0xb5, defesa +0xbe,
+absorção +0xc0, peso +0x90; o mago sem Attack e com a DMG da magia da arma (k200_hurt: DMG 8-16, ABSORB 5 como no original). O peso
+2.1 × 2.2 / 23.7 × 23.6 que sobra é do estado importado (+0x90 21/237 no orig_state; 22/236 na carga viva) [est]. (3) A selecionada
+que morre (+0x184 novo em 2..5) sai da seleção e a seleção é refeita (0x4167c2); a caída continua (mfix_k120_seldown,
+mfix_k140_seldead). (4) Cena de golpe `scene_melee.json` (o guerreiro Aldor do m10_start ataca a cobra 24597; mfix_melee_k140/k200):
+o golpe do humano é o pacote 0x71 (estado 3, o mesmo das mordidas); o 0x72 (estado 7) é o à distância e precisa de um arqueiro
+[aberto: outra missão]. A unidade do cliente bate em 7800/7800 linhas (260 tiques; herói e cobras, posição incluída) depois de
+desenhar no +8/+0xc do passo do cliente (0x46617c: o que falta / +0xa8 por tique; o nosso desenhava no servidor, até 2 px à frente).
+(5) Os anéis do relevo na m20 não aparecem: vista m20_hud 0,905 → 0,9155 e m10_hud 0,9408 → 0,9441, nitidez igual, árvores no
+lugar, a diferença borrada sem anel (só borda da névoa e brilho das árvores) [fechado como não reproduzido]. Abertos: a mana 100/99 do
+original no k200 (99/99 no nosso), a cor da orbe do cajado no retrato, o 0x72 de arqueiro, o tamanho pela vtable +0x20 [est].
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

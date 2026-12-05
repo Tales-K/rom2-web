@@ -2838,6 +2838,18 @@
    "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_ours"
   },
   {
+   "id": "mfix_melee_k140",
+   "desc": "Missao 10, cena fixa do golpe (o guerreiro Aldor do m10_start, semente 1, camera [12,30]; tools/refcap/spellvis/scene_melee.json): tique 140: o heroi anda ate a cobra 24597 (o passo do cliente, +8/+0xc), mouse no painel",
+   "orig_by": "tools/refcap/spellvis/orig_spells.py --spells none --scene tools/refcap/spellvis/scene_melee.json --out refs/spellvis/melee_orig",
+   "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells none --state refs/spellvis/state_m10_start_s1.json --scene tools/refcap/spellvis/scene_melee.json --out refs/spellvis/melee_ours"
+  },
+  {
+   "id": "mfix_melee_k200",
+   "desc": "Missao 10, cena fixa do golpe (o guerreiro Aldor do m10_start, semente 1, camera [12,30]; tools/refcap/spellvis/scene_melee.json): tique 200: o heroi golpeia a cobra (estado 3 do cliente, pacote 0x71) e as cobras mordem, mouse no painel",
+   "orig_by": "tools/refcap/spellvis/orig_spells.py --spells none --scene tools/refcap/spellvis/scene_melee.json --out refs/spellvis/melee_orig",
+   "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells none --state refs/spellvis/state_m10_start_s1.json --scene tools/refcap/spellvis/scene_melee.json --out refs/spellvis/melee_ours"
+  },
+  {
    "id": "mp_hover_accept",
    "desc": "Multiplayer (New Character): mouse sobre accept",
    "scene": "menu",

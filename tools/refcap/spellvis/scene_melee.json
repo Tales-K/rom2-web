@@ -1,0 +1,47 @@
+{
+ "_doc": "Cena de golpe da missão (F3.4, 05/12): o guerreiro do m10_start (semente 1, t16 21; o herói em 11,5/41,5) recebe a ordem de atacar a cobra 24597 (tipo 75, célula 27,42) no tique 0 e corre 260 tiques: anda até ela, golpeia (a animação 0x72 dos humanos, o estado 7 do cliente) e as cobras vizinhas mordem (0x71). Sem magia (orig_spells.py / ours_spells.mjs --spells none --scene scene_melee.json; o nosso parte de refs/spellvis/state_m10_start_s1.json). `shots`: telas inteiras (ids mfix_melee_*, scenarios.json). Hora 12:05 (minutes 725). `hero_name`: o nome do herói no nosso (o estado não traz; o original mostra \"Aldor\").",
+ "state": "m10_start",
+ "seed": 1,
+ "t16_start": 21,
+ "hero_name": "Aldor",
+ "attack": true,
+ "hero_to": [
+  27,
+  42
+ ],
+ "stop_at": null,
+ "cast_at": 0,
+ "ticks": 260,
+ "camera": [
+  12,
+  30
+ ],
+ "skills": 100,
+ "mana": false,
+ "target": {
+  "id": 24597,
+  "type": 75,
+  "cell": [
+   27,
+   42
+  ]
+ },
+ "point": [
+  27,
+  42
+ ],
+ "spells": {},
+ "minutes": 725,
+ "shots": [
+  {
+   "id": "mfix_melee_k140",
+   "k": 140,
+   "mouse": "away"
+  },
+  {
+   "id": "mfix_melee_k200",
+   "k": 200,
+   "mouse": "away"
+  }
+ ]
+}

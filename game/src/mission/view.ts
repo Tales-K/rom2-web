@@ -238,7 +238,13 @@ export class MapView {
       const c = this.clientOf(e.unit);
       if (c) {
         if (e.type === "turn") c.turn(e.dir, e.ticks);
-        else if (e.type === "step") c.step(e.dir, e.ticks);
+        else if (e.type === "step") {
+          // a partida do passo: o centro da célula em que o servidor está (ele já pode ter andado o 1.º pedaço no tique) [est: centros em
+          // x,5 — o +8 do cliente é contínuo no original; aqui ele recomeça da célula a cada passo]
+          const u = this.world.get(e.unit);
+          const x0 = u ? Math.round(u.x - 0.5) + 0.5 : 0, y0 = u ? Math.round(u.y - 0.5) + 0.5 : 0;
+          c.step(e.dir, e.ticks, Math.round(x0 * 256), Math.round(y0 * 256));
+        }
         else c.strike(this.clientDefOf(e.unit), e.type === "cast" ? 8 : e.dir !== undefined ? 3 : 7, e.type === "strike" ? e.dir : undefined);
       }
     }
@@ -593,7 +599,7 @@ export class MapView {
     }
     for (const u of this.world.units) {
       const v = this.viewFor(u);
-      const px = u.x * TILE, py = u.y * TILE;
+      const [dx0, dy0] = this.drawPos(u), px = dx0 * TILE, py = dy0 * TILE;
       const onScreen = px > view.x - margin && px < view.x + view.w + margin && py > view.y - margin && py < view.y + view.h + margin * 1.5;
       // os efeitos que mudam o desenho (Stone Curse, Invisibility: a invisível de quem não divide a visão não se desenha, 0x4632a1)
       const fx = this.effects.lookOf(u);
@@ -696,7 +702,12 @@ export class MapView {
   }
 
   /** Altura (px) da unidade no seu ponto (bilinear do exe). */
-  unitLift(u: Unit): number { return this.relief.heightAt(u.x, u.y); }
+  unitLift(u: Unit): number { const [x, y] = this.drawPos(u); return this.relief.heightAt(x, y); }
+  /** Onde a unidade é desenhada (células): a do cliente durante o passo (+8/+0xc, ClientUnit.stepPos), senão a do servidor. */
+  drawPos(u: Unit): [number, number] {
+    const p = this.client.get(u.id)?.stepPos;
+    return p ? [p[0] / 256, p[1] / 256] : [u.x, u.y];
+  }
 
   /** 0x404a2a (mission/lightmap.ts): a sombra por célula dos sprites. A base (refeita só quando o ambiente ou as áreas mudam): o ambiente
    *  DAT_006226c4 da hora (0x474d98: o `b` de `lightParamsAt`, refeito a cada 20 minutos do jogo como a luz do terreno; sem o ciclo
@@ -779,7 +790,7 @@ export class MapView {
   /** Retângulo da barra de vida (px do mundo): x1..x2 = seleção do units.reg, y = SelectionY1 (allods2.exe 0x4653a5). */
   private barGeometry(u: Unit, v: UnitView | undefined): { x1: number; x2: number; y: number } {
     const m = v?.meta as (AnimMeta & { SelectionX1?: number; SelectionX2?: number; SelectionY1?: number }) | undefined;
-    const px = u.x * TILE, py = u.y * TILE - this.unitLift(u);
+    const [ux, uy] = this.drawPos(u), px = ux * TILE, py = uy * TILE - this.unitLift(u);
     const cx = m?.CenterX ?? (m?.Width ?? 64) / 2, cy = m?.CenterY ?? (m?.Height ?? 64) / 2;
     return {
       x1: Math.round(px + (m?.SelectionX1 ?? cx - 16) - cx), x2: Math.round(px + (m?.SelectionX2 ?? cx + 16) - cx),
@@ -978,7 +989,8 @@ export class MapView {
     const u = this.world.get(n.unit);
     if (!u) return;
     // o texto do makeText(font2) desce 1 px a mais que o 0x45d536 (mfix t114: o "11" do original com o topo em y 291, o nosso em 292)
-    n.t.position.set(Math.round(u.x * TILE + n.dx), Math.round(u.y * TILE - this.unitLift(u) + n.dy) - 1);
+    const [ux, uy] = this.drawPos(u);
+    n.t.position.set(Math.round(ux * TILE + n.dx), Math.round(uy * TILE - this.unitLift(u) + n.dy) - 1);
   }
 
   private updateDamageNumbers(): void {

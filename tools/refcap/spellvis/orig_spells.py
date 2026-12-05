@@ -216,7 +216,8 @@ class Rig:
     def client_unit(self, view: int, uid: int) -> dict | None:
         for key, cu in cmap_values(self.p, view + 0x9D0):
             if key == uid:
-                return {"x": self.p.i32(cu + 8) / 256, "y": self.p.i32(cu + 0xC) / 256, "hp": self.p.i16(cu + 0x104)}
+                return {"x": self.p.i32(cu + 8) / 256, "y": self.p.i32(cu + 0xC) / 256, "hp": self.p.i16(cu + 0x104),
+                        "w10e": self.p.i16(cu + 0x10E)}   # o peso da ficha (0x46aa1d: +0x10e / 10 e % 10)
         return None
 
 
@@ -326,15 +327,18 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict, shots_out: str |
     units = s.rd.units()
     hero = s.hero_id(units)
     ha0 = s.unit_addr(hero)
-    srv0 = [p.i16(ha0 + 0xBE), p.read(ha0 + 0xC0, 1)[0], p.read(ha0 + 0xB4, 1)[0], p.read(ha0 + 0xB5, 1)[0], p.i16(ha0 + 0xA6)]   # antes do setup
-    ha = s.setup({"spells": list(range(1, 30))}, hero)["hero_addr"]
-    srv1 = [p.i16(ha + 0xBE), p.read(ha + 0xC0, 1)[0], p.read(ha + 0xB4, 1)[0], p.read(ha + 0xB5, 1)[0], p.i16(ha + 0xA6)]   # depois
+    srv0 = [p.i16(ha0 + 0xBE), p.read(ha0 + 0xC0, 1)[0], p.read(ha0 + 0xB4, 1)[0], p.read(ha0 + 0xB5, 1)[0], p.i16(ha0 + 0xA6), p.i16(ha0 + 0x8E), p.i16(ha0 + 0x90)]   # antes do setup
+    ha = s.setup({"spells": list(range(1, 30)) if sc.get("spells") else []}, hero)["hero_addr"]   # o guerreiro (scene_melee) não tem livro
+    srv1 = [p.i16(ha + 0xBE), p.read(ha + 0xC0, 1)[0], p.read(ha + 0xB4, 1)[0], p.read(ha + 0xB5, 1)[0], p.i16(ha + 0xA6), p.i16(ha + 0x8E), p.i16(ha + 0x90)]   # depois
     for sph in range(1, 6):                               # habilidades das esferas (+0xa8 + 2i): poder alto e igual nas corridas
         p.write(ha + 0xA8 + 2 * sph, struct.pack("<h", int(sc["skills"])))
     tgt = int(sc["target"]["id"])
     view = rig.view()
     rig.set_camera(view, *sc["camera"])
-    vc.command("move", [hero], x=sc["hero_to"][0], y=sc["hero_to"][1])
+    if sc.get("attack"):                                    # a cena de golpe (scene_melee.json): o herói ataca o alvo (pacote 0x19)
+        vc.command("attack", [hero], target=int(sc["target"]["id"]))
+    else:
+        vc.command("move", [hero], x=sc["hero_to"][0], y=sc["hero_to"][1])
     step, stop = 0, sc.get("stop_at")                       # stop_at null (ou depois do cast_at): o herói segue andando
     while step < sc["cast_at"]:
         n = (min(stop, sc["cast_at"]) if stop is not None and step < stop else sc["cast_at"]) - step
@@ -399,8 +403,8 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict, shots_out: str |
             f["nums"] = rig.damage_numbers(view)
         except OSError:
             f["nums"] = None
-        # o bloco do herói no servidor que a ficha do cliente copia (0x4699d2): defesa +0xbe, absorção +0xc0, dano +0xb4/+0xb5, ataque +0xa6
-        f["hero_srv"] = [p.i16(ha + 0xBE), p.read(ha + 0xC0, 1)[0], p.read(ha + 0xB4, 1)[0], p.read(ha + 0xB5, 1)[0], p.i16(ha + 0xA6)]
+        # o bloco do herói no servidor que a ficha do cliente copia (0x4699d2): defesa +0xbe, absorção +0xc0, dano +0xb4/+0xb5, ataque +0xa6; e a carga +0x8e (itens) e +0x90 (o peso da ficha, 0x46aa1d)
+        f["hero_srv"] = [p.i16(ha + 0xBE), p.read(ha + 0xC0, 1)[0], p.read(ha + 0xB4, 1)[0], p.read(ha + 0xB5, 1)[0], p.i16(ha + 0xA6), p.i16(ha + 0x8E), p.i16(ha + 0x90)]
         frames.append(f)
         for sh in shots.get(k, []):
             f.setdefault("shots", []).append(take_shot(rig, sh, f, shots_out))
@@ -428,7 +432,7 @@ def main():
     sc = json.load(open(a.scene, encoding="utf-8"))
     if a.minutes is not None:
         sc["minutes"] = a.minutes
-    ids = list(range(1, 30)) if a.spells == "all" else [int(x) for x in a.spells.split(",")]
+    ids = list(range(1, 30)) if a.spells == "all" else [] if a.spells == "none" else [int(x) for x in a.spells.split(",")]
     runs: list[int | None] = ([] if a.no_base else [None]) + ids
     log_all: dict = {}
     orig_trace.acquire_lock("spellvis")

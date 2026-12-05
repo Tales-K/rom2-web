@@ -1432,7 +1432,9 @@ export default class MissionScene extends Scene {
       absorb, defense,
       skillsTitle: "Skills", skills: names.map(n => [n, sk(n.toLowerCase())] as [string, number]),
       resist: [["Fire", st.resist.fire], ["Water", st.resist.water], ["Air", st.resist.air], ["Earth", st.resist.earth], ["Astral", st.resist.astral]],
-      weight: this.inv.weight() / 10,   // itens guardam o peso em décimos (painel do original: 23.6)
+      // o peso é o +0x90 da unidade do servidor (0x4699d2 → cliente +0x10e; 0x46aa1d escreve "%d.%d" com /10 e %10): os itens (+0x8e)
+      // mais o ouro (+0x7c+0x20 / 2, effects.ts) — sem o registro, só os itens em décimos
+      weight: r ? ((r.f90 << 16) >> 16) / 10 : this.inv.weight() / 10,
       exp: Object.values(sx).reduce((a, b) => a + b, 0), sight: st.sight, speed: Math.round(st.speed * 16),
     };
     return base;

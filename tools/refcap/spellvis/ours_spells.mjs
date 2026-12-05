@@ -127,7 +127,8 @@ const FX_DUMP = () => {
   out.hero.frame = m.view.views?.get(u.id)?.drawn;
   // a unidade do cliente de cada unidade viva (mission/clientunit.ts; como o "anim" do orig_spells.py): [id, tipo, x, y, +0x8c, +0x78,
   // +0xa8, +0x9c, +0x74, +0x70, +0x184]
-  out.anim = [...(m.view.client ?? [])].map(([id, c]) => { const w = m.world.get(id); return [id, w?.typeId, w?.x, w?.y, c.st, c.cur, c.a8, c.c9c, c.c74, c.c70, c.c184]; });
+  // x, y = onde a unidade é desenhada (o +8/+0xc do cliente no original: MapView.drawPos)
+  out.anim = [...(m.view.client ?? [])].map(([id, c]) => { const w = m.world.get(id), p = w ? m.view.drawPos?.(w) ?? [w.x, w.y] : []; return [id, w?.typeId, p[0], p[1], c.st, c.cur, c.a8, c.c9c, c.c74, c.c70, c.c184]; });
   return out;
 };
 
@@ -135,7 +136,7 @@ async function main() {
   const a = args(process.argv.slice(2));
   const sc = JSON.parse(fs.readFileSync(a.scene, "utf8"));
   if (a.minutes === undefined && sc.minutes != null) a.minutes = Number(sc.minutes);
-  const ids = a.spells === "all" ? Array.from({ length: 29 }, (_, i) => i + 1) : a.spells.split(",").map(Number);
+  const ids = a.spells === "all" ? Array.from({ length: 29 }, (_, i) => i + 1) : a.spells === "none" ? [] : a.spells.split(",").map(Number);
   const runs = [...(a.base ? [null] : []), ...ids];
   const profile = path.join(HERE, ".profile");
   fs.rmSync(profile, { recursive: true, force: true });
@@ -170,15 +171,16 @@ async function main() {
       const dir = path.join(a.out, key);
       fs.mkdirSync(dir, { recursive: true });
       try {
-        await page.evaluate((s, o) => {
+        await page.evaluate((s, o, nm) => {
           const d = JSON.parse(s);
           d.hero.spells = Array.from({ length: 29 }, (_, i) => String(i + 1));
           game.state.hero = d.hero; game.state.progress = d.progress;
           if ("pendingMission" in game.state) game.state.pendingMission = undefined;
           // o estado do original: o herói e o save de missão (MissionScene.applyResume)
-          // (o nome do herói não vem no estado: o da criação, "Gildarius", como o m10_mage do original)
-          if (o) { const st = JSON.parse(o); game.state.hero = { ...st.hero, name: d.hero.name }; game.state.pendingMission = st.mission; }
-        }, save, orig);
+          // (o nome do herói não vem no estado: o da criação, "Gildarius", como o m10_mage do original; `hero_name` da cena troca:
+          // o guerreiro do m10_start é o "Aldor")
+          if (o) { const st = JSON.parse(o); game.state.hero = { ...st.hero, name: nm ?? d.hero.name }; game.state.pendingMission = st.mission; }
+        }, save, orig, sc.hero_name ?? null);
         // o estado do original tem de começar no tique 0 dele: entre a missão pronta e o relógio parado ainda podem passar tiques em tempo
         // real (1–2) — então a carga é refeita
         for (let tries = 0; ; tries++) {
@@ -224,7 +226,15 @@ async function main() {
         const order = async (o) => page.evaluate((o) => { const m = __mission; m.giveOrder(o, m.hero); }, o);
         const heroAt = () => page.evaluate(() => { const h = __mission.hero; return { t: __mission.world.tick, x: h.x, y: h.y, speed: h.stats.speed, state: h.state, order: h.order?.type, task: h.rec.task, aitask: h.rec.ai.task }; });
         const walk = [await heroAt()];   // o caminho do herói (diagnóstico da cena: o original parte de (11, 41) no t16 21)
-        await order({ type: "move", x: sc.hero_to[0], y: sc.hero_to[1] });
+        // a cena de golpe (scene_melee.json): o herói ataca o alvo; senão anda até hero_to
+        if (sc.attack) {   // o id do alvo é o do original: o nosso é achado pelo tipo e pela célula, como no lançamento abaixo
+          const tid = await page.evaluate((sc) => { const m = __mission;
+            const t = m.world.units.find(u => u.typeId === sc.target.type && u.cx === sc.target.cell[0] && u.cy === sc.target.cell[1])
+              ?? m.world.units.filter(u => u.typeId === sc.target.type && u.alive).sort((p, q) => Math.hypot(p.x - sc.target.cell[0], p.y - sc.target.cell[1]) - Math.hypot(q.x - sc.target.cell[0], q.y - sc.target.cell[1]))[0];
+            return t.id; }, sc);
+          await order({ type: "attack", target: tid });
+        }
+        else await order({ type: "move", x: sc.hero_to[0], y: sc.hero_to[1] });
         let step = 0;
         while (step < sc.cast_at) {
           await stepTick(); step++;
