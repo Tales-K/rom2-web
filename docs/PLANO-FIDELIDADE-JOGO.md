@@ -556,7 +556,13 @@ Fire 45,0 → 25,2, Light 41,1 → 22,6, Fireball 34,8 → 21,5, Fire Arrow 26,3
 **L1, a partida e o voo dos projéteis (2026-12-05)**: `mission/launch.ts` (0x46707e, 0x46c1d0, 0x46a215): o projétil de magia sai da
 mão (ShootOffset do def; o herói usa o do humano da pasta), anda dist/200 (ou /0x180 na Fireball) passos de (destino − posição)/restantes
 e vive pelos passos dele, não pelo projétil do sim. Fire Arrow e Fireball a < 1 px do original por passo e com o mesmo número de quadros
-(antes 17–24 px e um quadro a menos). Sobra: o nosso lança 2 tiques depois na cena (o ciclo do sim) e os raios sem captura.
+(antes 17–24 px e um quadro a menos). Sobra: o nosso lança 2 tiques depois na cena (era a cena: abaixo) e os raios sem captura.
+**O atraso do lançamento era da cena (2026-12-05)**: o ciclo do sim é o do exe (episódio sintético m10_spellvis_s7,
+`tools/re/oracle/synth_spellvis.py`: tickcmp reancorado 100 % em 260 tiques; corrida livre com os projéteis nos tiques 171/192/210/230/252,
+os mesmos). A captura agora parte do mesmo estado (`spellvis/orig_state.mts` → `ours_spells.mjs --state`), e o snapshot grava o relógio
+importado (`clock`: `World.clockPhase`/`t16base`; sem ele o pensamento 1×/s caía 7 tiques depois e a guarda do Stand ground fazia o herói
+atacar): o projétil nasce no t16 192, como no original. A importação também deixava os itens sem as cargas (o save não voltava e a
+MissionScene seguia com as listas do exe da criação); corrigido em `applyState`, as capturas de 1/10/11/12/18 caem nos mesmos tiques.
 **A sombra da camada B (2026-12-05)**: o contorno B faz sombra com o nível DAT_006226d0 = metade de DAT_006226cc (0x474d98), só com a
 suavização — `worldanim.shadowB` em unidades, objetos e estruturas. Nos pixels que mudam, |O − N| dia 14,2 → 11,4 e noite 18,7 → 15,0.
 

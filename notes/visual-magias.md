@@ -219,6 +219,22 @@ Lacunas que valem para várias magias:
     quadros); Fireball 3 quadros, 0,0–0,8 px (antes 17–21 px e 2 quadros). Os raios (10, 11) não têm captura do original ainda.
     O que sobra fora do L1: o nosso projétil nasce 2 tiques depois (t16 194 × 192) e os lançamentos seguintes se afastam (218 × 213,
     226 × 220): o ciclo de lançar do sim nesta cena, não o desenho.
+  - **O atraso era da cena, não do sim (05/12):** o episódio sintético m10_spellvis_s7 (`tools/re/oracle/synth_spellvis.py`: o
+    m10_mage com a semente 7, as magias que faltam no livro, as habilidades 100 e o roteiro da cena) dá o tickcmp reancorado 100 % nos
+    260 tiques, e a corrida livre do sim a partir do tique 0 dele lança como o exe (tarefa 13 no 161, 12 no 162, ação 13 e mana −3 no 163,
+    o transporte no 171, o efeito no ponto no 178, a cobra morta no 179; os projéteis seguintes nos 192/210/230/252, os mesmos). O
+    nosso da captura partia da criação do herói e da abertura da missão 10, não do estado do original. Agora
+    `tools/refcap/spellvis/orig_state.mts` grava o tique 0 do episódio (importado como no tick_compare) como save de missão e o
+    `ours_spells.mjs --state` o carrega. Faltava ao save o relógio: sem `World.t16base`/`clockPhase` o pensamento 1×/s caía 7 tiques
+    depois do original (relógio ≡ 7), o sorteio saía outro e a guarda do grupo no Stand ground (0x57309d → 0x57240b) dava ao herói a
+    cobra 13 no tique 153 (ataque em vez da magia: projéteis nos 162/182/204). O snapshot grava os dois quando não são os da missão
+    nova (`clock`); com eles o herói fica parado como no original e o projétil nasce no tique 171 (t16 192) e some no 178, iguais.
+    E o save não voltava inteiro: a importação (`applyState` → `exeSpellObjsFromJson(undefined)`) apagava do mapa das cargas os efeitos
+    +0x20 dos itens (o cajado), e o `restoreWorld` parava em `exeItemsFromJson` ("carga ausente") — a MissionScene avisa no console e
+    segue com o mundo pela metade (as listas do exe na ordem de criação: o sorteio do olhar em volta caía em outras unidades e a cobra
+    virava para outro lado). A importação mantém as cargas dos itens e o orig_state.mts confere a volta num mundo recém-montado. Com
+    isso o sorteio e o ângulo da cobra batem com o oráculo tique a tique até o lançamento, e as capturas de 1, 10, 11, 12 e 18 (noite)
+    têm os mesmos tiques do original: Fire Arrow 11–56, a sobra do Lightning 39–63, Invisibility u32 12–46, Stone Curse u44 25–64.
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a

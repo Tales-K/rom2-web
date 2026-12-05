@@ -1,7 +1,7 @@
 // F3.3 — o visual de cada magia no NOSSO jogo, tique a tique, na mesma cena do original (scene.json; notes/visual-magias.md).
 //
 //   node tools/refcap/spellvis/ours_spells.mjs [--spells 1,2|all] [--no-base] [--url http://127.0.0.1:5174/] [--out refs/spellvis/ours]
-//                                             [--browser caminho.exe] [--headful] [--minutes 1385]
+//                                             [--browser caminho.exe] [--headful] [--minutes 1385] [--state refs/spellvis/state_m10_spellvis_s7.json]
 //
 // O jogo roda no servidor de desenvolvimento (Vite; `window.game`, `window.__mission`). Como em tools/refcap/ours/capture.mjs:
 // Chrome/Edge sem janela, WebGL por software (SwiftShader), relógio virtual (performance.now congelado, ticker do Pixi avançado à mão):
@@ -12,6 +12,10 @@
 // (células, como a vista +0x5c/+0x60 do original). Por tique: o quadro 848×768 e os efeitos que a tela desenha (mission/effects.ts:
 // projéteis, efeitos de uma vez, áreas, auras: sprite, quadro, posição em px de tela).
 // `--minutes`: a hora do dia no lançamento (como orig_spells.py; MapView.timeShift desloca a hora do relógio para cair nela).
+// `--state`: parte do MESMO estado do original (orig_state.mts: o tique 0 do episódio do oráculo, t16 21, importado como no
+// tick_compare e gravado como save de missão) em vez da criação do herói e da abertura da missão 10: o mundo, o sorteio, o relógio (a
+// fase do pensamento 1×/s, snapshot `clock`) e o herói são os do original, e o 1.º projétil nasce no mesmo tique (t16 192; sem ele:
+// 194, e os seguintes mais).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,6 +39,7 @@ function args(argv) {
     else if (k === "--headful") a.headful = true;
     else if (k === "--scene") a.scene = v();
     else if (k === "--minutes") a.minutes = Number(v());
+    else if (k === "--state") a.state = path.resolve(v());
     else throw new Error(`argumento desconhecido: ${k}`);
   }
   return a;
@@ -76,12 +81,12 @@ const FX_DUMP = () => {
     frames: a.sprites.slice(0, 4).map(s => fr(s.s)) });
   // partículas presas às unidades (mission/unitfx.ts): a lista +0x130 e as partículas do tique (x, y, z, sprite, quadro)
   for (const [id, a] of fx.unitFx ?? []) out.auras.push({ unit: id, image: `pr_${a.parts[0]?.sprite ?? a.list[0]?.type}.webp`, list: a.list.map(e => [e.type, e.cnt]), n: a.parts.length, parts: a.parts.map(p => [p.x, p.y, p.z, p.sprite, p.frame]) });
-  // aparência (unitLook: Stone Curse cinza, Invisibility meio transparente) e os ids dos efeitos do exe (+0x20) de cada unidade
+  // aparência (unitLook: Stone Curse cinza no quadro parado, Invisibility meio transparente ou oculta), os ids dos efeitos do exe (+0x20), a direção e o estado
   out.looks = [];
   for (const [id, v] of m.view.views ?? []) {
     const w = m.world.get(id), fxIds = [];
     if (w?.rec?.fx) { for (let n = w.rec.fx.head; n; n = n.next) { const e = m.world.exeWorld.payloadAt(n.data); fxIds.push(e.fc); } }
-    if (v.sprite.filters?.length || v.sprite.alpha < 1 || fxIds.length) out.looks.push({ unit: id, filters: v.sprite.filters?.length ?? 0, alpha: v.sprite.alpha, fx: fxIds });
+    if (v.sprite.filters?.length || v.sprite.alpha < 1 || fxIds.length) out.looks.push({ unit: id, filters: v.sprite.filters?.length ?? 0, alpha: v.sprite.alpha, fx: fxIds, dir: w?.dir, state: w?.state, visible: v.root.visible });
   }
   const u = m.hero;
   out.flags = { paused: m.paused, menu: m.menuPaused, user: m.userPaused, dialog: m.hud.dialogOpen, ended: m.ended, acc: m.acc, speed: m.gameSpeed, ready: m.ready, scene: game.scenes.name };
@@ -120,27 +125,41 @@ async function main() {
     await page.evaluate(() => { const s = game.scenes.current; s.pickWin(4); if (!s.name?.trim()) { s.name = "Gildarius"; s.updateName(); } s.accept(); });
     await page.waitForFunction(() => game.scenes.name === "town" && !game.scenes.switching, { timeout: 60000 });
     const save = await page.evaluate(() => JSON.stringify({ hero: game.state.hero, progress: game.state.progress }));
+    const orig = a.state ? fs.readFileSync(a.state, "utf8") : null;
 
     for (const sid of runs) {
       const key = sid === null ? "base" : `s${String(sid).padStart(2, "0")}`;
       const dir = path.join(a.out, key);
       fs.mkdirSync(dir, { recursive: true });
       try {
-        await page.evaluate((s) => {
+        await page.evaluate((s, o) => {
           const d = JSON.parse(s);
           d.hero.spells = Array.from({ length: 29 }, (_, i) => String(i + 1));
           game.state.hero = d.hero; game.state.progress = d.progress;
           if ("pendingMission" in game.state) game.state.pendingMission = undefined;
-        }, save);
-        await page.evaluate(async () => { game.app.ticker.start(); __refcapClock.release(); await game.go("mission", { id: 10 }); });
-        await page.waitForFunction(() => window.__mission && window.__mission === game.scenes.current && window.__mission.ready && !game.scenes.current.loading, { timeout: 120000 });
+          // o estado do original: o herói e o save de missão (MissionScene.applyResume)
+          if (o) { const st = JSON.parse(o); game.state.hero = st.hero; game.state.pendingMission = st.mission; }
+        }, save, orig);
+        // o estado do original tem de começar no tique 0 dele: entre a missão pronta e o relógio parado ainda podem passar tiques em tempo
+        // real (1–2) — então a carga é refeita
+        for (let tries = 0; ; tries++) {
+          await page.evaluate(async (o) => {
+            if (o) game.state.pendingMission = JSON.parse(o).mission;
+            game.app.ticker.start(); __refcapClock.release(); await game.go("mission", { id: 10 });
+          }, orig);
+          await page.waitForFunction(() => window.__mission && window.__mission === game.scenes.current && window.__mission.ready && !game.scenes.current.loading, { timeout: 120000 });
+          if (!orig) break;
+          const t = await page.evaluate(() => { game.app.ticker.stop(); __refcapClock.freeze(); return __mission.world.tick; });
+          if (t === 0) break;
+          if (tries >= 8) throw new Error(`o estado do original não parou no tique 0 (${t})`);
+        }
         // o relógio para já na carga; as falas da abertura são fechadas sem passar tempo (o servidor do original também para com fala
         // aberta) e o mundo anda tique a tique até o t16 do estado do original (`t16_start`: o m10_mage é gravado no t16 21, com o herói
         // ainda no Shield da abertura). Antes o tique 0 caía no 34 (as falas fechadas em tempo real) e o herói chegava 1 célula atrás.
         await page.evaluate(() => { game.app.ticker.stop(); __refcapClock.freeze(); });
         const closeDialogs = () => page.evaluate(() => { const h = __mission.hud; let n = 0;
           while ((h.overlayOpen || h.dialogOpen) && n < 50) { if (h.overlayOpen) { h.closeOverlay(); __mission.paused = false; } else h.nextLine(); n++; } return n; });
-        const start = Number(sc.t16_start ?? 0);
+        const start = orig ? 0 : Number(sc.t16_start ?? 0);   // o estado do original já é o t16 21 (o tique 0 dele)
         for (let i = 0; i < 400; i++) {
           await closeDialogs();
           const t = await page.evaluate(() => __mission.world.tick);
@@ -164,7 +183,7 @@ async function main() {
           }
           return m.world.tick; }, TICK);
         const order = async (o) => page.evaluate((o) => { const m = __mission; m.giveOrder(o, m.hero); }, o);
-        const heroAt = () => page.evaluate(() => { const h = __mission.hero; return { t: __mission.world.tick, x: h.x, y: h.y, speed: h.stats.speed, state: h.state }; });
+        const heroAt = () => page.evaluate(() => { const h = __mission.hero; return { t: __mission.world.tick, x: h.x, y: h.y, speed: h.stats.speed, state: h.state, order: h.order?.type, task: h.rec.task, aitask: h.rec.ai.task }; });
         const walk = [await heroAt()];   // o caminho do herói (diagnóstico da cena: o original parte de (11, 41) no t16 21)
         await order({ type: "move", x: sc.hero_to[0], y: sc.hero_to[1] });
         let step = 0;

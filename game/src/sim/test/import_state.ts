@@ -582,6 +582,9 @@ export function applyState(w: World, st: OrigState, idmap: Map<number, number>, 
     }
     // os objetos de magia em voo/presos ao alvo (etapa 8b, lote 3): os do original, com os endereços dele
     w.exeSpellObjsFromJson(undefined);
+    // ... mas os efeitos da lista +0x20 dos itens (cargas, 0x51e78e/0x51caa0) são do mundo nosso e continuam: sem eles no mapa das cargas o
+    // retrato não volta (exeItemsFromJson: "carga ausente"; o save do estado importado, tools/refcap/spellvis/orig_state.mts)
+    for (const it of w.exeWorld.items.values()) for (const e of it.magic) w.exeWorld.payloads.set(e.addr >>> 0, e);
     spellObjsFromOrig(w.exeWorld, st.exe?.world?.spell_objs ?? []);
     unitFxFromOrig(w, st);
     // usar uma estrutura (classe 0xf, 0x56d22b; F2 item 12 D1): a ordem apresentada "use" pela IA+0x68 (o endereço do original aponta

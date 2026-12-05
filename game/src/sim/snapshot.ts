@@ -134,6 +134,10 @@ export interface WorldSnapshot {
   playerAi?: PlayerAi[];
   /** guarda dos grupos de IA (raio-base, raio atual, em combate) [World.groupState] */
   groupState?: [number, { base: number; radius: number; combat: boolean; cmd12?: boolean }][];
+  /** a fase do relógio (`World.clockPhase`) e o relógio de 16/s do exe no tique 0 (`World.t16base`) quando não são os da missão
+   *  nova (0 e null): o estado importado do original gravado como save (tools/refcap/spellvis/orig_state.mts) pensa no tique do
+   *  original (relógio ≡ 7) e acende a luz pela hora dele — ausente = os da missão nova; o restore só os escreve quando presentes */
+  clock?: { phase: number; t16base: number | null };
 }
 
 /** `World.nextId` é privado; o snapshot precisa dele (próximo id de projétil/saco). */
@@ -187,6 +191,7 @@ export function snapshotWorld(world: World): WorldSnapshot {
     heroListFront: world.heroListFront,
     playerAi: world.playerAi.map(p => ({ ...p })),
     groupState: [...world.groupState].map(([g, v]) => [g, { ...v }] as [number, { base: number; radius: number; combat: boolean; cmd12?: boolean }]),
+    ...(world.clockPhase !== 0 || world.t16base !== null ? { clock: { phase: world.clockPhase, t16base: world.t16base } } : {}),
   };
 }
 
@@ -211,6 +216,7 @@ export function restoreWorld(world: World, s: WorldSnapshot): void {
   }
   const w = world as unknown as WorldPriv;
   world.tick = s.tick;
+  if (s.clock) { world.clockPhase = s.clock.phase; world.t16base = s.clock.t16base; }
   w.nextId = s.nextId;
   world.rng.state = s.rng;
   s.dip.forEach((row, a) => row.forEach((v, b) => { if (world.dip[a] && b < world.dip[a]!.length) world.dip[a]![b] = v; }));
