@@ -1,7 +1,8 @@
 {
-  "_doc": "Cena da F3.3 (visual das magias; notes/visual-magias.md): estado m10_mage, semente fixa, o herói anda até `hero_to` no tique 0, para em `stop_at`, e no tique `cast_at` lança a magia; captura `ticks` tiques depois do lançamento. Os dois lados (orig_spells.py e ours_spells.mjs) leem este arquivo. Alvos: unit = a unidade `target` (id do servidor no original; no nosso, a unidade do mesmo tipo na mesma célula inicial), self = o próprio herói, point = a célula `point`.",
+  "_doc": "Cena da F3.3 (visual das magias; notes/visual-magias.md): estado m10_mage, semente fixa, o nosso anda até o t16 do estado do original (`t16_start`: as falas fechadas sem passar tempo) e é o tique 0; o herói anda até `hero_to` no tique 0, para em `stop_at`, e no tique `cast_at` lança a magia; captura `ticks` tiques depois do lançamento. Os dois lados (orig_spells.py e ours_spells.mjs) leem este arquivo. Alvos: unit = a unidade `target` (id do servidor no original; no nosso, a unidade do mesmo tipo na mesma célula inicial), self = o próprio herói, point = a célula `point`.",
   "state": "m10_mage",
   "seed": 7,
+  "t16_start": 21,
   "hero_to": [23, 42],
   "stop_at": 150,
   "cast_at": 160,

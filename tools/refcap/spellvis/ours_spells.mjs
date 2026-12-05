@@ -134,11 +134,20 @@ async function main() {
         }, save);
         await page.evaluate(async () => { game.app.ticker.start(); __refcapClock.release(); await game.go("mission", { id: 10 }); });
         await page.waitForFunction(() => window.__mission && window.__mission === game.scenes.current && window.__mission.ready && !game.scenes.current.loading, { timeout: 120000 });
-        // falas da abertura fechadas (o servidor do original também para com fala aberta); o tique 0 é depois delas
+        // o relógio para já na carga; as falas da abertura são fechadas sem passar tempo (o servidor do original também para com fala
+        // aberta) e o mundo anda tique a tique até o t16 do estado do original (`t16_start`: o m10_mage é gravado no t16 21, com o herói
+        // ainda no Shield da abertura). Antes o tique 0 caía no 34 (as falas fechadas em tempo real) e o herói chegava 1 célula atrás.
+        await page.evaluate(() => { game.app.ticker.stop(); __refcapClock.freeze(); });
         const closeDialogs = () => page.evaluate(() => { const h = __mission.hud; let n = 0;
           while ((h.overlayOpen || h.dialogOpen) && n < 50) { if (h.overlayOpen) { h.closeOverlay(); __mission.paused = false; } else h.nextLine(); n++; } return n; });
-        for (let quiet = 0, i = 0; quiet < 12 && i < 100; i++) { quiet = (await closeDialogs()) ? 0 : quiet + 1; await sleep(120); }
-        await page.evaluate(() => { game.app.ticker.stop(); __refcapClock.freeze(); });
+        const start = Number(sc.t16_start ?? 0);
+        for (let i = 0; i < 400; i++) {
+          await closeDialogs();
+          const t = await page.evaluate(() => __mission.world.tick);
+          if (t >= start) break;
+          await page.evaluate((ms) => { const m = __mission; m.acc = 0; m.gameSpeed = 1; m.userPaused = false; game.app.ticker.update(__refcapClock.advance(ms)); }, TICK);
+        }
+        await closeDialogs();
         const t0 = await page.evaluate((sk, cam) => {
           const m = __mission, h = m.hero;
           for (let i = 1; i <= 5; i++) h.rec.dmg.sk[i] = sk;              // habilidades das esferas (+0xa8 + 2i), como no original
@@ -155,11 +164,14 @@ async function main() {
           }
           return m.world.tick; }, TICK);
         const order = async (o) => page.evaluate((o) => { const m = __mission; m.giveOrder(o, m.hero); }, o);
+        const heroAt = () => page.evaluate(() => { const h = __mission.hero; return { t: __mission.world.tick, x: h.x, y: h.y, speed: h.stats.speed, state: h.state }; });
+        const walk = [await heroAt()];   // o caminho do herói (diagnóstico da cena: o original parte de (11, 41) no t16 21)
         await order({ type: "move", x: sc.hero_to[0], y: sc.hero_to[1] });
         let step = 0;
         while (step < sc.cast_at) {
           await stepTick(); step++;
           if (step === sc.stop_at) await order({ type: "hold" });
+          if (step % 10 === 0 || step === sc.stop_at) walk.push(await heroAt());
         }
         await page.evaluate((cam) => { const m = __mission; m.cam.x = cam[0] * 32; m.cam.y = cam[1] * 32; }, sc.camera);
         const light = a.minutes === undefined ? null : await page.evaluate((min) => {
@@ -171,7 +183,7 @@ async function main() {
           m.view.updateTerrainLight(true);
           return { shift: m.view.timeShift, minutes: min };
         }, a.minutes);
-        const meta = { spell: sid, tick0: t0, castTick: await page.evaluate(() => __mission.world.tick), light };
+        const meta = { spell: sid, tick0: t0, castTick: await page.evaluate(() => __mission.world.tick), light, walk };
         if (sid !== null) {
           const spec = sc.spells[String(sid)];
           await page.evaluate((sp, spec, sc) => {
