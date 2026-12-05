@@ -429,7 +429,11 @@ export class Hud {
     const ctx = cv.getContext("2d")!;
     const img = ctx.createImageData(W, H);
     const s = full.data, d = img.data;
-    const bits = (x: number, y: number) => { const i = Math.min(H - 1, y) * W + Math.min(W - 1, x); return visible[i] ? 0xc000 : explored[i] ? 0x8000 : 0; };
+    // os bits do cliente: 0x460b76 marca 0xc000 em 2 × 2 (a célula vista na janela de 0x403ca0 e as da direita/baixo), então a célula
+    // (x, y) tem o bit se ela ou a da esquerda/cima/diagonal foi vista (o mesmo com o explorado, a soma das vistas)
+    const at = (a: Uint8Array, x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && a[y * W + x] !== 0;
+    const blk = (a: Uint8Array, x: number, y: number) => at(a, x, y) || at(a, x - 1, y) || at(a, x, y - 1) || at(a, x - 1, y - 1);
+    const bits = (x: number, y: number) => blk(visible, x, y) ? 0xc000 : blk(explored, x, y) ? 0x8000 : 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const f = fogOff ? 0xc000 : bits(x, y) | bits(x + 1, y) | bits(x, y + 1) | bits(x + 1, y + 1);
       if (!f) continue;
@@ -441,21 +445,34 @@ export class Hud {
   }
 
   /** Os pontos das unidades como 0x465f3f (vtable +0x34 da unidade do cliente, chamada por 0x4ac414): só a unidade viva ou caindo
-   *  (+0x184 < 2), sem a flag 0x80 de +0x1b8, e com as 4 células (x..x+1, y..y+1) vistas agora (0xc000 nas 4); quadrado de 1 << escala
+   *  (+0x184 < 2), sem a flag 0x80 de +0x1b8, e com alguma das 4 células (x..x+1, y..y+1) vista agora (o OU dos 4 & 0xc000 = 0xc000); quadrado de 1 << escala
    *  (2 × 2 com 2 px por célula, 1 × 1 nos mapas maiores) na cor do jogador (`dotColor`: a human.pal da cor do jogador, 164 da tabela 8).
-   *  Sem a cor (human.pal ausente): as antigas (própria/neutra/hostil). */
+   *  Sem a cor (human.pal ausente): as antigas (própria/neutra/hostil).
+   *  As estruturas (`structs`) também estão na lista do cliente (CStructure, vtable 0x5cd520; +0x34 = 0x46213e): o retângulo de
+   *  largura × altura do tipo (def +0x10/+0x14 = tw × th células, vtable +0x20/+0x24) << escala, do canto (x, y), na cor do dono, com alguma
+   *  das 4 células do canto vista agora; sem teste de vida. */
   updateMinimap(world: World, cam: { x: number; y: number; w: number; h: number }, visible: (u: Unit) => boolean,
-                dotColor?: (player: number) => number | undefined): void {
+                dotColor?: (player: number) => number | undefined,
+                structs?: readonly { x: number; y: number; tw: number; th: number; player: number }[]): void {
     const g = this.mmDots, k = this.mmScale;
     g.clear();
     const mine = world.units.find(u => u.isHero)?.player ?? 1;
     const fv = this.mmVis;
-    const seen = (x: number, y: number) => !fv || (x >= 0 && y >= 0 && x < fv.w && y < fv.h && fv.vis[y * fv.w + x] !== 0);
+    const at = (x: number, y: number) => x >= 0 && y >= 0 && x < fv!.w && y < fv!.h && fv!.vis[y * fv!.w + x] !== 0;
+    const seen = (x: number, y: number) => !fv || at(x, y) || at(x - 1, y) || at(x, y - 1) || at(x - 1, y - 1);   // o 2 × 2 de 0x460b76
     const sz = k >= 2 ? 2 : 1;
+    const sk = k >= 2 ? 2 : 1;   // com escala < 0 o exe não reduz o tamanho (só o canto >> 1)
+    for (const st of structs ?? []) {
+      const cx = Math.floor(st.x), cy = Math.floor(st.y);
+      if (!(seen(cx, cy) || seen(cx + 1, cy) || seen(cx, cy + 1) || seen(cx + 1, cy + 1))) continue;
+      const col = dotColor?.(st.player);
+      if (col === undefined) continue;
+      g.rect(Math.floor(cx * k), Math.floor(cy * k), Math.max(1, Math.floor(st.tw * sk)), Math.max(1, Math.floor(st.th * sk))).fill(col);
+    }
     for (const u of world.units) {
       if (!u.active || u.state === "dead" || !visible(u)) continue;
       const cx = Math.floor(u.x), cy = Math.floor(u.y);
-      if (!(seen(cx, cy) && seen(cx + 1, cy) && seen(cx, cy + 1) && seen(cx + 1, cy + 1))) continue;
+      if (!(seen(cx, cy) || seen(cx + 1, cy) || seen(cx, cy + 1) || seen(cx + 1, cy + 1))) continue;
       const col = dotColor?.(u.player) ?? (u.player === mine ? MM_OWN : world.hostile(u.player, mine) ? MM_ENEMY : MM_NEUTRAL);
       g.rect(Math.floor(cx * k), Math.floor(cy * k), sz, sz).fill(col);
     }

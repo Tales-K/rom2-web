@@ -223,6 +223,17 @@ def shot_pos(sc: dict, f: dict, mouse) -> tuple[int, int]:
     return int(mouse[0]), int(mouse[1])
 
 
+def fog_rows(rig: Rig) -> list[str]:
+    """Os bits da névoa do cliente (mapa da vista +0x80: dados em +0xc, largura vista +0x84, altura +0x88; u16 por célula, 0x8000
+    explorada, 0x4000 vista agora — 0x460b76 marca 0xc000 em 2 × 2): uma linha por y, um dígito por célula = bits >> 14."""
+    p = rig.p
+    view = rig.view()
+    w, h = p.u32(view + 0x84), p.u32(view + 0x88)
+    raw = p.read(p.u32(p.u32(view + 0x80) + 0xC), w * h * 2)
+    v = struct.unpack(f"<{w * h}H", raw)
+    return ["".join(str(v[y * w + x] >> 14) for x in range(w)) for y in range(h)]
+
+
 def take_shot(rig: Rig, sh: dict, f: dict, out: str) -> dict:
     s, vc = rig.s, rig.vc
     if sh.get("select"):
@@ -246,6 +257,7 @@ def take_shot(rig: Rig, sh: dict, f: dict, out: str) -> dict:
     capture.grab(s.g).save(os.path.join(out, f"{sh['id']}.png"))
     meta = {"id": sh["id"], "k": f["k"], "t16": f["t16"], "mouse": list(pos), "select": sh.get("select"), "hero": f["hero"],
             "by": "tools/refcap/spellvis/orig_spells.py (shots)"}
+    meta["fog"] = fog_rows(rig)
     with open(os.path.join(out, f"{sh['id']}.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=1)
     s.inp.move(*flows.MOUSE_AWAY)

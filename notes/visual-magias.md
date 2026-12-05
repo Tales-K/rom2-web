@@ -564,3 +564,16 @@ MM_OWN de antes era essa por acaso —, as cobras cor 3 (231,113,82), não o ver
 mesmo lugar; as cobras do k0 não aparecem mais no nosso (no original as 4 células não estão vistas). Sobra: o original tem 16
 unidades do cliente a mais que o servidor (46 × 30 na lista +0x9d0: tipos 23/26/38/55/60/74 — esquilo na (14,40) com cor 8, e os
 tipos 26 perto das cobras), que o nosso não tem; e no k120 uma cobra noutra célula (26,39 × 26,41) [aberto].
+
+As "16 unidades só do cliente" (05/12) são as 16 estruturas do mapa: a lista +0x9d0 da vista guarda unidades e estruturas
+(CStructure, vtable 0x5cd520, ids 0x6000 + id da estrutura; o +0x24 é o tipo da estrutura: 55 torre, 38 ponte, 60 esfinge, 23 casa
+de ogro, 26 casa de Leg, 74 placa). O nosso já as desenha na vista; faltava o minimapa: a +0x34 delas (0x46213e) pinta o retângulo
+tw × th do tipo (vtable +0x20/+0x24 = def +0x10/+0x14) << escala, do canto, na cor do dono (a placa da (14,40) é do jogador 8, cor 8).
+O teste da névoa (nas duas, unidade e estrutura) é o OU das 4 células & 0xc000 == 0xc000: ALGUMA das 4 vista agora (antes li "as 4").
+Os bits do cliente: 0x460b76 marca 0xc000 em 2 × 2 a partir de cada célula vista da janela 41 × 41 de 0x403ca0 (a célula, a da
+direita, a de baixo e a diagonal). O nosso Fog.visible é a janela; o minimapa agora usa o 2 × 2. Medido: orig_spells/ours_spells
+gravam a névoa no json de cada tiro (`fog`: uma linha por y, bits >> 14; no original da vista +0x80 (+0xc dados), +0x84/+0x88): com
+o 2 × 2, as células vistas são as mesmas nos dois (172/172 no k0 e no k120; 19 exploradas a mais no nosso na coluna 6).
+mfix k120/k200: a placa e as 2 casas no mesmo lugar e cor; minimapa |d| 0,562 → 0,389 e 0,546 → 0,373. No k0 o original não mostra
+casas nem cobras apesar de as células estarem vistas no despejo: o minimapa do original no k0 é anterior à chegada (0x4ac414 só
+redesenha com +0xa88 vencido e a vista mudada) [est]; o nosso mostra (|d| 0,757 → 0,954 nesse tiro).

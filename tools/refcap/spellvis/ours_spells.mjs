@@ -290,7 +290,14 @@ async function main() {
             fs.mkdirSync(a.shotsOut, { recursive: true });
             fs.writeFileSync(path.join(a.shotsOut, `${sh.id}.png`), await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: W, height: H } }));
             const meta = { id: sh.id, k, tick: f.tick, mouse: pos, select: sh.select ?? null, hero: f.hero, by: "tools/refcap/spellvis/ours_spells.mjs (shots)",
-              selected: await page.evaluate(() => __mission.selected?.id ?? null) };
+              selected: await page.evaluate(() => __mission.selected?.id ?? null),
+              // a névoa como os bits do cliente (o 2 × 2 de 0x460b76 sobre as células vistas/exploradas; igual ao "fog" do orig_spells)
+              fog: await page.evaluate(() => { const g = __mission.fog, W = g.w, H = g.h;
+                const at = (a, x, y) => x >= 0 && y >= 0 && x < W && y < H && a[y * W + x] !== 0;
+                const blk = (a, x, y) => at(a, x, y) || at(a, x - 1, y) || at(a, x, y - 1) || at(a, x - 1, y - 1);
+                const rows = [];
+                for (let y = 0; y < H; y++) { let r = ""; for (let x = 0; x < W; x++) r += blk(g.visible, x, y) ? "3" : blk(g.explored, x, y) ? "2" : "0"; rows.push(r); }
+                return rows; }) };
             fs.writeFileSync(path.join(a.shotsOut, `${sh.id}.json`), JSON.stringify(meta, null, 1));
             (f.shots ??= []).push(meta);
             await page.mouse.move(1000, 750);

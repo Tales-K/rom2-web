@@ -1019,6 +1019,15 @@ export default class MissionScene extends Scene {
     return undefined;
   }
 
+  /** As estruturas do mapa para o minimapa (0x46213e): canto, tamanho do tipo em células e o dono [est: o dono do .alm, fixo]. */
+  private minimapStructs(): { x: number; y: number; tw: number; th: number; player: number }[] {
+    return this.mmStructs ??= this.data.map.structures.map(st => {
+      const def = this.data.structures[String(st.kind)];
+      return { x: st.x, y: st.y, tw: def?.tw ?? 1, th: def?.th ?? 1, player: st.owner };
+    });
+  }
+  private mmStructs?: { x: number; y: number; tw: number; th: number; player: number }[];
+
   /** Placas clicáveis (signposts do mapa, os objetos "Pointer" 0x46..0x4b): o clique é a ordem de usar (`useStructure`); a placa usada
    *  executa a ação do script +0x6c (0x574f3f, o caso 0xf de 0x50f12c). A pegada ou até 2 células acima (a imagem sobe acima dela). */
   private useSignpost(cx: number, cy: number): boolean {
@@ -1668,7 +1677,7 @@ export default class MissionScene extends Scene {
     if ((this.world.tick & 3) === 0 || !running) {
       this.hud.updateMinimapFog(this.fog.explored, this.fog.visible, !this.fog.enabled);
       this.hud.updateMinimap(this.world, { x: this.cam.x, y: this.cam.y, w: this.vw, h: this.vh }, u => this.view.isVisible(u),
-        p => this.view.minimapDotColor(p));
+        p => this.view.minimapDotColor(p), this.minimapStructs());
       // morte da unidade ativa: o comando volta ao herói; selecionada morta: volta à ativa
       const wasActive = this.active;
       if (this.actor !== this.active) { this.active = this.actor; this.refreshSpellUi(); }
