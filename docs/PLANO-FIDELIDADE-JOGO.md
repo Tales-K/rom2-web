@@ -567,6 +567,27 @@ os tiques e 24/24 gatilhos no tique certo (m110: 1@6 5@6 7@6 8@86 3@518 4@534). 
 0x17: iguais ao oráculo nestes episódios) e os da parte 2; os grupos e jogadores que não resolvem na carga (aqui só a unidade derruba o
 valor).
 
+**Parte 2 feita (2026-12-04)**. (a) Todos os tipos de valor do despachante 0x574955 pelo registro (sim/exe/script.ts; MissionHost
+`exeValue`): 8 0x5771e4 (membros de todos os grupos do jogador), 9 0x577300 (tarefa 5 ? o +8 do alvo IA+0xc, unidade ou estrutura : 0),
+0xa 0x577359 (a tabela de diplomacia & 3), 0xc 0x5773aa / 0x11 0x5775b1 (0x529ee5 na mochila +0x7c DA unidade citada; o item é o
+short arg + 0xe18), 0xe 0x577406 (saco na célula 0x553a87), 0x10 0x577527 (com o item, o Chebyshev até o ponto; senão 0xff), 0x14
+0x57765c (estruturas do jogador com vida > 0), 0x15 0x5776d7 (o short +0x42), 0x16 0x5776fd (Map_UnitAtCell + Unit_TeleportTo 0x55a96c;
+1/0 — saiu o `portalTeleport` do mundo), 0x17 0x57777b / 0x18 0x5777a4 (ScenarioGetVar do Scenario.dll, n e n + 0x2f0), 0x1b 0x5778ad
+(centrada na célula) e o VIP 0x577600 (não escreve o vetor; +0xbe14 += 1 com a unidade morta). A unidade ganhou o +0x08 (o id do .alm
+nas do mapa, 0x52b281; o 0x577300 o devolve). Prova: tools/re/oracle/value_pairs.py chama os 22 handlers no oráculo (o script da
+missão e, no tique 100, registros montados no heap: todos os grupos, pares de jogadores, cada unidade viva e morta, os itens da mochila
+e um que falta, células vizinhas, o Teleportation por último) em 13 missões (10, 21, 30, 31, 40, 42, 50, 70, 77, 92, 94, 102, 103);
+game/src/sim/test/exe_script.ts confere o vetor, as unidades e o mapa: ~15 mil pares iguais. (b) As ações "Set Subobjective" 0x577b16 (a
+variável n + 0x2f0 da DLL: 1 só de 0, 2 → 3 com a msg 0xfd se ainda sem o bit 2 e nada se 4, 4 → 5 com 0xfe, o resto cru), "Set scenario
+variable" 0x577961 e "Set unit parameter" 0x57887a (6 → +0x94, 0xf → +0xbe, 0x10 → +0xc0 crus + o aviso 0x503672). (c) A carga resolve
+grupo (0x5626bc), jogador (0x562633) e estrutura (0x565770) e derruba o valor que não resolve como a unidade; nos 46 scripts todos
+resolvem. (d) Saem os [est] do host: o "vida 0" que acordava por proximidade (o refém da m50_join fica 150 s com vida 0 e o herói ao
+lado; só a cura, Unit_AddHeal 0x510484 → Unit_Revive 0x510534, o levanta: pilotos da 50, 74 e 101 curam), o `measurePhased` (os
+handlers de distância não olham a fase) e os itens do herói contando para Igles/Dina na 72 (o exe lê a mochila da Dina; na interface o
+herói solta a runa na Dina, 0x40c5d1, e ela recolhe o saco). Fica [est]: o +0x08 das unidades criadas em jogo (0x52b246 não o inicia:
+aqui o +0x04), o vetor da DLL zerado a cada missão, a queda (knockOut) quando o script põe vida ≤ 0 e o +0xbe14 do VIP sem leitor na
+porta.
+
 ### F6 — Campanha de ponta a ponta
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do
 Igles, mapa global entre missões; conferir contra saves do original nos pontos de passagem.

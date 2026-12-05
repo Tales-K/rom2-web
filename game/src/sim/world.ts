@@ -747,6 +747,7 @@ export class World {
     this.adopt(u);
     // o id do servidor (+4; exe/ids.ts): a trava `segundo % 4 == id % 4` da regeneração, a ordem do servidor e a seleção do cliente o leem
     u.rec.f04 = (init.serverId ?? fn_0x4f8d90(this.exeWorld)) & 0xffff;
+    u.rec.f08 = init.serverId !== undefined && init.serverId >= 0x6000 ? init.serverId - 0x6000 : u.rec.f04;   // +8: o id do .alm (0x52b281); dinâmica [est]
     // rumo inicial do construtor de toda unidade (0x50e173, antes da colocação): andar+0 = andar+1 = Rand_Inclusive(0x80) + 0x40
     // (sul ± 90°); o servidor não lê a direção do .alm (0x561bf9) — etapa 9b, notes/carregador.md
     u.angle = (randInclusive(this.exeWorld, 0x80, 0x50e2b6) + 0x40) & 0xff;
@@ -1529,24 +1530,6 @@ export class World {
     for (const a of this.exeWorld.sacks.values()) fn_0x5538c7(this.exe, a >>> 0, this.exeWorld.sackAt(a).mapObj.cell & 0xffff);
   }
 
-  /**
-   * Condição de script V22 "Teleportation" (De X/Y → Para X/Y) [exe 0x5776fd → 0x55201a + 0x55a96c; notes/script-teleportation.md]: acha a unidade
-   * na célula de origem (qualquer dono, só quem ocupa a célula — fora de fase/morta não conta) e a leva ao destino com a rotina do Teleport. Devolve 1 se
-   * havia unidade na origem (mesmo que o destino esteja bloqueado e ela não saia do lugar: o exe testa a pegada no destino e, se falha, só deixa o
-   * resultado em 1), 0 se a origem está vazia. Sem busca de célula livre próxima (diferente de `teleport`/magia): o destino tem de estar livre.
-   */
-  portalTeleport(fromX: number, fromY: number, toX: number, toY: number): number {
-    const u = this.unitAtCell(fromX, fromY);
-    if (!u || !u.alive) return 0;
-    const g = this.grid;
-    const free = g.inside(toX, toY) && g.passable(toX, toY, u.flying) && g.occ[g.idx(toX, toY)] === 0;
-    if (!free) return 1;
-    const fx = u.cx, fy = u.cy;
-    this.teleport(u, toX, toY);
-    this.events.push({ type: "teleport", unit: u.id, x: u.cx, y: u.cy, fromX: fx, fromY: fy });
-    return 1;
-  }
-
   // ------------------------------------------------------------------------------------------- diplomacia
 
   hostile(a: number, b: number): boolean { return a !== b && ((this.dip[a]?.[b] ?? 0) & DIP_WAR) !== 0; }
@@ -2141,7 +2124,7 @@ export class World {
    *  antigo. A unidade caída nunca saiu das células do exe (0x50f12c não a tira; só a morte consumada, 0x510a70) e 0x510534 não a move;
    *  só o "vida 0" do `knockOut` a tira das células — ela volta à célula livre mais perto [est]. */
   private revived(u: Unit): void {
-    u.bodyDead = false; u.felledBy = 0; u.silentFall = false;
+    u.bodyDead = false; u.felledBy = 0; u.silentFall = false; u.helpless = false;
     u.order = { type: "none" }; u.target = 0; u.castSpell = null;
     if (this.grid.occ[this.grid.idx(u.cx, u.cy)] !== u.id) {
       const c = this.grid.nearestFree(u.cx, u.cy, u.flying, 6, u.id) ?? { x: u.cx, y: u.cy };

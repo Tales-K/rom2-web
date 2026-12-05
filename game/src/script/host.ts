@@ -84,6 +84,10 @@ export interface ScriptHost {
   /** A referência resolve na carga do script (0x562274: a unidade do .alm pelo id; 10001.. o herói e os companheiros do 1.º jogador
    *  humano pelo +0x14c − 0x15). O valor com uma unidade que não resolve não é criado e não conta índice no vetor do exe. Padrão: todas. */
   unitBound?(unit: UnitRef): boolean;
+  /** Idem para o grupo (0x5626bc), o jogador (0x562633) e a estrutura (0x565770) do valor. Padrão: todos. */
+  groupBound?(group: number): boolean;
+  playerBound?(player: number): boolean;
+  structureBound?(id: number): boolean;
   /** O valor como o despachante do exe (0x574955) o calcula, pelos registros do servidor (`exeStore`); `undefined` = o host não
    *  porta esse tipo (o runtime usa o cálculo dele). `params` na ordem do JSON. */
   exeValue?(kind: number, params: readonly number[]): number | undefined;

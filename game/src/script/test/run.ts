@@ -128,7 +128,8 @@ test("missão 10: ordem das mensagens/ações num passeio completo", () => {
   eq(world.outcome, "complete", "missão cumprida");
   eq(rt.outcome, { result: "complete" }, "runtime registra o desfecho");
   eq(world.messages, [1, 4, 5, 6, 2, 9, 10, 3, 8], "sequência de mensagens");
-  eq([...rt.subobjectives], [[2, 2], [1, 2]], "subobjetivos finais");
+  // guardados como a variável n + 0x2f0 do Scenario.dll (0x577b16): o "cumprido" (2) fica 3
+  eq([...rt.subobjectives], [[2, 3], [1, 3]], "subobjetivos finais (0x577b16: 2 → 3)");
   check(world.commands.some(c => c.name === "giveAll" && JSON.stringify(c.args) === JSON.stringify([32, HERO_UNIT_ID])), "Give All(32 -> herói)");
   eq(rt.firedCount("Ensure Skrakans friendship"), 0, "Skrakan continua amigo (sem falha 5)");
   eq(rt.firedCount("Trolls defense"), 0, "Trolls defense: vida 1229 não é < 1229");

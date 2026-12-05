@@ -444,17 +444,19 @@ async function m101(): Promise<void> {
   check(Math.abs(h.cx - 11) <= 3 && Math.abs(h.cy - 102) <= 3, `herói nasce no Drop Location (11,102): ${h.cx},${h.cy}`);
   check(druid.player === 4 && main.player === 4 && necros(r).length === 12 && necros(r).every(u => u.player === 5) && ofPlayer(r, 3).length > 100,
     `druida (8) e druida chefe (7) do jogador 4, 12 necromantes (grupo 3), ${ofPlayer(r, 3).length} monstros dos druidas (jogador 3)`);
-  check(r.b.host.dazed.has(main) && main.helpless && r.b.host.unitParameter(7, 6) === 0, "druida chefe começa caído (vida 0 no mapa): o script o vê com vida 0");
+  check(main.helpless && r.b.host.unitParameter(7, 6) === 0, "druida chefe começa caído (vida 0 no mapa): o script o vê com vida 0");
   check(w.diplomacyValue(3, 1) === 1 && w.diplomacyValue(4, 1) === 0 && w.diplomacyValue(5, 1) === 1, "monstros e necromantes hostis; druidas em paz");
   settle(r, TICKS_PER_SEC * 3);
   check(has(r, 1) && !r.outcome, "msg 1, sem desfecho");
-  // druida (88,100) -> sub 1; druida chefe caído (22,14) acorda quando o grupo chega a <= 3 células
+  // druida (88,100) -> sub 1; druida chefe caído (22,14) só levanta com a cura
   beside(r, h, 8); settle(r);
   check(has(r, 2) && sub(r, 1) === 1, "druida (8): msg 2 e sub 1 (achar a causa)");
   at(r, h, 22, 22); settle(r);
   check(!has(r, 5) && sub(r, 3) !== 2, "druida chefe a 8 células: continua caído (sem msg 5, sem sub 3)");
   beside(r, h, 7); settle(r);
-  check(has(r, 5) && sub(r, 3) === 2 && r.b.host.unitParameter(7, 6) > 0, "herói a <= 3 do druida chefe: ele acorda (vida > 0), msg 5 e sub 3 (curar) cumprido");
+  check(!has(r, 5) && r.b.host.unitParameter(7, 6) === 0, "herói ao lado do druida chefe: continua caído (o exe não acorda por proximidade)");
+  w.revive(main, 10, true); settle(r);   // o Heal do jogador (Unit_AddHeal 0x510484 → Unit_Revive 0x510534; aqui `World.revive`)
+  check(has(r, 5) && sub(r, 3) === 2 && r.b.host.unitParameter(7, 6) > 0, "druida chefe curado (vida > 0): msg 5 e sub 3 (curar) cumprido");
   check(!r.outcome, "necromantes vivos: sem desfecho");
   killAll(r, necros(r).slice(1)); settle(r, CYC2);
   check(!r.outcome, "um necromante vivo: sem desfecho");
@@ -470,11 +472,12 @@ async function m101(): Promise<void> {
   r = start(); w = r.b.world; h = r.b.hero; settle(r, 5);
   killAll(r, necros(r)); settle(r, CYC2);
   check(!r.outcome && sub(r, 1) === 2 && sub(r, 2) === 2, "necromantes mortos antes de falar com o druida chefe: subs 1/2 cumpridas, mas sem a conversa não há vitória");
-  beside(r, h, 7); settle(r, CYC2 + CYC1);
-  check(has(r, 5) && r.outcome?.ok === true, "falar com o druida chefe depois: msg 5 e Mission Complete");
+  w.revive(unit(r, 7), 10, true); beside(r, h, 7); settle(r, CYC2 + CYC1);   // curado (o exe não o acorda por proximidade)
+  check(has(r, 5) && r.outcome?.ok === true, "curar e falar com o druida chefe depois: msg 5 e Mission Complete");
   const quick = (hero: HeroState, who = 10001): Run => {
     const q = start(hero); settle(q, 5);
-    beside(q, unit(q, who), 8); settle(q); beside(q, unit(q, who), 7); settle(q); killAll(q, necros(q)); settle(q, 25 + CYC1);
+    beside(q, unit(q, who), 8); settle(q); q.b.world.revive(unit(q, 7), 10, true); beside(q, unit(q, who), 7); settle(q);
+    killAll(q, necros(q)); settle(q, 25 + CYC1);
     return q;
   };
   let q = quick(hero0(), 10002);
@@ -647,7 +650,7 @@ async function shrine(s: Shrine): Promise<void> {
   const gone = s.necroGone && Math.max(Math.abs(ex - s.necroExit[0]), Math.abs(ey - s.necroExit[1])) <= 1;
   // em células de Chebyshev (a métrica do script, 0x57714d): a ≤ 1 do ponto ele some já numa diagonal, a meio passo
   check(necro.phased === gone && Math.max(Math.abs(necro.cx - ex), Math.abs(necro.cy - ey)) <= 2, gone ? `o necromante anda até (${s.necroExit}) e some (Phase out)` : `o necromante anda até a borda junto de (${s.necroExit}) e fica ali (${necro.cx},${necro.cy}; ponto na borda intransponível)`);
-  check(pyramid.phased && host.measurePhased, "marcador da pirâmide fora de fase; o host mede a distância até ele (measurePhased)");
+  check(pyramid.phased && host.unitPosition(s.pyramid) !== null, "marcador da pirâmide fora de fase; o host mede a distância até ele (0x57714d não olha a fase)");
   // alavancas (Switch): "Health of building" 1 = desligada, 0 = ligada
   check(host.switches.size === 2 && host.buildingHealth(2) === 1 && host.buildingHealth(3) === 1, "duas alavancas (estruturas 2 e 3), desligadas = 1 (a vida +0x42 do objeto de estrutura)");
   {

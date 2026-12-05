@@ -389,6 +389,10 @@ export class UnitRec {
   addr = 0;
   vtbl = 0;                    // +0x000 u32 vtable (0x5d0eb0 / 0x5d0f40 / 0x5d0fb8)
   f04 = 0;                     // +0x004 u32 id da unidade no mapa (u16; 0x5110b8 zera ao sumir o corpo)
+  /** +0x008 u32 o id do .alm das unidades do mapa (0x52b281: +4 = +8 + 0x6000); nas dinâmicas (0x52b246: herói, companheiros, invocadas) o
+   *  exe não o escreve (memória do `new`: no oráculo 0x6b090a0a no herói, 0 num companheiro) [est: a porta põe o id do servidor +4]. O
+   *  valor 9 do script (0x577300) devolve o +8 do alvo. */
+  f08 = 0;
   f0c = 0;                     // +0x00c u16 índice do modelo na lista de modelos (0x511959: [0x68f57c]; 0x5145d1: [0x68f590])
   f0e = 0;                     // +0x00e u16 id do modelo (0x510a70: ≥ 0x40 monstro com saque; 0x5110b8: 0x21..0x24 param em −60)
   mapObj: MapObjRec = new MapObjRec(); // +0x010 ptr objeto de mapa

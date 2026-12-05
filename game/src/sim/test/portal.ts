@@ -2,7 +2,10 @@
  * Condição de script V22 "Teleportation" (portal) [exe 0x5776fd → 0x55201a/0x55a96c; notes/script-teleportation.md]: um script sintético com a condição
  * + uma ação roda sobre o MissionHost real. Rodar em game/:   npx tsx src/sim/test/portal.ts   (faz parte de npm run test:sim)
  */
-import { Grid, BLOCK_TERRAIN } from "../grid";
+import { Grid, BLOCK_BORDER, BLOCK_TERRAIN } from "../grid";
+import { MAP_MASK_OFF } from "../exe/types";
+import { exeMaskOf } from "../exe/mapbuild";
+import { fn_0x551edb } from "../exe/wave";
 import { World, type Unit } from "../world";
 import { genericStats } from "../stats";
 import { MissionHost } from "../../mission/host";
@@ -53,7 +56,8 @@ console.log("— V22 Teleportation: unidade na origem vai ao destino, a condiç�
   rt.update(0);
   check(u.cx === 20 && u.cy === 22, `unidade foi para (20,22) (${u.cx},${u.cy})`);
   check(Math.abs(u.x - 20.5) < 1e-9 && Math.abs(u.y - 22.5) < 1e-9, "no centro da célula (instantâneo, sem caminhar)");
-  check(w.grid.occ[w.grid.idx(5, 5)] === 0 && w.grid.occ[w.grid.idx(20, 22)] === u.id, "ocupação: origem liberada, destino ocupado");
+  // a ocupação do exe (Map_UnitAtCell): sai das células da origem (0x553891) e entra nas do destino (0x55020a)
+  check(fn_0x551edb(w.exe, 5 * 256 + 5) === 0 && fn_0x551edb(w.exe, 22 * 256 + 20) === (u.rec.addr >>> 0), "ocupação: origem liberada, destino ocupado");
   const ev = w.events.filter(e => e.type === "teleport");
   check(ev.length === 1 && ev[0]!.type === "teleport" && ev[0]!.fromX === 5 && ev[0]!.fromY === 5 && ev[0]!.x === 20 && ev[0]!.y === 22,
     "evento 'teleport' (o mesmo da magia: efeito 54 na origem e no destino)");
@@ -129,16 +133,18 @@ console.log("— destino ocupado: sem busca de célula livre; a condição conti
   check(host.teleportation(5, 5, 20, 22) === 1 && u.cx === 20 && u.cy === 22, "destino livre depois: na chamada seguinte ela salta");
 }
 
-console.log("— destino intransponível / fora do mapa");
+console.log("— destino intransponível (terreno, borda)");
 {
   const { g, w, host } = setup(5, 5, 20, 22);
   const u = dummy(w, 1, 5, 5);
-  g.block[g.idx(20, 22)] = BLOCK_TERRAIN;
+  // o exe testa a pegada na máscara do mapa (0x5513b6 nos dois modos de Unit_CanPlaceAt): o bloqueio vai ao MapRec como a carga o põe
+  const block = (x: number, y: number, b: number) => { g.block[g.idx(x, y)] = b; w.exe.mem[MAP_MASK_OFF + y * 256 + x] = exeMaskOf(b); };
+  block(20, 22, BLOCK_TERRAIN);
   check(host.teleportation(5, 5, 20, 22) === 1 && u.cx === 5 && u.cy === 5, "terreno bloqueado: 1, não sai do lugar");
-  check(host.teleportation(5, 5, 99, 99) === 1 && u.cx === 5 && u.cy === 5, "fora do mapa: 1, não sai do lugar");
-  const f = dummy(w, 1, 8, 8, { flying: true });
-  g.block[g.idx(22, 22)] = BLOCK_TERRAIN;
-  check(host.teleportation(8, 8, 22, 22) === 1 && f.cx === 22 && f.cy === 22, "voador pousa onde só há terreno bloqueado ao andar (só a borda barra o voo)");
+  // a borda do mapa (máscara 0x1f) barra todos; o "fora do mapa" e o voador do motor antigo saíram: o exe só lê a máscara da célula (o mapa
+  // sintético de 40 × 40 não tem a borda de 8 células dos mapas reais, e o voo é o da máscara: pares 0x5776fd em exe_script.ts)
+  block(21, 22, BLOCK_BORDER);
+  check(host.teleportation(5, 5, 21, 22) === 1 && u.cx === 5 && u.cy === 5, "borda do mapa: 1, não sai do lugar");
 }
 
 console.log("— o herói também (qualquer unidade) e a ordem em curso é descartada");

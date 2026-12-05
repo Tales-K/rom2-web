@@ -1765,30 +1765,30 @@ addr	name	size	file	line	status	ts	note
 0x5770d1	FUN_005770d1	124	game/g_570000.c	4261	ported	exe/script.ts:scriptUnitInCircle	Chebyshev ≤ raio; nenhum dos 46 scripts usa o tipo 3
 0x57714d	FUN_0057714d	91	game/g_570000.c	4290	ported	exe/script.ts:scriptPointUnitDistance	viva, morta ou fora de fase; tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
 0x5771a8	FUN_005771a8	60	game/g_570000.c	4314	ported	mission/host.ts:exeValue	só o parâmetro 6 (vida +0x94 i16); os outros não escrevem o vetor (runtime exeValue)
-0x5771e4	FUN_005771e4	132	game/g_570000.c	4326	pending		
+0x5771e4	FUN_005771e4	132	game/g_570000.c	4326	ported	exe/script.ts:scriptPlayerUnitCount	valor 8: membros de todos os grupos do jogador; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
 0x577268	FUN_00577268	152	game/g_570000.c	4350	ported	exe/script.ts:scriptUnitsDistance	0xff com uma das duas morta; tickcmp por tique (F5: o bloco exe.script do oráculo — +0xd720, +0xe6c4, +0xc784 — × ScriptRuntime) igual em 12 episódios (gate ×3, junções ×9; 24/24 gatilhos no tique)
-0x577300	FUN_00577300	89	game/g_570000.c	4383	pending		
-0x577359	FUN_00577359	68	game/g_570000.c	4399	pending		
+0x577300	FUN_00577300	89	game/g_570000.c	4383	ported	exe/script.ts:scriptAttackTarget	valor 9: tarefa +8 == 5 ? o +8 do alvo (+0xc; unidade ou estrutura) : 0; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
+0x577359	FUN_00577359	68	game/g_570000.c	4399	ported	exe/script.ts:scriptDiplomacy	valor 0xa: a tabela de diplomacia & 3; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
 0x57739d	FUN_0057739d	13	game/g_570000.c	4412	ported	script/runtime.ts:exeValue	vazia: o tipo 0xb não escreve o vetor
-0x5773aa	FUN_005773aa	79	game/g_570000.c	4421	pending		
+0x5773aa	FUN_005773aa	79	game/g_570000.c	4421	ported	exe/script.ts:scriptHasItem	valor 0xc: 0x529ee5 na mochila +0x7c; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
 0x5773f9	FUN_005773f9	13	game/g_570000.c	4439	ported	script/runtime.ts:exeValue	vazia: o tipo 0xd não escreve o vetor
-0x577406	FUN_00577406	85	game/g_570000.c	4448	pending		
+0x577406	FUN_00577406	85	game/g_570000.c	4448	ported	exe/script.ts:scriptSackAt	valor 0xe: saco na célula (0x553a87) 0/1; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
 0x57745b	FUN_0057745b	204	game/g_570000.c	4468	ported	exe/script.ts:scriptNearestPlayerUnit	grupos do jogador +0x28 e membros, a partir de 0xff; 8 valores nos 12 episódios do tickcmp, iguais por tique
-0x577527	FUN_00577527	138	game/g_570000.c	4513	pending		
-0x5775b1	FUN_005775b1	79	game/g_570000.c	4545	pending		
-0x577600	FUN_00577600	46	game/g_570000.c	4563	pending		VIP: não escreve o vetor (portado em script/runtime.ts exeValue); o +0xbe14 += 1 da morte não é espelhado
+0x577527	FUN_00577527	138	game/g_570000.c	4513	ported	exe/script.ts:scriptItemToPoint	valor 0x10: com o item Chebyshev até o ponto, senão 0xff; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
+0x5775b1	FUN_005775b1	79	game/g_570000.c	4545	ported	exe/script.ts:scriptHasItem	valor 0x11: como 0x5773aa; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
+0x577600	FUN_00577600	46	game/g_570000.c	4563	ported	script/runtime.ts:exeValue	VIP: não escreve o vetor; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts) (o +0xbe14 += 1 da morte conferido nos pares, não espelhado: nada na porta o lê [est])
 0x57762e	FUN_0057762e	46	game/g_570000.c	4575	ported	script/runtime.ts:exeValue	a posição p0 do vetor (as variáveis são o vetor)
-0x57765c	FUN_0057765c	123	game/g_570000.c	4586	pending		
-0x5776d7	FUN_005776d7	38	game/g_570000.c	4609	pending		
-0x5776fd	Script_ValueTeleportation	126	game/g_570000.c	4619	pending		
-0x57777b	FUN_0057777b	41	game/g_570000.c	4644	pending		
-0x5777a4	FUN_005777a4	47	game/g_570000.c	4657	pending		
+0x57765c	FUN_0057765c	123	game/g_570000.c	4586	ported	exe/script.ts:scriptPlayerStructCount	valor 0x14: estruturas do jogador com vida > 0; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
+0x5776d7	FUN_005776d7	38	game/g_570000.c	4609	ported	mission/host.ts:exeValue	valor 0x15: o short +0x42 da estrutura; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
+0x5776fd	Script_ValueTeleportation	126	game/g_570000.c	4619	ported	exe/script.ts:scriptTeleportation	valor 0x16: Map_UnitAtCell + Unit_TeleportTo 0x55a96c, 1/0; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
+0x57777b	FUN_0057777b	41	game/g_570000.c	4644	ported	script/runtime.ts:evaluate	valor 0x17: ScenarioGetVar(p0) (Scenario.dll ordinal 1); pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
+0x5777a4	FUN_005777a4	47	game/g_570000.c	4657	ported	script/runtime.ts:evaluate	valor 0x18: ScenarioGetVar(p0 + 0x2f0); pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
 0x5777d3	FUN_005777d3	132	game/g_570000.c	4670	ported	scriptSpellOnTile	valor 0x19 Spell on Tile (exe/script.ts); pares m93/m94/m95_script 312/312 (tools/re/oracle/script_pairs.py)
 0x577857	FUN_00577857	86	game/g_570000.c	4691	ported	scriptSpellOnUnit	valor 0x1a Spell on Unit (exe/script.ts); pares m96_script 39/39
-0x5778ad	FUN_005778ad	125	game/g_570000.c	4706	pending		
+0x5778ad	FUN_005778ad	125	game/g_570000.c	4706	ported	exe/script.ts:scriptCenteredOnTile	valor 0x1b: unidade centrada na célula; pares tools/re/oracle/value_pairs.py (13 missões, ~15k chamadas; game/src/sim/test/exe_script.ts)
 0x57792a	FUN_0057792a	55	game/g_570000.c	4726	pending		
-0x577961	FUN_00577961	33	game/g_570000.c	4737	pending		
-0x577b16	FUN_00577b16	258	game/g_570000.c	4801	pending		
+0x577961	FUN_00577961	33	game/g_570000.c	4737	ported	script/runtime.ts:SetScenarioVariable	ScenarioSetVar(p0, p1) (ordinal 2)
+0x577b16	FUN_00577b16	258	game/g_570000.c	4801	ported	script/runtime.ts:SetSubobjective	a variável n + 0x2f0 do Scenario.dll: 1 só de 0; 2 → 3 (msg 0xfd se não tinha o bit 2; nada se 4); 4 → 5 (msg 0xfe); o resto cru. O vetor da DLL zerado a cada missão [est]
 0x577c18	FUN_00577c18	48	game/g_570000.c	4837	ported	script/runtime.ts:setVariable	+1 na posição do número da variável no vetor
 0x577c48	FUN_00577c48	34	game/g_570000.c	4848	pending		
 0x577c6a	FUN_00577c6a	35	game/g_570000.c	4858	ported	script/runtime.ts:setVariable	a posição do número da variável no vetor
@@ -1823,7 +1823,7 @@ addr	name	size	file	line	status	ts	note
 0x57877d	FUN_0057877d	117	game/g_570000.c	5397	pending		
 0x5787f2	FUN_005787f2	68	game/g_570000.c	5419	pending		
 0x578836	FUN_00578836	68	game/g_570000.c	5437	pending		
-0x57887a	FUN_0057887a	137	game/g_570000.c	5455	pending		
+0x57887a	FUN_0057887a	137	game/g_570000.c	5455	ported	mission/host.ts:setUnitParameter	p0 6 → +0x94, 0xf → +0xbe, 0x10 → +0xc0 crus + aviso ao cliente 0x503672; a queda com vida ≤ 0 (knockOut) é da porta [est]
 0x578910	Cheat_AltKeyDebugger	909	game/g_570000.c	5487	pending		
 0x578ccb	FUN_00578ccb	975	game/g_570000.c	5618	pending		
 0x57909a	FUN_0057909a	1276	game/g_570000.c	5703	pending		

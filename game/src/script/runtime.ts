@@ -280,10 +280,13 @@ export class ScriptRuntime {
   private loadSlots(): void {
     if (this.slotsReady) return;
     this.slotsReady = true;
-    const bound = this.host.unitBound?.bind(this.host);
+    const h = this.host, bound = h.unitBound?.bind(h);
+    const resolves = (q: { type: string; value: number }): boolean =>
+      q.type === "unit" ? !bound || bound(q.value) : q.type === "group" ? h.groupBound?.(q.value) ?? true
+        : q.type === "player" ? h.playerBound?.(q.value) ?? true : q.type === "structure" ? h.structureBound?.(q.value) ?? true : true;
     let i = 0;
     for (const v of this.script.valueList) {
-      if (bound && v.kind !== CheckKind.Constant && v.params.some(q => q.type === "unit" && !bound(q.value))) {
+      if (bound && v.kind !== CheckKind.Constant && !v.params.every(resolves)) {
         this.dropped.add(v.seq); this.slotOfSeq.set(v.seq, 0); continue;
       }
       const k = bound ? i : (v.index ?? i);
@@ -299,9 +302,11 @@ export class ScriptRuntime {
   private exeValue(v: ScriptRecord): number | null {
     switch (v.kind) {
       case CheckKind.Vip: return null;                                        // 0x577600: só +0xbe14 += 1 se a unidade morreu
-      case CheckKind.UnitParameter: return this.p(v, 1) === 6 ? this.evaluate(v.seq) : null;   // 0x5771a8
+      case CheckKind.UnitParameter:                                           // 0x5771a8: só o parâmetro 6 (a vida +0x94)
+        return this.p(v, 1) === 6 ? this.host.exeValue?.(v.kind, v.params.map(q => q.value)) ?? this.evaluate(v.seq) : null;
       case CheckKind.Variable: return this.getVariable(this.p(v, 0));          // 0x57762e: o vetor na posição p0
       case 11: case 13: return null;                                          // 0x57739d, 0x5773f9: vazios
+      case CheckKind.ScenarioVariable: case CheckKind.Subobjective: return this.evaluate(v.seq);   // 0x57777b/0x5777a4: ScenarioGetVar
       default: return this.host.exeValue?.(v.kind, v.params.map(q => q.value)) ?? this.evaluate(v.seq);
     }
   }
@@ -506,10 +511,15 @@ export class ScriptRuntime {
         if (h.setScenarioVariable) h.setScenarioVariable(p(0), p(1));
         else this.scenarioVariables.set(p(0), p(1));
         break;
-      case InstantKind.SetSubobjective:
-        this.subobjectives.set(p(0), p(1));
-        h.setSubobjective(p(0), p(1));
+      case InstantKind.SetSubobjective: {
+        // 0x577b16: a variável ScenarioGetVar/SetVar(n + 0x2f0) do Scenario.dll — 1 só de 0; 2 vira 3 (se não era 4); 4 vira 5; o resto
+        // como vem. O "Get subobjective" (valor 0x18) lê o guardado. A interface recebe o pedido quando a variável muda.
+        const n = p(0), v = p(1), cur = this.subobjectives.get(n) ?? 0;
+        const next = v === 1 ? (cur === 0 ? 1 : cur) : v === 2 ? (cur === 4 ? cur : 3) : v === 4 ? 5 : v;
+        this.subobjectives.set(n, next);
+        if (next !== cur || (v !== 1 && v !== 2)) h.setSubobjective(n, v);
         break;
+      }
       case InstantKind.SetMusicNode:
         handled = this.call("setMusicNode", () => h.setMusicNode?.(p(0), p(1), [p(2), p(3), p(4), p(5), p(6), p(7)]));
         break;

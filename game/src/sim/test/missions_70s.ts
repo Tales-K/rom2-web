@@ -13,7 +13,7 @@
  *      da ponte (66,50) some: Tile Spell Duration); caçadores (41) vão até o ancião (63,16); ouro 100000. Falhas 5, 6, 7.
  *   72 The Disappearing Caravans: 4 runas (itens 68-71) em orcs/monstros; Dina as leva aos painéis (102,78) e (20,47); ouro 500000. Só falhas do motor.
  *   73 A Rebel Stronghold: jogador 6 (defensores do castelo) morto = vitória; aldeões (jogador 5) atacados = falha 5.
- *   74 Minge the Shaman (guerreiro): orcs mortos (resta o xamã 102) + falar com ele; ogro meio morto (35) acorda; falha 5 = xamã morto.
+ *   74 Minge the Shaman (guerreiro): orcs mortos (resta o xamã 102) + falar com ele; ogro meio morto (35) levanta com a cura; falha 5 = xamã morto.
  *   75 The Old Warrior (guerreira): filho 81, líder 66 (Igles perto dele), moça 67 segue Igles até o filho; falhas 5, 6, 7, 8.
  *   76 The Dangerous Forest (maga): druida 57, druida sábio 62 (caçadores mortos), segue o grupo até (46,17); falhas 5, 6.
  *   77 A Mage's Spirit (mago): necromante 139 -> bom necromante 144 (passa para o jogador) -> amigo 175 -> túmulo (48,25); falhas 5, 6, 7, 8.
@@ -294,13 +294,11 @@ async function m72(): Promise<void> {
     at(r, h, l.x, l.y + 1); w.command(h, { type: "pickup", x: l.x, y: l.y }); settle(r, 60 + CYC1);
     check(hasItemId(h.items, x.item), `${rune}: herói pega a runa`);
   };
-  const toDina = (rune: keyof typeof RUNES): void => {
-    const x = RUNES[rune];
-    h.items = h.items.filter(i => i !== x.item); dina.items = [...dina.items, x.item];
-  };
+  // o herói passa a runa à Dina: na interface, solta na Dina (0x40c5d1: o saco na célula dela) e ela o recolhe; aqui o "Give item" 0x577f8d
+  const toDina = (rune: keyof typeof RUNES): void => { w.scriptGiveItem(h, dina, Number(RUNES[rune].item)); };
   at(r, dina, 18, 130);
   carry("air"); settle(r);
-  check(has(r, 6) && has(r, 8) && sub(r, 1) === 1, "herói com a runa do ar: msg 6 e, como a mochila é dele, a Dina já \"a tem\" (msg 8, subs)");
+  check(has(r, 6) && !has(r, 8) && !sub(r, 1), "herói com a runa do ar: msg 6 (v74 = 1); a Dina ainda não a tem (0x5775b1 lê a mochila dela): sem msg 8 nem subs");
   toDina("air"); settle(r);
   check(has(r, 8) && sub(r, 1) === 1 && sub(r, 2) === 1 && sub(r, 3) === 1 && sub(r, 4) === 1, `runa com a Dina: msg 8, subs 1-4 ativos (${[...r.subs].join(";")})`);
   carry("earth"); toDina("earth"); carry("fire"); toDina("fire"); carry("water"); toDina("water");
@@ -324,22 +322,19 @@ async function m72(): Promise<void> {
   console.log("[72] ordem trocada (água primeiro) e runa direto com a Dina; falhas do motor");
   r = start(); w = r.b.world; h = r.b.hero; dina = unit(r, 10003);
   settle(r, 5);
-  for (const k of ["water", "air", "earth", "fire"] as const) dina.items = [...dina.items, RUNES[k].item];
+  for (const k of ["water", "air", "earth", "fire"] as const) w.scriptAddItem(dina, Number(RUNES[k].item));
   at(r, dina, 20, 47); settle(r, 30 + CYC1);
   check(has(r, 5) && w.diplomacyValue(4, 1) === 0 && !r.outcome, "água primeiro: painel 2 abre a água, sem desfecho");
   check(has(r, 8) && sub(r, 3) === 1, "runa do ar direto com a Dina: msg 8 (v74 = 2) e subs 3/4");
   at(r, dina, 102, 78); settle(r, 30 + CYC1);
   check(r.outcome?.ok === true && r.gold === 500000, `painel 1 depois: Mission Complete + 500000 (${JSON.stringify(r.outcome)})`);
-  // a mochila do jogo ainda é só do herói: as runas ficam com ele e a Dina nos painéis basta (MissionHost.heroItemsCountForCompanions)
+  // as runas no bolso do herói não valem para a Dina (o exe lê a mochila +0x7c da unidade citada, 0x5775b1/0x5773aa)
   r = start(); w = r.b.world; h = r.b.hero; dina = unit(r, 10003);
   settle(r, 5);
-  for (const k of ["air", "earth", "fire", "water"] as const) h.items = [...h.items, RUNES[k].item];
+  for (const k of ["air", "earth", "fire", "water"] as const) w.scriptAddItem(h, Number(RUNES[k].item));
   at(r, dina, 102, 78); settle(r, 30 + CYC1);
-  // a mochila do herói (+0x7c) já traz a do perfil (2 poções do herói padrão, 0x4ea6ab): contam só as runas
   const runesOf = (u: Unit) => u.items.filter(i => Object.values(RUNES).some(x => x.item === i));
-  check(has(r, 2) && has(r, 3) && has(r, 4) && runesOf(h).length === 1 && runesOf(h)[0] === RUNES.water.item && dina.items.length === 0, `runas no bolso do herói: a Dina no painel 1 as usa e elas saem do herói (${h.items.join(",")})`);
-  at(r, dina, 20, 47); settle(r, 30 + CYC1);
-  check(r.outcome?.ok === true && r.gold === 500000 && runesOf(h).length === 0, `painel 2 com a runa da água do herói: Mission Complete + 500000 (${JSON.stringify(r.outcome)})`);
+  check(has(r, 9) && !has(r, 2) && !has(r, 3) && !has(r, 4) && runesOf(h).length === 4 && !r.outcome, `runas no bolso do herói: a Dina no painel 1 só acha o painel (msg 9), as runas ficam com ele (${h.items.join(",")})`);
   r = start(); settle(r, 5); r.b.world.kill(unit(r, 10003)); settle(r, 30 + CYC1);
   check(failCause(r) === 4, `Dina morta (a missão depende dela): falha causa 4 (${JSON.stringify(r.outcome)})`);
   companionsFail(start, false);
@@ -429,9 +424,12 @@ async function m74(): Promise<void> {
   check(has(r, 1) && !r.outcome && !sub(r, 1), "msg 1, sem desfecho");
   check(ogre.downed && ogre.corpseHp === 0 && ogre.helpless && r.b.host.unitAlive(35) && r.b.host.unitParameter(35, 6) === 0, `ogro meio morto (35): vida do script 0 (Set Unit Parameter) = inconsciente de verdade (vida exatamente 0, estável), existe para o script, sem o gatilho "Ogre healed" no 1º ciclo`);
   check(!has(r, 2) && w.diplomacyValue(1, 3) === 1, "ogros (jogador 3) hostis ao herói até acordarem o ogro");
-  // ogro acorda quando o grupo chega perto: msg 2, paz com os ogros e ele marcha até (132,131)
+  // o exe não acorda a caída por proximidade (o refém da m50_join fica 150 s com vida 0 e o herói perto não muda o 0x5771a8): só a cura
   at(r, h, ogre.cx + 2, ogre.cy); settle(r, 40 + CYC1);
-  check(!ogre.helpless && has(r, 2) && w.diplomacyValue(1, 3) === 0 && w.diplomacyValue(3, 1) === 0, "herói perto do ogro: msg 2 e paz com os ogros");
+  check(ogre.helpless && !has(r, 2) && r.b.host.unitParameter(35, 6) === 0, "herói perto do ogro: continua caído (vida 0)");
+  // curado (o Heal do jogador (Unit_AddHeal 0x510484 → Unit_Revive 0x510534; aqui `World.revive`)): msg 2, paz com os ogros e ele marcha até (132,131)
+  w.revive(ogre, Math.ceil(ogre.maxHp * 0.1), true); settle(r, 40 + CYC1);
+  check(!ogre.helpless && has(r, 2) && w.diplomacyValue(1, 3) === 0 && w.diplomacyValue(3, 1) === 0, "ogro curado: msg 2 e paz com os ogros");
   check(ogre.ai?.type === "move" && ogre.ai.x === 132 && ogre.ai.y === 131, "o ogro volta a andar até o ponto (132,131)");
   const g0 = distTo(ogre, 132, 131);
   run(r, TICKS_PER_SEC * 60, () => { h.hp = h.maxHp; });
@@ -442,7 +440,7 @@ async function m74(): Promise<void> {
   r = start(); w = r.b.world; h = r.b.hero;
   // o 1.º ciclo do script (gatilho Start: "Ogre health to 0") é o do 1.º pensamento (0x56fe4d → 0x57485b, relógio ≡ 7), não o 1.º tique
   settle(r, TICKS_PER_SEC + 4); w.revive(unit(r, 35), Math.ceil(unit(r, 35).maxHp * 0.3), true); settle(r, 30 + CYC1);   // cura (os ogros são hostis ao herói: o Heal do jogador não vale; aqui o script/cura de fora)
-  check(has(r, 2) && w.diplomacyValue(1, 3) === 0, "ogro curado (vida >= 25%) acorda mesmo sem ninguém perto");
+  check(has(r, 2) && w.diplomacyValue(1, 3) === 0, "ogro curado (vida > 0) acorda mesmo sem ninguém perto");
   r = start(); w = r.b.world; h = r.b.hero;
   settle(r, 5); at(r, h, 66, 125); settle(r, 60 + CYC1);
   check(unit(r, 35).alive || (unit(r, 35).downed && unit(r, 35).corpseHp === 0), "ogro meio morto não é atacado pela IA do grupo enquanto dorme (vivo ou ainda na vida 0)");

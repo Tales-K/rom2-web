@@ -7,7 +7,7 @@
  * gatilhos do script (teletransporta entre os pontos) e MATA (w.kill) o que o script exige morto; cobre as falhas do script e as do motor
  * (causa 2 = herói, 3 = Igles, 4 = Dina). Trechos reais (enxame, escolta, armadilha de teleporte, bando de morcegos) provam caminho/IA.
  *   50 Ancient Forest: fala com caçador/aldeão/druidas (msgs 2, 5, 8) -> o enxame de zumbis (grupo 7) marcha até o druida 40; matá-lo cumpre a
- *      sub 1; o druida 40 pede a cratera (sub 2); grupo 5 morto -> agradece e vence. O refém ogro (44, vida 0) acorda ao chegar perto e libera a 52
+ *      sub 1; o druida 40 pede a cratera (sub 2); grupo 5 morto -> agradece e vence. O refém ogro (44, vida 0) levanta com a cura e libera a 52
  *      (vars[780] = 1). Falhas 5 (druida 40 morto), 2, 3, 4.
  *   51 Rebel Battalion: 3 grupos de necromantes (2, 3, 4) mortos, falar com o cavaleiro 14 -> vitória. Falha 5 = cavaleiros atacados.
  *   52 The Hermit: ancião, druida solitário 43 (exige Os mortos), guarda 1 (122,97), druida chefe 44 (morcegos grupo 6 mortos), guarda 2;
@@ -152,11 +152,13 @@ async function m50(): Promise<void> {
   check(r.outcome?.ok === true && has(r, 17), `druida agradece: Mission Complete + msg 17 (${JSON.stringify(r.outcome)})`);
   check(noUnsupported(r), "script sem ações sem suporte");
 
-  // refém ogro: acorda quando o grupo chega perto; libera a 52 (vars[780] = 1) para o motor de campanha
+  // refém ogro: caído com vida 0 (o exe não o acorda por proximidade: m50_join, 150 s com vida 0); curado, libera a 52 (vars[780] = 1)
   console.log("[50] refém ogro (missão 52) e Igles/Dina");
   r = start(); w = r.b.world; h = r.b.hero;
   settle(r, 10 + CYC1);
   beside(r, h, 44); settle(r);
+  check(!has(r, 20) && svar(r, 780) === 0, "herói ao lado do refém: continua caído");
+  w.revive(unit(r, 44), 10, true); settle(r);   // o Heal do jogador (Unit_AddHeal 0x510484 → Unit_Revive 0x510534; aqui `World.revive`)
   check(has(r, 20) && has(r, 250) && svar(r, 780) === 1, `refém acorda: msgs 20/250 e vars[780] = 1 (${svar(r, 780)})`);
   // o druida macho (32) também dispara o enxame (v74), por qualquer um do grupo
   r = start(); settle(r, 5); beside(r, r.b.hero, 32); settle(r);
@@ -172,10 +174,10 @@ async function m50(): Promise<void> {
 
   // contrato com o motor de campanha: 52 só aparece com vars[780] = 1 (refém ogro acordado) no MissionResult
   {
-    const withOgre = start(); settle(withOgre, 5); beside(withOgre, withOgre.b.hero, 44); settle(withOgre);
+    const withOgre = start(); settle(withOgre, 5); withOgre.b.world.revive(unit(withOgre, 44), 10, true); settle(withOgre);
     const stA = campaignUpTo(50, false, false);
     onMissionResult(stA, campaignData!, { id: 50, outcome: "complete", scenarioVars: sceneVars(withOgre) });
-    check(availableMissions(stA).includes(52), "campanha: 50 vencida com o refém acordado (vars[780] = 1) libera a missão 52");
+    check(availableMissions(stA).includes(52), "campanha: 50 vencida com o refém curado (vars[780] = 1) libera a missão 52");
     const noOgre = start(); settle(noOgre, 5);
     const stB = campaignUpTo(50, false, false);
     onMissionResult(stB, campaignData!, { id: 50, outcome: "complete", scenarioVars: sceneVars(noOgre) });

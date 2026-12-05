@@ -168,6 +168,8 @@ export class TestMap extends MapRec {
       if (this.cm.has(addr)) s.vtbl = this.cm.u32(addr) >>> 0;
       s.addr = addr >>> 0;
       if (this.cm.has(addr + 4)) s.f04 = this.cm.u32(addr + 4) >>> 0;
+      if (this.cm.has(addr + 8)) s.f08 = this.cm.u32(addr + 8) | 0;
+      if (this.cm.has(addr + 0x14) && this.cm.u32(addr + 0x14) !== 0) s.owner = playerFrom(this.cm, this.cm.u32(addr + 0x14));   // valor 0x14 do script
       if (this.cm.has(addr + 0xe)) s.fe = this.cm.u16(addr + 0xe);
       if (this.cm.has(addr + 0x40)) s.f40 = this.cm.u8(addr + 0x40);
       if (this.cm.has(addr + 0x6c)) s.f6c = this.cm.u32(addr + 0x6c) | 0;
@@ -429,7 +431,7 @@ export function checkMap(cm: CallMem, m: TestMap, before: Uint8Array): string | 
 
 export type Field = [off: number, size: 1 | 2 | 4, key: string, signed?: boolean];
 export const UNIT_FIELDS: Field[] = [
-  [0x00, 4, "vtbl"], [0x04, 4, "f04"], [0x0e, 2, "f0e"], [0x1c, 4, "f1c"], [0x40, 4, "f40"], [0x43, 1, "f43"], [0x44, 4, "f44"], [0x48, 1, "f48"], [0x49, 1, "size"], [0x4a, 1, "kind"],
+  [0x00, 4, "vtbl"], [0x04, 4, "f04"], [0x08, 4, "f08"], [0x0e, 2, "f0e"], [0x1c, 4, "f1c"], [0x40, 4, "f40"], [0x43, 1, "f43"], [0x44, 4, "f44"], [0x48, 1, "f48"], [0x49, 1, "size"], [0x4a, 1, "kind"],
   [0x4c, 1, "f4c"], [0x50, 4, "task"], [0x54, 4, "act"], [0x58, 4, "f58"], [0x5c, 4, "f5c"], [0x60, 4, "f60"], [0x64, 4, "f64"],
   [0x6c, 1, "f6c"], [0x86, 2, "f86", true], [0x88, 2, "f88", true], [0x8c, 2, "speed", true], [0x94, 2, "f94", true], [0x96, 2, "f96", true],
   [0x98, 2, "f98", true], [0x9a, 2, "mana", true], [0x9c, 2, "f9c", true], [0x9e, 2, "f9e", true], [0xa2, 1, "fa2"], [0xa3, 1, "fa3"], [0xa5, 1, "fa5"],

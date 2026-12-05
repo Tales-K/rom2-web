@@ -3,9 +3,12 @@
  * Traduz ids do script (`unit#N`, `group#N`, 10001 = herói) para unidades do `World`.
  */
 import {
-  scriptGroupCount, scriptNearestPlayerUnit, scriptPointUnitDistance, scriptSpellOnTile, scriptSpellOnUnit, scriptTileSpellDuration, scriptUnitAlive,
-  scriptUnitInBox, scriptUnitInCircle, scriptUnitSpellDuration, scriptUnitsDistance,
+  scriptAttackTarget, scriptCenteredOnTile, scriptDiplomacy, scriptGroupCount, scriptHasItem, scriptItemToPoint, scriptNearestPlayerUnit,
+  scriptPlayerStructCount, scriptPlayerUnitCount, scriptPointUnitDistance, scriptSackAt, scriptSpellOnTile, scriptSpellOnUnit,
+  scriptTeleportation, scriptTileSpellDuration, scriptUnitAlive, scriptUnitInBox, scriptUnitInCircle, scriptUnitSpellDuration,
+  scriptUnitsDistance,
 } from "../sim/exe/script";
+import { fn_0x551edb } from "../sim/exe/wave";
 import { FAR_AWAY, HERO_UNIT_ID, type Cell, type GroupCommand, type ScriptHost, type ScriptLogLevel } from "../script";
 import type { Unit, World } from "../sim/world";
 import { buildSpell, type SpellTable } from "../sim/spells";
@@ -40,7 +43,7 @@ export interface HostState {
   /** save antigo (antes do F2 item 12 D1): a vida das estruturas no host (0..100; alavancas 0 = ligada, 100 = desligada) — só as
    *  alavancas/altares voltam (1/0); hoje a vida é a +0x42 dos objetos de estrutura do exe, salva com o MapRec (`MapRecJson.sh`) */
   buildingHp?: [number, number][];
-  /** unidades "caídas" (vida 0 para o script) e os subconjuntos fraca/vinda do mapa */
+  /** save antigo: as unidades "caídas" do motor antigo (o acordar por proximidade saiu na F5; ignorados) */
   dazed?: number[];
   weak?: number[];
   mapDazed?: number[];
@@ -56,12 +59,6 @@ export class MissionHost implements ScriptHost {
   /** id de grupo -> unidades */
   readonly groups = new Map<number, Unit[]>();
   readonly scenarioVars = new Map<number, number>();
-  /** unidades do mapa com vida inicial 0 (inconscientes): o script as vê com vida 0 até alguém do jogador se aproximar */
-  readonly dazed = new Set<Unit>();
-  /** subconjunto de `dazed` deixado com 1 de vida pelo script ("Set Unit Parameter" 6 = 0): acorda também ao ser curado (vida ≥ 25%) */
-  readonly weak = new Set<Unit>();
-  /** subconjunto de `dazed` que veio da vida 0 do MAPA (refém da 50, druida chefe da 101): ao acordar por proximidade volta à vida cheia (acordar com 5% no meio dos inimigos o matava) */
-  readonly mapDazed = new Set<Unit>();
   /** spells.json (para as magias lançadas pelo script); preenchido por buildMission */
   spellTable?: SpellTable;
 
@@ -93,7 +90,6 @@ export class MissionHost implements ScriptHost {
     const ids = (s: Iterable<Unit>): number[] => [...s].map(u => u.id);
     return {
       scenarioVars: [...this.scenarioVars],
-      dazed: ids(this.dazed), weak: ids(this.weak), mapDazed: ids(this.mapDazed),
       units: [...this.units].map(([k, u]) => [k, u.id] as [number, number]),
       groups: [...this.groups].map(([g, l]) => [g, ids(l)] as [number, number[]]),
     };
@@ -109,12 +105,6 @@ export class MissionHost implements ScriptHost {
     const pick = (ids: number[]): Unit[] => ids.map(id => w.get(id)).filter((u): u is Unit => !!u);
     if (s.units) for (const [k, id] of s.units) { const u = w.get(id); if (u) this.units.set(k, u); }
     if (s.groups) for (const [g, ids] of s.groups) this.groups.set(g, pick(ids));
-    if (s.dazed) {
-      for (const [set, ids] of [[this.dazed, s.dazed], [this.weak, s.weak ?? []], [this.mapDazed, s.mapDazed ?? []]] as const) { set.clear(); for (const u of pick(ids)) set.add(u); }
-    } else {
-      // save v1 (sem os conjuntos): quem não está mais inconsciente já acordou
-      for (const set of [this.dazed, this.weak, this.mapDazed]) for (const u of [...set]) if (!u.helpless) set.delete(u);
-    }
   }
 
   bindUnit(scriptId: number, u: Unit): void { if (scriptId) this.units.set(scriptId, u); }
@@ -126,67 +116,56 @@ export class MissionHost implements ScriptHost {
 
   private u(ref: number): Unit | undefined { return this.units.get(ref); }
   unitBound(ref: number): boolean { return this.units.has(ref); }
-  /** Os valores portados do despachante 0x574955 (F5; sim/exe/script.ts), pelo registro da unidade resolvida na carga: grupo (1), caixa (2),
-   *  círculo (3), vida (4, parâmetro 6), viva (5), distâncias (6, 7, 0xf). Os outros tipos ficam com o cálculo do runtime. */
+  /** A carga 0x562745 resolve o grupo (0x5626bc), o jogador (0x562633) e a estrutura (0x565770) do valor; sem eles o valor não é criado. */
+  groupBound(g: number): boolean { return this.world.exeGroups.has(g); }
+  playerBound(p: number): boolean { return this.world.exePlayers.has(p); }
+  structureBound(id: number): boolean { return !!this.world.exeStructById(id); }
+  /** Os valores do despachante 0x574955 (F5; sim/exe/script.ts, pares de tools/re/oracle/value_pairs.py em sim/test/exe_script.ts), pelos
+   *  registros resolvidos na carga: a unidade (+0x5c, a 2.ª +0x68), o grupo (+0x60), o jogador (+0x64, o 2.º +0x68), o item (+0x6c = o
+   *  parâmetro + 0xe18, caso 8 de 0x562745) e a estrutura (+0x70). Os parâmetros numéricos são os do JSON depois das referências. As
+   *  variáveis, as constantes, o VIP e os tipos 0x17/0x18 (Scenario.dll) ficam no runtime. */
   exeValue(kind: number, ps: readonly number[]): number | undefined {
-    const r = (k: number) => this.u(ps[k]!)?.rec, n = (k: number) => ps[k] ?? 0;
+    const w = this.world, wd = w.exeWorld, r = (k: number) => this.u(ps[k]!)?.rec, n = (k: number) => ps[k] ?? 0;
+    const pl = (k: number) => w.exePlayers.get(n(k)), item = (k: number) => ((n(k) + 0xe18) << 16) >> 16;
     switch (kind) {
-      case 1: return scriptGroupCount(this.world.exeGroups.get(n(0)));
+      case 1: return scriptGroupCount(w.exeGroups.get(n(0)));
       case 2: { const u = r(0); return u && scriptUnitInBox(u, n(1), n(2), n(3), n(4)); }
       case 3: { const u = r(0); return u && scriptUnitInCircle(u, n(1), n(2), n(3)); }
+      case 4: { const u = r(0); return u && n(1) === 6 ? (u.f94 << 16) >> 16 : undefined; }   // 0x5771a8: a vida +0x94 (i16)
       case 5: { const u = r(0); return u && scriptUnitAlive(u); }
       case 6: { const a = r(0), b = r(1); return a && b && scriptUnitsDistance(a, b); }
       case 7: { const u = r(0); return u && scriptPointUnitDistance(u, n(1), n(2)); }
-      case 4: { const u = r(0); return u && n(1) === 6 ? (u.f94 << 16) >> 16 : undefined; }   // 0x5771a8: a vida +0x94 (i16)
-      case 15: return scriptNearestPlayerUnit(this.world.exeWorld, this.world.exePlayers.get(n(0)), n(1), n(2));
+      case 8: { const p = pl(0); return p && scriptPlayerUnitCount(wd, p); }
+      case 9: { const u = r(0); return u && scriptAttackTarget(wd, u); }
+      case 10: { const a = pl(0), b = pl(1); return a && b && scriptDiplomacy(wd, a, b); }
+      case 12: case 17: { const u = r(0); return u && scriptHasItem(wd, u, item(1)); }
+      case 14: return scriptSackAt(wd, n(0), n(1));
+      case 15: return scriptNearestPlayerUnit(wd, pl(0), n(1), n(2));
+      case 16: { const u = r(0); return u && scriptItemToPoint(wd, u, item(1), n(2), n(3)); }
+      case 20: { const p = pl(0); return p && scriptPlayerStructCount(wd, p); }
+      case 21: { const s = w.exeStructById(n(0)); return s && (s.hp << 16) >> 16; }   // 0x5776d7: a vida +0x42 (i16) da estrutura
+      case 22: return this.teleportation(n(0), n(1), n(2), n(3));
+      case 25: return scriptSpellOnTile(wd, n(0), n(1), n(2));
+      case 26: { const u = r(0); return u && scriptSpellOnUnit(u, n(1)); }
+      case 27: { const u = r(0); return u && scriptCenteredOnTile(u, n(2), n(3)); }
     }
     return undefined;
   }
 
   // ------------------------------------------------------------------ consultas
-  /** Unidades fora de fase (Phase out) continuam medindo distância: ligado na missão 84, em que Tekel (70) é um marcador invisível desde o início
-   *  e o script mede a distância até ele (docs/GAPS.md [MISSÕES-E]). Nas demais missões fora de fase = ausente (9999). */
-  measurePhased = false;
+  /** A posição para o caminho sem o exe (`exeValue` mede pelo registro): os handlers de distância (0x577268, 0x57714d, 0x57745b) não
+   *  olham a fase, então a unidade fora de fase (Tekel da 84, as pirâmides das 93-96) também é medida (saiu o `measurePhased` [est]). */
   unitPosition(ref: number): Cell | null {
     const u = this.u(ref);
-    return u && (u.active || (this.measurePhased && u.alive)) ? { x: u.x, y: u.y } : null;
+    return u && u.alive ? { x: u.x, y: u.y } : null;
   }
-  /** A unidade "existe" para o script: de pé ou inconsciente (vida exatamente 0, estável: é o "vida 0" dos mapas/scripts, ex. o refém da 50).
-   *  Quem está sangrando (vida < 0) ou já morreu conta como morto [est: o exe não foi lido neste ponto; mantém o comportamento de antes,
-   *  em que o script via a queda como a morte]. */
+  /** A unidade "existe" para o script: de pé ou caída com a vida exatamente 0 (o refém da 50). */
   private exists(u: Unit): boolean { return u.alive || isUnconscious(u); }
   unitAlive(ref: number): boolean { const u = this.u(ref); return !!u && this.exists(u); }
-  unitParameter(ref: number, param: number): number {
-    const u = this.u(ref);
-    if (!u || !this.exists(u)) return 0;
-    if (param === 6 && this.dazed.has(u)) {
-      // unidade "caída" (vida 0 no mapa, ex.: o refém da missão 50): só acorda (vida > 0 para o script) quando alguém do jogador chega perto
-      // ou é curada (vida ≥ 25%); acordar = levantar de verdade (World.revive)
-      if ((this.weak.has(u) && u.alive && u.hp >= u.maxHp * 0.25) || this.nearestPlayerUnitDistance(1, Math.floor(u.x), Math.floor(u.y)) <= 3) this.wake(u);
-      else return 0;
-    }
-    return param === 6 ? Math.ceil(u.alive ? u.hp : 0) : 0;
-  }
-  /** Fim do "vida 0" do script: do mapa → vida cheia (acordar com 5% no meio dos inimigos o matava); do script → 5%. */
-  private wake(u: Unit): void {
-    this.dazed.delete(u); this.weak.delete(u);
-    const full = this.mapDazed.delete(u);
-    if (!u.alive) this.world.revive(u, full ? u.maxHp : Math.max(1, Math.round(u.maxHp * 0.05)), true);
-    else if (full && u.hp < u.maxHp * 0.25) u.hp = u.maxHp;
-    u.helpless = false;
-  }
+  /** "Get unit parameter" fora do vetor do exe (o `exeValue` 4 é o do jogo): a vida +0x94 crua. */
+  unitParameter(ref: number, param: number): number { const u = this.u(ref); return u && param === 6 ? u.hp : 0; }
   unitIsAttacking(ref: number): boolean { const u = this.u(ref); return !!u && (u.state === "attack" || u.state === "cast" || u.order.type === "attack"); }
-  /** Itens do herói contam para os companheiros (Igles/Dina): ligado na missão 72, em que só a Dina pode usar as runas nos painéis e a mochila do
-   *  jogo ainda é só do herói (docs/GAPS.md [MISSÕES-D]); com a Dina carregando a runa, vale o que ela tem. */
-  heroItemsCountForCompanions = false;
-  private carrier(ref: number, id: string): Unit | undefined {
-    const u = this.u(ref);
-    if (!u) return undefined;
-    if (hasItemId(u.items, id) || !this.heroItemsCountForCompanions || (ref !== 10002 && ref !== 10003)) return u;
-    const h = this.hero;
-    return h && hasItemId(h.items, id) ? h : u;
-  }
-  unitHasItem(ref: number, item: number): boolean { const id = gameItem(item); const c = this.carrier(ref, id); return !!c && hasItemId(c.items, id); }
+  unitHasItem(ref: number, item: number): boolean { const id = gameItem(item); const u = this.u(ref); return !!u && hasItemId(u.items, id); }
   unitPlayer(ref: number): number { return this.u(ref)?.player ?? 0; }
   /** valores 1 e "unidades do jogador": a unidade sai do grupo e da lista do dono só na morte consumada (0x52b459: ação 0x10 → 0x51618e →
    *  0x52afd2 / 0x53afb0) — a caída (ação < 0x10, vida < 0) ainda conta */
@@ -229,20 +208,18 @@ export class MissionHost implements ScriptHost {
   phaseOutGroup(g: number): void { for (const u of this.groups.get(g) ?? []) this.world.phaseOut(u); }
   phaseInGroup(g: number): void { for (const u of this.groups.get(g) ?? []) this.world.phaseIn(u); }
   teleportUnit(ref: number, x: number, y: number): void { const u = this.u(ref); if (u) this.world.teleport(u, x, y); }
+  /** "Set unit parameter" (0x57887a): o parâmetro 6 = a vida +0x94, 0xf = +0xbe, 0x10 = +0xc0 (shorts crus) e o aviso ao cliente
+   *  (0x503672). A vida ≤ 0 derruba a unidade no passo seguinte da máquina 0x50f12c: aqui o `knockOut` (a nossa queda dela, sem animação
+   *  nem falha [est]); a caída não regenera e só levanta com o Heal (Unit_AddHeal 0x510484 → Unit_Revive 0x510534; m50_join: o refém
+   *  fica com 0 de vida 150 s com a regeneração 90). */
   setUnitParameter(ref: number, param: number, value: number): void {
     const u = this.u(ref);
-    if (!u || !this.exists(u) || param !== 6) return;
-    if (value <= 0) {
-      // vida 0 pelo script (ogro meio morto da missão 74): a unidade fica inconsciente de verdade (vida exatamente 0, deitada, estável) e o
-      // script a vê com 0 até alguém do jogador chegar perto ou a cura passar de 25%; sem o `dazed` o gatilho "Ogre healed" dispararia no 1º ciclo
-      this.world.knockOut(u);
-      this.dazed.add(u); this.weak.add(u);
-      return;
-    }
-    this.dazed.delete(u); this.weak.delete(u); this.mapDazed.delete(u);
-    if (!u.alive) this.world.revive(u, Math.min(u.maxHp, value), true);
-    else u.hp = Math.max(1, Math.min(u.maxHp, value));
-    u.helpless = false;
+    if (!u) return;
+    if (param === 6) {
+      u.rec.f94 = (value << 16) >> 16;
+      if (u.alive && u.hp <= 0) this.world.knockOut(u);
+    } else if (param === 0xf) u.rec.fbe = (value << 16) >> 16;
+    else if (param === 0x10) u.rec.fc0 = (value << 16) >> 16;
   }
   changeUnitOwner(ref: number, p: number): void { const u = this.u(ref); if (u) this.setOwner(u, p); }
   changeGroupOwner(g: number, p: number): void { for (const u of this.groups.get(g) ?? []) this.setOwner(u, p); }
@@ -254,11 +231,11 @@ export class MissionHost implements ScriptHost {
   /** "Add item" (0x57800b): o item pelo id na mochila da unidade (`World.scriptAddItem`). O id do jogo: o leitor do script soma 0xe18 ao
    *  argumento de item (caso 8; os scripts das missões só usam 54..71, onde `gameItem` dá o mesmo). */
   addItem(ref: number, item: number): void { const u = this.u(ref); if (u) this.world.scriptAddItem(u, Number(gameItem(item))); }
-  /** "Remove item" (0x578066): um item com o id sai da mochila (uma unidade da pilha) e é destruído. O `carrier` (missão 72) segue. */
-  removeItem(ref: number, item: number): void { const id = gameItem(item), u = this.carrier(ref, id); if (u) this.world.scriptRemoveItem(u, Number(id)); }
+  /** "Remove item" (0x578066): um item com o id sai da mochila (uma unidade da pilha) e é destruído. */
+  removeItem(ref: number, item: number): void { const id = gameItem(item), u = this.u(ref); if (u) this.world.scriptRemoveItem(u, Number(id)); }
   /** "Give item" (0x577f8d): só passa se quem dá o tem (o motor antigo sempre dava). */
   giveItem(from: number, to: number, item: number): void {
-    const id = gameItem(item), a = this.carrier(from, id), b = this.u(to);
+    const id = gameItem(item), a = this.u(from), b = this.u(to);
     if (a && b) this.world.scriptGiveItem(a, b, Number(id));
   }
   /** "Set building health" (0x57855f): o `short +0x42` do objeto de estrutura = o parâmetro, sem limite. */
@@ -300,8 +277,15 @@ export class MissionHost implements ScriptHost {
   setTileSpellDuration(x: number, y: number, spell: number, duration: number): void { scriptTileSpellDuration(this.world.exeWorld, x, y, spell, duration); }
   /** "Spell on Tile" (0x5777d3): a vaga `layer` das áreas da célula (0 fogo/gelo, 2 névoa, 3 parede de pedra...) tem objeto. */
   spellOnTile(x: number, y: number, layer = 0): number { return scriptSpellOnTile(this.world.exeWorld, x, y, layer); }
-  /** V22 "Teleportation" (portal): teleporta a unidade da célula de origem ao destino com a rotina do Teleport; 1 = havia unidade na origem, 0 = vazia (notes/script-teleportation.md). */
-  teleportation(fromX: number, fromY: number, toX: number, toY: number): number { return this.world.portalTeleport(fromX, fromY, toX, toY); }
+  /** Valor 0x16 "Teleportation" (0x5776fd): a unidade da célula de origem (Map_UnitAtCell) vai ao destino por Unit_TeleportTo 0x55a96c;
+   *  1 = havia unidade na origem (mesmo que o destino não sirva e ela fique), 0 = vazia. A apresentação: o salto (de onde saiu). */
+  teleportation(fromX: number, fromY: number, toX: number, toY: number): number {
+    const w = this.world, a = fn_0x551edb(w.exe, ((((fromY << 16) >> 16) * 0x100 + ((fromX << 16) >> 16)) & 0xffff));
+    const u = a ? w.unitByAddr(a) : undefined, fx = u?.cx ?? 0, fy = u?.cy ?? 0;
+    const v = scriptTeleportation(w.exeWorld, fromX, fromY, toX, toY);
+    if (u && (u.cx !== fx || u.cy !== fy)) w.events.push({ type: "teleport", unit: u.id, x: u.cx, y: u.cy, fromX: fx, fromY: fy });
+    return v;
+  }
   /** "Unit Spell Duration" (0x57871f; missão 96: a Stone Curse das estátuas): os efeitos da magia na lista +0x20 ficam com +0x42 = duração. */
   setUnitSpellDuration(ref: number, spell: number, duration: number): void { const u = this.u(ref); if (u) scriptUnitSpellDuration(this.world.exeWorld, u.rec, spell, duration); }
   /** "Spell on Unit" (0x577857): o bit 1 << magia do +0x144 da unidade. */

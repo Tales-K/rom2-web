@@ -322,9 +322,6 @@ export interface BuiltMission {
 /** Nomes de NPC que os textos usam (os nomes de npcnames.txt para estes ids estão vazios). */
 const NPC_NAMES: Record<number, string> = { 623: "Hydun the Second", 2000: "Great Mage Skrakan", 616: "Old Ogre" };
 
-/** missões em que o script mede a distância até unidades fora de fase (marcadores invisíveis) */
-export const MEASURE_PHASED = new Set([84, 93, 94, 95, 96]);
-
 /** `seed`: semente do rand() da carga (o comparador do tique 0, tools/refcap/diff/load_compare.mts, passa a do despejo do original). */
 export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbacks, opts: { seed?: number } = {}): BuiltMission {
   const map = data.map;
@@ -406,11 +403,11 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
       .find(e => (data.items as Record<string, { slot?: string }> | undefined)?.[String(e.id)]?.slot === "weapon")?.mods;
     if (created && ws?.castSpell) u.weaponSpell = { ...spellDef(ws.castSpell, data.spells?.[String(ws.castSpell)], ws.spellPower ?? 1), mana: 0 };
     host.bindUnit(scriptId, u);
-    // vida 0 no mapa: unidade inconsciente de verdade (refém ogro da 50, druida chefe moribundo da 101): vida exatamente 0, deitada, estável;
-    // acorda ao chegar alguém do jogador perto ou com Heal (vida >= 25% para o script: mission/host.ts `wake`). No tique 0 do original
-    // (46 despejos: m30 ×2, m50, m101) ela está de pé na célula, tarefa 11 do Guard da carga, só com a vida 0: a queda é do 1.º passo
-    // (0x50f12c, vida ≤ 0) — o `knockOut` fica para o começo dele (World.knockOutAtFirstStep)
-    if (mu.hp === 0) { host.dazed.add(u); host.weak.add(u); host.mapDazed.add(u); u.helpless = true; u.hp = 0; world.knockOutAtFirstStep.push(u.id); }
+    // vida 0 no mapa (refém ogro da 50, druida chefe moribundo da 101): no tique 0 do original (46 despejos: m30 ×2, m50, m101) de pé na
+    // célula, tarefa 11 do Guard da carga, só com a vida 0: a queda é do 1.º passo (0x50f12c, vida ≤ 0) — o `knockOut` fica para o começo
+    // dele (World.knockOutAtFirstStep). Caída, não regenera (m50_join: vida 0 por 150 s com a regeneração 90) e o script a vê com 0
+    // (0x5771a8) até o Heal (Unit_AddHeal 0x510484 → Unit_Revive 0x510534); saiu o acordar por proximidade do motor antigo [est antigo]
+    if (mu.hp === 0) { u.helpless = true; u.hp = 0; world.knockOutAtFirstStep.push(u.id); }
     const group = mu.group ?? su?.group;
     if (group != null) host.bindGroup(group, u);
     mapUnits.push(u);
@@ -437,11 +434,8 @@ export function buildMission(data: MissionData, hero: HeroState, cb: HostCallbac
   world.exeAddMapTraps(map.effects ?? []);
   // "Polymorph unit": a forma polimorfada (parâmetro 2) fica nas células na carga (tique 0 do original: m31 24741, m42 24702); quem a
   // tira de cena é o próprio script, com "Phase out unit" (m31: unidade 165; m42: 126)
-  // marcadores fora de fase cuja distância o script mede (MissionHost.measurePhased): Tekel (84) e as "pirâmides" dos santuários (93-96: unidades 27, 51, 50, 49)
-  if (MEASURE_PHASED.has(data.id)) host.measurePhased = true;
   // necromante dos livros (94 e 96): o "Necro to exit" do script vale como está, (134,9)/(135,9) — o oráculo (m94_use, m96_join) o
   // mede lá e o gatilho de sumiço dispara (T=102, T=86); saiu a correção do ponto para o destino do movimento (137,9) [est antigo]
-  if (data.id === 72) host.heroItemsCountForCompanions = true; // runas: ver MissionHost.heroItemsCountForCompanions
   // herói no ponto de entrada
   let runtime: ScriptRuntime | undefined;
   // o script roda no pensamento do servidor (0x56fe4d → 0x57485b, 1×/s: exec 180 no corpus de 3 × 60 s) com as distâncias de Chebyshev

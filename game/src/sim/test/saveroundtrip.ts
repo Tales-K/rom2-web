@@ -123,7 +123,7 @@ function pokes(r: Run, t: number, plan: Plan): void {
     case 14: host.spellEffect(hc.x, hc.y + 4, hc.x + 1, hc.y + 7, SPELL.WallOfEarth, 40); break;
     case 15: host.setTrap(SPELL.Teleport, 30, hc.x + 5, hc.y + 5, hc.x + 5, hc.y + 5, hc.x + 8, hc.y + 8); break;
     case 21: { const e = nearestEnemy(r, 30) ?? sc[0]; if (e) w.command(h, { type: "cast", spell: scroll(r, "fb", SPELL.Fireball), target: e.id }); break; }
-    case 24: if (sc[0]) host.setUnitParameter(sc[0].scriptId, 6, 0); break;                    // inconsciente (dazed/weak)
+    case 24: if (sc[0]) host.setUnitParameter(sc[0].scriptId, 6, 0); break;                    // vida 0: caída (0x57887a + knockOut)
     case 26: { const ids = [...host.switches.keys()].sort((a, b) => a - b); if (ids[0] != null) host.toggleSwitch(ids[0]); break; }
     case 28: if (sc[1]) w.phaseOut(sc[1]); break;                                                // fora de fase
     case 30: if (sc[2] && sc[3]) host.polymorph(sc[2].scriptId, sc[3].scriptId); break;          // ids/grupos trocam de unidade
@@ -202,7 +202,7 @@ async function mission(id: number, save = 300, more = 400): Promise<void> {
   const poly = [...a.b.host.units].filter(([k, u]) => u.scriptId !== k && k < 10000).length;
   console.log(`  cobertura: ${poly} ids polimorfados, ${w.units.filter(u => u.phased).length} fora de fase, ${w.units.filter(u => u.suspended).length} suspensas, ${w.units.filter(u => u.state === "dead").length} mortas, ${w.units.reduce((n, u) => n + u.buffs.length, 0)} efeitos, ${w.units.filter(u => u.castSpell).length} lançando`);
   console.log(`  snapshot v${snap.v}: ${(text.length / 1024).toFixed(0)} KB, ${snap.world.units.length} unid. (${w.units.filter(u => u.dynamic).length} invocadas), ${snap.world.areas?.length ?? 0} áreas, ${w.exeTrapCount()} armadilhas, `
-    + `${snap.world.projectiles.length} projéteis, ${snap.world.loot.length} sacos, ${a.b.host.dazed.size} inconscientes, ${a.messages.length} falas${sw ? `, alavancas ${sw}` : ""}`);
+    + `${snap.world.projectiles.length} projéteis, ${snap.world.loot.length} sacos, ${w.units.filter(u => u.helpless).length} inconscientes, ${a.messages.length} falas${sw ? `, alavancas ${sw}` : ""}`);
   const { r: b, err } = restoreFrom(a, text, hero, companions);
   check(!err, `restore sem erro${err ? `: ${String(err)}` : ""}`);
   if (err) return;
@@ -229,9 +229,9 @@ async function mission(id: number, save = 300, more = 400): Promise<void> {
   check(!v1.err, `save v1 (sem host/tmp/castDef) migra e carrega sem erro${v1.err ? `: ${String(v1.err)}` : ""}`);
   if (!v1.err && snap.world.tick === save) {
     const lost = [...a.b.host.switches.keys()].some(k => v1.r.b.host.buildingHealth(k) !== a.b.host.buildingHealth(k));
-    const dz = a.b.host.dazed.size > 0 || a.b.host.units.size > 0;
+    const dz = a.b.host.units.size > 0;
     console.log(`  info: save v1 ${lost ? "perde a vida das estruturas (esperado)" : "sem diferença de estruturas nesta missão"}`);
-    check(dz, "controle negativo: dump compara host.units/dazed (conjuntos não vazios)");
+    check(dz, "controle negativo: dump compara host.units (não vazio)");
   }
 }
 
