@@ -554,3 +554,13 @@ A Fireball (s02, die_orig_day × o nosso): a explosão 0xd está no mesmo lugar 
 (contador + 1) >> 1 — trocar piorou os pixels, |d| da região 7,74 → 8,13: o quadro desenhado é o do contador seguinte). O que era de
 fato diferente: no último tique o nosso voltava ao quadro 0 (contador 22 % 11) — agora fica no último quando os passos ≤ 2 × quadros
 (k36 |d| 9,5 → 6,0). O "mais a noroeste e ~4 tiques mais longa" da rodada passada não se confirma na captura do mesmo estado.
+
+Os pontos das unidades no minimapa (05/12): 0x4ac414 percorre a lista de unidades do cliente (CMap +0x9d0) e chama a vtable +0x34
+(0x465f3f na unidade 0x5cd5d0). Desenha só com +0x184 < 2 (viva ou caindo), sem a flag 0x80 de +0x1b8, com o efeito 0x20 ausente ou
+visto (0x41e860), e com as 4 células (x..x+1, y..y+1) com 0xc000 (vistas agora); quadrado de 1 << escala (2 × 2 no m10). A cor é
+[DAT_00622960][+0xc do jogador] → tabela 8 (0x41e650: +8 + 8 × 0x200) → +0x148: a cor 164 da human.pal do jogador sem ganho
+(0x479b1e monta 16 tabelas por 0x42339e caso 2: c × 2 × (16 − t) / 16; a 8 é a própria cor). m10: herói cor 1 (132,231,82) — a
+MM_OWN de antes era essa por acaso —, as cobras cor 3 (231,113,82), não o vermelho. Medido nas mfix: herói e cobras na mesma cor e no
+mesmo lugar; as cobras do k0 não aparecem mais no nosso (no original as 4 células não estão vistas). Sobra: o original tem 16
+unidades do cliente a mais que o servidor (46 × 30 na lista +0x9d0: tipos 23/26/38/55/60/74 — esquilo na (14,40) com cor 8, e os
+tipos 26 perto das cobras), que o nosso não tem; e no k120 uma cobra noutra célula (26,39 × 26,41) [aberto].

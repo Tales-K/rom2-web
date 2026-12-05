@@ -141,6 +141,8 @@ export class Hud {
   /** retângulo da câmera: fora da máscara (o original o desenha inteiro mesmo na borda do cristal) */
   private mmRect = new Graphics();
   private mmOrigin = { x: 0, y: 0 };
+  /** a névoa vista agora (bit 0x4000) da última updateMinimapFog, para os pontos (undefined: sem névoa) */
+  private mmVis?: { vis: Uint8Array; w: number; h: number };
   private cmdBar = new Container();
   private cmdButtons: { up: Sprite; down: Sprite }[] = [];
   private cmdHidden = new Set<CommandName>();
@@ -418,6 +420,7 @@ export class Hud {
   updateMinimapFog(explored: Uint8Array, visible: Uint8Array, fogOff: boolean): void {
     const full = this.mmFull, cv = this.mmCanvas;
     if (!full || !cv) return;
+    this.mmVis = fogOff ? undefined : { vis: visible, w: full.width, h: full.height };
     let key = fogOff ? -2 : 0;
     if (!fogOff) for (let i = 0; i < explored.length; i++) key = (key * 31 + explored[i]! + 2 * visible[i]!) | 0;
     if (key === this.mmSeen) return;
@@ -437,15 +440,24 @@ export class Hud {
     this.mmTex?.source.update();
   }
 
-  updateMinimap(world: World, cam: { x: number; y: number; w: number; h: number }, visible: (u: Unit) => boolean): void {
+  /** Os pontos das unidades como 0x465f3f (vtable +0x34 da unidade do cliente, chamada por 0x4ac414): só a unidade viva ou caindo
+   *  (+0x184 < 2), sem a flag 0x80 de +0x1b8, e com as 4 células (x..x+1, y..y+1) vistas agora (0xc000 nas 4); quadrado de 1 << escala
+   *  (2 × 2 com 2 px por célula, 1 × 1 nos mapas maiores) na cor do jogador (`dotColor`: a human.pal da cor do jogador, 164 da tabela 8).
+   *  Sem a cor (human.pal ausente): as antigas (própria/neutra/hostil). */
+  updateMinimap(world: World, cam: { x: number; y: number; w: number; h: number }, visible: (u: Unit) => boolean,
+                dotColor?: (player: number) => number | undefined): void {
     const g = this.mmDots, k = this.mmScale;
     g.clear();
     const mine = world.units.find(u => u.isHero)?.player ?? 1;
-    // pontos de 2×2 px (original: herói 84e752; objeto/neutro 2145bd; hostil em vermelho [est])
+    const fv = this.mmVis;
+    const seen = (x: number, y: number) => !fv || (x >= 0 && y >= 0 && x < fv.w && y < fv.h && fv.vis[y * fv.w + x] !== 0);
+    const sz = k >= 2 ? 2 : 1;
     for (const u of world.units) {
-      if (!u.active || !visible(u)) continue;
-      const col = u.player === mine ? MM_OWN : world.hostile(u.player, mine) ? MM_ENEMY : MM_NEUTRAL;
-      g.rect(Math.floor(u.x) * k, Math.floor(u.y) * k, 2, 2).fill(col);
+      if (!u.active || u.state === "dead" || !visible(u)) continue;
+      const cx = Math.floor(u.x), cy = Math.floor(u.y);
+      if (!(seen(cx, cy) && seen(cx + 1, cy) && seen(cx, cy + 1) && seen(cx + 1, cy + 1))) continue;
+      const col = dotColor?.(u.player) ?? (u.player === mine ? MM_OWN : world.hostile(u.player, mine) ? MM_ENEMY : MM_NEUTRAL);
+      g.rect(Math.floor(cx * k), Math.floor(cy * k), sz, sz).fill(col);
     }
     // retângulo branco da câmera (1 px) como 0x4ac414 → 0x4569a3: de (câmera − 8) × k até + (células da vista × k) − 1, inclusive —
     // as células da vista +100/+0x68 = 27 × 24 em 848 × 768 (medido: 54 × 48 px no original; o nosso tinha 1 px a mais na altura)

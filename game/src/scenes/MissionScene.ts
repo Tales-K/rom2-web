@@ -1667,7 +1667,8 @@ export default class MissionScene extends Scene {
     this.updateAmbience();
     if ((this.world.tick & 3) === 0 || !running) {
       this.hud.updateMinimapFog(this.fog.explored, this.fog.visible, !this.fog.enabled);
-      this.hud.updateMinimap(this.world, { x: this.cam.x, y: this.cam.y, w: this.vw, h: this.vh }, u => this.view.isVisible(u));
+      this.hud.updateMinimap(this.world, { x: this.cam.x, y: this.cam.y, w: this.vw, h: this.vh }, u => this.view.isVisible(u),
+        p => this.view.minimapDotColor(p));
       // morte da unidade ativa: o comando volta ao herói; selecionada morta: volta à ativa
       const wasActive = this.active;
       if (this.actor !== this.active) { this.active = this.actor; this.refreshSpellUi(); }

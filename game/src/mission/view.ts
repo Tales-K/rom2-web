@@ -395,6 +395,24 @@ export class MapView {
     return Number.isInteger(c) && c >= 0 && c < this.humanPal.length ? c : undefined;
   }
 
+  /** O ponto do minimapa (0x465f3f, vtable +0x34 da unidade do cliente): a cor 164 (+0x148 / 2) da tabela 8 de 16 tons de
+   *  [DAT_00622960][+0xc do jogador] — a 8 é a cor sem ganho (0x42339e caso 2: c × 2 × 8 / 16) — da human.pal do jogador, em 565.
+   *  Vale para toda unidade do jogador (não só Palette 0). Sem a human.pal: undefined. */
+  minimapDotColor(player: number): number | undefined {
+    if (!this.humanPal) return undefined;
+    const c = Number(this.data.map.players.find(p => p.id === player)?.color ?? NaN);
+    if (!Number.isInteger(c) || c < 0 || c >= this.humanPal.length) return undefined;
+    let rgb = this.dotCache.get(c);
+    if (rgb === undefined) {
+      const s = atob(this.humanPal[c]!), i = 164 * 3;
+      const r = s.charCodeAt(i) >> 3, g = s.charCodeAt(i + 1) >> 2, b = s.charCodeAt(i + 2) >> 3;
+      rgb = (((r << 3) | (r >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
+      this.dotCache.set(c, rgb);
+    }
+    return rgb;
+  }
+  private dotCache = new Map<number, number>();
+
   /** Chave da folha de uma unidade: tipo + a cor do jogador (def com Palette 0) ou + o nível quando há paleta própria do nível
    *  (monsters/<x>/paletteN.pal). */
   private sheetKey(kind: string, level?: number, player?: number): string {

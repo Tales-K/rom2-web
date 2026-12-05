@@ -23,7 +23,7 @@ frente F2 abaixo.
 | Cidades | 95 cenários `town_*` (SSIM médio 0,985 na linha de base de 05/12; fixos 0,985, hovers 0,986, falas 0,986, cliques 0,981) | verificado (F4 fechada); overlay 100 % nas 3 cidades, Esc e falas |
 | Taverna | 26 cenários `inn_*` (SSIM 0,958), `inn_ssim.py` | quase (frequentadores sorteados; cartas sem animação; `card_3` a mais em Kaarg, overlay 91,4 %; taverna dos druidas espera save) |
 | Loja | 39 cenários `shop_*` (SSIM 0,964, interface 0,928), `shop_hit_compare.py` | verificado fora do estoque sorteado (#13–#16 iguais; overlay 100 %) |
-| HUD da missão | 68 cenários (SSIM 0,912, interface 0,923 em 05/12) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; telas da missão fora do overlay de cliques) |
+| HUD da missão | 68 cenários + 4 `mfix_*` de câmera e tique fixos (vista 0,90, painel 0,975, minimapa 0,97–0,98) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; overlay de cliques da missão 99,86 %; seleção/hover no relógio virtual do original abertos) |
 | Render do mapa | m10/m20 tela cheia (SSIM 0,90–0,95) | parcial (borda da névoa #27, ordem de desenho, altitude #26) |
 | Sprites e animação | `units_audit.ts` (regra) | regras sim; sequências quadro a quadro não conferidas |
 | Comportamento/combate | tickcmp 100,0/99,9/100,0 %, golden 79,4 %, loadcmp | verificado onde portado; partida real ainda usa carregador e atributos antigos |
@@ -59,7 +59,7 @@ gravidade, e levar as telas da missão ao overlay de cliques (`overlay/compare.p
 taverna 0,958, missão 0,912, briefing 0,361. Topo da lista: `map_view` da missão (câmera/momento), `globalmap`, `briefing_10`,
 `shop_grid` (estoque sorteado), `inn_plagat`, `town_plagat`, `mp_newchar` (`mp2_dblclick_row` 0,661). Overlay 100 % em 26 de 27
 telas (`inn_kaarg` 91,4 %, `card_3` a mais). A missão tem a árvore do HUD do original (`hit_regions/mission_hud.json`), mas falta o
-`debugHitAt` da `MissionScene` para o overlay (frente da missão).
+`debugHitAt` da `MissionScene` para o overlay (frente da missão). **Feito em 05/12:** `mission_hud` 90,54 → 99,86 %.
 Segunda medida (05/12, ff74fee/0a1b00a): `briefing_10` 0,361 → 0,916 (par errado: o original não tem briefing na missão 10),
 mapa-múndi 0,975 → 0,980 (quebra e centragem do texto pelo exe; a 20 sem texto), multijogador 0,982 → 0,990 (sem o duplo clique =
 Accept), giro do cartão da taverna com a cadência do original (31 trocas em 47 × 83 ms), overlay 100 % nas 27 telas (a árvore da
@@ -678,6 +678,18 @@ nome, a 2.ª linha = unitname[tipo] (0x474733) e, nos humanos (+0x1b8 & 0x11; 0x
 84 "Mercenary" se não (`MissionScene.unitTitle`). Missão 20: "Enemy / Archer", "Enemy / Axeman", "Mercenary / Peasant", "Igles",
 "Old Ogre", " / Wolf"; `mission_selected_enemy` (BONE SNAKE na 2.ª linha) segue igual (erro 2,7 na ficha). [est] "com nome" = o nome
 da criação diferente de unitname[tipo] (o +0xec do mercenário contratado: o npcnames da taverna); o nível de informação local_7c.
+**HUD da missão e cenas fixas (2026-12-05):** (1) overlay de cliques na missão: `MissionScene.debugHitAt` e as janelas do HUD com
+rótulos (`mission_hud` 90,54 → 99,86 %; o resto são os textos 52/53 de herói anterior/seguinte). (2) Com o jogo parado (fala, menu
+e subjanelas, Pausa, derrota) o original escurece a tela inteira a 13/16 por canal 565 [função no exe não achada, est]; o nosso põe
+preto a 0,23 (m10_menu 0,908 → 0,936, m10_paused 0,924 → 0,949, m10_defeat 0,842 → 0,866, mission10_start 0,926 → 0,950). (3)
+Minimapa: a cor 0x4ab96c (MiniMapData.bmp, coluna tile >> 4, linha tile & 15, u = 0x60 − média das 4 luzes), a névoa 0x4ac414
+(OU das 4 células) e o retângulo da câmera 0x4569a3 (minimapa 0,939 → 0,975). (4) Os bitmaps do HUD em 565 (`mission.py`, q565):
+|d| do painel 2,59 → 0,73. (5) Cenas `mfix_*` (`spellvis/scene_fight.json`, shots de tela inteira nos dois lados no mesmo tique e
+câmera): vista 0,903–0,907 (era 0,56–0,62 com câmera livre); o que sobra na vista é a luz do chão (faixa escura em x < 90 no
+original) e a borda da névoa. (6) Fireball (s02): a explosão no mesmo lugar (1,5 px) e com a mesma duração; só o último quadro
+voltava ao 0. Abertos: seleção e hover no relógio virtual do original (cursor de amigo/inimigo e unidade selecionada não saem no
+arnês), as 16 unidades só do cliente (esquilos etc.) que o nosso não tem, w5cef88, a cena de espadachim/arqueiro (0x72, outra
+missão). (7) Os pontos do minimapa (0x465f3f): a cor 164 da human.pal do jogador e as 4 células vistas; herói e cobras como no original.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
