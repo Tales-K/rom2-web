@@ -10,7 +10,7 @@
 import { parseScript } from "../../script";
 import type { HeroState } from "../../core/state";
 import { buildMission, defaultHero, type BuiltMission, type MissionData } from "../../mission/setup";
-import { restoreMission, snapshotMission, snapshotWorld, type MissionSnapshot } from "../snapshot";
+import { restoreMission, snapshotMission, snapshotWorld, SnapshotMismatchError, type MissionSnapshot } from "../snapshot";
 import type { Unit } from "../world";
 import { installMissionAi } from "../behaviors";
 
@@ -193,6 +193,26 @@ scenario("herói morre", fighterHero, r => { r.b.world.setDiplomacy(5, 1, 1); co
   restoreMission(c.b, snap);
   const t = c.b.world.exeTrapAt(40, 40);
   check(c.b.world.exeTrapCount() === n0 + 1 && JSON.stringify(t) === JSON.stringify([23, 100, 45, 45, 45, 45]), `a armadilha antiga vira o registro +0x34 da célula (40,40): ${JSON.stringify(t)}`);
+}
+
+// 6. save que o restore não consegue aplicar inteiro (um item com uma carga +0x20 que não está entre as cargas salvas — o save do estado
+// importado de antes do b3f0f1b): falha ANTES de mexer no mundo, que fica como estava (antes ficava meio restaurado e a cena seguia nele)
+{
+  console.log("\n[save com carga ausente: falha antes de mexer no mundo]");
+  const b = start(fighterHero()); runUntil(b, () => undefined, 30);
+  const snap = JSON.parse(JSON.stringify(snapshotMission(ID, b.b, uiOf(b)))) as MissionSnapshot;
+  const it = snap.world.items?.it.find(x => x.mg.length) ?? snap.world.items?.it[0];
+  check(!!it, `o save tem itens (${snap.world.items?.it.length ?? 0}, ${snap.world.items?.it.reduce((n, x) => n + x.mg.length, 0) ?? 0} cargas)`);
+  if (it) {
+    if (it.mg.length && snap.world.spellObjs) snap.world.spellObjs.p = snap.world.spellObjs.p.filter(p => (p.f.addr ?? 0) >>> 0 !== it.mg[0]! >>> 0);
+    else it.mg.push(0x7eadbeef);
+    const c = start(fighterHero()); runUntil(c, () => undefined, 5);
+    const before = JSON.stringify(snapshotWorld(c.b.world));
+    let err: unknown;
+    try { restoreMission(c.b, snap); } catch (e) { err = e; }
+    check(err instanceof SnapshotMismatchError && /carga 0x[0-9a-f]+ ausente/.test(String(err)), `SnapshotMismatchError: ${String(err)}`);
+    check(JSON.stringify(snapshotWorld(c.b.world)) === before, "o mundo montado continua intacto (tique 5, sem nada do save)");
+  }
 }
 
 console.log(`\n${passes} ok, ${failures} falha(s)`);

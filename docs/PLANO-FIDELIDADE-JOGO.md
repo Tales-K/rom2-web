@@ -568,6 +568,15 @@ MissionScene seguia com as listas do exe da criação); corrigido em `applyState
 tem o bit 8 da tabela do cliente (0x41e860; montada por 0x504e87: dip[j][local] & 0x10) e oculta para os demais.
 **A sombra da camada B (2026-12-05)**: o contorno B faz sombra com o nível DAT_006226d0 = metade de DAT_006226cc (0x474d98), só com a
 suavização — `worldanim.shadowB` em unidades, objetos e estruturas. Nos pixels que mudam, |O − N| dia 14,2 → 11,4 e noite 18,7 → 15,0.
+**O save que não volta falha alto (2026-12-05)**: o `restoreWorld` confere antes de mexer no mundo (`checkWorldSnapshot`: as mesmas
+unidades e cada carga +0x20 dos itens entre as cargas salvas) e a MissionScene, se o restore falha, não segue mais no mundo meio restaurado:
+volta o herói da entrada do save (`startHero`, como o Restart) e recomeça a missão numa cena nova, que avisa (conferido no navegador:
+save com uma carga ausente → cena nova no tique 0, ouro da entrada, aviso; save bom → volta no tique 40). Teste novo de save/carga contra
+o oráculo: `tickcmp --save-at T` grava o save no meio da corrida livre (JSON), monta a missão de novo, restaura e segue as duas corridas lado
+a lado — a mesma visão a cada tique e o mesmo snapshot a cada 20 tiques (m10_start/m10_mage/m20_start no 100, m10_spellvis_s7 no 175
+no voo do Fire Arrow, m96_join, m53_join, m30_join, m110_join; com o relógio importado e as cargas dos itens). Ele achou um campo sem save:
+os objetos de estrutura sob o endereço do original (o estado importado: OccRec+0xc e a IA+0x68 da classe 0xf) voltavam só com os da
+carga — agora no MapRec do save (`sa`).
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

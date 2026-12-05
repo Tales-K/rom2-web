@@ -197,8 +197,26 @@ export function snapshotWorld(world: World): WorldSnapshot {
 
 export class SnapshotMismatchError extends Error {}
 
+/** O que o restore exige do save, conferido ANTES de mexer no mundo: um erro no meio do `restoreWorld` deixava o mundo meio restaurado
+ *  (unidades e ocupação do save, itens e listas do build) e a cena seguia nele. Mesmas unidades (as invocadas, `dyn`, nascem no restore)
+ *  e cada carga +0x20 dos itens presente entre as cargas salvas (`exeItemsFromJson`). */
+export function checkWorldSnapshot(world: World, s: WorldSnapshot): void {
+  const born = s.units.filter(su => su.dyn && !world.get(su.id)).length;
+  if (s.units.length !== world.units.length + born) throw new SnapshotMismatchError(`snapshot com ${s.units.length} unidades, mundo com ${world.units.length} (+${born} invocadas)`);
+  for (const su of s.units) {
+    const u = world.get(su.id);
+    if (su.dyn && !u) continue;
+    if (!u || u.kind !== su.kind) throw new SnapshotMismatchError(`unidade ${su.id} (${su.kind}) não encontrada no mundo montado`);
+  }
+  if (s.items) {
+    const have = new Set((s.spellObjs?.p ?? []).map(p => (p.f.addr ?? 0) >>> 0));
+    for (const it of s.items.it) for (const a of it.mg) if (!have.has(a >>> 0)) throw new SnapshotMismatchError(`item 0x${((it.f.addr ?? 0) >>> 0).toString(16)}: carga 0x${(a >>> 0).toString(16)} ausente no save`);
+  }
+}
+
 /** Aplica um snapshot sobre um World montado pelo mesmo build (mesmas unidades, mesma ordem). Lança SnapshotMismatchError se não casar. */
 export function restoreWorld(world: World, s: WorldSnapshot): void {
+  checkWorldSnapshot(world, s);
   // unidades criadas durante a missão (invocações) são recriadas antes da conferência
   for (const su of s.units) {
     if (!su.dyn || world.get(su.id)) continue;

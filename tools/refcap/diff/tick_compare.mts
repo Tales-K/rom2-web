@@ -11,6 +11,9 @@
  *   --dump <arq>             grava todas as divergências da corrida reancorada (JSONL: episódio, T, campo|unidade, original, nosso)
  *   --no-exe                 ignora o registro do exe do despejo (importação derivada, como nas janelas do golden)
  *   --free-from T            a corrida sem reimportar parte do tique T (padrão 0)   --free-show T  sorteios do passo T dela
+ *   --save-at T              save/carga no meio da corrida livre: no tique T grava o MissionSnapshot (JSON, como o localStorage), monta
+ *                            a missão de novo e restaura; as duas corridas (a sem save e a carregada) seguem lado a lado e têm de dar a
+ *                            MESMA visão a cada tique (logo, o mesmo resultado contra o oráculo) e o mesmo snapshot; sai com código 1 se não
  *
  * Regras de contagem:
  *  - campo que o nosso motor não modela (NAO_MODELADO) é listado à parte e não conta como divergência;
@@ -26,6 +29,7 @@ import { AI_FIELDS, WALK_FIELDS, fieldsFromHex, listVals, type Field } from "../
 import { orderOf } from "../../../game/src/sim/test/diff_window";
 import { type Unit, type World } from "../../../game/src/sim/world";
 import { TICKS_PER_SEC, type Cell } from "../../../game/src/sim/types";
+import { restoreMission, snapshotMission, type MissionSnapshot } from "../../../game/src/sim/snapshot";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
@@ -396,7 +400,24 @@ function printShow(T: number, diffs: Diff[], lost: Map<string, Diff>, nx: Any, s
   void w; void rev;
 }
 
-interface FreeResult { first: number; firstDiff: Diff[]; perUnit: Map<string, number>; perField: Map<string, number>; unitsSeen: number; script?: ScriptCmp }
+interface FreeResult { first: number; firstDiff: Diff[]; perUnit: Map<string, number>; perField: Map<string, number>; unitsSeen: number; script?: ScriptCmp; save?: SaveCmp }
+
+/** --save-at: a corrida carregada do save × a sem save (a mesma corrida livre), tique a tique. */
+interface SaveCmp { at: number; kb: number; clock: string; payloads: number; itemPayloads: number; spellObjs: number; err?: string;
+  ticks: number; sameView: number; firstView: number; firstViewWhat: string; snaps: number; sameSnap: number; firstSnap: number; firstSnapWhat: string;
+  firstOracle: number }
+
+const snapText = (imp: Imported, id: number): string => JSON.stringify(snapshotMission(id, imp.r.b, { objectives: [], messages: [], elapsedMs: 0, cam: { x: 0, y: 0 }, zoom: 1 }));
+/** Onde dois JSONs de snapshot diferem (o 1.º caminho), para o relatório. */
+function jsonDiff(a: unknown, b: unknown, path = ""): string | null {
+  if (a === b) return null;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return `${path}: ${JSON.stringify(a)?.slice(0, 60)} != ${JSON.stringify(b)?.slice(0, 60)}`;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (Array.isArray(a) && Array.isArray(b) && a.length !== b.length) return `${path}: tamanho ${a.length} != ${b.length}`;
+  for (const k of new Set([...ka, ...kb])) { const d = jsonDiff((a as Any)[k], (b as Any)[k], `${path}.${k}`); if (d) return d; }
+  return null;
+}
+const SNAP_EVERY = 20;
 
 /** F5: o script do oráculo (`exe.script` do despejo: o ciclo +0xd720, os bytes "disparou" +0xe6c4 e os valores +0xc784, só quando
  *  mudam) × o nosso (`ScriptRuntime`: `cycle`, `firedFlags`, `values`) a cada tique da corrida livre. */
@@ -449,8 +470,28 @@ async function runFree(E: Episode, imp: Imported, opt: Opts): Promise<FreeResult
   const oc0 = oscr?.cyc ?? 0, nc0 = rt?.cycle ?? 0;
   const ids = new Set<string>();
   for (const o of st0.units as Any[]) if (!skipUnit(o)) ids.add(String(o.id));
+  // --save-at: a missão montada de novo e carregada do save gravado no tique T segue ao lado desta (`twin`)
+  let twin: { imp: Imported; sel: Unit[] } | null = null;
   for (let T = T0; T < N; T++) {
+    if (opt.saveAt === T && !twin) {
+      const text = snapText(imp, st0.mission);
+      const xw = w.exeWorld, itemPayloads = [...xw.items.values()].reduce((n, it) => n + it.magic.length, 0);
+      const sc: SaveCmp = { at: T, kb: Math.round(text.length / 1024), clock: `fase=${w.clockPhase} t16base=${w.t16base}`, payloads: xw.payloads.size, itemPayloads,
+        spellObjs: xw.spellObjs.size, ticks: 0, sameView: 0, firstView: -1, firstViewWhat: "", snaps: 0, sameSnap: 0, firstSnap: -1, firstSnapWhat: "", firstOracle: -1 };
+      res.save = sc;
+      const b = await worldFromState(E.base);
+      try { restoreMission(b.r.b, JSON.parse(text) as MissionSnapshot); }
+      catch (e) { sc.err = String(e); }
+      if (!sc.err) {
+        b.idmap = new Map(imp.idmap);
+        twin = { imp: b, sel: sel.map(u => b.w.get(u.id)).filter((u): u is Unit => !!u) };
+        const back = snapText(b, st0.mission);
+        sc.snaps++;
+        if (back === text) sc.sameSnap++; else { sc.firstSnap = T; sc.firstSnapWhat = jsonDiff(JSON.parse(text), JSON.parse(back)) ?? "?"; }
+      }
+    }
     sel = runActions(imp, w, actionsAt(script, T), sel, heroOrig);
+    if (twin) twin.sel = runActions(twin.imp, twin.imp.w, actionsAt(script, T), twin.sel, heroOrig);
     // --free-show T: os sítios sorteados nesse passo da corrida livre (compare com --show T da reancorada)
     const log: string[] = [], draw0 = w.rng.draw;
     if (opt.freeShow === T) console.log(`  antes do passo ${T} (livre): ${preStep(w, imp)}`);
@@ -460,6 +501,7 @@ async function runFree(E: Episode, imp: Imported, opt: Opts): Promise<FreeResult
       Object.defineProperty(u.rec.ai, "task", { configurable: true, get: () => v, set: (x: number) => { if (x !== v) console.log(`  IA+8 ${v} -> ${x}\n${new Error().stack!.split("\n").slice(2, 9).join("\n")}`); v = x; } });
     }
     stepOnce(imp);
+    if (twin) stepOnce(twin.imp);
     const nx = E.ticks[T + 1] as Any;
     if (opt.freeShow === T) {
       (w.rng as Any).draw = draw0;
@@ -506,6 +548,25 @@ async function runFree(E: Episode, imp: Imported, opt: Opts): Promise<FreeResult
     const nv = viewOurs(w, nx, nx, imp.idmap, rev);
     const diffs = diffViews(viewOrig(nx, imp.idmap, w), nv, unchanged(lost, nv), opt.fields);
     if (diffs.length && res.first < 0) { res.first = T; res.firstDiff = diffs; }
+    if (twin && res.save) {
+      const sc = res.save, tw = twin.imp.w;
+      const bv = viewOurs(tw, nx, nx, twin.imp.idmap, rev);
+      const bd = diffViews(viewOrig(nx, twin.imp.idmap, tw), bv, unchanged(lost, bv), opt.fields);
+      if (bd.length && sc.firstOracle < 0) sc.firstOracle = T;
+      let what = "";
+      for (const k of new Set([...nv.keys(), ...bv.keys()])) if (nv.get(k) !== bv.get(k)) { what = `${k} sem save=${nv.get(k)} carregado=${bv.get(k)}`; break; }
+      if (!what && (tw.rng.state >>> 0) !== (w.rng.state >>> 0)) what = `rng sem save=${w.rng.state >>> 0} carregado=${tw.rng.state >>> 0}`;
+      if (!what && (tw.tick !== w.tick || tw.clock16() !== w.clock16())) what = `relógio sem save=${w.tick}/${w.clock16()} carregado=${tw.tick}/${tw.clock16()}`;
+      const ra = imp.r.b.runtime, rb = twin.imp.r.b.runtime;
+      if (!what && ra && rb && (ra.cycle !== rb.cycle || ra.firedFlags().join() !== rb.firedFlags().join())) what = `script sem save=${ra.cycle} carregado=${rb.cycle}`;
+      sc.ticks++;
+      if (what) { if (sc.firstView < 0) { sc.firstView = T; sc.firstViewWhat = what; } } else sc.sameView++;
+      if ((T - sc.at) % SNAP_EVERY === SNAP_EVERY - 1 || T === N - 1) {
+        const ta = snapText(imp, st0.mission), tb = snapText(twin.imp, st0.mission);
+        sc.snaps++;
+        if (ta === tb) sc.sameSnap++; else if (sc.firstSnap < 0) { sc.firstSnap = T; sc.firstSnapWhat = jsonDiff(JSON.parse(ta), JSON.parse(tb)) ?? "?"; }
+      }
+    }
     for (const d of diffs) {
       const f = fieldOf(d.key), u = unitOf(d.key).split(":")[0]!.split(",")[0]!;
       if (!res.perField.has(f)) res.perField.set(f, T);
@@ -519,7 +580,7 @@ async function runFree(E: Episode, imp: Imported, opt: Opts): Promise<FreeResult
 }
 
 // ------------------------------------------------------------------------------------------------ relatório
-interface Opts { fields: Set<string> | null; replay: boolean; max?: number; quiet?: boolean; resync: boolean; dump?: string; freeFrom?: number; freeShow?: number }
+interface Opts { fields: Set<string> | null; replay: boolean; max?: number; quiet?: boolean; resync: boolean; dump?: string; freeFrom?: number; freeShow?: number; saveAt?: number }
 const pct = (a: number, b: number): string => (b ? (100 * a / b).toFixed(1) : "—") + "%";
 const median = (a: number[]): number => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
 
@@ -550,6 +611,15 @@ function report(E: Episode, agg: Agg, free: FreeResult | null, opt: Opts): void 
     const never = free.unitsSeen - all.length;
     console.log(`  mediana do 1º tique divergente por unidade: ${median(t)}  (${all.length} de ${free.unitsSeen} unidades divergem; ${never} nunca)`);
     console.log(`  1º tique por campo: ${[...free.perField].sort((a, b) => a[1] - b[1]).slice(0, 14).map(([f, x]) => `${f}@${x}`).join(" ")}`);
+    const sv = free.save;
+    if (sv) {
+      const ok = !sv.err && sv.ticks > 0 && sv.sameView === sv.ticks && sv.sameSnap === sv.snaps;
+      console.log(`  save/carga no tique ${sv.at} (${sv.kb} KB; relógio ${sv.clock}; ${sv.payloads} cargas, ${sv.itemPayloads} delas em itens; ${sv.spellObjs} objetos de magia): ` +
+        (sv.err ? `ERRO na carga: ${sv.err}` : `${ok ? "IDÊNTICO" : "DIVERGE"} — visão igual em ${sv.sameView}/${sv.ticks} tiques${sv.firstView >= 0 ? ` (1.º ${sv.firstView}: ${sv.firstViewWhat})` : ""}, ` +
+          `snapshot igual em ${sv.sameSnap}/${sv.snaps}${sv.firstSnap >= 0 ? ` (1.º ${sv.firstSnap}: ${sv.firstSnapWhat})` : ""}; 1.º tique divergente do oráculo: ` +
+          `sem save ${free.first < 0 || free.first < sv.at ? (free.first < 0 ? "nenhum" : `${free.first} (antes do save)`) : free.first}, carregado ${sv.firstOracle < 0 ? "nenhum" : sv.firstOracle}`));
+      if (!ok) process.exitCode = 1;
+    }
     const sc = free.script;
     if (sc) {
       const key = (r: [number, number]) => `${r[0]}@${r[1]}`, ok = new Set(sc.ours.map(key));
@@ -574,7 +644,8 @@ async function main(): Promise<void> {
   const ids = a.includes("--all") ? EPISODES : a.includes("--joins") ? JOINS : (arg("--episode") ?? EPISODES[0]!).split(",");
   const opt: Opts = { fields: arg("--fields") ? new Set(arg("--fields")!.split(",")) : null, replay: a.includes("--replay"), resync: !a.includes("--no-resync"),
     max: arg("--max") ? Number(arg("--max")) : undefined, quiet: a.includes("--quiet"), dump: arg("--dump"), freeFrom: arg("--free-from") ? Number(arg("--free-from")) : undefined,
-    freeShow: arg("--free-show") ? Number(arg("--free-show")) : undefined };
+    freeShow: arg("--free-show") ? Number(arg("--free-show")) : undefined, saveAt: arg("--save-at") !== undefined ? Number(arg("--save-at")) : undefined };
+  if (opt.saveAt !== undefined && opt.replay) throw new Error("--save-at com --replay: as duas corridas leriam a mesma gravação dos sorteios");
   if (opt.dump) writeFileSync(opt.dump, "");
   const show = arg("--show") !== undefined ? Number(arg("--show")) : null;
   const summary: string[] = [];
@@ -589,7 +660,8 @@ async function main(): Promise<void> {
     report(E, agg, free, opt);
     const sc = free?.script;
     summary.push(`${id}: idêntico ${pct(agg.whole, agg.n)}; sem ressinc. 1º=${free?.first ?? "-"} mediana/unid.=${free ? median([...free.perUnit.values()]) : "-"}` +
-      `${sc ? `; script 1º=${sc.first < 0 ? "nenhum" : sc.first} (${sc.orig.length} disparos)` : ""} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+      `${sc ? `; script 1º=${sc.first < 0 ? "nenhum" : sc.first} (${sc.orig.length} disparos)` : ""}` +
+      `${free?.save ? `; save@${free.save.at} ${!free.save.err && free.save.sameView === free.save.ticks && free.save.sameSnap === free.save.snaps ? "idêntico" : "DIVERGE"}` : ""} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }
   if (ids.length > 1) console.log("\nRESUMO\n  " + summary.join("\n  "));
   printNaoModelado();

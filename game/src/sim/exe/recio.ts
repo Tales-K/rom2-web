@@ -3,7 +3,7 @@
  * campo `exe` do estado por tique) e o formato compacto dos registros no save (sim/snapshot.ts). Os campos vão pelo offset e
  * tamanho do original, como em types.ts.
  */
-import { ItemRec } from "./types";
+import { CellStructRec, ItemRec } from "./types";
 import { CListWord, type CMapAssoc, CMapShortOcc } from "./mfc";
 import type { MapRec, UnitRec } from "./types";
 
@@ -157,6 +157,10 @@ export interface MapRecJson {
   sf?: [number, number][];
   /** a vida +0x42 dos prédios (endereço, vida) */
   sh?: [number, number][];
+  /** objetos de estrutura sob um endereço que não é o deles (o estado importado do original: o endereço do original, que OccRec+0xc e a
+   *  IA+0x68 da classe 0xf guardam, aponta para o objeto nosso da mesma célula; ou o registro mínimo sem par): [endereço, endereço do
+   *  objeto nosso (0 = registro mínimo), x, y, largura, máscara +0x64]. Sem isto o save do estado importado voltava só com os da carga */
+  sa?: [number, number, number, number, number, number][];
 }
 
 const toHex = (b: Uint8Array): string => Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
@@ -172,8 +176,11 @@ export function mapRecToJson(m: MapRec, base: Uint8Array): MapRecJson {
   }
   const b: Record<string, [number, string][]> = {};
   const t = m.occ.table;
+  const sa = [...m.structs].filter(([a, st]) => (st.addr >>> 0) !== (a >>> 0))
+    .map(([a, st]) => [a >>> 0, m.structs.get(st.addr >>> 0) === st ? st.addr >>> 0 : 0, st.mapObj.x, st.mapObj.y, st.width, st.cellMask >>> 0] as [number, number, number, number, number, number]);
   if (t) t.forEach((a, h) => { const c: [number, string][] = []; for (let p: CMapAssoc | null = a; p; p = p.next) c.push([p.key, toHex(p.value.b)]); if (c.length) b[h] = c; });
-  return { mem, occ: { n: m.occ.tableSize, count: m.occ.count, null: t === null, b }, ring: m.ringUnits.values(), sh: [...m.structs].map(([a, st]) => [a, st.hp]) };
+  return { mem, occ: { n: m.occ.tableSize, count: m.occ.count, null: t === null, b }, ring: m.ringUnits.values(), sh: [...m.structs].map(([a, st]) => [a, st.hp]),
+    ...(sa.length ? { sa } : {}) };
 }
 
 /** Aplica trechos de memória sobre o buffer do MapRec. */
@@ -206,6 +213,13 @@ export function applyOccBuckets(occ: CMapShortOcc, s: { n?: number; count?: numb
 
 /** A vida +0x42 dos prédios do save (`sh`; o `sf` dos saves antigos era um campo nunca escrito e fica ignorado: a vida da carga). */
 export function structsFromJson(m: MapRec, j: MapRecJson): void {
+  for (const [a, own, x, y, wd, mask] of j.sa ?? []) {
+    const s = own ? m.structs.get(own >>> 0) : undefined;
+    if (s) { s.cellMask = mask >>> 0; m.structs.set(a >>> 0, s); continue; }
+    const r = new CellStructRec();
+    r.mapObj.x = x; r.mapObj.y = y; r.mapObj.cell = (y << 8) | x; r.width = wd; r.cellMask = mask >>> 0;
+    m.structs.set(a >>> 0, r);
+  }
   if (!j.sh) return;
   const sh = new Map(j.sh);
   for (const [a, st] of m.structs) { const v = sh.get(a); if (v !== undefined) st.hp = v; }
