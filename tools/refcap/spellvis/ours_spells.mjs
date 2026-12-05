@@ -11,7 +11,7 @@
 // falas fechadas; o herói anda até `hero_to`, segura a posição em `stop_at` e lança no tique `cast_at`; câmera no canto `camera`
 // (células, como a vista +0x5c/+0x60 do original). Por tique: o quadro 848×768 e os efeitos que a tela desenha (mission/effects.ts:
 // projéteis, efeitos de uma vez, áreas, auras: sprite, quadro, posição em px de tela).
-// `--minutes`: a hora do dia no lançamento (como orig_spells.py; o início da missão é mudado para cair nela).
+// `--minutes`: a hora do dia no lançamento (como orig_spells.py; MapView.timeShift desloca a hora do relógio para cair nela).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -163,11 +163,13 @@ async function main() {
         }
         await page.evaluate((cam) => { const m = __mission; m.cam.x = cam[0] * 32; m.cam.y = cam[1] * 32; }, sc.camera);
         const light = a.minutes === undefined ? null : await page.evaluate((min) => {
-          const m = __mission, info = m.data.map.info;
+          const m = __mission;
           game.state.settings.dayNight = true;
-          info.startTime = min - m.world.tick / 16;      // minutos do jogo = início + segundos de simulação (mission/daynight.ts)
+          // a hora = 6:00 + relógio de 16/s >> 4 (mission/daynight.ts); o arnês desloca a hora da vista para cair nos minutos pedidos
+          const cur = (Math.floor(m.world.absClock16() / 16) + 360) % 1440;
+          m.view.timeShift = min - cur;
           m.view.updateTerrainLight(true);
-          return { startTime: info.startTime, minutes: min };
+          return { shift: m.view.timeShift, minutes: min };
         }, a.minutes);
         const meta = { spell: sid, tick0: t0, castTick: await page.evaluate(() => __mission.world.tick), light };
         if (sid !== null) {

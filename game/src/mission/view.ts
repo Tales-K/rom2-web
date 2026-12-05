@@ -480,11 +480,14 @@ export class MapView {
     this.perf.fx += (t4 - t3 - this.perf.fx) * a;
   }
 
-  /** Luz do terreno pela hora do dia (exe: refeita a cada 20 minutos do jogo com os parâmetros de 0x474d98). */
+  /** Minutos somados à hora do relógio (só o arnês de captura, tools/refcap/spellvis `--minutes`; o jogo não muda a hora). */
+  timeShift = 0;
+
+  /** Luz do terreno pela hora do dia (exe 0x41d3b9: 6:00 + o relógio de 16/s do servidor >> 4, refeita a cada 20 minutos do jogo com os
+   *  parâmetros de 0x474d98; mission/daynight.ts). */
   private updateTerrainLight(force: boolean): void {
-    const info = (this.data.map as unknown as { info?: { startTime?: number } }).info;
-    const dayNight = this.game.state.settings.dayNight !== false && typeof info?.startTime === "number";
-    const min = dayNight ? gameMinutes(info!.startTime!, this.world.tick * TICK_MS / 1000) : 0;
+    const dayNight = this.game.state.settings.dayNight !== false;
+    const min = dayNight ? gameMinutes(this.world.absClock16(), this.timeShift) : 0;
     const slot = dayNight ? Math.floor(min / 20) : -2;
     if (!force && slot === this.lightSlot) return;
     this.lightSlot = slot;
@@ -522,10 +525,9 @@ export class MapView {
    *  o tique do mundo [est]), efeitos do cliente e brasas (`Effects.addLights`), o piscar da Wall of Fire (0x404a2a) — e o nível das
    *  células da vista (`cellShadeAt`). */
   private updateShade(view: { x: number; y: number; w: number; h: number }): void {
-    const info = (this.data.map as unknown as { info?: { startTime?: number } }).info;
     const st = this.game.state.settings;
-    const dayNight = st.dayNight !== false && typeof info?.startTime === "number";
-    const min = dayNight ? gameMinutes(info!.startTime!, this.world.tick * TICK_MS / 1000) : 0;
+    const dayNight = st.dayNight !== false;
+    const min = dayNight ? gameMinutes(this.world.absClock16(), this.timeShift) : 0;
     const amb = lightParamsAt(Math.floor(min / 20) * 20, dayNight).b;
     const areas = this.world.areas.filter(a => a.spell === "14" || a.spell === "15" || a.spell === "3");
     const key = `${amb}|${areas.map(a => `${a.id}:${a.cells?.length ?? 0}`).join(",")}`;

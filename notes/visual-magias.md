@@ -236,6 +236,9 @@ Lacunas que valem para várias magias:
   paleta antes do nível: (cor + tint)·nível. Sem isso a noite nossa era marrom e a do original é azul. Na vista: `LightParams.tint`
   (relief.ts); o terreno soma o tint antes do brilho no shader (exato) e o filtro do mundo soma tint·2(16 − k)/16 com o k do ambiente
   a tudo (exato no ambiente; um pouco menos azul nas células acesas e na unidade selecionada, k = 0 [est]).
+  **A hora (05/12):** minutos = (relógio de 16/s do servidor >> 4) + 0x168 (0x41d3b9 a luz, 0x41b311 o som; os dois únicos 0x168), o
+  relógio vindo no pacote 100 (0x40d9b2 → app+0x408, enviado por 0x504bfa / 0x504ccc); o startTime do .alm não entra (m31_join: t16 = 1
+  no tique 0 com startTime 720). `gameMinutes(World.absClock16())` em daynight.ts; o `--minutes` das capturas vira `view.timeShift`.
   **Capturas da luz (tools/refcap/spellvis `--minutes`):** a hora entra no original pelas mesmas chamadas de 0x41d3b9 com a opção
   "Day/Night changes" desligada na corrida (e a mensagem 0x404 da janela); a vista guarda o chão desenhado, então a hora nova só
   aparecia no que fosse redesenhado (a área nova, o fogo) — o arnês rola 20 células para longe, desenha e volta. `Rig.set_camera`
