@@ -24,7 +24,7 @@
 "order": 1,
 "kind": "window",
 "role": "inert",
-"src": "janela vt 0x5ce478 @0x2df6100",
+"src": "janela vt 0x5ce478 @0x3006100",
 "text": "",
 "rects": [
 [
@@ -88,7 +88,7 @@
 "order": 5,
 "kind": "window",
 "role": "container",
-"src": "janela vt 0x5ce4f0 @0x2df6310",
+"src": "janela vt 0x5ce4f0 @0x3006310",
 "text": "",
 "rects": [
 [
@@ -148,8 +148,24 @@
 ]
 },
 {
-"id": "inn_kaarg/inn_cards",
+"id": "inn_kaarg/inn_cards/card_3",
 "order": 9,
+"kind": "rect",
+"role": "action",
+"src": "0x499367 [this+0x60+0x60*(k/6)+16*(k%6)]",
+"text": "",
+"rects": [
+[
+512,
+560,
+560,
+624
+]
+]
+},
+{
+"id": "inn_kaarg/inn_cards",
+"order": 10,
 "kind": "window",
 "role": "container",
 "src": "janela vt 0x5ce828 @0x12077080",
@@ -165,7 +181,7 @@
 },
 {
 "id": "inn_kaarg/hero_panel/panel_book",
-"order": 10,
+"order": 11,
 "kind": "rect",
 "role": "action",
 "src": "0x4ae232",
@@ -181,7 +197,7 @@
 },
 {
 "id": "inn_kaarg/hero_panel/panel_eye",
-"order": 11,
+"order": 12,
 "kind": "rect",
 "role": "action",
 "src": "0x4ae232",
@@ -197,7 +213,7 @@
 },
 {
 "id": "inn_kaarg/hero_panel/panel_prev_hero",
-"order": 12,
+"order": 13,
 "kind": "rect",
 "role": "action",
 "src": "0x4ae232",
@@ -213,7 +229,7 @@
 },
 {
 "id": "inn_kaarg/hero_panel/panel_next_hero",
-"order": 13,
+"order": 14,
 "kind": "rect",
 "role": "action",
 "src": "0x4ae232",
@@ -229,10 +245,10 @@
 },
 {
 "id": "inn_kaarg/hero_panel",
-"order": 14,
+"order": 15,
 "kind": "window",
 "role": "container",
-"src": "janela vt 0x5cef00 @0x2df1e10",
+"src": "janela vt 0x5cef00 @0x3001e10",
 "text": "",
 "rects": [
 [
@@ -245,10 +261,10 @@
 },
 {
 "id": "inn_kaarg",
-"order": 15,
+"order": 16,
 "kind": "window",
 "role": "container",
-"src": "janela vt 0x5ce798 @0x2df2e10",
+"src": "janela vt 0x5ce798 @0x3002e10",
 "text": "",
 "rects": [
 [

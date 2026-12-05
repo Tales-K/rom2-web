@@ -85,10 +85,14 @@ console.log("\n[retratos existem e giram]");
   check(missing.length === 0, `todo retrato de campaign.json tem faixa em assets/ui/inn/units (${[...used].length}; faltando: ${missing})`);
   // 8 quadros (a unidade girando); a catapulta (Unit26) tem 5 — o giro é (i+1) % n
   check(Object.values(innMeta.units).every(u => u.frames >= 5 && u.frames <= 8 && u.fw === 48 && u.fh === 64), "faixas de 5..8 quadros 48×64");
+  // o original troca 31 vezes em 47 intervalos de 83 ms (refs/original/inn*_seq): período médio de 125 ms, com o resto levado adiante
   const sp = new CardSpin();
-  let f = 0; const seq: number[] = [];
-  for (let t = 0; t < 1200; t += 40) { f = sp.step(f, 8, 40); seq.push(f); }
-  check(INN_CARD_FRAME_MS === 125 && seq.at(-1) === 7 && new Set(seq).size === 8, `cartão escolhido: 8 quadros em ~1 s (125 ms/quadro; último ${seq.at(-1)})`);
+  let f = 0, changes = 0;
+  for (let i = 0; i < 47; i++) { const g = sp.step(f, 8, 83); if (g !== f) changes++; f = g; }
+  const sp60 = new CardSpin();
+  let f60 = 0, ch60 = 0;
+  for (let i = 0; i < 600; i++) { const g = sp60.step(f60, 8, 1000 / 60); if (g !== f60) ch60++; f60 = g; }
+  check(INN_CARD_FRAME_MS === 125 && changes === 31 && ch60 === 80, `cartão escolhido: 125 ms/quadro em média (${changes} trocas em 47 × 83 ms, 31 no original; ${ch60} em 10 s a 60 quadros/s)`);
   check(eq(innTitleLines(["", "Druid"]), ["", "Druid"]) && eq(innTitleLines(undefined, "Mage"), ["Mercenary", "Mage"]), "linhas do nome: monstro sem nome / fallback humano");
 }
 

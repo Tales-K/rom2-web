@@ -194,7 +194,7 @@ export function openMultiCharacter(game: Game, parent: Container, opts: MultiCha
     });
     const tip = new Hint(f);
 
-    let hover = -1, down = -1, lastRow = -1, lastTap = 0;
+    let hover = -1, down = -1;
     const refresh = () => {
       labels.forEach((t, i) => { (t.style as { fill: number }).fill = hover === i || down === i ? HOVER : GOLD; });
       lifts.forEach((s, i) => { s.visible = down === i && hover === i; });
@@ -295,13 +295,8 @@ export function openMultiCharacter(game: Game, parent: Container, opts: MultiCha
       const p = f.local(e);
       down = plateAt(p.x, p.y); refresh();
       const r = rowAt(p.x, p.y);
-      if (r >= 0 && !edit) {
-        // duplo clique na linha = Accept (extra nosso [est]: no original o clique na linha só escolhe, mp2_dblclick_row)
-        const now = performance.now(), dbl = r === lastRow && now - lastTap < 400;
-        lastRow = r; lastTap = now;
-        sel = r; focus = r; drawDynamic();
-        if (dbl) { lastRow = -1; void act(0); }
-      }
+      // o clique na linha só escolhe; o duplo clique também (refs/original/mp2_dblclick_row: a lista fica, sem abrir a criação)
+      if (r >= 0 && !edit) { sel = r; focus = r; drawDynamic(); }
     });
     const release = (e: FederatedPointerEvent, inside: boolean) => {
       if (busy()) return;
