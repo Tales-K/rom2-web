@@ -13,7 +13,10 @@ criado), então o herói e os companheiros têm de estar no jogador ANTES da car
 4. O roteiro é decidido no oráculo a cada 16 tiques (o herói ataca o inimigo vivo mais perto: em guerra com o jogador dele, senão
    um monstro) e gravado com o tique de cada ordem. Com `--use ID,ID,...` (F2 item 12 D1) o roteiro é outro: o herói USA as estruturas
    do .alm na ordem dada (pacote 0x24, alvo 0x6000 + id; o 999 não existe e só dá o log), cada uma quando a classe +0x50 dele deixou de
-   ser 0xf há `--every` tiques; nenhum ataque.
+   ser 0xf há `--every` tiques; nenhum ataque. Com `--goto "x,y;x,y"` (F5 parte 3, gatilhos tardios) o herói ANDA até cada ponto (pacote
+   de mover), o seguinte quando chega a ≤ 2 células ou depois de 480 tiques no mesmo; nenhum ataque:
+       join_episode.py --mission 40 --id m40_walk --goto "45,101;74,73;85,52"   (também m41_walk "40,55;49,56;24,14",
+       m90_walk "27,106;50,118;81,117"; m53_join é o roteiro do ataque)
 
 Validação por equivalência (sem o jogo real): StartMap("10.alm") e ("20.alm") nas imagens m10_start_s1/m20_start_s203 dão a MESMA tabela
 de valores do script dos saves reais (ids, tipos, parâmetros) e o mesmo tique 0 salvo o tempo já andado e o rng do save
@@ -115,6 +118,8 @@ def main():
     ap.add_argument("--id")
     ap.add_argument("--every", type=int, default=16, help="de quantos em quantos tiques o herói reavalia o alvo")
     ap.add_argument("--use", help="ids do .alm das estruturas a usar, em ordem (em vez do ataque)")
+    ap.add_argument("--goto", help="pontos x,y;x,y;... (F5 parte 3: gatilhos tardios): o herói anda até cada um, o seguinte quando chega a "
+                                   "≤ 2 células ou depois de 480 tiques no mesmo (em vez do ataque)")
     a = ap.parse_args()
     eid = a.id or f"m{a.mission}_join"
     import original_episode as oe
@@ -150,9 +155,20 @@ def main():
             json.dump(base, bf)
         hero = st["hero"]
         uses = [int(x) for x in a.use.split(",")] if a.use else None
+        goals = [tuple(int(v) for v in g.split(",")) for g in a.goto.split(";")] if a.goto else None
+        goal, since = None, 0
         idle = 0
         for step in range(a.ticks):
-            if uses is not None:
+            if goals is not None:
+                h = next((u for u in st["units"] if u["id"] == hero), None)
+                if h and h["hp"] > 0 and step % a.every == 0:
+                    near = goal is not None and max(abs(int(h["x"]) - goal[0]), abs(int(h["y"]) - goal[1])) <= 2
+                    if goals and (goal is None or near or step - since >= 480):
+                        goal, since = goals.pop(0), step
+                        act = {"t": step, "do": "move", "unit": "hero", "x": goal[0], "y": goal[1]}
+                        R.apply_action(o, act, hero)
+                        script.append(act)
+            elif uses is not None:
                 h = next((u for u in st["units"] if u["id"] == hero), None)
                 busy = not h or (h.get("exe") or {}).get("u50") == 0xF
                 idle = 0 if busy else idle + 1

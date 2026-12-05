@@ -604,6 +604,13 @@ mesmo depois do Complete; senão +0xbe0c → Complete) — o runtime fica com o 
 do host até o `World.exeApplyGroupCmd` (o código 2 Swarm vira o 5, nenhum script usa o 2); "Change group's owner" percorre o grupo do
 host; a diplomacia do mundo guarda os bits de visão e larga alvos no fim da guerra.
 
+**Parte 3b feita (2026-12-04): episódios com gatilhos tardios.** tools/re/oracle/join_episode.py ganhou `--goto "x,y;…"` (o herói anda
+pelos pontos que o script mede, o seguinte a ≤ 2 células ou depois de 480 tiques). Episódios novos na bateria das junções (tick_compare
+--joins, agora 13): m53_join (o roteiro do ataque; 5 disparos, 1@534), m40_walk (o ancião, o Bugor e os necromantes: 0@6 1@422 4@1062
+7@1078 5@1430 8@1446), m41_walk (as pontes: 1@150 4@166) e m90_walk (a força dos cavaleiros e o druida ferido: 3@438 1@822). Os quatro
+sem divergência na corrida livre e com o script igual em todos os 2400 tiques (os gatilhos no tique certo). Tentados e deixados de
+fora: m40_join e m82_join (o ataque só dispara o Start), m62_walk (só os gatilhos do 1.º ciclo).
+
 ### F6 — Campanha de ponta a ponta
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do
 Igles, mapa global entre missões; conferir contra saves do original nos pontos de passagem.

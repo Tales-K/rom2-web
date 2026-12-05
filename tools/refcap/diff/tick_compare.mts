@@ -42,7 +42,10 @@ const gzLines = (p: string): string[] => {
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 const EPISODES = ["m10_start_s1", "m10_mage_s102", "m20_start_s203"];
 // m96_join (400 tiques): o "Cast spell to unit" do script pela fantasma (Stone Curse nas estátuas 20/21/22) e o Shield/Invisibility da 21
-const JOINS = ["m30_join", "m31_join", "m50_join", "m60_join", "m70_join", "m110_join", "m96_join", "m94_use", "m10_use"];
+// F5 parte 3 (gatilhos que disparam tarde): m53_join (o roteiro do ataque; 1@534), m40_walk / m41_walk / m90_walk (join_episode.py --goto:
+// o herói anda pelos pontos que o script mede; m40 1@422 4@1062 7@1078 5@1430 8@1446, m41 1@150 4@166, m90 3@438 1@822)
+const JOINS = ["m30_join", "m31_join", "m50_join", "m60_join", "m70_join", "m110_join", "m96_join", "m94_use", "m10_use",
+  "m53_join", "m40_walk", "m41_walk", "m90_walk"];
 
 /** Campos do oráculo que o nosso motor não representa (não contam como divergência). */
 export const NAO_MODELADO: Record<string, string> = {
@@ -567,7 +570,7 @@ function printNaoModelado(): void {
 async function main(): Promise<void> {
   const a = process.argv.slice(2);
   const arg = (k: string): string | undefined => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
-  // --joins: os 6 episódios da junção do oráculo (missão desde a carga, tools/re/oracle/join_episode.py) — bateria da F2 item 4
+  // --joins: os episódios da junção do oráculo (missão desde a carga, tools/re/oracle/join_episode.py) — bateria da F2 item 4
   const ids = a.includes("--all") ? EPISODES : a.includes("--joins") ? JOINS : (arg("--episode") ?? EPISODES[0]!).split(",");
   const opt: Opts = { fields: arg("--fields") ? new Set(arg("--fields")!.split(",")) : null, replay: a.includes("--replay"), resync: !a.includes("--no-resync"),
     max: arg("--max") ? Number(arg("--max")) : undefined, quiet: a.includes("--quiet"), dump: arg("--dump"), freeFrom: arg("--free-from") ? Number(arg("--free-from")) : undefined,
