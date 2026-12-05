@@ -69,6 +69,9 @@ taverna de Kaarg era antiga) e as referências antigas renovadas menos as 7 da t
 Cada lista do usuário vira `notes/bugs-<data>.md` com veredito por ponto (diferente/igual ao original), em duas sessões: apresentação e
 simulação. Rodada em curso: 31/10 (minimapa, saco de loot, velocidade, retrato no hover, hover nas cidades; orc/morcegos/troll da
 fase 1).
+Próxima rodada (05/12, primeira coisa na retomada): `notes/bugs-2026-12-05.md`, 18 pontos (trava ao equipar elmo de guerreiro no mago,
+item trocado ao desequipar, cliques duplos da taverna e do boneco, Defend sem alvo, dano em cadáver, botão direito na cidade, …) e as
+estratégias para a classe (matriz de interação lida do exe, invariantes de item em Node, relatório de erro no jogo, fuzzer na casca).
 
 ### F2 — Combate na partida real (sequencial; frente do sim)
 O que falta para a partida iniciada pelo nosso jogo ser igual, não só a importada:
