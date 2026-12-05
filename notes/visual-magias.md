@@ -433,7 +433,7 @@ DAT_006226d0, que 0x474d98 põe sempre na metade de DAT_006226cc, só com a suav
 diferem): dia |O − N| 14,2 → 11,4 (31 861 px/quadro), noite 18,7 → 15,0 (4 613 px/quadro); vista inteira dia 2,99 → 2,93, noite
 2,69 → 2,67.
 
-Também fora das magias, o HUD da missão (os 2 itens da F4, 05/12; vão para o PLANO no último commit da rodada): (1) a etiqueta dos itens (`hud.hintBar`: barra de inventário, boneca sob o retrato,
+Também fora das magias, o HUD da missão (os 2 itens da F4, 05/12; no PLANO, F3): (1) a etiqueta dos itens (`hud.hintBar`: barra de inventário, boneca sob o retrato,
 livro) nascia como filha 2 da raiz, sob o painel (filha 3): agora nasce depois do painel e do minimapa, antes da fala. `m10_hover_portrait`
 (IRON PLATE CUIRASS / DEFENSE +12 / ABSORPTION +2 sobre a boneca): a moldura em x 912–1022, y 304–369 nos dois, erro médio na caixa
 1,06 (a captura antiga do nosso não tinha a caixa). (2) A ficha da unidade (0x46aa1d): com nome (+0xec), as linhas +0xec/+0xf8; sem
@@ -442,3 +442,14 @@ nome, a 2.ª linha = unitname[tipo] (0x474733) e, nos humanos (+0x1b8 & 0x11; 0x
 84 "Mercenary" se não (`MissionScene.unitTitle`). Missão 20: "Enemy / Archer", "Enemy / Axeman", "Mercenary / Peasant", "Igles",
 "Old Ogre", " / Wolf"; `mission_selected_enemy` (BONE SNAKE na 2.ª linha) segue igual (erro 2,7 na ficha). [est] "com nome" = o nome
 da criação diferente de unitname[tipo] (o +0xec do mercenário contratado: o npcnames da taverna); o nível de informação local_7c.
+
+F3.2 parte 3 (o giro), 05/12: o pacote 'm' (0x6d) de 0x50ff2d (a unidade parada na posição fina com o rumo desejado
+mudado; gancho `clientTurn` → evento "turn") e o do passo 'k' (0x6b, `clientStep` → "step") passam por cima do estado do cliente
+(o 0x412xxx só registra "Overriding ... by Turn/Move") com +0xa8 = os tiques; no giro +0x8c = 5, +0xc4 = +0x70 << 4, e 0x46617c caso
+5 soma a cada tique (alvo × 16 − +0xc4, em −127..128) / +0xa8 a +0xc4 e desenha o parado de +0xc4 >> 4 (0x4632a1 caso 5). Golpe e
+magia só começam com +0xa8 = 0, então o giro e o passo os seguram. No nosso: o parado da direção integrada sobre o "andar" do servidor
+(ação 1 no lugar) — o k61 do s01 era um quadro de andar e agora é o parado virado (o anim_match ainda o dá como diferente: a barra de
+mana do original passa da caixa e cobre o cajado: orig_spells.py põe a mana em 2000 e o máximo volta ao recalculado, o nosso fica
+em 2000/2000 — diferença da cena; à vista os dois quadros são iguais). [est] o +0x70
+do cliente no começo do giro = a direção do servidor no pacote. Falta da parte 3: o quadro do andar (caso 1: +0x74 = +0x9c >> 4 com
++0x9c da distância andada).

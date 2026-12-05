@@ -2648,6 +2648,8 @@ export class World {
     clientHit: (a, t, dmg) => this.hookHit(a, t, dmg),
     // 0x504ab8 (pacotes 0x71/0x72 ao cliente): a animação de ataque da apresentação começa aqui
     clientStrike: r => { const u = this.unitByAddr(r.addr); if (u) this.events.push({ type: "strike", unit: u.id }); },
+    clientTurn: (r, dir, ticks) => { const u = this.unitByAddr(r.addr); if (u) this.events.push({ type: "turn", unit: u.id, dir, ticks }); },
+    clientStep: (r, ticks) => { const u = this.unitByAddr(r.addr); if (u) this.events.push({ type: "step", unit: u.id, ticks }); },
     xpOnHit: (a, t, dmg, p3) => this.exeXp(a, () => unitXpOnHit(this.exeWorld, a, t, dmg, p3, this.exeHooks)),
     fell: r => this.hookFell(r),
     actionDone: r => this.hookDone(r),

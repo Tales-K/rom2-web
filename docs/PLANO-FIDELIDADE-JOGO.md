@@ -602,6 +602,7 @@ ataque); acabado o estado, o parado da direção (caso 0). Partes:
 2. Ataque e magia pela tabela por tique a partir do início do estado, pela duração do servidor, e o parado depois (hoje esticamos as
    6 fases sobre o ciclo de ataque); o início da magia 2 tiques antes (k3 no original, k5 no nosso). **Feita.**
 3. Andar (caso 1: +0x74 do contador +0x9c >> 4 [est]) e virar (caso 5: +0xc4 anda 1/+0xa8 da diferença por tique, direção = +0xc4 >> 4).
+   **Virar feito**; falta o andar.
 4. Morte e ossos (casos 3 e 6, def+0x120), ócio dos 5 tipos com IdlePhases.
 5. Capturas no `a2_lab` por tipo (espadachim, arqueiro, monstros dos pares synth): ataque, morte, andar, cada um com a sequência igual
    por tique.
@@ -630,6 +631,25 @@ k13/k15). O ours_spells.mjs agora chama `spellApply` direto nelas: u36 nos alvos
 1 19,4/+0,2 → 14,0/+1,2; 2 16,8/+0,9 → 11,7/+1,9; 3 16,6/+2,8 → 16,0/+4,3; 14 12,3/+9,0 → 5,1/+3,2; 15 14,0/−4,8 → 7,3/+2,6.
 [est] os pacotes de andar/morrer zerando +0xa8 (a animação de ataque só vale nos estados parado/ataque/magia do servidor); a condição
 +0x104 > 0 do 0x71; o +0x9c do ócio seguindo depois do ataque.
+**F3.2 parte 3, o giro (2026-12-05):** o pacote 'm' (0x6d) de 0x50ff2d (a unidade parada na posição fina com o rumo desejado
+mudado; gancho `clientTurn` → evento "turn") e o do passo 'k' (0x6b, `clientStep` → "step") passam por cima do estado do cliente
+(o 0x412xxx só registra "Overriding ... by Turn/Move") com +0xa8 = os tiques; no giro +0x8c = 5, +0xc4 = +0x70 << 4, e 0x46617c caso
+5 soma a cada tique (alvo × 16 − +0xc4, em −127..128) / +0xa8 a +0xc4 e desenha o parado de +0xc4 >> 4 (0x4632a1 caso 5). Golpe e
+magia só começam com +0xa8 = 0, então o giro e o passo os seguram. No nosso: o parado da direção integrada sobre o "andar" do servidor
+(ação 1 no lugar) — o k61 do s01 era um quadro de andar e agora é o parado virado (o anim_match ainda o dá como diferente: a barra de
+mana do original passa da caixa e cobre o cajado: orig_spells.py põe a mana em 2000 e o máximo volta ao recalculado, o nosso fica
+em 2000/2000 — diferença da cena; à vista os dois quadros são iguais). [est] o +0x70
+do cliente no começo do giro = a direção do servidor no pacote. Falta da parte 3: o quadro do andar (caso 1: +0x74 = +0x9c >> 4 com
++0x9c da distância andada).
+**HUD da missão, os 2 itens da F4 (2026-12-05):** (1) a etiqueta dos itens (`hud.hintBar`: barra de inventário, boneca sob o retrato,
+livro) nascia como filha 2 da raiz, sob o painel (filha 3): agora nasce depois do painel e do minimapa, antes da fala. `m10_hover_portrait`
+(IRON PLATE CUIRASS / DEFENSE +12 / ABSORPTION +2 sobre a boneca): a moldura em x 912–1022, y 304–369 nos dois, erro médio na caixa
+1,06 (a captura antiga do nosso não tinha a caixa). (2) A ficha da unidade (0x46aa1d): com nome (+0xec), as linhas +0xec/+0xf8; sem
+nome, a 2.ª linha = unitname[tipo] (0x474733) e, nos humanos (+0x1b8 & 0x11; 0x46a0cd: 0x18 nos tipos < 0x1a, 9 nos modelos de herói
+0x20..0x3f, que passam a tipo 1), a 1.ª = main.txt 83 "Enemy" se o dono é hostil ao jogador local (bit 1, 0x41e830; tipo < 0x40) ou
+84 "Mercenary" se não (`MissionScene.unitTitle`). Missão 20: "Enemy / Archer", "Enemy / Axeman", "Mercenary / Peasant", "Igles",
+"Old Ogre", " / Wolf"; `mission_selected_enemy` (BONE SNAKE na 2.ª linha) segue igual (erro 2,7 na ficha). [est] "com nome" = o nome
+da criação diferente de unitname[tipo] (o +0xec do mercenário contratado: o npcnames da taverna); o nível de informação local_7c.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
@@ -685,7 +705,7 @@ pergaminhos a 100/1000 na plaqueta (preço do servidor); um clique não move, o 
 (Buy −3, Exit 997). Regra dos nomes lida (ficha 0x46aa1d: "Mercenary"/"Enemy" pela diplomacia + unitname): a da taverna já era essa.
 Ficam: a plaqueta de preço em bitmap (`costs*.bmp`), o encantamento (#13), a chave `flags & 2`, livro/olho (#16), a taverna dos
 druidas com frequentadores (o save derivado derruba o original; precisa de um save real do acampamento) e, na frente da missão, a
-etiqueta sob o retrato (`hud.hintBar` abaixo do painel) e "Enemy" no humano inimigo sem nome.
+etiqueta sob o retrato (`hud.hintBar` abaixo do painel) e "Enemy" no humano inimigo sem nome — os dois feitos na F3 (05/12).
 
 ### F5 — Scripts de missão no original (1–2 sessões) — fechada
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões

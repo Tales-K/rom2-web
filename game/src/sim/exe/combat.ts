@@ -41,6 +41,9 @@ export interface CombatHooks extends SpellHooks {
   xpOnHit?(a: UnitRec, t: UnitRec, dmg: number, p3: number): void;
   /** 0x504ab8 (stub de cliente): o pacote do golpe (0x71 corpo a corpo, 0x72 à distância) que começa a animação de ataque. */
   clientStrike?(a: UnitRec): void;
+  /** 0x50ff2d (stub de cliente): o pacote do giro 'm' (direção 0..16, tiques) e o do passo 'k' (tiques) — o estado 5/1 do cliente. */
+  clientTurn?(u: UnitRec, dir: number, ticks: number): void;
+  clientStep?(u: UnitRec, ticks: number): void;
 }
 
 /** 0x542560 (fastcall): a unidade não tem modelo (+0x3c nulo). */
@@ -309,16 +312,20 @@ export function fn_0x558b3d(w: WalkRec, _u: UnitRec, out: { v: number }, _p3: nu
 /** 0x50ff2d (thiscall): depois do despachante, ação 1: na mesma posição fina de antes (p1 x, p2 y) e rumo desejado mudado → giro:
  *  'm' ao cliente com (rumo desejado + 8) >> 4 e os tiques de giro (0x5040c4: +0x138); saiu do centro da célula (frações 0x80) →
  *  passo: direção × 2 e os tiques do passo. */
-export function fn_0x50ff2d(u: UnitRec, p1: number, p2: number, p3: number, p4: number): void {
+export function fn_0x50ff2d(u: UnitRec, p1: number, p2: number, p3: number, p4: number, h?: CombatHooks): void {
   const local_10 = { v: 0 };
   const uVar2 = mapObjFineX(u.mapObj);
   const local_8 = uVar2 & 0xffff;
   const uVar3 = mapObjFineY(u.mapObj) & 0xffff;
   if (local_8 === (p1 & 0xffff) && uVar3 === (p2 & 0xffff)) {
     const bVar1 = fn_0x558b3d(u.walk, u, local_10, ((uVar3 >> 8) << 8) | (p3 & 0xff), p4);
-    if (bVar1) fn_0x5040c4(u, (((u.walk.dirTarget & 0xff) + 8) >> 4) & 0xff, local_10.v, 0x6d);
+    if (bVar1) {
+      fn_0x5040c4(u, (((u.walk.dirTarget & 0xff) + 8) >> 4) & 0xff, local_10.v, 0x6d);
+      h?.clientTurn?.(u, (((u.walk.dirTarget & 0xff) + 8) >> 4) & 0xff, local_10.v & 0xff);   // não é do exe: o pacote à apresentação
+    }
   } else if ((p1 & 0xff) === 0x80 && (p2 & 0xff) === 0x80) {
     fn_0x5040c4(u, ((u.walk.stepDir & 0xffff) << 1) & 0xff, u.walk.stepTicks & 0xff, 0);
+    h?.clientStep?.(u, u.walk.stepTicks & 0xff);   // não é do exe
   }
 }
 

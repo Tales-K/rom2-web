@@ -661,7 +661,7 @@ export function unitActionMachine(wd: WorldRec, u: UnitRec, h: MachineHooks = {}
   h.thinkAfterDispatch?.(u);
   switch (u.act | 0) {
     case 1:
-      fn_0x50ff2d(u, ((((u.act - 1) | 0) >> 16) << 16) | local_18, local_1c, local_20, local_14);
+      fn_0x50ff2d(u, ((((u.act - 1) | 0) >> 16) << 16) | local_18, local_1c, local_20, local_14, h);
       u.f58 = 0;
       break;
     case 2:

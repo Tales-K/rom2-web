@@ -144,7 +144,7 @@ export class MapView {
   private views = new Map<number, UnitView>();
   /** a animação de ataque do cliente por unidade (+0xa8 tiques restantes, +0x9c contador): o tique do pacote que a começou e a tabela
    *  def+0x54 (`attackTable`); o pacote só a começa com +0xa8 = 0 (0x412907 0x71, 0x412a6e 0x72, 0x413b31 0x86 / 0x8a) */
-  private strikeAnim = new Map<number, { start: number; table: number[] }>();
+  private strikeAnim = new Map<number, { kind: "strike" | "turn" | "step"; start: number; len: number; table: number[]; c4: number; dir: number }>();
   private lootGfx = new Map<number, Container>();
   private floaters: Floater[] = [];
   private worldAnim?: WorldAnim;
@@ -203,26 +203,51 @@ export class MapView {
   /** Evento da simulação (chamado pelo gancho do construtor). */
   onSimEvent(e: SimEvent): void {
     if (e.type === "strike" || e.type === "cast") this.startStrikeAnim(e.unit);
+    // o giro (0x6d) e o passo (0x6b) passam por cima do que estiver correndo (só o registro "Overriding ...") com +0xa8 = os tiques; o
+    // giro põe +0xc4 = +0x70 << 4 (a direção do cliente; aqui a do servidor no pacote [est])
+    else if (e.type === "turn" || e.type === "step") {
+      const u = this.world.get(e.unit);
+      if (u) this.strikeAnim.set(e.unit, { kind: e.type, start: this.world.tick, len: e.ticks, table: [], c4: ((u.dir - 8) & 15) << 4, dir: e.type === "turn" ? e.dir : 0 });
+    }
     this.effects.onSimEvent(e);
   }
 
   /** Os pacotes 0x71/0x72 (golpe, 0x504ab8) e 0x86/0x8a (magia, fim de Spell_SpendMana): estado 3/7/8, +0xa8 = def+0x68 e +0x9c = 0,
    *  só se +0xa8 = 0 e def+0x1c (fases de ataque) ≠ 0. O tique do pacote é o do quadro 0 (o evento sai dentro do passo, já no tique novo). */
   private startStrikeAnim(id: number): void {
-    const a = this.strikeAnim.get(id), tick = this.world.tick;
-    if (a && tick - a.start < a.table.length) return;
+    if (this.clientAnim(id)) return;
     const m = this.views.get(id)?.sheet?.meta;
     const table = m ? attackTable(m) : [];
-    if (table.length) this.strikeAnim.set(id, { start: tick, table }); else this.strikeAnim.delete(id);
+    if (table.length) this.strikeAnim.set(id, { kind: "strike", start: this.world.tick, len: table.length, table, c4: 0, dir: 0 });
+  }
+  /** O estado do cliente pelo último pacote (+0xa8 > 0 no tique de agora), ou undefined (estado 0). */
+  private clientAnim(id: number): { kind: "strike" | "turn" | "step"; start: number; len: number; table: number[]; c4: number; dir: number } | undefined {
+    const a = this.strikeAnim.get(id);
+    if (!a) return undefined;
+    const k = this.world.tick - a.start;
+    if (k >= 0 && k < a.len) return a;
+    this.strikeAnim.delete(id);
+    return undefined;
+  }
+  /** A direção do sprite (0..15 do sul) no giro do cliente (0x46617c caso 5: a diferença para +0x8d × 16 em −127..128, +0xc4 +=
+   *  diferença / +0xa8, +0x70 = +0xc4 >> 4, desenhado parado em (+0x70 − 8) & 15), ou −1 fora do giro. */
+  private turnDir(id: number): number {
+    const a = this.clientAnim(id);
+    if (!a || a.kind !== "turn") return -1;
+    let c4 = a.c4;
+    for (let i = 0, n = a.len, k = this.world.tick - a.start; i <= k; i++, n--) {
+      let d = a.dir * 16 - c4;
+      if (d < -0x7f) d += 0x100;
+      if (0x80 < d) d -= 0x100;
+      c4 += Math.trunc(d / n);
+      if (c4 < 0) c4 += 0x100;
+    }
+    return ((c4 >> 4) + 8) & 15;
   }
   /** A fase da animação de ataque no tique de agora (0x46617c: +0x74 = +0x9c, depois +0x9c++ e +0xa8−−), ou −1 se acabou. */
   private strikePhase(id: number): number {
-    const a = this.strikeAnim.get(id);
-    if (!a) return -1;
-    const k = this.world.tick - a.start;
-    if (k >= 0 && k < a.table.length) return a.table[k]!;
-    this.strikeAnim.delete(id);
-    return -1;
+    const a = this.clientAnim(id);
+    return a?.kind === "strike" ? a.table[this.world.tick - a.start]! : -1;
   }
 
   async load(onProgress?: (s: string) => void): Promise<void> {
@@ -736,8 +761,11 @@ export class MapView {
     // (parado/ocioso) até o próximo pacote — não o ciclo do servidor esticado. Andar e morrer trocam o estado do cliente [est: o
     // pacote do passo/da morte zerando +0xa8 não foi lido]
     const sp = u.state === "attack" || u.state === "cast" || u.state === "idle" ? this.strikePhase(u.id) : -1;
-    switch (sp >= 0 && m.blocks.attack ? "strike" : u.state) {
+    // o giro (caso 5): o parado da direção que o cliente integra, também sobre o "andar" do servidor (ação 1 parado no lugar)
+    const td = u.state === "attack" || u.state === "cast" || u.state === "idle" || u.state === "move" ? this.turnDir(u.id) : -1;
+    switch (sp >= 0 && m.blocks.attack ? "strike" : td >= 0 ? "turn" : u.state) {
       case "strike": fr = sh.block("attack", u.dir, sp); break;
+      case "turn": fr = sh.still(td); break;
       // passo: MoveAnimTime em 1/16 s sobre o tempo andado (acompanha a velocidade do jogo); MoveBegin não é animado
       case "move": fr = sh.block("move", u.dir, phaseAt(moveSeq(m), Math.floor(simTicksToAnim(u.walkTime)), true)); break;
       case "dying": {
