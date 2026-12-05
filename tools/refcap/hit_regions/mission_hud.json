@@ -1,0 +1,192 @@
+{
+"screen": "mission_hud",
+"coords": "tela 1024x768; retangulos [esq, topo, dir, base] meio-abertos (PtInRect); order menor vence",
+"active_window": "root",
+"regions": [
+{
+"id": "root/map_view",
+"order": 0,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cb088 @0x294a950",
+"text": "",
+"rects": [
+[
+0,
+0,
+864,
+768
+]
+]
+},
+{
+"id": "root/right_panel/w5cee10",
+"order": 1,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cee10 @0x2db1d30",
+"text": "",
+"rects": [
+[
+864,
+0,
+1024,
+158
+]
+]
+},
+{
+"id": "root/right_panel/w5cee88",
+"order": 2,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cee88 @0x2db1da0",
+"text": "",
+"rects": [
+[
+864,
+158,
+1024,
+238
+]
+]
+},
+{
+"id": "root/right_panel/hero_panel/panel_book",
+"order": 3,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "8|9",
+"rects": [
+[
+864,
+238,
+892,
+274
+]
+]
+},
+{
+"id": "root/right_panel/hero_panel/panel_eye",
+"order": 4,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "13|12",
+"rects": [
+[
+992,
+238,
+1024,
+274
+]
+]
+},
+{
+"id": "root/right_panel/hero_panel/panel_prev_hero",
+"order": 5,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "52",
+"rects": [
+[
+865,
+443,
+897,
+475
+]
+]
+},
+{
+"id": "root/right_panel/hero_panel/panel_next_hero",
+"order": 6,
+"kind": "rect",
+"role": "action",
+"src": "0x4ae232",
+"text": "53",
+"rects": [
+[
+983,
+443,
+1015,
+475
+]
+]
+},
+{
+"id": "root/right_panel/hero_panel",
+"order": 7,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cef00 @0x2db1e10",
+"text": "",
+"rects": [
+[
+864,
+238,
+1024,
+480
+]
+]
+},
+{
+"id": "root/right_panel/w5cef88",
+"order": 8,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cef88 @0x2db15d0",
+"text": "",
+"rects": [
+[
+864,
+480,
+1024,
+768
+]
+]
+},
+{
+"id": "root/right_panel",
+"order": 9,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5ced98 @0x2db1cd0",
+"text": "",
+"rects": [
+[
+864,
+0,
+1024,
+768
+]
+]
+},
+{
+"id": "root",
+"order": 10,
+"kind": "window",
+"role": "container",
+"src": "janela vt 0x5cfcd8 @0x2db1a80",
+"text": "",
+"rects": [
+[
+0,
+0,
+1024,
+768
+]
+]
+}
+],
+"hover_check": {
+"cursor": [
+700,
+700
+],
+"computed": "root/map_view",
+"memory": {}
+},
+"errors": []
+}
