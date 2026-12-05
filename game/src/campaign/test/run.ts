@@ -23,8 +23,11 @@ import type { HeroState } from "../../core/state";
 import { DEFAULT_FAME, fameScore, hallStatsOf, hallXp, insertFame, recordHallStats } from "../hall";
 import { applyQueue, ensureCampaign, queueResult, type ProgressLike } from "../progress";
 import type { CampaignData, CampaignState, CompanionCarry, PoolItem, ShopsData } from "../types";
-import { companionCarries } from "../../mission/setup";
-import { loadData, startRun } from "../../sim/test/loader";
+import { companionCarries, spawnFromTemplate } from "../../mission/setup";
+import { packEntries, unitBody } from "../../sim/itemkey";
+import { packAddItem, packNew } from "../../sim/exe/sack";
+import { partyStandGround } from "../../sim/behaviors";
+import { loadData, run as runSteps, startRun } from "../../sim/test/loader";
 import type { Unit } from "../../sim/world";
 
 interface NodeProc { exitCode?: number; getBuiltinModule(name: string): unknown; }
@@ -493,6 +496,39 @@ console.log("\n[9. Igles/Dina levam o registro de uma missão à outra (exe 0x4e
     check(u1.maxHp > u2.maxHp && u1.hp === u1.maxHp && u1.rec.f94 === u1.rec.f96, `${n}: o nível sobe a vida máx. (${u2.maxHp} → ${u1.maxHp}) e entra com vida cheia`);
   }
   check(b.dina.maxMana > c.dina.maxMana && b.dina.mana === b.dina.maxMana, `Dina: mana máx. pelo nível (${c.dina.maxMana} → ${b.dina.maxMana}) e cheia`);
+  // o 0x4ebd5f guarda a unidade inteira: o corpo (+0x74/+0x78/slots) e a mochila (+0x7c) vão junto
+  const wd = a.r.b.world.exeWorld;
+  const ib = unitBody(a.igles.rec), db = unitBody(a.dina.rec);
+  check(ib.length > 1 && db.length > 0, `Igles e Dina nascem vestidos (${ib.length}, ${db.length} peças)`);
+  if (a.igles.rec.f7c === null) a.igles.rec.f7c = packNew(wd);
+  packAddItem(wd, a.igles.rec.f7c, itemFromKey(wd, db[0]!.key)); packAddItem(wd, a.igles.rec.f7c, itemFromKey(wd, db[0]!.key));
+  const ci = companionCarries(a.r.b)["22"]!;
+  check(ci.pack!.some(e => e.id === db[0]!.key), "a mochila de Igles entra no registro");
+  const lessBody = { ...ci, body: ci.body!.slice(0, -1) };
+  const e = fresh({ "22": lessBody });
+  check(eq(unitBody(e.igles.rec), lessBody.body) && !eq(unitBody(e.igles.rec), unitBody(c.igles.rec)),
+    `Igles volta com o corpo que levou (${lessBody.body.length} peças), não o do modelo (${unitBody(c.igles.rec).length})`);
+  check(eq(packEntries(e.r.b.world.exeWorld, e.igles.rec.f7c), ci.pack) && e.igles.hp === e.igles.maxHp, `e com a mochila que levou (${JSON.stringify(ci.pack)} → ${JSON.stringify(packEntries(e.r.b.world.exeWorld, e.igles.rec.f7c))})`);
+}
+
+console.log("\n[10. o grupo no começo da missão: cada um no próprio grupo em Stand ground, parado (0x4f312a/0x4f36c0; medido no original)]");
+{
+  // original, m30 de um save de Kaarg (herói, Igles e a arqueira contratada): os três em grupos de 1 com o comando 3; o herói anda 5
+  // células e os outros dois ficam onde nasceram nos 10 s seguintes
+  const d30 = await loadData(30);
+  const r = startRun(d30, undefined, undefined, { companions: [10002] });
+  const w = r.b.world, h = r.b.hero, ig = r.b.host.units.get(10002)!;
+  const arch = spawnFromTemplate(r.b, d30, 10010, { exe: true })!;
+  partyStandGround(w, [arch]);
+  runSteps(r, 2);
+  check([h, ig, arch].every(u => u.rec.type.members.count === 1) && new Set([h, ig, arch].map(u => u.rec.type)).size === 3,
+    "herói, Igles e o mercenário em grupos de 1, cada um o seu");
+  check(ig.rec.type.stats.f20 === 3 && arch.rec.type.stats.f20 === 3, `Igles e o mercenário com o comando 3 (Stand ground): ${ig.rec.type.stats.f20}, ${arch.rec.type.stats.f20}`);
+  const at = (u: Unit) => [u.cx, u.cy].join(",");
+  const ig0 = at(ig), ar0 = at(arch), h0 = at(h);
+  w.command(h, { type: "move", x: h.cx + 5, y: h.cy });
+  runSteps(r, 16 * 10);
+  check(at(h) !== h0 && at(ig) === ig0 && at(arch) === ar0, `o herói anda (${h0} → ${at(h)}) e Igles (${ig0}) e o mercenário (${ar0}) ficam parados`);
 }
 
 console.log(`\n${passes} ok, ${failures} falha(s)`);

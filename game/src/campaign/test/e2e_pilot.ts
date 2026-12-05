@@ -10,7 +10,7 @@
  */
 import type { HeroState } from "../../core/state";
 import { companionCarries, spawnFromTemplate } from "../../mission/setup";
-import { attachFollowers } from "../../sim/behaviors";
+import { partyStandGround } from "../../sim/behaviors";
 import type { Unit } from "../../sim/world";
 import { partyForMission } from "../engine";
 import type { CampaignState, CompanionCarry } from "../types";
@@ -69,7 +69,9 @@ export async function buildMissionRun(game: PilotGame, id: number): Promise<{ r:
   const mercs: Unit[] = [];
   // como a MissionScene (Server_InnNpcTemplate 0x4f36c0: a criação pelo modelo e +0x14c = o id do NPC)
   for (const m of party.mercs) { const u = spawnFromTemplate(r.b, data, m.template, { exe: true }); if (u?.exeBase) u.rec.f14c = m.merc & 0xffff; if (u) mercs.push(u); }
-  if (mercs.length) attachFollowers(r.b.world, r.b.hero, mercs);
+  // cada mercenário no próprio grupo em Stand ground (Server_InnNpcTemplate 0x4f36c0), como a cena
+  partyStandGround(r.b.world, mercs);
+  r.party = [...(r.party ?? [r.b.hero]), ...mercs];
   return {
     r, seed,
     party: {

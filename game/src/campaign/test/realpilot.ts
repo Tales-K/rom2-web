@@ -90,11 +90,11 @@ export interface PilotRun { ok: boolean; why?: string; step: number; ticks: numb
 const ALERT = 7;
 const DEF_MAX = TICKS_PER_SEC * 60 * 4;
 
-/** O grupo do jogador: herói, Igles/Dina (10002/10003) e quem o segue (mercenários: `attachFollowers`, ai defend do herói). */
+/** O grupo do jogador: herói, Igles/Dina (10002/10003) e os mercenários (`Run.party`, posto pelo loader e pelo e2e). */
 export function partyOf(r: Run): Unit[] {
   const h = r.b.hero, comp = [r.b.host.units.get(10002), r.b.host.units.get(10003)];
-  return r.b.world.units.filter(u => u.alive && !u.phased && u.player === h.player &&
-    (u === h || comp.includes(u) || (u.ai?.type === "defend" && (u.ai as { unit: number }).unit === h.id)));
+  const all = [...new Set([...(r.party ?? [h]), ...comp.filter((u): u is Unit => !!u)])];
+  return all.filter(u => u.alive && !u.phased && u.player === h.player);
 }
 function whoUnits(r: Run, who: Who | undefined): Unit[] {
   const h = r.b.hero;

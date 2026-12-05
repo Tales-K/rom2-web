@@ -156,7 +156,7 @@ export interface CampaignState {
  * cheias (+0x94 = +0x96, +0x9a = +0x9c), sem efeitos (+0x20), +0x13c = 0 e a ação zerada (0x5105e6); o Server_InnNpcCreate 0x4f312a só
  * recria o npc que não está mais no jogador, e o save (0x4ec732 → 0x52d16b) grava as unidades de cada jogador. O registro inteiro
  * segue; aqui o que a missão muda nele: a experiência +0x23c[0..5], o total +0x130, as habilidades-base +0x116 e os abates +0x1a8 (a
- * subida de nível do 0x5128cb). [est] Os itens (mochila +0x7c e corpo) voltam aos do modelo: o piloto não lhes dá itens.
+ * subida de nível do 0x5128cb) e os itens: o corpo (arma +0x74, escudo +0x78, lugares +0x208) e a mochila +0x7c.
  */
 export interface CompanionCarry {
   /** +0x23c[0..5] */
@@ -167,6 +167,10 @@ export interface CompanionCarry {
   sk: number[];
   /** abates por tipo +0x1a8 */
   kills: number[];
+  /** o corpo pela posição do pacote 0x22 e a chave do item (sim/itemkey.ts `unitBody`); ausente em saves antigos = os do modelo */
+  body?: Array<{ pos: number; key: string }>;
+  /** a mochila (`packEntries`: chave e contagem) */
+  pack?: Array<{ id: string; count: number }>;
 }
 
 export type MissionOutcomeKind = "complete" | "fail" | "abort";

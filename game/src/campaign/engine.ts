@@ -446,7 +446,10 @@ function sanitizeCompanions(v: unknown): CampaignState["companions"] {
   const ints = (a: unknown, n?: number) => (Array.isArray(a) && (n === undefined || a.length === n) && a.every(x => typeof x === "number" && Number.isFinite(x)) ? (a as number[]).map(x => x | 0) : null);
   for (const [k, c] of Object.entries(v as Record<string, Record<string, unknown>>)) {
     const exp = ints(c?.exp, 6), sk = ints(c?.sk, 6), kills = ints(c?.kills);
-    if (exp && sk && kills && typeof c.total === "number" && Number.isFinite(c.total)) out[k] = { exp, total: c.total | 0, sk, kills: kills.map(x => x >>> 0) };
+    if (!(exp && sk && kills && typeof c.total === "number" && Number.isFinite(c.total))) continue;
+    const body = Array.isArray(c.body) ? (c.body as unknown[]).filter((e): e is { pos: number; key: string } => !!e && typeof (e as { pos?: unknown }).pos === "number" && typeof (e as { key?: unknown }).key === "string").map(e => ({ pos: e.pos | 0, key: e.key })) : undefined;
+    const pack = Array.isArray(c.pack) ? (c.pack as unknown[]).filter((e): e is { id: string; count: number } => !!e && typeof (e as { id?: unknown }).id === "string" && typeof (e as { count?: unknown }).count === "number").map(e => ({ id: e.id, count: Math.max(1, e.count | 0) })) : undefined;
+    out[k] = { exp, total: c.total | 0, sk, kills: kills.map(x => x >>> 0), ...(body ? { body } : {}), ...(pack ? { pack } : {}) };
   }
   return Object.keys(out).length ? out : undefined;
 }

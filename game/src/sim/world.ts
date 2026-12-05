@@ -922,7 +922,7 @@ export class World {
     void key;
   }
   /** O grupo do exe da unidade. Lado humano: um grupo por unidade [est: a seleção do cliente] que nasce com ela (parado = Stand ground
-   *  0x570b8b [est]) e que só as ordens do cliente (`command` → `clientOrder`) trocam. Jogador de IA: o grupo do script (`u.group`) ou um
+   *  0x570b8b: medido no original na m30, herói, Igles e a arqueira contratada em grupos de 1 com o comando 3) e que só as ordens do cliente (`command` → `clientOrder`) trocam. Jogador de IA: o grupo do script (`u.group`) ou um
    *  por unidade; o comando vem do `AiMode` pela porta (`exeApplyGroupCmd`), aplicado uma vez por mudança. */
   private exeGroupSync(u: Unit): UnitTypeRec {
     if (u.bodyDead) return u.rec.type;   // a morte consumada já saiu do grupo (0x51618e): não volta
@@ -1767,6 +1767,16 @@ export class World {
    *  raio-base do grupo = max(Chebyshev(unidade, centroide) + scanRange) das unidades (`+0x2c`), elevado ao parâmetro do comando (> 0) ou, sem
    *  ele, a MinimalGuardRange (`+0x38`); no 1º pensamento o raio vira `base + 4 + rand(−1..1)` (`+0x2d`) e fica. [est] o rand(−1..1) do exe
    *  vira um hash do número do grupo (não desloca a sequência de sorteios dos pilotos). */
+  /** Companheiro ou mercenário criado no grupo do herói (Server_InnNpcCreate 0x4f312a / Server_InnNpcTemplate 0x4f36c0): o grupo
+   *  próprio com AI_NewGroupStandGround 0x570f2b (comando 3), no lugar do Guard padrão que o `spawn` lhe deu; o `AiMode` "hold" é a vista. */
+  newGroupStandGround(u: Unit): void {
+    if (this.isAiPlayerUnit(u)) return;
+    u.ai = { type: "hold" };
+    u.suspended = false;
+    this.humanScriptCmd.delete(u.id);
+    aiNewGroupStandGround(this.exeWorld, this.exeGroupSync(u));
+  }
+
   initGroupGuard(group: number, units: Unit[], param = 0, setup = false): void {
     // carga do mapa (0x562745): o grupo do jogador 1 (dono+4 = 1) recebe AI_NewGroupStandGround 0x570f2b (0x570e83 + Stand ground
     // 0x570b8b: comando 3, tarefa 12) em vez de AI_GuardLoad — m53 (Ataman, G29) e m73 (G17) nos 46 despejos do tique 0. O lado humano

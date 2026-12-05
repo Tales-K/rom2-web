@@ -106,3 +106,18 @@ Configuração no DLL, geração no exe. 4 cidades × 4 prateleiras `{min, max, 
   0x525606 são de uma variante sem chamadores); o encantamento (0x526b5d) não decifrado; preço de venda ao lojista não procurado.
 - Pontuação do hall da fama: RESOLVIDA (tempo = segundos em missão, abates = unidades mortas; campaign/hall.ts). Falta o nosso jogo gravar os dois por missão (`recordHallStats`).
 - Recompensas: só o ouro dos scripts ("Give money to player") e itens de enredo ("Give All"); o original não dá XP por missão.
+
+## F6: progresso (campanha de ponta a ponta)
+- **Grupo no começo da missão (medido no original, 05/12).** Harness em `a2_run`, save de Kaarg derivado (`f6_k30`: herói,
+  Igles criado ao entrar na estalagem, arqueira contratada `vars[512]=1`), missão 30: os três em grupos de 1 (`group+0xc` = 1),
+  Igles e a arqueira com o comando 3 (Stand ground, `group+0x3c → +0x20`), só o herói selecionado. O herói anda 5 células e os dois
+  ficam onde nasceram por 10 s. Bate com 0x4f312a (Server_InnNpcCreate) e 0x4f36c0 (mercenários): grupo próprio +
+  AI_NewGroupStandGround. O nosso `attachFollowers` no início (seguir o herói) divergia; agora `partyStandGround` →
+  `World.newGroupStandGround` (limpa o comando de script herdado do `ai` padrão e aplica o AI_NewGroupStandGround portado).
+  Teste: `campaign/test/run.ts` seção 10. Seguir o herói continua sendo o clique Defend do jogador.
+- **Itens de Igles/Dina (0x4ebd5f guarda a unidade inteira).** O registro de missão a missão leva também o corpo (`unitBody`:
+  +0x74/+0x78/slots) e a mochila (+0x7c, `packEntries`); na volta o corpo é vestido pelo 0x512638 no lugar do do modelo e a
+  mochila refeita. Teste: seção 9 (corpo com uma peça a menos e mochila com 2 itens voltam iguais). Sem [est].
+- **Observado, não verificado no fluxo normal:** num save derivado, Igles só foi criado ao entrar na estalagem (voltar a Kaarg
+  pelo mapa não o criou); o nosso `joinFromInn` o junta ao entrar na cidade. Conferir num save de vitória real da 21.
+- Pilot (4 heróis, `e2e.ts --reais`): guerreiro 10/20/21; guerreira, mago e maga 10/20/21/30 (igual antes do Stand ground).

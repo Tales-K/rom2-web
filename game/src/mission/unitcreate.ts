@@ -7,6 +7,9 @@
 import type { CompanionCarry } from "../campaign/types";
 import { createFromTemplate, heroCreate, type CreateTemplate, type HeroSheet } from "../sim/exe/create";
 import { fn_0x51c3e4, unitRecompute } from "../sim/exe/effects";
+import { fn_0x512638 } from "../sim/exe/create";
+import { packAddItem, packNew } from "../sim/exe/sack";
+import { itemFromKey, packEntries, unitBody } from "../sim/itemkey";
 import { fn_0x523913, itemById } from "../sim/exe/items";
 import { UnitRec, type ItemRec, type WorldRec } from "../sim/exe/types";
 import type { TemplateJson } from "../sim/stats";
@@ -58,6 +61,13 @@ export function applyCompanionCarry(wd: WorldRec, rec: UnitRec, c: CompanionCarr
   rec.skBase.set(c.sk);
   for (let i = 1; i < 6; i++) rec.dmg.sk[i] = rec.skBase[i]!;
   rec.kills = c.kills.map(k => k >>> 0);
+  // os itens (o registro inteiro fica no exe): o modelo foi criado sem os dele (`spawnFromTemplate`), estes entram pela vtable+0x44
+  // (0x512638, como a criação veste os do modelo) e a mochila nova recebe os carregados (Pack_AddItem empilha), como na ficha do herói
+  if (c.body) for (const e of c.body) { const it = itemFromKey(wd, e.key); if (it !== null) fn_0x512638(wd, rec, it, {}); }
+  if (c.pack) {
+    rec.f7c = packNew(wd);
+    for (const e of c.pack) for (let k = 0; k < Math.max(1, e.count); k++) packAddItem(wd, rec.f7c, itemFromKey(wd, e.id));
+  }
   if (rec.hasBook) fn_0x51c3e4(rec);
   unitRecompute(wd, rec);
   rec.f94 = rec.f96;
@@ -65,8 +75,8 @@ export function applyCompanionCarry(wd: WorldRec, rec: UnitRec, c: CompanionCarr
 }
 
 /** O que a missão deixou no registro do companheiro (o inverso de `applyCompanionCarry`). */
-export function companionCarryOf(rec: UnitRec): CompanionCarry {
-  return { exp: [...rec.f23c], total: rec.f130 | 0, sk: [...rec.skBase], kills: rec.kills.map(k => k >>> 0) };
+export function companionCarryOf(wd: WorldRec, rec: UnitRec): CompanionCarry {
+  return { exp: [...rec.f23c], total: rec.f130 | 0, sk: [...rec.skBase], kills: rec.kills.map(k => k >>> 0), body: unitBody(rec), pack: packEntries(wd, rec.f7c) };
 }
 
 /** Item vestido do herói: o id (0x4fbf01) e os efeitos do texto `spec` ("castSpell=Fire_Arrow:20,…", 0x523913) — [est] o pacote do
