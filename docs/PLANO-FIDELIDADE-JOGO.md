@@ -20,10 +20,10 @@ frente F2 abaixo.
 | Menu, opções | cenários `menu_*`, overlay de cliques 100 % | visual verificado; a maioria das opções não tem efeito (#28) |
 | Criação de personagem | 39 cenários `chargen_*` (SSIM ≥ 0,997) | verificado; mínimos e efeito da dificuldade estimados |
 | Mapa global | 54 cenários `gm_*` | parcial (âncoras das bandeiras) |
-| Cidades | 96 cenários `town_*` (55 fixos: SSIM médio 0,975 em 05/12) | quase; janela de dica, texto do exe e falas medidos (F4 partes 1–3: dicas 0,964–0,993, falas 0,981–0,989); animações e ritmo do exe, marca de hover, loja |
-| Taverna | `inn_*`, `inn_ssim.py` | parcial (taverna dos druidas com frequentadores) |
-| Loja | `shop_*`, `shop_hit_compare.py` | parcial (clique × arrastar #14, rótulos, encantar #13/#15) |
-| HUD da missão | 65 cenários (SSIM de região 0,76 → 0,92) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; telas da missão fora do overlay de cliques) |
+| Cidades | 95 cenários `town_*` (SSIM médio 0,985 na linha de base de 05/12; fixos 0,985, hovers 0,986, falas 0,986, cliques 0,981) | verificado (F4 fechada); overlay 100 % nas 3 cidades, Esc e falas |
+| Taverna | 26 cenários `inn_*` (SSIM 0,958), `inn_ssim.py` | quase (frequentadores sorteados; cartas sem animação; `card_3` a mais em Kaarg, overlay 91,4 %; taverna dos druidas espera save) |
+| Loja | 39 cenários `shop_*` (SSIM 0,964, interface 0,928), `shop_hit_compare.py` | verificado fora do estoque sorteado (#13–#16 iguais; overlay 100 %) |
+| HUD da missão | 68 cenários (SSIM 0,912, interface 0,923 em 05/12) | parcial (faixa de cabeças nossa #5, livro/olho #44, Tab #61; telas da missão fora do overlay de cliques) |
 | Render do mapa | m10/m20 tela cheia (SSIM 0,90–0,95) | parcial (borda da névoa #27, ordem de desenho, altitude #26) |
 | Sprites e animação | `units_audit.ts` (regra) | regras sim; sequências quadro a quadro não conferidas |
 | Comportamento/combate | tickcmp 100,0/99,9/100,0 %, golden 79,4 %, loadcmp | verificado onde portado; partida real ainda usa carregador e atributos antigos |
@@ -51,6 +51,15 @@ Depois disso seguem F0, o resto da F3 (1 e 4) e a F4, depois F6, F7 e, por últi
 Rodar de novo `run_all.py` nos dois lados (440 cenários), pôr a comparação num script `npm run visualcmp` com relatório ordenado por
 gravidade, e levar as telas da missão ao overlay de cliques (`overlay/compare.py`). Pronto quando: relatório novo em
 `docs/COMPARE/`, lista ordenada das divergências por elemento em `notes/visual-baseline-2026-11.md`, e o script no repo.
+
+**Feita (2026-12-05).** Os dois lados recapturados (original 386 cenários renovados, 21 antigos; nosso 451/451), `npm run visualcmp`
+(`tools/refcap/visualcmp.py`: `run_all.py` + `overlay/compare.py`, cada região no elemento do original pela árvore de janelas) com
+`docs/COMPARE/visualcmp.md`, e a lista em `notes/visual-baseline-2026-12.md` (o mês do nome mudou). 407 cenários, 3104 regiões,
+101 elementos. SSIM por família: criação 0,996, menu 0,991, cidade 0,985, multijogador 0,982, mapa-mundi 0,975, loja 0,964,
+taverna 0,958, missão 0,912, briefing 0,361. Topo da lista: `map_view` da missão (câmera/momento), `globalmap`, `briefing_10`,
+`shop_grid` (estoque sorteado), `inn_plagat`, `town_plagat`, `mp_newchar` (`mp2_dblclick_row` 0,661). Overlay 100 % em 26 de 27
+telas (`inn_kaarg` 91,4 %, `card_3` a mais). A missão tem a árvore do HUD do original (`hit_regions/mission_hud.json`), mas falta o
+`debugHitAt` da `MissionScene` para o overlay (frente da missão).
 
 ### F1 — Rodadas de bugs do usuário (contínua)
 Cada lista do usuário vira `notes/bugs-<data>.md` com veredito por ponto (diferente/igual ao original), em duas sessões: apresentação e
@@ -692,6 +701,11 @@ exe (0x4b796f/0x4b18e2; erro na aba 23,9 → 11,5 e 30,2 → 15,7); etiqueta do 
 ("Magic: / casts Stone Missile / Damage: 5-10 / Range: 5"; erro 23,7 → 18,4 com estoque diferente) e o brilho magenta 0x4a285a
 ([est] 12 quadros/s); a chave `flags & 2` é o byte +4 do itemname.pkt (regra conferida nos 491 ids) e a loja viva agora ordena a grade
 como o cliente (qsort 0x4b6a3c); livro/olho medidos com o anel de som: o olho toca click00 (faltava). Fica a taverna dos druidas.
+
+**Fechamento (2026-12-05, linha de base F0).** Vale: cidades 0,985 (95 cenários; hovers 0,986, falas 0,986, cliques 0,981), overlay
+100 % nas cidades, Esc, falas, 3 lojas e taverna de Plagat. Abaixo de 0,98 por conteúdo sorteado: loja 0,964 (estoque) e taverna
+0,958 (frequentadores, gesto do dono). Fica: a taverna dos druidas (save real do acampamento), o `card_3` a mais na taverna de Kaarg
+(overlay 91,4 %), as cartas da taverna sem animação e `town_druids_press_inn` 0,955 (notes/compare.md, "Fechamento da F4").
 
 ### F5 — Scripts de missão no original (1–2 sessões) — fechada
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões
