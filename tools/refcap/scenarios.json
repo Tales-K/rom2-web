@@ -13024,6 +13024,138 @@
    ]
   },
   {
+   "id": "shop_mage_shelf2_cell0",
+   "desc": "Plagat/mago: prateleira 2 (magica), mouse na celula 0: etiqueta do item encantado",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      592,
+      344
+     ],
+     [
+      "wait",
+      1.5
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     576,
+     199
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    233,
+    215
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_shelf2_cell1",
+   "desc": "Plagat/mago: prateleira 2 (magica), mouse na celula 1: etiqueta do item encantado",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      592,
+      344
+     ],
+     [
+      "wait",
+      1.5
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     576,
+     199
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    313,
+    215
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
+   "id": "shop_mage_shelf2_cell2",
+   "desc": "Plagat/mago: prateleira 2 (magica), mouse na celula 2: etiqueta do item encantado",
+   "enter": "shop",
+   "town": 1,
+   "hero": "mage",
+   "orig": {
+    "state": "plagat_mage",
+    "start": "shop",
+    "post": [
+     [
+      "click",
+      592,
+      344
+     ],
+     [
+      "wait",
+      1.5
+     ]
+    ]
+   },
+   "pre": [
+    [
+     "click",
+     576,
+     199
+    ],
+    [
+     "wait",
+     1.5
+    ]
+   ],
+   "mouse": [
+    233,
+    295
+   ],
+   "wait_ms": 900,
+   "roi": [
+    192,
+    144,
+    832,
+    624
+   ]
+  },
+  {
    "id": "shop_hit_plagat",
    "desc": "mapa de acerto da loja de plagat (nome da regiao em cada pixel 640x480): refs/ours/shop_hit_plagat.json"
   },

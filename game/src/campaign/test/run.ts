@@ -15,7 +15,7 @@ import {
   leaveTown, mercTemplate, newCampaign, nextAfterMission, onMissionResult, rng, sanitizeCampaign, setVar, stageOf, takePendingVideos, talkTo,
   toggleHire, partyForMission, joinFromInn,
 } from "../engine";
-import { shopAssortment, shopStock, takeFromStock, townWorld, type ExeShopTables } from "../shops";
+import { gridCompare, itemPktFlag2, shopAssortment, shopStock, takeFromStock, townWorld, type ExeShopTables } from "../shops";
 import { TownShop, bagOf, inventoryOf } from "../townshop";
 import { enchantOf, itemFromKey, itemKey } from "../../sim/itemkey";
 import { createHeroRec, heroSpells, heroStats, type MissionData } from "../../mission/setup";
@@ -248,8 +248,11 @@ console.log("\n[5b. estoque como o original (notes/shop-stock.md)]");
   check(p.shelves[3].some(i => kindOf(i) === "scroll"), "pergaminhos sorteados na prateleira de livros");
   for (let i = 1; i < p.shelves[0].length; i++) {
     const x = p.shelves[0][i - 1], y = p.shelves[0][i];
-    if (slot(x) > slot(y) || (slot(x) === slot(y) && x.price > y.price)) { check(false, `ordem da grade: ${x.name} antes de ${y.name}`); break; }
+    // o qsort do cliente (0x4b6790): o bit 2 do itemname.pkt antes (roupas de mago depois das armaduras de guerreiro), slot, preço
+    if (gridCompare(x.base, x.price, y.base, y.price) > 0) { check(false, `ordem da grade: ${x.name} antes de ${y.name}`); break; }
   }
+  check([0x8116, 0xe06, 0xe40, 0xe53, 0x6582].every(itemPktFlag2) && ![0xf604, 0x810e, 0x810d, 0x81ae, 0xe01, 0xe54].some(itemPktFlag2),
+    "bit 2 do itemname.pkt: besta, pergaminho, poção, tesouro e joia com; roupa de mago, cajados, livro e item de missão sem");
   // Kaarg (estágio 30): 1ª prateleira = armaduras + escudos -> topo da grade só escudos
   const k = newCampaign(data, { mage: true, female: false }, 3);
   setVar(k, 768, 30);

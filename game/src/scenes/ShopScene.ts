@@ -23,6 +23,7 @@ import type { LoopVoice } from "../core/audio";
 import { Ambience } from "../core/ambience";
 import { LoopAnim, ORIG_TIMING, RampLoop, StepClock, exeRandom, shopIdleDue } from "../ui/anim";
 import { HeroPanel } from "../town/heropanel";
+import { enchantOf } from "../sim/itemkey";
 import { loadShopHit, type ShopRegion, type ShopTownKey } from "../town/shophit";
 import type { RegionSet } from "../ui/hitmap";
 import { applyThemeCursor } from "../ui/cursor";
@@ -45,7 +46,8 @@ function shelfKindOf(mask: number): string {
 const BASE = "assets/ui/shop/";
 const HUD = "assets/ui/hud/";
 const INN = "assets/ui/inn/";
-const TEX = ["scene", "frame", "inv", "menu", "table", "cell_shop", "cell_mine", "backinvs", "money", "arrow1", "arrow2", "arrow3", "arrow4"];
+const TEX = ["scene", "frame", "inv", "menu", "table", "cell_shop", "cell_mine", "backinvs", "money", "arrow1", "arrow2", "arrow3", "arrow4",
+  ...[1, 2, 3, 4, 5, 6, 7].flatMap(n => [`costs${n}`, `costm${n}`])];
 /** o que cada variante (Kaarg, acampamento) troca; o resto vem da arte de Plagat */
 const OWN = new Set(["scene", "frame", "inv", "menu", "table", "arrow1", "arrow2", "arrow3", "arrow4"]);
 type KeeperMeta = { x: number; y: number; idle?: StripInfo; rest?: StripInfo; yes: StripInfo; no: StripInfo };
@@ -95,6 +97,9 @@ const NUM_GOLD = 0xbd9e4a;
 /** "1,000" */
 /** janela do duplo clique: o padrão do Windows (GetDoubleClickTime, 500 ms) [est] */
 const DOUBLE_CLICK_MS = 500;
+/** brilho dos itens mágicos: um passo do contador por quadro desenhado; [est] 12 quadros/s (o ritmo medido do desenho de Plagat, notes/anim-loop.md) */
+const SPARK_FRAME_MS = 1000 / 12;
+const SPARK_ALPHA = [0x3f, 0x7f, 0xbf, 0xff, 0xbf, 0x7f, 0x3f];
 
 export function fmtMoney(n: number): string { return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
@@ -144,6 +149,10 @@ export default class ShopScene extends Scene implements HitProbe {
   private justDragged = false;
   /** o último clique numa célula (o duplo clique move o item, #14) */
   private lastTap?: { key: string; t: number };
+  /** 0x4a147b: 1024 pontos (8 + rand()/511, 8..72) da trilha do brilho, sorteados ao abrir a lista */
+  private readonly sparkPath = Array.from({ length: 1024 }, () => [8 + Math.floor(Math.floor(Math.random() * 32768) / 511), 8 + Math.floor(Math.floor(Math.random() * 32768) / 511)] as const);
+  private sparks: { g: Graphics; n: number }[] = [];
+  private sparkClock = 0;
   private removeKey?: () => void;
   private modal?: Container;
   private tip?: TipWindow;
@@ -653,17 +662,32 @@ export default class ShopScene extends Scene implements HitProbe {
   private makeCell(it: ItemDef, mine: boolean, count?: string): Container {
     const c = new Container();
     c.addChild(this.makeIcon(it));
-    // aba do preço (canto sup. dir.; medida em refs/original/shop_*.png): moldura clara, miolo bronze, pino à direita; largura = texto + folga.
+    // aba do preço: o bitmap costs<n> (loja) / costm<n> (herói), 60×10, com n = trunc(log10(preço)) + 1 até 7 (0x4b796f carrega,
+    // 0x4b18e2 desenha), encostado à direita da célula, em (20, 0) — casado em refs/original/shop_default, shop_hover_weapon,
+    // shop_mage_shelf3 e shop_kaarg. Sem o bitmap (public antigo), a aba desenhada de antes.
     // Embaixo à esquerda, a quantidade em estoque (Kaarg no original: 12, 58, 175, 350, 2.700, 4.200 na aba e 5, 3, 3, 3, 4, 2 embaixo).
     const price = fmtMoney(mine ? this.cat.sellPrice(it) : it.price);
     {
       const t = makeText(price, { font: "font2", color: NUM_GOLD, shadow: true });
-      const bw = Math.ceil(t.width) + 7, x0 = 80 - bw;
-      const g = new Graphics().rect(x0 + 1, 0, bw - 1, 10).fill(0x735942).rect(x0 + 2, 1, bw - 3, 8).fill(0x523418)
-        .rect(x0, 1, 1, 8).fill(0x735942).rect(x0 + 1, 9, bw - 1, 1).fill(0x422c10)
-        .rect(75, 2, 5, 6).fill(0x081408).rect(76, 3, 3, 3).fill(0xa5a67b);
+      const n = Math.min(7, Math.max(1, Math.trunc(Math.log10(Math.max(1, it.price))) + 1));
+      const tag = this.tex[`cost${mine ? "m" : "s"}${n}`];
+      if (tag && tag !== Texture.EMPTY) c.addChild(spr(tag, 20, 0));
+      else {
+        const bw = Math.ceil(t.width) + 7, x0 = 80 - bw;
+        c.addChild(new Graphics().rect(x0 + 1, 0, bw - 1, 10).fill(0x735942).rect(x0 + 2, 1, bw - 3, 8).fill(0x523418)
+          .rect(x0, 1, 1, 8).fill(0x735942).rect(x0 + 1, 9, bw - 1, 1).fill(0x422c10)
+          .rect(75, 2, 5, 6).fill(0x081408).rect(76, 3, 3, 3).fill(0xa5a67b));
+      }
+      // item mágico (o byte +8 do cliente com 0x20: encantado ou livro; 0x4387b2): o brilho de 0x4a285a por cima da figura
+    if (enchantOf(it.id) !== null || /#-?\d+$/.test(it.id)) {
+      const g = new Graphics();
+      g.position.set(0, 1);
       c.addChild(g);
-      t.anchor.set(1, 0); t.position.set(75, 1); c.addChild(t);
+      this.sparks.push({ g, n: 0 });
+    }
+    // o número: 1 px à esquerda e acima do que a aba desenhada usava (casado no "12" de shop_default)
+      if (tag && tag !== Texture.EMPTY) t.position.set(74, 0); else t.position.set(75, 1);
+      t.anchor.set(1, 0); c.addChild(t);
     }
     if (count) { const q = makeText(count, { font: "font2", color: NUM_GOLD, shadow: true }); q.position.set(10, 66); c.addChild(q); }
     return c;
@@ -706,7 +730,8 @@ export default class ShopScene extends Scene implements HitProbe {
       const cell = cells?.[this.shopRow * GRID_COLS + i];
       const n = cell ? cell.count : this.stockCount(it.id) - this.onTable("shop", it.id);
       const c = new Container();
-      c.addChild(new Sprite(this.tex.backinvs), this.makeCell(it, false, String(Math.max(0, n))));
+      // a quantidade só acima de 1 (0x4b18e2: `if (1 < +0x10)`; refs/original/shop_mage_shelf2_cell0 e shop_mage_shelf3: o item único sem número)
+      c.addChild(new Sprite(this.tex.backinvs), this.makeCell(it, false, n > 1 ? String(n) : undefined));
       c.position.set(GRID_X + (i % GRID_COLS) * 80, GRID_Y + Math.floor(i / GRID_COLS) * 80);
       c.label = `grid_${Math.floor(i / GRID_COLS)}_${i % GRID_COLS}`;
       if (n <= 0) c.alpha = 0.35;
@@ -1075,8 +1100,34 @@ export default class ShopScene extends Scene implements HitProbe {
     if (this.fire) { this.fire.ramp.step(); this.fire.sprite.texture = (this.glowSel === 3 && this.fire.sel || this.fire.frames)[this.fire.ramp.frame]; }
   }
 
+  /**
+   * O brilho dos itens mágicos (0x4a26c1 conta +1 por quadro em cada casa com o bit 0x20; 0x4a285a desenha): com t = contador >> 1, até 7
+   * pontos magenta (255, 0, 255) nas posições t, t−1, …, t−6 da trilha sorteada, com opacidade 0x3f, 0x7f, 0xbf, 0xff, 0xbf, 0x7f, 0x3f;
+   * cada ponto (0x45724a) = o centro com a, os 4 vizinhos com 3a/4, os de distância 2 com a/2 e as diagonais com a/4 (mistura 0x45705c).
+   */
+  private stepSparks(): void {
+    this.sparks = this.sparks.filter(s => !s.g.destroyed);
+    for (const s of this.sparks) {
+      const t0 = s.n >> 1;
+      s.n++;
+      const t = s.n >> 1;
+      if (t === t0 && s.n > 1) continue;
+      const g = s.g.clear();
+      for (let k = 0; k < 7 && k <= t; k++) {
+        const [x, y] = this.sparkPath[(t - k) & 0x3ff]!, a = SPARK_ALPHA[k]!;
+        const px = (dx: number, dy: number, al: number) => { if (al > 0) g.rect(x + dx, y + dy, 1, 1).fill({ color: 0xff00ff, alpha: al / 255 }); };
+        px(0, 0, a);
+        for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) px(dx, dy, (a * 3) >> 2);
+        for (const [dx, dy] of [[2, 0], [0, 2], [-2, 0], [0, -2]] as const) px(dx, dy, Math.trunc(a / 2));
+        for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) px(dx, dy, a >> 2);
+      }
+    }
+  }
+
   override update(dtMs: number): void {
     for (let n = this.clock.advance(dtMs); n > 0; n--) this.step100();
+    this.sparkClock += dtMs;
+    for (; this.sparkClock >= SPARK_FRAME_MS; this.sparkClock -= SPARK_FRAME_MS) this.stepSparks();
     this.amb?.update(dtMs);
     // Plagat (0x4b988d): a cada quadro, se passaram 30 s + rand(30 s) desde o último "start" e o lojista não está falando, toca Start (volume de fala)
     if (this.tk === "plagat" && this.keeper) {

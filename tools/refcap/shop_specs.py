@@ -89,6 +89,10 @@ def build():
                   pre=[["click", 432, 199], ["wait", 1.5]], mouse=[233, 215], post=[["click", 592, 344], ["wait", 1.5]]))
     out.append(sc("shop_mage_shelf3_cell3", "Plagat/mago: prateleira 3, mouse sobre a celula (1,1)",
                   pre=[["click", 432, 199], ["wait", 1.5]], mouse=[313, 295], post=[["click", 592, 344], ["wait", 1.5]]))
+    # ---- prateleira mágica de Plagat (2, cajados encantados por 0x526b5d; clique em 576,199): a etiqueta com os efeitos do encantamento
+    for k, (mx, my) in enumerate([(233, 215), (313, 215), (233, 295)]):
+        out.append(sc(f"shop_mage_shelf2_cell{k}", f"Plagat/mago: prateleira 2 (magica), mouse na celula {k}: etiqueta do item encantado",
+                      pre=[["click", 576, 199], ["wait", 1.5]], mouse=[mx, my], post=[["click", 592, 344], ["wait", 1.5]]))
     # ---- clique × arrastar (#14): a 1a célula da grade (233,215), a 1a da mesa (264,487); o post desfaz (Undo em 744,194)
     UNDO = [["click", 744, 194], ["wait", 1.0]]
     out.append(sc("shop_click_grid", "Plagat/guerreiro: um clique na 1a celula da grade (vai para a mesa?)", hero="fighter",

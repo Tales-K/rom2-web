@@ -94,6 +94,7 @@ export class HeroPanel {
   toggleStats(on = !this.statsMode): void {
     if (on === this.statsMode) return;
     this.statsMode = on;
+    playSound(this.o.game.audio, "click");   // o olho (clique ou Tab): click00, prio 0xdc (0x4aea40) [medido: refs/audio/shop_panel.json]
     this.eyeBtn.texture = on ? this.o.tex.textmode : this.o.tex.humanmode;
     this.picture.visible = !on;
     this.stats.visible = on;

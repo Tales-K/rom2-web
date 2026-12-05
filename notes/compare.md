@@ -251,3 +251,22 @@ a linha 2 = unitname[tipo] e, com `flags & 0x11`, a linha 1 = main.txt 84 "Merce
 0x41e830) ou 83 "Enemy" se é e o tipo < 0x40; o nome não vazio vem do mapa (partido no "|") ou de npcnames[npc−1] (0x40d9b2). Na
 taverna ninguém é hostil: a regra observada vale inteira (`town/innview.ts`, notes/inn-npcs.md). Na missão um humano inimigo sem nome
 mostra "Enemy" + tipo (conferir na frente da missão).
+
+**Parte 6: plaquetas em bitmap, encantamento (#13), a chave `flags & 2` e o livro/olho (#16).** (1) As plaquetas de preço são os
+bitmaps `costs1..7` (loja) e `costm1..7` (herói), 60×10 com preto exato transparente (0x4b796f; `town.py --only shop` os exporta):
+n = trunc(log10(preço)) + 1 até 7, em (20, 0) da célula, o número com a borda direita em 74, y 0. Erro na aba (células de mesmo preço
+em Kaarg): "12" 23,9 → 11,5, "175" 30,2 → 15,7; Plagat "3" 17,2 → 10,4. (2) A etiqueta do item encantado segue a lista de
+modificadores que o servidor manda (0x5241bf: tipo + byte baixo de +0x40; 0x29 com o par 0x32 = poder +0x42; dano com o par de
++0x41) e o cliente lê (0x4387b2 põe 0x33 antes): "Magic:" (main 189, fora da classe 0xe), "casts <magia>", e no 0x32 "Damage: a-b"
+(se a magia tem dano), "Range: n" (o alcance do item, +0x54 do item novo pelo id) e "Duration". O cajado não tem linha de base (o
+itemname.pkt só traz o preço): sai o "Range 5" que mostrávamos. Erro da etiqueta (`shop_mage_shelf2_cell0..1`, estoque sorteado
+diferente) 23,7 → 18,4. O brilho (0x4a26c1 conta por quadro, 0x4a285a desenha) é magenta 255,0,255: trilha de 1024 pontos
+8 + rand()/511 sorteada ao abrir, 7 pontos t..t−6 (t = contador >> 1) com opacidade 0x3f, 0x7f, 0xbf, 0xff, 0xbf, 0x7f, 0x3f, cada
+um uma cruz de 13 pixels (a, 3a/4, a/2, diagonais a/4). Vale para todo item com o bit 0x20 (encantado e livro: tipo ≠ 3/4 com efeitos).
+[est] o ritmo, 12 quadros/s como o desenho de Plagat. A quantidade só aparece acima de 1 (`if (1 < +0x10)`). (3) `flags & 2` é o
+byte +4 do registro do id no `world/data/itemname.pkt` (0x474268), ORado no byte +8 do item pelo decodificador: 2/6/7/0x17 em armas,
+armaduras, escudos, joias, poções e pergaminhos; 4 nos cajados e roupas de mago, 5 nos livros, 1 nos itens de missão.
+`itemPktFlag2` reproduz o bit nos 491 ids. A grade da loja viva usava a ordem do servidor: agora `TownShop.shelf` ordena pelo
+`gridCompare` (Shop_GridSortCaller 0x4b8443 → qsort 0x4b6a3c), e `idx` continua o índice do servidor para os pacotes. (4) Livro e olho
+medidos no original com o anel de som (`audio_scenarios.py shop_panel`, `refs/audio/shop_panel.json`): clique, Q e B no livro tocam
+ibook ao abrir e ao fechar (igual); clique e Tab no olho tocam click00 (prio 0xdc, 0x4aea40); o nosso não tocava nada.

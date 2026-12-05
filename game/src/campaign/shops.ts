@@ -71,12 +71,35 @@ function weaponGroup(cls: number): number {
   return 7;
 }
 
-/** Ordem da grade da loja (qsort do cliente 0x4b6790): slot do id, grupo da arma, preço; desempate por nome/id (estável). */
-export function compareStock(a: StockItem, b: StockItem): number {
-  const sa = (a.base >> 8) & 15, sb = (b.base >> 8) & 15;
+/**
+ * O bit 2 do byte de flags do item no cliente (+8): o decodificador 0x4387b2 zera tudo menos 0x60 e faz OR com o byte +4 do registro do
+ * id em world/data/itemname.pkt (0x474268, mapa 0x6225c0). Esse byte é 2/6/7/0x17 nas armas, armaduras, escudos, joias, poções e
+ * pergaminhos e 4/5/1 nos cajados e roupas de mago (4), livros (5) e itens de missão (1). A regra abaixo reproduz o bit nos 491 ids do
+ * itemname.pkt sem nenhuma diferença (conferido com o arquivo: material 0xf = roupas de mago; arma de classe 0xd/0xe = cajados;
+ * classe 0xe: livros 1..5 e itens de missão 0x4d..0x60 menos o tesouro 0x53).
+ */
+export function itemPktFlag2(id: number): boolean {
+  const lo = id & 0xff, slot = (id >> 8) & 15;
+  if ((id >> 12) === 0xf) return false;
+  if (slot === 1 && ((lo & 0x1f) === 0xd || (lo & 0x1f) === 0xe)) return false;
+  if ((id & 0xff00) === 0xe00 && (lo >= 1 && lo <= 5 || lo >= 0x4d && lo <= 0x60 && lo !== 0x53)) return false;
+  return true;
+}
+
+/** A comparação do cliente (Shop_GridSortCompare 0x4b6790): itens com o bit 2 (`itemPktFlag2`) antes, depois o slot do id ((id >> 8) & 15),
+ *  o grupo da arma (só slot 1) e o preço (o modificador 1, 0x4b6680), todos crescentes; 0 nos empates. */
+export function gridCompare(aBase: number, aPrice: number, bBase: number, bPrice: number): number {
+  const fa = itemPktFlag2(aBase & 0xffff) ? 1 : 0, fb = itemPktFlag2(bBase & 0xffff) ? 1 : 0;
+  if (fa !== fb) return fb - fa;
+  const sa = (aBase >> 8) & 15, sb = (bBase >> 8) & 15;
   if (sa !== sb) return sa - sb;
-  const ga = sa === 1 ? weaponGroup(a.base & 31) : 1, gb = sb === 1 ? weaponGroup(b.base & 31) : 1;
-  return ga - gb || a.price - b.price || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  const ga = sa === 1 ? weaponGroup(aBase & 31) : 1, gb = sb === 1 ? weaponGroup(bBase & 31) : 1;
+  return ga - gb || aPrice - bPrice;
+}
+
+/** Ordem da grade da loja (qsort do cliente 0x4b6790, `gridCompare`); desempate por nome/id (estável) [est: o qsort não é estável]. */
+export function compareStock(a: StockItem, b: StockItem): number {
+  return gridCompare(a.base, a.price, b.base, b.price) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 }
 
 /** Quantas missões já foram concluídas (vars[896+m]): o original repõe a loja a cada chegada; aqui, a cada missão vencida. */
