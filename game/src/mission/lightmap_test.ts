@@ -3,7 +3,7 @@
  * 0x46d0ef, 0x404a2a, 0x405cf4, 0x404910, 0x42339e). Rodar: npx tsx src/mission/lightmap_test.ts
  */
 import {
-  AREA_DARKNESS, AREA_LIGHT, NO_LIGHT, VertexLight, addLight, areaReliefLight, cellShade, effectLight, emberLight, explosionLight,
+  AREA_DARKNESS, AREA_LIGHT, NO_LIGHT, VertexLight, addLight, areaReliefLight, areaShade, cellShade, cellShadeAt, effectLight, emberLight, explosionLight,
   shadeFactor, structureLight, structureLightValue, terrainVertexLight, wallOfFireLight,
 } from "./lightmap";
 
@@ -83,6 +83,18 @@ const lit = (m: VertexLight): string[] => {
   const areas = (x: number, y: number): number => (x === 0 && y === 0 ? AREA_LIGHT : x === 1 && y === 0 ? AREA_DARKNESS : x === 2 && y === 0 ? AREA_LIGHT | AREA_DARKNESS : 0);
   const sa = cellShade(none, night, areas);
   check(sa[0] === 0 && sa[1] === 0xc && sa[2] === 0xc && sa[3] === 8, `Light/Darkness: ${Array.from(sa.slice(0, 4)).join(",")}`);
+}
+
+// a célula avulsa (a vista só refaz as células à vista) dá o mesmo que o mapa inteiro
+{
+  const m = new VertexLight(8, 8);
+  structureLight(m, 2, 2, 3, 3, 1, 8, 5); effectLight(m, 0xd, 5, 5, 8); addLight(m, 6, 1, 1, emberLight(0));
+  const areas = (x: number, y: number) => (x === 0 ? AREA_DARKNESS : y === 7 ? AREA_LIGHT : 0);
+  const all = cellShade(m, 0x20, areas);
+  let same = true;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (cellShadeAt(m, 0x20, areaShade(0x20, areas(x, y)), x, y) !== all[y * 8 + x]) same = false;
+  check(same && areaShade(0x20, 0) === 8 && areaShade(0x20, AREA_LIGHT) === 0 && areaShade(0x20, AREA_DARKNESS | AREA_LIGHT) === 0xc, "célula avulsa = mapa inteiro");
+  check(all[2 * 8 + 2]! < 8, `de noite a torre acende a célula dela (${all[2 * 8 + 2]})`);
 }
 
 // 0x405cf4, 0x404910, 0x42339e

@@ -532,6 +532,9 @@ Pronto quando: cenários novos da missão com SSIM de região ≥ 0,95 ou difere
 pela hora, Light/Darkness, a unidade selecionada com 0 — com o filtro do mundo na paleta k = 0 (×2) e o tint (16 − k)/16 por sprite;
 saiu a camada de multiplicar da noite. Plano e partes 2 (luzes de estruturas, efeitos, brasas e Wall of Fire) e 3 (o chão redesenhado
 com min(L, luz)) em notes/visual-magias.md (L2).
+**Parte 2 feita (2026-12-05)**: as luzes no `VertexLight` a cada quadro na ordem de 0x40403b — estruturas (LightRadius/LightPulse do
+structures.reg, 0x462386), efeitos do cliente (0x46d0ef), brasas (+0xa94) e o piscar da Wall of Fire (0x404a2a) —, com "Dynamic lighting"
+(DAT_005f17f0) e "Object animations"; as células acesas da vista levam a sombra delas nos sprites.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

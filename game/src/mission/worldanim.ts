@@ -34,7 +34,9 @@ export interface ObjDef { name: string; file: number; frames: number[]; times: n
 export interface ObjFile { image: string; imageB?: string; cw: number; ch: number; cols: number; count: number; sizes: [number, number][]; }
 export interface StDef {
   name: string; image: string; imageB?: string; w: number; h: number; count: number; tw: number; th: number; fh: number;
-  dead: number; shadowY: number; flat: boolean; light?: number; frames?: number[]; times?: number[];
+  dead: number; shadowY: number; flat: boolean; frames?: number[]; times?: number[];
+  /** LightRadius / LightPulse do structures.reg (def +0x94 / +0x98; a luz 0x462386) */
+  light?: number; pulse?: number;
 }
 export interface PrDef { image: string; cw: number; ch: number; cols: number; count: number; phases: number; dirs: number; homing: boolean; sfx: boolean; src: string; }
 export interface WorldJson {
@@ -158,6 +160,8 @@ export class WorldAnim {
 
   /** estruturas estáticas por id do mapa (quadro "vivo" e quadro "destruída" = `dead` de structures.reg): alavancas ligadas mostram o 2º quadro */
   private byStructure = new Map<number, { it: Item; alive: number; dead: number }>();
+  /** as estruturas com LightRadius > 0 (0x462386): as células x1..x2 × y1..y2 da pegada (+0x40..+0x4c), o raio e o pulso */
+  readonly lights: { id?: number; x1: number; y1: number; x2: number; y2: number; radius: number; pulse: number }[] = [];
 
   /** Troca o quadro de uma estrutura entre o normal e o "destruído" (alavanca ligada); sem efeito se a estrutura é animada. */
   setStructureDead(id: number, dead: boolean): void {
@@ -269,6 +273,10 @@ export class WorldAnim {
         cx: Math.floor(st.x + (def.tw - 1) / 2), cy: Math.floor(st.y + def.th - 1) };
       // a estrutura pode ocupar vários blocos: registra no bloco do canto e no do pé (o que estiver visível a mostra)
       this.add(Math.floor(st.x), Math.floor(st.y), it);
+      if ((def.light ?? 0) > 0) {
+        const x1 = Math.floor(st.x), y1 = Math.floor(st.y);
+        this.lights.push({ id: st.id ?? undefined, x1, y1, x2: x1 + def.tw - 1, y2: y1 + def.th - 1, radius: def.light!, pulse: def.pulse ?? 0 });
+      }
       if (st.id != null && frames.length === 1) this.byStructure.set(st.id, { it, alive: frames[0]!, dead: def.dead });
       this.stats.structures++;
       if (frames.length > 1) this.stats.animated++;
@@ -277,7 +285,8 @@ export class WorldAnim {
   }
 
   /** O nível de sombra de cada objeto/estrutura (o tint do sprite pela célula; a camada B é filha e o acompanha). */
-  applyShade(tintAt: (x: number, y: number) => number): void {
+  applyShade(tintAt: (x: number, y: number) => number, visibleOnly = false): void {
+    if (visibleOnly) { for (const k of this.visibleChunks) for (const it of this.chunks[k] ?? []) it.sprite.tint = tintAt(it.cx ?? 0, it.cy ?? 0); return; }
     for (const list of this.chunks) for (const it of list ?? []) it.sprite.tint = tintAt(it.cx ?? 0, it.cy ?? 0);
   }
 

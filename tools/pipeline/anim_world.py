@@ -435,7 +435,7 @@ def export_structures(ext, world):
         t = save_indexed(images, pal, W, H, len(images), os.path.join(WORLD, name + ".png"))
         entry = {"name": s.get("DescText", ""), "image": name + ".png", "w": W, "h": H, "count": len(images), "tw": tw,
                  "th": s.get("TileHeight", 1) or 1, "fh": fh, "dead": dead_i, "shadowY": s.get("ShadowY", 0),
-                 "flat": bool(s.get("Flat")), "light": s.get("LightRadius", 0)}
+                 "flat": bool(s.get("Flat")), "light": s.get("LightRadius", 0), "pulse": s.get("LightPulse", 0)}
         bp = b_path(path)
         if bp:
             try:

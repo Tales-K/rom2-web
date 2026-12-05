@@ -217,6 +217,13 @@ Lacunas que valem para várias magias:
   no world.json pelo tools/pipeline/anim_world.py, o tique da vista +0xa88), efeitos do cliente (0x46d0ef: projéteis 10/0x12/0x28/0xc,
   a explosão 0xd pelo quadro, os raios 0x1c/0x1e), brasas (+0xa94 do `scorch`) e o piscar da Wall of Fire, com a opção DAT_005f17f0;
   (3) o chão redesenhado com min(L, luz) por vértice (0x405cf4) na malha e o L 0/0x50 de Light/Darkness no relevo (0x404910).
+  **Parte 2 feita (05/12):** `MapView.updateShade` refaz o `VertexLight` a cada quadro na ordem de 0x40403b, só com as opções
+  "Dynamic lighting" (DAT_005f17f0, controle 0x20 do diálogo) e "Object animations" (DAT_005f17ec, 0x21; o diálogo zera a primeira
+  com a segunda desligada): estruturas com LightRadius > 0 e vida > 0 (o `pulse` do structures.reg entrou no world.json; a vida do
+  cliente +0x104 = a do servidor [est]: a fogueira tem vida 0 no sim e fica apagada), com o tique da vista +0xa88 = o tique do mundo
+  [est] (0x40bcd8 soma 1 por tique de 16/s); os efeitos do cliente (`Effects.addLights`: projéteis pelo tipo, efeitos de uma vez pelo
+  quadro, raios pelas células dos pontos) e as brasas (`emberLight` do estado); o piscar da Wall of Fire nas células da área. As
+  células da vista (−4..+4 em x, −4..+8 em y) com algum canto aceso levam `cellShadeAt`; o resto fica na base.
 - **L3 — aparências estimadas**: Stone Curse = filtro de dessaturar e Invisibility = alfa × 0,5 [est] — o despejo confirma quando
   aparecem (lista +0x20), mas o desenho do exe (paleta/blit) não foi transcrito.
 

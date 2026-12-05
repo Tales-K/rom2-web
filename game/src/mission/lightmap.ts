@@ -111,19 +111,23 @@ export const AREA_WALL_OF_FIRE = 1 << 3, AREA_DARKNESS = 1 << 14, AREA_LIGHT = 1
  * da célula (só Light/Darkness contam aqui; a Wall of Fire já acendeu os vértices).
  */
 export function cellShade(m: VertexLight, amb: number, areas?: (x: number, y: number) => number): Uint8Array {
-  const { w, h } = m, out = new Uint8Array(w * h).fill(amb >> 2);
-  if (areas) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const a = areas(x, y);
-    if (a & AREA_LIGHT) out[y * w + x] = 0;
-    if (a & AREA_DARKNESS) out[y * w + x] = 0xc;
-  }
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const c = [m.at(x, y), m.at(x + 1, y), m.at(x, y + 1), m.at(x + 1, y + 1)].map(v => Math.max(0, v - 0x20));
-    if (c[0]! + c[1]! + c[2]! + c[3]! === 0xdf * 4) continue;
-    const s = c.reduce((a, v) => a + (v === 0xdf ? amb : v), 0);
-    out[y * w + x] = Math.min(amb >> 2, s >> 4);
-  }
+  const { w, h } = m, out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = cellShadeAt(m, amb, areaShade(amb, areas?.(x, y) ?? 0), x, y);
   return out;
+}
+
+/** O nível da célula sem luz nos cantos: o ambiente >> 2, Light → 0, Darkness → 0xc (0x404a2a grava Light e depois Darkness). */
+export function areaShade(amb: number, mask: number): number {
+  return mask & AREA_DARKNESS ? 0xc : mask & AREA_LIGHT ? 0 : amb >> 2;
+}
+
+/** 0x404a2a, uma célula: com algum canto aceso, min(ambiente >> 2, Σ (canto − 0x20, ≥ 0; o canto sem luz vale o ambiente) >> 4); senão
+ *  `base` (o nível das áreas, `areaShade`). */
+export function cellShadeAt(m: VertexLight, amb: number, base: number, x: number, y: number): number {
+  const a = m.at(x, y), b = m.at(x + 1, y), c = m.at(x, y + 1), d = m.at(x + 1, y + 1);
+  if (a === NO_LIGHT && b === NO_LIGHT && c === NO_LIGHT && d === NO_LIGHT) return base;
+  const v = (q: number) => (q === NO_LIGHT ? amb : Math.max(0, q - 0x20));
+  return Math.min(amb >> 2, (v(a) + v(b) + v(c) + v(d)) >> 4);
 }
 
 /** 0x405cf4: a luz do vértice do chão redesenhado = min(L do relevo, luz); sem luz no vértice, o L. */

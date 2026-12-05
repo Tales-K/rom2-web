@@ -18,6 +18,7 @@ import { projectileSpriteId, spellSpriteId } from "./fxrules";
 import { CListPtrIter } from "../sim/exe/mfc";
 import { RAY_STEPS, rayFrame, rayPath } from "./rayfx";
 import type { Scorch } from "./scorch";
+import { effectLight, emberLight, addLight, type VertexLight } from "./lightmap";
 import { FX_DRAIN, FX_HEAL, crtRand, fxAttach, fxDetach, unitFxTick, type Particle, type UnitFxEntry } from "./unitfx";
 import { GridAtlas, WORLD_BASE, loadWorldJson, type PrDef, type WorldJson } from "./worldanim";
 
@@ -52,12 +53,16 @@ const IMPACT: Record<number, string> = { 2: "13", 9: "27", 11: "30", 23: "54" };
 /** `born` = tique da simulação em que o efeito nasceu (o contador +0x9c do efeito do cliente conta os tiques desde então) */
 interface FlyFx {
   sprite: Sprite; def: PrDef; atlas: GridAtlas; born: number; lastX: number; lastY: number; spell?: string; g?: Graphics;
+  /** o tipo do efeito do cliente (+0x24, o id do projectiles.reg; a luz 0x46d0ef) */
+  type?: number;
   /** rastro +0x144 (Fire Arrow 10 → smoke0, Fireball 12 → smoke1): as posições do começo dos últimos 6 tiques e os sprites dele */
   trail?: { id: string; pts: [number, number][]; tick: number; tx: number; ty: number; sprites: Sprite[] };
 }
 /** Efeito de uma vez (efeito do cliente parado): `steps` = passos +0xa8 (tiques de vida); `kind` = a regra do quadro de 0x46c1d0/0x46cb7b. */
 interface OneShot {
   sprite: Sprite; atlas: GridAtlas; def: PrDef; born: number; steps: number; kind: "default" | "teleport" | "meteor"; x: number; y: number; baseY: number;
+  /** o tipo (+0x24) e o quadro corrente (+0x74): a luz da explosão 0xd vai pelo quadro (0x46d0ef) */
+  type: number; frame: number;
   /** explosão da Fireball (0xd): a célula e o último contador já aplicado ao chão queimado (contadores 4 e 8, mission/scorch.ts) */
   scorch?: { cx: number; cy: number; done: number };
 }
@@ -173,7 +178,7 @@ export class Effects {
     this.layer.addChild(s);
     const kind = opts.kind ?? "default";
     const steps = opts.steps ?? (kind === "teleport" ? def.count : def.count * 2);
-    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, steps, kind, x, y, baseY, scorch: opts.scorch ? { cx: Math.floor(x), cy: Math.floor(y), done: 0 } : undefined });
+    this.shots.push({ sprite: s, atlas, def, born: this.world.tick, steps, kind, x, y, baseY, type: Number(id), frame: 0, scorch: opts.scorch ? { cx: Math.floor(x), cy: Math.floor(y), done: 0 } : undefined });
     this.stepShot(this.shots[this.shots.length - 1]!);
   }
 
@@ -197,6 +202,7 @@ export class Effects {
       if (cnt >= 8 && !(s as { rang?: boolean }).rang) { (s as { rang?: boolean }).rang = true; this.play(0x20b, s.x, s.y); }
     }
     s.sprite.texture = s.atlas.frame(fr);
+    s.frame = fr;
     s.sprite.y = s.baseY + dy;
     return true;
   }
@@ -261,6 +267,20 @@ export class Effects {
     if (invis) sprite.alpha *= 0.5;
   }
 
+  /** As luzes dos efeitos do cliente (o laço da lista view+0x9ec em 0x40403b → vtable+0x40 = 0x46d0ef, `effectLight`) e das brasas
+   *  (+0xa94: 0x40631e raio 1 com o valor do estado ÷ 2, `emberLight`), na ordem do exe; a célula do efeito é a do ponto dele
+   *  (+0x38/+0x3c); a dos pontos do raio, a do pixel do ponto ÷ 32 [est]. */
+  addLights(m: VertexLight): void {
+    for (const f of this.flying.values()) if (f.type !== undefined) effectLight(m, f.type, Math.floor(f.lastX), Math.floor(f.lastY), 0);
+    for (const s of this.shots) effectLight(m, s.type, Math.floor(s.x), Math.floor(s.y), s.frame);
+    for (const r of this.rays) {
+      const cells = r.pts.map(([x, y]) => [Math.floor(x / TILE), Math.floor(y / TILE)] as [number, number]);
+      effectLight(m, Number(r.id), Math.floor(r.x / TILE), Math.floor(r.y / TILE), r.frame, cells);
+    }
+    const sc = this.scorch;
+    if (sc) for (const [k, st] of sc.embers) { const v = emberLight(st); if (v >= 0) addLight(m, k % sc.w, Math.floor(k / sc.w), 1, v); }
+  }
+
   update(now: number): void {
     if (!this.wj) return;
     // 0x40c0b0 (no tique do cliente, antes de andar os efeitos): as brasas envelhecem
@@ -284,7 +304,7 @@ export class Effects {
         if (def && atlas) {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
-          f = { sprite: s, def, atlas, born: this.world.tick, lastX: p.x, lastY: p.y, spell: p.spell?.id };
+          f = { sprite: s, def, atlas, born: this.world.tick, lastX: p.x, lastY: p.y, spell: p.spell?.id, type: Number(id) };
           const smoke = TRAIL[id!];
           if (smoke) { this.ensure(smoke); f.trail = { id: smoke, pts: [], tick: this.world.tick - 1, tx: p.x, ty: p.y, sprites: [] }; }
         } else {

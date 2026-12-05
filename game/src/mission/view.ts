@@ -13,7 +13,7 @@ import { sackFrame, type Unit, type World } from "../sim/world";
 import { corpseStage } from "../sim/necro";
 import { ANIM_BASE, ANIM_UNIT_MS, UnitSheet, attackSeq, dyingSeq, idleSeq, moveSeq, phaseAt, simTicksToAnim, type AnimMeta, type UnitFrame } from "./anim";
 import { gameMinutes } from "./daynight";
-import { AREA_DARKNESS, AREA_LIGHT, VertexLight, cellShade } from "./lightmap";
+import { AREA_DARKNESS, AREA_LIGHT, AREA_WALL_OF_FIRE, VertexLight, areaShade, cellShadeAt, structureLight, wallOfFireLight } from "./lightmap";
 import { type BarKind, barFill, drawBar, hpKind } from "./bars";
 import { Effects } from "./effects";
 import { loadPaletted } from "./palette";
@@ -95,8 +95,13 @@ export class MapView {
   readonly lit = new Container();
   private litFilter = (() => { const f = new ColorMatrixFilter(); f.brightness(PALETTE_GAIN, false); return f; })();
   /** a sombra por célula dos sprites (0x404a2a; `updateShade`) e a assinatura do que a fez (ambiente, áreas Light/Darkness) */
-  private shade: Uint8Array | null = null;
+  private base: Uint8Array | null = null;
+  private areaMask: Uint16Array | null = null;
   private shadeKey = "";
+  private amb = 14;
+  /** as luzes por vértice do quadro (view+0xa8) e o nível das células da vista com elas (null = nenhuma luz) */
+  private vlight?: VertexLight;
+  private win: { x0: number; y0: number; w: number; h: number; v: Uint8Array } | null = null;
   readonly fx = new Container();
   /** barras de vida/mana (acima das unidades) */
   readonly bars = new Container();
@@ -407,7 +412,7 @@ export class MapView {
     this.waterStep = step;
     this.visibleChunks = vis;
     if (this.terrainMesh) { this.updateTerrainLight(false); this.terrainMesh.update(view, step); }
-    this.updateShade();
+    this.updateShade(view);
     const t1 = performance.now();
     this.worldAnim?.update(view, now);
     const t2 = performance.now();
@@ -490,32 +495,66 @@ export class MapView {
   /** Altura (px) da unidade no seu ponto (bilinear do exe). */
   unitLift(u: Unit): number { return this.relief.heightAt(u.x, u.y); }
 
-  /** 0x404a2a (mission/lightmap.ts `cellShade`): a sombra por célula dos sprites — o ambiente DAT_006226c4 da hora (0x474d98: o `b` de
-   *  `lightParamsAt`, refeito a cada 20 minutos do jogo como a luz do terreno; sem o ciclo dia/noite, 14), Light → 0 e Darkness → 0xc.
-   *  Substitui a camada de multiplicar da noite [est antigo]. As luzes (estruturas, efeitos, brasas, Wall of Fire) e o chão redesenhado
-   *  com min(L, luz) ainda não entram (F3.3 L2, partes 2 e 3). Refeita só quando o ambiente ou as áreas mudam. */
-  private updateShade(): void {
+  /** 0x404a2a (mission/lightmap.ts): a sombra por célula dos sprites. A base (refeita só quando o ambiente ou as áreas mudam): o ambiente
+   *  DAT_006226c4 da hora (0x474d98: o `b` de `lightParamsAt`, refeito a cada 20 minutos do jogo como a luz do terreno; sem o ciclo
+   *  dia/noite, 14), Light → 0, Darkness → 0xc. Por quadro, com a opção de luz (DAT_005f17f0 = "Dynamic lighting", que o diálogo zera
+   *  com "Object animations" desligada): as luzes por vértice na ordem de 0x40403b — estruturas (0x462386, o tique da vista +0xa88 =
+   *  o tique do mundo [est]), efeitos do cliente e brasas (`Effects.addLights`), o piscar da Wall of Fire (0x404a2a) — e o nível das
+   *  células da vista (`cellShadeAt`). */
+  private updateShade(view: { x: number; y: number; w: number; h: number }): void {
     const info = (this.data.map as unknown as { info?: { startTime?: number } }).info;
-    const dayNight = this.game.state.settings.dayNight !== false && typeof info?.startTime === "number";
+    const st = this.game.state.settings;
+    const dayNight = st.dayNight !== false && typeof info?.startTime === "number";
     const min = dayNight ? gameMinutes(info!.startTime!, this.world.tick * TICK_MS / 1000) : 0;
     const amb = lightParamsAt(Math.floor(min / 20) * 20, dayNight).b;
-    const areas = this.world.areas.filter(a => a.spell === "14" || a.spell === "15");
+    const areas = this.world.areas.filter(a => a.spell === "14" || a.spell === "15" || a.spell === "3");
     const key = `${amb}|${areas.map(a => `${a.id}:${a.cells?.length ?? 0}`).join(",")}`;
-    if (key === this.shadeKey && this.shade) return;
-    this.shadeKey = key;
     const { w, h } = this.data.map;
-    const mask = new Uint16Array(w * h);
-    for (const a of areas) for (const c of a.cells ?? []) if (c >= 0 && c < mask.length) mask[c]! |= a.spell === "15" ? AREA_LIGHT : AREA_DARKNESS;
-    this.shade = cellShade(new VertexLight(w, h), amb, (x, y) => mask[y * w + x]!);
-    this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!);
-    // terreno sem a malha (mapa plano): o L do plano na hora = b + 32 (0x4a5dd2 sem inclinação) → (64 − b)/32
-    for (const c of this.chunks) if (c) c.tint = gray((64 - amb) / 32 / PALETTE_GAIN);
+    let all = false;
+    if (key !== this.shadeKey || !this.base) {
+      this.shadeKey = key; this.amb = amb; all = true;
+      const mask = (this.areaMask ??= new Uint16Array(w * h));
+      mask.fill(0);
+      for (const a of areas) {
+        const bit = a.spell === "15" ? AREA_LIGHT : a.spell === "14" ? AREA_DARKNESS : AREA_WALL_OF_FIRE;
+        for (const c of a.cells ?? []) if (c >= 0 && c < mask.length) mask[c]! |= bit;
+      }
+      const base = (this.base ??= new Uint8Array(w * h));
+      for (let i = 0; i < w * h; i++) base[i] = areaShade(amb, mask[i]!);
+      // terreno sem a malha (mapa plano): o L do plano na hora = b + 32 (0x4a5dd2 sem inclinação) → (64 − b)/32
+      for (const c of this.chunks) if (c) c.tint = gray((64 - amb) / 32 / PALETTE_GAIN);
+    }
+    const hadLights = this.win !== null;
+    this.win = null;
+    if (st.dynamicLighting !== false && st.objectAnimations !== false) {
+      const m = (this.vlight ??= new VertexLight(w, h));
+      m.clear();
+      const t = this.world.tick;
+      for (const l of this.worldAnim?.lights ?? []) {
+        const s = l.id !== undefined ? this.world.exeStructById(l.id) : undefined;
+        if (s && ((s.hp << 16) >> 16) > 0) structureLight(m, l.x1, l.y1, l.x2, l.y2, l.radius, l.pulse, t);
+      }
+      this.effects.addLights(m);
+      const mask = this.areaMask!;
+      for (const a of areas) if (a.spell === "3") for (const c of a.cells ?? []) if (mask[c]! & AREA_WALL_OF_FIRE) wallOfFireLight(m, c % w, Math.floor(c / w), t);
+      if (m.count > 0) {
+        const x0 = Math.max(0, Math.floor(view.x / TILE) - 4), y0 = Math.max(0, Math.floor(view.y / TILE) - 4);
+        const x1 = Math.min(w - 1, Math.ceil((view.x + view.w) / TILE) + 4), y1 = Math.min(h - 1, Math.ceil((view.y + view.h) / TILE) + 8);
+        const ww = x1 - x0 + 1, wh = y1 - y0 + 1, base = this.base!;
+        const out = new Uint8Array(Math.max(0, ww * wh));
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out[(y - y0) * ww + (x - x0)] = cellShadeAt(m, amb, base[y * w + x]!, x, y);
+        this.win = { x0, y0, w: ww, h: wh, v: out };
+      }
+    }
+    if (all) this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!);
+    else if (this.win || hadLights) this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!, true);
   }
-  /** nível de sombra (0..16) da célula; fora do mapa ou antes da 1.ª conta, o de dia (14 >> 2) */
+  /** nível de sombra (0..16) da célula: o das luzes na vista, senão a base; fora do mapa ou antes da 1.ª conta, o de dia (14 >> 2) */
   private shadeAt(x: number, y: number): number {
-    const s = this.shade, w = this.data.map.w;
-    if (!s || x < 0 || y < 0 || x >= w || y >= this.data.map.h) return 3;
-    return Math.min(16, s[y * w + x]!);
+    const b = this.base, w = this.data.map.w, win = this.win;
+    if (!b || x < 0 || y < 0 || x >= w || y >= this.data.map.h) return 3;
+    if (win && x >= win.x0 && y >= win.y0 && x < win.x0 + win.w && y < win.y0 + win.h) return Math.min(16, win.v[(y - win.y0) * win.w + (x - win.x0)]!);
+    return Math.min(16, b[y * w + x]!);
   }
 
   /** Barras de vida/mana no estilo do allods2.exe (ver BAR_LEVELS acima). Coordenadas: retângulo de seleção do units.reg
