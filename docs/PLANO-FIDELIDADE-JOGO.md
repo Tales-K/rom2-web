@@ -41,7 +41,7 @@ re-capturado. A comparação de pixels (`tools/refcap/run_all.py`) roda à mão,
 
 **Ordem decidida pelo usuário em 2026-12-02:** logo depois de fechar a F2, e antes do resto, entram as três comparações que nunca
 foram feitas contra o original, uma frente por vez:
-1. F5 (scripts das missões rodando no original): não depende da linha de base visual.
+1. F5 (scripts das missões rodando no original): não depende da linha de base visual. **Fechada em 2026-12-04.**
 2. F3.3 (visual das magias): capturas próprias no `a2_lab`, com relógio e sorteio fixos.
 3. F3.2 (animações quadro a quadro): capturas próprias no `a2_lab`, no mesmo tique.
 
@@ -533,7 +533,7 @@ Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em 
 encantar #13/#15, som do livro/olho #16), taverna dos druidas e regra dos nomes, escola de magia. Pronto quando: SSIM ≥ 0,98 nas
 cenas fixas e mesmas regiões de clique (overlay 100 %).
 
-### F5 — Scripts de missão no original (1–2 sessões)
+### F5 — Scripts de missão no original (1–2 sessões) — fechada
 Sondar no original o ciclo dos gatilhos (1/s), a métrica de distância, os operadores 3/4/5 e o "executar uma vez", e rodar 3–4 missões
 com eventos de script comparando o tique de cada gatilho com o nosso. Pronto quando: as inferências viram leitura do exe e os
 gatilhos batem no tique.
@@ -632,6 +632,20 @@ pelo `AiMode` (o `World.exeApplyGroupCmd` depois do script; o 2 Swarm virava o 5
 do AI_GuardLoad, o Attack dependia da ordem do motor antigo, e o host dava ordens de cliente — `World.command` — no Move/Stand
 ground/Attack); o `AiMode` que o host ainda escreve é só vista e a assinatura dele fica marcada como aplicada. A ponte continua para os
 modos que não são do script (grupo do herói, mercenários, invocações).
+
+**Parte 4c feita (2026-12-04): "Change group's owner" pelo grupo do exe.** 0x5782ba percorre a lista de membros do grupo do exe (+0x60;
+o iterador 0x53b070/0x53b0e0 já avançou quando 0x4f0568 tira o membro) e muda o dono de cada um; quem morreu (0x51618e) ou já tinha mudado
+de dono não está mais nela. O host percorria a lista estática do script. Os quatro usos (31 Hostages to Self, 86 Beasts to Self, 110
+Make knights/druids ours) são de grupos do lado da IA para o jogador 1.
+
+**F5 fechada (2026-12-04)** contra o "Pronto quando". Gatilhos no tique: os 16 episódios (3 do portão + 13 junções, missões 10–110)
+com o script igual ao oráculo em todos os tiques — o ciclo +0xd720, os bytes "disparou" +0xe6c4 e os valores +0xc784 — e todos os
+gatilhos no tique certo. Inferências viradas leitura do exe: o ciclo (0x57485b, 1×/16 tiques no pensamento), a métrica (Chebyshev), os
+operadores e o "uma vez" (0x574ba1), o vetor e a carga (0x574899, 0x562745), os 27 tipos de valor (0x574955, ~15 mil pares), as ações
+(0x574f3f, 1488 pares), o desfecho (0x4f856a), o comando de grupo e a troca de dono pelo grupo do exe. Ficam [est], fora do script ou
+sem efeito nos episódios: o grupo do exe por unidade do lado humano (a seleção do cliente; F2), o +0x08 das unidades criadas em jogo, o
+vetor da DLL do cenário zerado a cada missão, a queda (knockOut) quando o script põe vida ≤ 0, o +0x41 dos jogadores do despejo e o
+renascer do jogo em rede; e a recaptura do golden com o bloco exe.fx (tarefa própria).
 
 ### F6 — Campanha de ponta a ponta
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do

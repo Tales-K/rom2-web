@@ -233,7 +233,13 @@ export class MissionHost implements ScriptHost {
     else if (param === 0x10) u.rec.fc0 = (value << 16) >> 16;
   }
   changeUnitOwner(ref: number, p: number): void { const u = this.u(ref); if (u) this.setOwner(u, p); }
-  changeGroupOwner(g: number, p: number): void { for (const u of this.groups.get(g) ?? []) this.setOwner(u, p); }
+  /** "Change group's owner" (0x5782ba): 0x4f0568 em cada membro da lista do grupo do exe (+0x60; o iterador 0x53b070/0x53b0e0 já
+   *  avançou quando o membro sai do grupo); quem morreu (0x51618e) ou já mudou de dono não está nela. Sem o grupo do exe, nada. */
+  changeGroupOwner(g: number, p: number): void {
+    const eg = this.world.exeGroups.get(g);
+    if (!eg) return;
+    for (const a of eg.members.values()) { const u = this.world.unitByAddr(a); if (u) this.setOwner(u, p); }
+  }
   /** Troca de dono (0x4f0568): a unidade vai sozinha para um grupo novo do dono novo, em Stand ground — quem passa para o jogador 1
    *  (Xara da 63, druidas 60/62 da 62, cavaleiros e druidas da 110) não segue o herói (`World.changeOwner`; m110_join, T=533). */
   private setOwner(u: Unit, p: number): void { this.world.changeOwner(u, p); }

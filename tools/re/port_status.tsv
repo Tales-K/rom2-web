@@ -1808,8 +1808,8 @@ addr	name	size	file	line	status	ts	note
 0x57821e	FUN_0057821e	24	game/g_570000.c	5107	ported	world.ts:phaseOut	instante 16 Phase out unit (host.phaseOutUnit)
 0x578236	FUN_00578236	24	game/g_570000.c	5117	ported	world.ts:phaseIn	instante 17 Phase in unit (host.phaseInUnit)
 0x57824e	FUN_0057824e	67	game/g_570000.c	5127	ported	exe/script.ts:scriptPolymorph	0x5102a3 na forma verdadeira e 0x510318 na outra (célula dela, raio 3); nada mais passa; pares tools/re/oracle/action_pairs.py (9 missões; game/src/sim/test/exe_actions.ts)
-0x578291	FUN_00578291	41	game/g_570000.c	5145	pending		
-0x5782ba	FUN_005782ba	85	game/g_570000.c	5155	pending		
+0x578291	FUN_00578291	41	game/g_570000.c	5145	ported	mission/host.ts:changeUnitOwner	0x4f0568 na unidade +0x5c com o jogador +0x64 (World.changeOwner)
+0x5782ba	FUN_005782ba	85	game/g_570000.c	5155	ported	mission/host.ts:changeGroupOwner	0x4f0568 em cada membro da lista do grupo do exe +0x60 (o iterador 0x53b070/0x53b0e0 avança antes; World.changeOwner); sem o grupo do exe, nada (antes: a lista do host, com mortos e quem já tinha mudado)
 0x57830f	FUN_0057830f	33	game/g_570000.c	5173	ported	exe/script.ts:scriptGiveMoney	Cheat_CreateGold no jogador; pares tools/re/oracle/action_pairs.py (9 missões; game/src/sim/test/exe_actions.ts)
 0x578330	FUN_00578330	142	game/g_570000.c	5183	ported	scriptDropAll	pares sintéticos synth_m10_sack 3/3
 0x5783be	FUN_005783be	130	game/g_570000.c	5214	pending		
