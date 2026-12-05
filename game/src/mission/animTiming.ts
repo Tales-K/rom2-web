@@ -44,6 +44,8 @@ export interface AnimMeta {
   Dying?: number;
   /** camada B ("spritesb": contorno de suavização desenhado a 50%; opção Smoothing) */
   imageB?: string;
+  /** units.reg Palette (def+0x98; 0x4632a1): 0 = human.pal da cor do jogador (humanos, heróis), 1 = a do def, 2+ = pelo nível +0x28 */
+  Palette?: number;
   /** variantes de paleta (nível do monstro → RGB×256 em base64; tools/pipeline/anim_world.py) */
   palettes?: Record<string, string>;
   /** índice transparente do PNG indexado */

@@ -4,6 +4,8 @@ Saídas em game/public/assets/ui/hud/anim/ (pasta das animações da missão):
   unit_<ID>.png / hero_<arma>.png      atlas INDEXADO (PNG 8 bits + tRNS) com todos os quadros do tipo de unidade
   unit_<ID>_b.png / hero_<arma>_b.png  camada B ("spritesb": contorno de suavização, desenhada a 50% — opção Smoothing)
   units.json                           layout das animações + `palettes` (variantes por nível: paletteN.pal do monstro)
+  human_pal.json                       as 16 paletas de graphics/units/humans/human.pal (base64 RGB): humanos e heróis (Palette 0)
+                                       são desenhados com a da cor do jogador (0x479b1e carrega; 0x4632a1 escolhe pelo +0xc do jogador)
   world/obj_<arquivo>.png [+ _b]       atlas de cada arquivo de objeto de cenário (objects.reg Files)
   world/st_<ID>.png [+ _b]             faixa com as fases montadas de cada estrutura (+ quadro "destruída" no fim)
   world/pr_<nome>.webp                 atlas de cada projétil/efeito (.16a com alfa, ou .256 de flecha com projectiles.pal)
@@ -22,7 +24,7 @@ O que foi decifrado/confirmado (ver docs/GAPS.md, frente MOTOR-B):
   * paletas de monstro: monsters/<x>/palette.pal (= a embutida), palette2..5.pal; usamos paletteN para o nível N do
     template (hipótese: 5 níveis × 5 paletas; o UnityAllods escolhe pela "face").
 
-Uso: .venv/Scripts/python.exe tools/pipeline/anim_world.py [--extracted <pasta>] [--only units|objects|structures|projectiles]
+Uso: .venv/Scripts/python.exe tools/pipeline/anim_world.py [--extracted <pasta>] [--only units|humanpal|objects|structures|projectiles]
 """
 import base64
 import json
@@ -217,7 +219,23 @@ def export_unit_file(path, out_name, base_meta, table_key, table):
     return meta
 
 
+def export_human_palettes(ext):
+    """graphics/units/humans/human.pal: 16 paletas de 256 × 4 bytes B, G, R, 0 (0x479b1e: 0x4000 bytes em DAT_006229b0; 0x42339e lê o
+    byte +2 como vermelho). O def com Palette 0 (units.reg, def+0x98: humanos e heróis) é desenhado com a paleta da cor do jogador
+    (0x4632a1: [DAT_00622960][jogador+0xc]); a embutida dos sprites é a 0. Saída: human_pal.json = 16 × base64(RGB)."""
+    raw = open(os.path.join(ext, "graphics", "units", "humans", "human.pal"), "rb").read()
+    pals = []
+    for k in range(len(raw) // 1024):
+        q = raw[k * 1024:(k + 1) * 1024]
+        pals.append(base64.b64encode(bytes(c for i in range(256) for c in (q[i * 4 + 2], q[i * 4 + 1], q[i * 4]))).decode("ascii"))
+    os.makedirs(ANIM, exist_ok=True)
+    with open(os.path.join(ANIM, "human_pal.json"), "w", encoding="utf-8") as fh:
+        json.dump(pals, fh, separators=(",", ":"))
+    print("paletas dos humanos:", len(pals))
+
+
 def export_units(ext):
+    export_human_palettes(ext)
     base = os.path.join(ext, "graphics", "units")
     tree, _ = reg.parse(open(os.path.join(base, "units.reg"), "rb").read())
     files = tree["Files"]
@@ -514,6 +532,8 @@ def main():
     only = a[a.index("--only") + 1] if "--only" in a else None
     if only in (None, "units"):
         export_units(ext)
+    if only == "humanpal":
+        export_human_palettes(ext)
     os.makedirs(WORLD, exist_ok=True)
     wj = os.path.join(WORLD, "world.json")
     world = json.load(open(wj, encoding="utf-8")) if os.path.exists(wj) else {}

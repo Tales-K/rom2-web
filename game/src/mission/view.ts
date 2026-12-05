@@ -17,6 +17,7 @@ import { AREA_DARKNESS, AREA_LIGHT, AREA_WALL_OF_FIRE, VertexLight, areaReliefLi
 import { type BarKind, barFill, drawBar, hpKind } from "./bars";
 import { Effects } from "./effects";
 import { loadPaletted } from "./palette";
+import { defKind } from "./launch";
 import { Relief, lightParamsAt, shadowShear } from "./relief";
 import { Scorch, burnVariant, isWaterTile } from "./scorch";
 import type { MissionData } from "./setup";
@@ -115,6 +116,8 @@ export class MapView {
   private tileTex: Texture[] = [];
   private sheets = new Map<string, UnitSheet>();
   private sheetsB = new Map<string, UnitSheet>();
+  /** graphics/units/humans/human.pal (16 paletas, base64 RGB; tools/pipeline/anim_world.py `human_pal.json`) */
+  private humanPal?: string[];
   private views = new Map<number, UnitView>();
   private lootGfx = new Map<number, Container>();
   private floaters: Floater[] = [];
@@ -285,15 +288,35 @@ export class MapView {
     }
   }
 
-  /** Chave da folha de uma unidade: tipo + nível quando há paleta própria do nível (monsters/<x>/paletteN.pal). */
-  private sheetKey(kind: string, level?: number): string {
+  /** A cor do jogador `player` quando o def de `kind` tem Palette 0 (humanos e heróis; o def do herói é o do humano da pasta, 0x46a215):
+   *  0x4632a1 desenha esses com a paleta [DAT_00622960][+0xc do jogador] = human.pal da cor (0x479b1e). O +0xc do jogador no cliente =
+   *  a cor do .alm [est; o herói do jogador 1 (cor 1) da m10 sai de túnica verde no original, a paleta 1, e azul na embutida, a 0]. */
+  private colorOf(kind: string, player?: number): number | undefined {
+    if (!this.humanPal || player === undefined) return undefined;
+    const def = this.data.anim[defKind(kind)] ?? this.data.anim[kind];
+    if (!def || Number(def.Palette ?? -1) !== 0) return undefined;
+    const c = Number(this.data.map.players.find(p => p.id === player)?.color ?? NaN);
+    return Number.isInteger(c) && c >= 0 && c < this.humanPal.length ? c : undefined;
+  }
+
+  /** Chave da folha de uma unidade: tipo + a cor do jogador (def com Palette 0) ou + o nível quando há paleta própria do nível
+   *  (monsters/<x>/paletteN.pal). */
+  private sheetKey(kind: string, level?: number, player?: number): string {
+    const c = this.colorOf(kind, player);
+    if (c !== undefined) return `${kind}#c${c}`;
     const m = this.data.anim[kind];
     const lv = level && level > 1 ? String(Math.min(9, level)) : "";
     return lv && m?.palettes?.[lv] ? `${kind}#${lv}` : kind;
   }
 
+  /** A paleta (base64 RGB) da variante `v` da chave (`c<cor>` = human.pal, senão o nível). */
+  private paletteOf(m: AnimMeta, v: string): string | undefined {
+    return v.startsWith("c") ? this.humanPal?.[Number(v.slice(1))] : v ? m.palettes?.[v] : undefined;
+  }
+
   private async loadUnitSheets(): Promise<void> {
     const d = this.data;
+    this.humanPal = (await this.game.data.tryJson<string[]>(ANIM_BASE + "human_pal.json")) ?? undefined;
     const kinds = [...new Set(this.world.units.map(u => u.kind))];
     // sprites de morte emprestados: humanos/heróis sem bloco "morrer" usam o do tipo `Dying` de units.reg (4 = espadachim com escudo;
     // magos: 24 = Human Mage)
@@ -305,13 +328,16 @@ export class MapView {
     const keys = new Map<string, { kind: string; level: string }>();
     for (const k of kinds) keys.set(k, { kind: k, level: "" });
     for (const u of this.world.units) {
-      const key = this.sheetKey(u.kind, u.stats.level);
+      const key = this.sheetKey(u.kind, u.stats.level, u.player);
       if (!keys.has(key)) keys.set(key, { kind: u.kind, level: key.split("#")[1] ?? "" });
+      // a morte emprestada também na cor do jogador
+      const fb = this.dyingFallbackKey(u.kind), fk = fb ? this.sheetKey(fb, undefined, u.player) : undefined;
+      if (fb && fk && !keys.has(fk)) keys.set(fk, { kind: fb, level: fk.split("#")[1] ?? "" });
     }
     await Promise.all([...keys].map(async ([key, { kind, level }]) => {
       const m = d.anim[kind];
       if (!m) return;
-      const pal = level ? m.palettes?.[level] : undefined;
+      const pal = this.paletteOf(m, level);
       try { this.sheets.set(key, new UnitSheet(m, await loadPaletted(ANIM_BASE + m.image, pal, level))); } catch { /* sem atlas */ }
       if (this.smoothing && m.imageB) {
         try { this.sheetsB.set(key, new UnitSheet(m, await loadPaletted(ANIM_BASE + m.imageB, pal, level))); } catch { /* sem camada B */ }
@@ -330,13 +356,13 @@ export class MapView {
 
   private pendingSheets = new Set<string>();
   /** Carrega sob demanda a folha de um tipo criado durante a missão; ao chegar, descarta as vistas sem folha desse tipo (são refeitas). */
-  private requestSheet(kind: string, level?: number): void {
-    const key = this.sheetKey(kind, level);
+  private requestSheet(kind: string, level?: number, player?: number): void {
+    const key = this.sheetKey(kind, level, player);
     const m = this.data.anim[kind];
     if (!m || this.sheets.has(key) || this.pendingSheets.has(key)) return;
     this.pendingSheets.add(key);
     const lv = key.split("#")[1] ?? "";
-    void loadPaletted(ANIM_BASE + m.image, lv ? m.palettes?.[lv] : undefined, lv).then(tex => {
+    void loadPaletted(ANIM_BASE + m.image, this.paletteOf(m, lv), lv).then(tex => {
       this.sheets.set(key, new UnitSheet(m, tex));
       for (const u of this.world.units) {
         const v = this.views.get(u.id);
@@ -358,12 +384,12 @@ export class MapView {
   private viewFor(u: Unit): UnitView {
     let v = this.views.get(u.id);
     if (v) return v;
-    const key = this.sheetKey(u.kind, u.stats.level);
+    const key = this.sheetKey(u.kind, u.stats.level, u.player);
     const sheet = this.sheets.get(key) ?? this.sheets.get(u.kind);
     const sheetB = this.sheetsB.get(key) ?? this.sheetsB.get(u.kind);
     // tipo que não estava no mapa (Summon: esquilo/tartaruga/pé; Animate Dead: zumbi/esqueleto/fantasma): carrega a folha agora e
     // refaz a vista quando chegar
-    if (!sheet) this.requestSheet(u.kind, u.stats.level);
+    if (!sheet) this.requestSheet(u.kind, u.stats.level, u.player);
     const meta = sheet?.meta;
     const root = new Container();
     const sprite = new Sprite(Texture.EMPTY);
@@ -644,7 +670,9 @@ export class MapView {
     if (!sh) { v.sprite.texture = Texture.WHITE; v.sprite.width = 16; v.sprite.height = 24; v.sprite.tint = PLAYER_COLORS[u.player % PLAYER_COLORS.length]!; return; }
     const m = sh.meta;
     let fr: UnitFrame | null = null;
-    let fromKey = this.sheetKey(u.kind, u.stats.level);
+    let fromKey = this.sheetKey(u.kind, u.stats.level, u.player);
+    // a morte emprestada (sprite de outro tipo) na cor do jogador, se carregada
+    const fbSheet = (fk: string): [string, UnitSheet | undefined] => { const ck = this.sheetKey(fk, undefined, u.player); return this.sheets.has(ck) ? [ck, this.sheets.get(ck)] : [fk, this.sheets.get(fk)]; };
     switch (u.state) {
       // passo: MoveAnimTime em 1/16 s sobre o tempo andado (acompanha a velocidade do jogo); MoveBegin não é animado
       case "move": fr = sh.block("move", u.dir, phaseAt(moveSeq(m), Math.floor(simTicksToAnim(u.walkTime)), true)); break;
@@ -656,22 +684,24 @@ export class MapView {
       }
       case "dying": {
         const fk = m.blocks.dying ? undefined : this.dyingFallbackKey(u.kind);
-        const ds = fk ? this.sheets.get(fk) : sh;
+        const [fkey, fsh] = fk ? fbSheet(fk) : ["", undefined];
+        const ds = fk ? fsh : sh;
         const dm = ds?.meta;
         if (ds && dm?.blocks.dying) {
           const seq = dyingSeq(dm), total = seq.reduce((a, e) => a + e.t, 0) || 1;
           fr = ds.block("dying", u.dir, phaseAt(seq, Math.floor(u.stateTime / Math.max(1, u.timing.dyingTicks) * total), false));
-          if (fk) fromKey = fk;
+          if (fk) fromKey = fkey;
         }
         if (!fr) { fr = sh.still(u.dir); v.sprite.alpha = Math.max(0, 1 - u.stateTime / u.timing.dyingTicks); }
         break;
       }
       case "dead": {
         const fk = m.blocks.dying ? undefined : this.dyingFallbackKey(u.kind);
-        const ds = fk ? this.sheets.get(fk) : sh;
+        const [fkey, fsh] = fk ? fbSheet(fk) : ["", undefined];
+        const ds = fk ? fsh : sh;
         const dm = ds?.meta;
         const b = dm?.blocks.bones;
-        if (fk) fromKey = fk;
+        if (fk) fromKey = fkey;
         // ossos: corpo → esqueleto → pó pelo estado do corpo do servidor (+0x13c 2/3/4: sim/necro.ts `corpseStage`, tempos medidos no
         // original); 5 = sumiu (consumido por Animate Dead, invocação morta, voador, decomposto)
         const stage = corpseStage(u);

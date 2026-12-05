@@ -580,6 +580,8 @@ carga — agora no MapRec do save (`sa`).
 **O raio do Prismatic Spray (2026-12-05)**: o efeito do pacote 0x8a nasce no estado 8 da unidade do cliente quando o contador chega ao
 ShootDelay do def de quem lança (0x46617c → 0x46707e; 8 no "Human Mage", o def do herói com cajado) — o raio 30 nos tiques 11–23 como
 no original (era 4–16), fases iguais, partida a 0,5 px.
+**A túnica do herói (2026-12-05)**: humanos e heróis (Palette 0 no units.reg) usam a paleta de human.pal da cor do jogador (0x4632a1,
+0x479b1e): a túnica do herói do jogador 1 é verde, não azul (notes/visual-magias.md).
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

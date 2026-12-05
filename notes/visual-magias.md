@@ -252,6 +252,12 @@ Lacunas que valem para várias magias:
     o tique do projétil é o de quando ele apareceu, não o de quando o atlas terminou de carregar (era o 164 × 163 do sim: o pr_30 ainda
     carregando). Captura nova (l4_ours_night, 10 e 11): Prismatic 30 nos tiques 11–23, fases iguais, partida a 0,5 px (máx. 1); o
     Lightning segue 11–23. Sobra nos dois: o Shield u62 do original (o herói da cena ainda no Shield da abertura) não aparece no nosso.
+  - **A túnica do herói (05/12):** verde no original, azul no nosso. 0x4632a1 escolhe a paleta pelo Palette do def (units.reg, def+0x98,
+    lido em 0x479b1e): 0 = [DAT_00622960][+0xc do jogador], as 16 paletas de graphics/units/humans/human.pal (B, G, R, 0 por cor: 0x42339e
+    lê o byte +2 como vermelho), 1 = a do def, 2+ = pelo nível +0x28. Todos os humanos e heróis têm Palette 0; a embutida dos sprites é a
+    paleta 0 (túnica azul), e o herói do jogador 1 (cor 1 no .alm da m10) sai com a 1 (verde) — o +0xc do jogador = a cor do .alm [est].
+    Portado: `human_pal.json` (tools/pipeline/anim_world.py `--only humanpal`) e a folha `<tipo>#c<cor>` na vista (a morte emprestada
+    também). Pixels verdes/azuis no corpo do herói (caixa 50 × 70, com as barras): original de dia 273/96, nosso 96/267 → 274/96.
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
