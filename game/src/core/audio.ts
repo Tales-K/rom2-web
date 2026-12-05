@@ -147,7 +147,8 @@ export class AudioManager {
 
   get currentMusic(): string { return this.cur?.name ?? ""; }
 
-  playMusic(name: string, opts: { loop?: boolean; fadeMs?: number } = {}): void {
+  /** `onEnd`: chamada quando a faixa toca até o fim (só com `loop: false` e se ela ainda for a atual). */
+  playMusic(name: string, opts: { loop?: boolean; fadeMs?: number; onEnd?: () => void } = {}): void {
     const fadeMs = opts.fadeMs ?? 600;
     this.userPaused = false;
     const c = this.cur;
@@ -165,6 +166,7 @@ export class AudioManager {
     t.el.volume = 0;
     t.el.src = `assets/audio/music/${name}.${t.ext}`;
     t.el.addEventListener("error", () => this.onTrackError(t));
+    if (opts.onEnd) t.el.addEventListener("ended", () => { if (this.cur === t) opts.onEnd!(); });
     // exclusividade: qualquer outra faixa ainda viva (ex.: um crossfade da missão em andamento) também sai
     for (const o of this.tracks) if (o !== t && !(o.target === 0 && o.action === "remove")) this.fadeTrack(o, 0, Math.min(fadeMs, 600), "remove");
     this.tracks.add(t);

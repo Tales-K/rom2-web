@@ -7,7 +7,7 @@ import { warmTextures } from "../ui/prefetch";
 import { frame640, type Frame640 } from "../ui/frame640";
 import { frameHitLabel, setHitProbe, type HitProbe } from "../ui/hitdebug";
 import { openGameMenuIn } from "../ui/gamemenu";
-import { campaignCtx, missionText, townDef, type CampaignCtx } from "../campaign/runtime";
+import { campaignCtx, missionDef, townDef, type CampaignCtx } from "../campaign/runtime";
 import { enterLocation, globalMapNodes } from "../campaign/engine";
 import { syncLegacy } from "../campaign/progress";
 import type { MapNode } from "../campaign/types";
@@ -196,8 +196,10 @@ export default class GlobalMapScene extends Scene implements HitProbe {
 
   private info(n: MapNode): { title: string; text: string } {
     if (n.kind === "town") { const t = townDef(this.ctx.data, n.id); return { title: this.ctx.data.towns.find(x => x.id === n.id)?.title ?? t.name, text: t.description ?? "" }; }
-    const m = missionText(this.ctx.data, n.id);
-    return { title: m.title, text: m.text.toUpperCase() };
+    // só o #title/#briefing do globalmap.txt: a 20 não tem entrada lá e o original não escreve nada sobre ela (refs/original/gm_k_20,
+    // gm_d_20: a bandeira turquesa e a trilha, sem título nem texto); o #briefing de mission20.txt fica só no atalho do briefing (missionText)
+    const m = missionDef(this.ctx.data, n.id);
+    return m?.briefing ? { title: m.title, text: m.briefing.toUpperCase() } : { title: "", text: "" };
   }
 
   private flag(frames: Texture[], n: MapNode, at?: Pt): Sprite {
@@ -220,7 +222,7 @@ export default class GlobalMapScene extends Scene implements HitProbe {
       let x = -Math.round(total / 2);
       for (const t of ts) { t.position.set(x, 0); this.title.addChild(t); x += t.width + TITLE_GAP; }
     }
-    if (text) this.body.addChild(centeredWords(text.slice(0, -1), 316, 0x101c08));
+    if (text) this.body.addChild(centeredWords(text.slice(0, -1), 320, 0x101c08));
   }
 
   /** Local escolhido: bandeira turquesa, título/descrição e a trilha completa de bolinhas até ele. */

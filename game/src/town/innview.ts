@@ -59,14 +59,18 @@ export function innTitleLines(title: readonly string[] | null | undefined, typeN
   return ["Mercenary", typeName];
 }
 
-/** Relógio do giro do cartão escolhido: devolve o novo quadro (ou o mesmo) após `dtMs`. */
+/**
+ * Relógio do giro do cartão escolhido: devolve o novo quadro (ou o mesmo) após `dtMs`. O período médio é 125 ms em qualquer taxa de
+ * quadros: o resto passa para o próximo quadro (refs/original/inn_seq, inn_kaarg_seq, inn_druids_seq: 31 trocas em 47 intervalos de
+ * 83 ms = 125,8 ms; zerando o acumulado o nosso trocava a cada 166 ms nas capturas de 83 ms e a cada 133 ms a 60 quadros/s).
+ */
 export class CardSpin {
   private acc = 0;
   /** `frame` atual de um sprite de `n` quadros; devolve o próximo quando passaram mais de 125 ms. */
   step(frame: number, n: number, dtMs: number): number {
     this.acc += dtMs;
     if (this.acc <= INN_CARD_FRAME_MS || n <= 1) return frame;
-    this.acc = 0;
+    this.acc = Math.min(this.acc - INN_CARD_FRAME_MS, INN_CARD_FRAME_MS);
     return (frame + 1) % n;
   }
 }

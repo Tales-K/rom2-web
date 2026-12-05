@@ -60,8 +60,7 @@ import { loadCampaignData, recordHallStats } from "../campaign/runtime";
 import { ConsoleInput, execConsoleLine, findTemplate, heroProtCap, reapplyGod, type ConsoleHost } from "../mission/console";
 import { ConsoleLog } from "../ui/consolelog";
 
-/** Música por missão (não há mapeamento conhecido no jogo; escolha nossa, docs/GAPS.md). */
-const MUSIC: Record<number, string> = { 10: "b09" };
+import { pickMusicTrack } from "../mission/music";
 /** Borda do mapa que a câmera não mostra (células): na captura do original o herói da missão 10 (célula 11) aparece em x≈110 px,
  *  ou seja, a câmera para 8 células antes da borda (docs/COMPARE/mission10_start.png). */
 const CAM_BORDER = 8;
@@ -464,6 +463,7 @@ export default class MissionScene extends Scene {
   private applySettings(): void {
     const st = this.settings;
     this.view.bars.visible = st.showHealth !== false;
+    this.view.shadows.visible = st.shadows !== false;   // "Shadows" (DAT_005f17e8): sem as sombras de objetos e unidades (0x406f43)
     this.consoleLog.altColors = st.altColors === true;
     applyAiSettings(this.world, st);
   }
@@ -1036,21 +1036,23 @@ export default class MissionScene extends Scene {
     return false;
   }
 
-  /** Música por região (map.music: pontos com raio e tema; tema N -> faixa bNN — mapeamento suposto, docs/GAPS.md). */
+  /** Música da missão como o exe (mission/music.ts): a região do herói escolhe a PRÓXIMA faixa (0x4754e9 a cada 16 tiques da vista,
+   *  DAT_005f1a08); a faixa atual toca até o fim (0x45922c) e só então vem a escolhida, ou a seguinte da lista B00..B16 sem região. */
   private updateMusic(): void {
-    const nodes = this.data.map.music;
-    let track = MUSIC[this.id] ?? "b04";
-    if (nodes?.length) {
-      let best: { d: number; t: number } | null = null;
-      for (const n of nodes) {
-        const d = Math.hypot(this.hero.cx - n.x, this.hero.cy - n.y);
-        const t = n.themes?.[0];
-        if (t != null && t >= 0 && d <= n.radius && (!best || d < best.d)) best = { d, t };
-      }
-      if (best) track = `b${String(best.t).padStart(2, "0")}`;
-      else if (this.music) return; // fora de qualquer região: mantém a faixa atual
-    }
-    if (track !== this.music) { this.music = track; this.game.audio.playMusic(track, { fadeMs: 1500 }); }
+    const pick = pickMusicTrack(this.data.map.music, this.hero.x, this.hero.y, Math.random);
+    if (pick !== undefined) this.nextMusic = pick;
+    if (!this.music) this.playMusicTrack(this.nextMusic ?? 0);   // 0x4924cd: a escolhida, senão a 1ª da lista [est]
+  }
+
+  private nextMusic: number | undefined;
+  private playMusicTrack(i: number): void {
+    const name = `b${String(i).padStart(2, "0")}`;
+    this.music = name;
+    this.game.audio.playMusic(name, { loop: false, fadeMs: 1500, onEnd: () => {
+      if (this.root.destroyed) return;
+      const cur = Number(this.music?.slice(1) ?? 0);
+      this.playMusicTrack(this.nextMusic ?? (cur + 1) % 17);
+    } });
   }
 
   /** Mover (ou enxamear, `attackMove`) toda a seleção: uma ordem só com a célula clicada (cliente 0x418bc3); o grupo anda junto e a
@@ -1654,7 +1656,7 @@ export default class MissionScene extends Scene {
     this.syncSwitches();
     this.syncItems();
     this.checkScroll();
-    if ((this.world.tick % 40) === 0 && running) this.updateMusic();
+    if ((this.world.tick % 16) === 0 && running) this.updateMusic();
     if ((this.world.tick % 6) === 0 && running) { this.fog.update(this.world); }
     if (this.pendingOutcome && !this.hud.dialogOpen && !this.ended) this.finish();
 

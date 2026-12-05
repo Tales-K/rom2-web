@@ -324,7 +324,8 @@ export class WorldAnim {
   }
 
   /** Atualiza visibilidade por bloco e o quadro dos animados visíveis. `view` em px do mundo; `now` em ms. */
-  update(view: { x: number; y: number; w: number; h: number }, now: number): void {
+  /** `frozen` = "Object animations" desligada (DAT_005f17ec = 0): 0x406f43 desenha o quadro 0 do sprite (refs F7: probe_options.py). */
+  update(view: { x: number; y: number; w: number; h: number }, now: number, frozen = false): void {
     // margem: árvores (128 px) e estruturas grandes (até ~11 tiles) passam da borda do bloco
     const m = 6 * TILE;
     const x0 = Math.max(0, Math.floor((view.x - m) / (CHUNK * TILE))), x1 = Math.floor((view.x + view.w + m) / (CHUNK * TILE));
@@ -338,10 +339,10 @@ export class WorldAnim {
       const list = this.animated[k];
       if (!list) continue;
       for (const it of list) {
-        const i = seqIndex(it.times, now + it.offset);
+        const i = frozen ? -1 : seqIndex(it.times, now + it.offset);
         if (i === it.cur) continue;
         it.cur = i;
-        const f = it.frames[i]!;
+        const f = i < 0 ? 0 : it.frames[i]!;
         const t = it.atlas.frame(f);
         it.sprite.texture = t;
         if (it.b && it.atlasB) it.b.texture = it.atlasB.frame(f);

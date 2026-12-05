@@ -76,7 +76,8 @@ export interface Settings {
   formationMode: "off" | "auto" | "on";
   /** "Retreat Mode": Never / Low Health / Medium Health */
   retreatMode: "never" | "low" | "medium";
-  /** Opções da janela Game Options do original (refs/original/mission_game_options.png, 19/10); AutoCast (Own/Allies/Neutral/mode) vale na missão (sim/behaviors.ts autocastBits); as demais ainda só são gravadas */
+  /** Opções da janela Game Options do original (refs/original/mission_game_options.png, 19/10; efeito de cada uma lido no exe e medido
+   *  com tools/refcap/original/probe_options.py; Shadows 0x406f43, Object animations 0x404e0e, Ok 0x4417fa). AutoCast (Own/Allies/Neutral/mode): sim/behaviors.ts autocastBits */
   shadows?: boolean;
   dynamicLighting?: boolean;
   objectAnimations?: boolean;
