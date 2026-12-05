@@ -13,7 +13,7 @@
 import {
   FINAL_STAGE, V_MERC_STATE, availableMissions, availableTowns, decodeInnCode, enterLocation, getVar, globalMapNodes, innPatrons, isDone,
   leaveTown, mercTemplate, newCampaign, nextAfterMission, onMissionResult, rng, sanitizeCampaign, setVar, stageOf, takePendingVideos, talkTo,
-  toggleHire, partyForMission,
+  toggleHire, partyForMission, joinFromInn,
 } from "../engine";
 import { shopAssortment, shopStock, takeFromStock, townWorld, type ExeShopTables } from "../shops";
 import { TownShop, bagOf, inventoryOf } from "../townshop";
@@ -139,6 +139,7 @@ console.log("\n[3. 10 → 20 → Kaarg; mercenários e grupo]");
   const gm = globalMapNodes(st, data);
   check(gm.map === "yases" && gm.nodes.some(n => n.kind === "town" && n.id === 2) && gm.nodes.some(n => n.done && n.id === 20), "mapa Yases: Kaarg + cruz na 20");
   enterLocation(st, ["T", 2]);
+  check(eq(joinFromInn(st, data, 2), [22]) && st.party.includes(22), "Igles entra no grupo ao chegar a Kaarg no 30, antes de qualquer conversa (exe 0x48b885 → Server_InnNpcCreate 0x4f312a, npc 0x15..0x1e)");
   const ps = innPatrons(st, data, 2);
   check(eq(ps.map(p => p.npc), [22, 2108, 2110, 1]), `taverna de Kaarg no 30: ${ps.map(p => p.npc).join(",")}`);
   const archer = ps.find(p => p.merc === 1)!;
@@ -148,7 +149,7 @@ console.log("\n[3. 10 → 20 → Kaarg; mercenários e grupo]");
   check(h.hired && h.textKey === "npc1accept30" && innPatrons(st, data, 2).find(p => p.merc === 1)!.hired, "contratar (grátis) marca o bit 31");
   check(eq(partyForMission(st, data).mercs, [{ merc: 1, template: 10011 }]), "a missão recebe a arqueira com o template do estágio");
   talkTo(st, data, ps[0]);
-  check(getVar(st, V_MERC_STATE + 1) === 1 && st.party.includes(22) && availableMissions(st).includes(30), "Igles (22/30): oferece a 30, libera o espadachim e entra no grupo");
+  check(getVar(st, V_MERC_STATE + 1) === 1 && st.party.includes(22) && availableMissions(st).includes(30), "Igles (22/30): oferece a 30 e libera o espadachim");
   onMissionResult(st, data, { id: 30, outcome: "complete" });
   check(getVar(st, V_MERC_STATE) === 2 && getVar(st, V_MERC_STATE + 1) === 1 && !innPatrons(st, data, 2).some(p => p.hired), "após a missão: quem foi descansa (estado 2), contratos zerados");
   const rej = toggleHire(st, data, 1);

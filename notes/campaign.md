@@ -74,7 +74,10 @@ na 20, Kaarg), 2 espadachim (falar com Igles na 30, Kaarg), 3 druida (50, acampa
 - Na missão: template `10000 + 10·n + estágio/10 − 2` (exe 0x4f36c0) — p.ex. 10011 `2MercenaryXBowman30`, 10079 `MercenaryCatapult`.
 - Retrato da taverna: `graphics/interface/inn/Unit<typeId>/sprites.16a` com o typeId do template (exe 0x499880); herói usa
   `HeroMage`/`HeroFighter`.
-- Dina entra no grupo ao voltar da 40 (`vars[773] = 23`, exe 0x486c5b). Como Igles (unidade 10002) entra não foi achado no exe —
+- Dina entra no grupo ao voltar da 40 (`vars[773] = 23`, exe 0x4852d8 → 0x493de0; o DLL zera o 773 no começo de cada conclusão,
+  0x10001da5). Igles (unidade 10002) entra ao CHEGAR a Kaarg no estágio 30 (F6, lido no exe): a entrada na cidade (0x48b885) manda a
+  lista do ScenarioEnterInn ao Server_InnNpcCreate 0x4f312a, que cria no jogador do herói cada frequentador com npc 0x15..0x1e
+  ainda ausente (+0x14c = npc). [antigo, errado:]
   os scripts o usam a partir da 30 (estimado: a partir da conversa npc22talk30).
 
 ## Conclusão de missão (DLL 0x10001da5) e vídeos
@@ -98,7 +101,7 @@ Configuração no DLL, geração no exe. 4 cidades × 4 prateleiras `{min, max, 
 - Plagat: armaduras + escudos (topo da grade = escudos), armas de guerreiro, cajados de mago mágicos (Wood), livros/pergaminhos/poções.
 
 ## Lacunas
-- Como/quando Igles entra no grupo (estimado: conversa 30). Ícone de cada tipo de local no mapa (missionflag/flagonmap/yourflag).
+- (resolvido na F6: chegada a Kaarg no 30.) Ícone de cada tipo de local no mapa (missionflag/flagonmap/yourflag).
 - Bits 0x2000000 e 0x10000000 (sem 0x20000000) das máscaras não são lidos pelo gerador; sorteio = uniforme (os pesos gaussianos de
   0x525606 são de uma variante sem chamadores); o encantamento (0x526b5d) não decifrado; preço de venda ao lojista não procurado.
 - Pontuação do hall da fama: RESOLVIDA (tempo = segundos em missão, abates = unidades mortas; campaign/hall.ts). Falta o nosso jogo gravar os dois por missão (`recordHallStats`).

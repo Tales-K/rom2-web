@@ -659,6 +659,34 @@ renascer do jogo em rede; e a recaptura do golden com o bloco exe.fx (tarefa pr�
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do
 Igles, mapa global entre missões; conferir contra saves do original nos pontos de passagem.
 
+**Plano (2026-12-05).** O estado da campanha do original é o bloco do Scenario.dll (vars[1024], lojas 4×4, lista de locais, local
+atual — exatamente o que o save guarda, DLL 0x10003585); a cidade, o grupo e a geração do estoque são do exe. Em vez de saves tirados
+à mão em pontos de passagem (só há saves genuínos do começo: plagat_start, plagat_mage, m10_*; os demais são derivados), o oráculo é o
+próprio DLL rodando no Unicorn dentro da imagem do oráculo, chamado pelas exportações como o exe chama: o bloco do save do original
+em cada passo, sem jogar. Partes:
+1. **Oráculo do DLL** (tools/re/oracle/campaign_dll.py → refs/oracle/campaign): campanhas inteiras pelas exportações (NewGame,
+   EnterLocation, EnterInn, TalkTo, SetVar do script, LeaveLocation = vitória) para os 4 heróis × 2 finais (jogador diligente) e 12
+   descuidados (conversas/contratos/missões ao acaso), com o estado do DLL depois de cada passo; game/src/campaign/test/dll_oracle.ts
+   leva os mesmos passos ao motor (campaign/engine.ts) e exige igualdade em tudo: vars, locais na ordem, local atual, lojas,
+   frequentadores, vídeo. O grupo (Igles/Dina) pelo exe lido (0x48b885/0x4852d8 → Server_InnNpcCreate 0x4f312a).
+2. **Vitórias reais no e2e** (campaign/test/e2e.ts): pilotos por missão que só dão ordens (andar, atacar, pegar, usar; nada de
+   teletransporte, `kill`, imortalidade ou vitória declarada), com o herói da campanha (ouro e XP reais das missões anteriores) e o
+   grupo que o motor manda; o script decide. Onde não vence, a missão segue forçada e entra na lista com o motivo.
+3. **Recompensas, estoque e mapa**: ouro e XP vindos da missão real (não a recompensa sintética), o estoque pelo servidor portado
+   (Shop_Generate 0x522767) com a configuração conferida no passo 1, o mapa-múndi pela lista de locais do DLL.
+
+**Parte 1 feita (2026-12-05): o motor contra o Scenario.dll rodando.** 20 traços (4 heróis × 2 finais diligentes + 12 descuidados,
+308–523 passos, 26–36 vitórias, todos até o estágio 120) e o motor igual ao DLL em todos os passos depois de três correções: (a) o
+**Igles entra no grupo ao chegar a Kaarg no estágio 30**, não na conversa [est antigo]: a entrada na cidade da campanha (exe 0x48b885)
+manda a lista do ScenarioEnterInn ao Server_InnNpcCreate 0x4f312a, que cria no jogador do herói cada frequentador com npc 0x15..0x1e
+ainda ausente (`joinFromInn`, chamado em `enterTown`); a volta de uma vitória (0x4852d8) faz o mesmo com o npc de vars[773]
+(0x493de0); (b) o DLL **zera vars[773] no começo de cada conclusão** (0x10001da5, `[0x10036c3c] = 0`): a Dina não fica "entrando" depois
+da 41; (c) as lojas: o preço do estágio vale para o bloco fixo shops[cidade] mesmo antes de a loja existir (a druida tem máx. 60 000
+zerada desde o fim da 40) e **o mínimo de Kaarg nos estágios 90/100 (12 000/40 000) pula a prateleira 2** (livros, pergaminhos e poções
+continuam baratos; DLL casos 0x5a/100, `local_c != 2`). O mapa-múndi entre missões (a lista de locais na ordem do DLL, que dá o destino
+sem cidade, e o local atual), as ofertas da taverna, os mercenários (estado, cidade, contrato), os vídeos e as variáveis gravadas
+batem nos 20 traços.
+
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos
 extras (F10, Home, =, −, H, F: manter só se o usuário quiser), formato do save e o que ele guarda (névoa).
