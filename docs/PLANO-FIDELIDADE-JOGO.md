@@ -599,7 +599,7 @@ dinheiro, 0x57857d Teleport unit (+ Guard 0x56d4ba no lado da IA), 0x5787f2/0x57
 e os contadores 0x57792a (+0xc710, +0xd59c), 0x577cb0 (+0xbe0c++) e 0x577cd2 (+0xbe14 = causa). No jogo: o Polymorph deixou de copiar
 dono, vida e ordens e de trocar os ids (a forma verdadeira fica viva fora de fase na célula dela e os valores do script a seguem, como
 no exe: 31 e 42), o Phase Out/In Group percorre o grupo do exe, e o Follow do script manda o alcance cru (a 30 manda 0, que o 0x56d638
-troca por 3; o host mandava 1). Fica [est]: o desfecho (0x4f856a, por jogador: herói morto → 2; senão +0xbe14 ≥ 1 → falha com a causa
+troca por 3; o host mandava 1). Fica [est] (feito nas partes 4a–4c): o desfecho (0x4f856a, por jogador: herói morto → 2; senão +0xbe14 ≥ 1 → falha com a causa
 mesmo depois do Complete; senão +0xbe0c → Complete) — o runtime fica com o primeiro desfecho (feito na parte 4a); o comando de grupo ainda passa pelo AiMode
 do host até o `World.exeApplyGroupCmd` (o código 2 Swarm vira o 5, nenhum script usa o 2); "Change group's owner" percorre o grupo do
 host; a diplomacia do mundo guarda os bits de visão e larga alvos no fim da guerra.
@@ -623,6 +623,15 @@ humano (o hook das mensagens 0xb4/0xb5, do 0x4f856a e do 0x510a70) encerra a mis
 Dina só falham na morte consumada, o herói caído falha no ≡ 0xf seguinte, o VIP com a causa = o contador (1 no 1.º ciclo). Teste:
 game/src/sim/test/outcome.ts (no test:sim). Fica [est]: o +0x41 dos jogadores do despejo (não vem no `exeApplyPlayers`: 1 no humano) e o
 renascer do jogo em rede (+0x40 ≥ 2, não portado).
+
+**Parte 4b feita (2026-12-04): o comando de grupo direto no exe.** O "Group Command" do script (com o vetor do exe) chama o
+AI_GroupCommandDispatch 0x577cee portado (`scriptGroupCommand`) na hora, dentro do ciclo, com o registro como o exe o monta (+8 o
+código, +0xc/+0x10 os números sem as referências, a unidade +0x5c): MissionHost `exeGroupCommand` → `World.exeScriptGroupCommand`, no
+grupo do exe do jogador de IA e, do lado humano, no grupo de cada unidade [est: um grupo do exe por unidade]. Sai a ponte do script
+pelo `AiMode` (o `World.exeApplyGroupCmd` depois do script; o 2 Swarm virava o 5 Swarm2, o Dwell 18 virava Guard com raio ≥ 20 em vez
+do AI_GuardLoad, o Attack dependia da ordem do motor antigo, e o host dava ordens de cliente — `World.command` — no Move/Stand
+ground/Attack); o `AiMode` que o host ainda escreve é só vista e a assinatura dele fica marcada como aplicada. A ponte continua para os
+modos que não são do script (grupo do herói, mercenários, invocações).
 
 ### F6 — Campanha de ponta a ponta
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do

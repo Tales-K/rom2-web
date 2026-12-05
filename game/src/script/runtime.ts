@@ -423,7 +423,11 @@ export class ScriptRuntime {
       case InstantKind.GroupCommand: {
         const { group, cmd } = this.groupCommand(a);
         args = [group, ...a.params.filter(x => x.type !== "group").map(x => x.value)];
-        if (group) h.groupCommand(group, cmd);
+        if (group && this.options.exeStore && h.exeGroupCommand) {
+          // o registro do exe: os números sem as referências (+8 código, +0xc, +0x10) e a unidade resolvida +0x5c
+          const nums = a.params.filter(x => x.type !== "group" && x.type !== "unit").map(x => x.value);
+          h.exeGroupCommand(group, nums[0] ?? 0, nums[1] ?? 0, nums[2] ?? 0, a.params.find(x => x.type === "unit")?.value ?? 0, cmd);
+        } else if (group) h.groupCommand(group, cmd);
         else {
           this.warnOnce(`gc-nogroup-${a.seq}`, `ação "${a.name}": comando de grupo sem grupo-alvo (ignorado)`);
           handled = false;

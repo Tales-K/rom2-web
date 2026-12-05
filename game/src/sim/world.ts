@@ -100,7 +100,7 @@ import {
   aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570cd5, fn_0x570d26,
 } from "./exe/orders";
 import { fn_0x570c84 } from "./exe/tasks";
-import { scriptPhaseInAt } from "./exe/script";
+import { scriptGroupCommand, scriptPhaseInAt } from "./exe/script";
 import { missionOutcome } from "./exe/outcome";
 import { canRevive, onFell, summonCreature, CORPSE } from "./necro";
 import { selectedSpellRange } from "./spellattack";
@@ -847,6 +847,31 @@ export class World {
       case "defend": return this.get(a.unit) ? `d:${a.unit},${a.range & 0xff}` : null;
       case "follow": return this.get(a.unit) ? `f:${a.unit},${a.range & 0xff}` : null;
       default: return null;
+    }
+  }
+  /** "Group Command" do script (AI_GroupCommandDispatch 0x577cee, sim/exe/script.ts) direto no grupo do exe, na hora (dentro do ciclo do
+   *  script, como o exe): o grupo `group` do jogador de IA e, do lado humano, o grupo de cada unidade de `units` [est: um grupo do exe por
+   *  unidade]. O `AiMode` que o host pôs é só vista: a assinatura dele fica marcada como aplicada (a ponte `exeApplyGroupCmd` não o
+   *  reaplica). Guard (1) e Dwell (18 → AI_GuardLoad) refazem o estado da guarda do grupo (`groupState`, raio, posto). */
+  exeScriptGroupCommand(group: number, units: Unit[], code: number, p1: number, p2: number, target: Unit | undefined): void {
+    if (this.exeExact) return;
+    const wd = this.exeWorld, t = target?.rec, done = new Set<UnitTypeRec>();
+    const run = (g: UnitTypeRec): void => { if (done.has(g)) return; done.add(g); scriptGroupCommand(wd, g, code, p1, p2, t); };
+    const eg = this.exeGroups.get(group);
+    if (eg) run(eg);
+    for (const u of units) if (!u.isHero && !this.isAiPlayerUnit(u) && u.rec.type !== EMPTY_GROUP && u.rec.type.addr) run(u.rec.type);
+    const guard = code === 1 || code === 18;
+    if (eg && guard) {
+      const s = eg.stats;
+      this.groupState.set(group, { base: s.f38 & 0xff, radius: s.f2d & 0xff, combat: (s.f30 | 0) !== 0, cmd12: code === 18 });
+    }
+    for (const u of units) {
+      if (!done.has(u.rec.type)) continue;
+      if (guard) { u.groupRadius = u.rec.type.stats.f38 & 0xff; u.home = { x: u.rec.ai.f00 & 0xff, y: (u.rec.ai.f00 >> 8) & 0xff }; }
+      const key = this.exeGroupCmdKey(u);
+      if (key === null) continue;
+      this.groupCmdApplied.set(u.rec.type.addr, key);
+      if (!this.isAiPlayerUnit(u)) this.humanScriptCmd.set(u.id, key);
     }
   }
   /** comando de grupo já aplicado (assinatura `exeGroupCmdKey`) por endereço do grupo */

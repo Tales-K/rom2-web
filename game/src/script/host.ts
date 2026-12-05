@@ -150,6 +150,9 @@ export interface ScriptHost {
   missionFail(cause: number): void;
   /** O valor "VIP" no ciclo do script (`exeStore`; 0x577600): com a unidade morta (ação +0x54 = 0x10) o +0xbe14 do mundo soma 1. */
   exeVip?(unit: UnitRef): void;
+  /** "Group Command" pelo exe (`exeStore`; AI_GroupCommandDispatch 0x577cee): o código e os dois números do registro (+8, +0xc, +0x10:
+   *  os parâmetros sem as referências), a unidade +0x5c e o comando lido (`cmd`, para a vista). Sem ele, `groupCommand`. */
+  exeGroupCommand?(group: GroupRef, code: number, p1: number, p2: number, unit: UnitRef, cmd: GroupCommand): void;
   /** "Change diplomacy": diplomacia de `a` para `b` passa a `value` (a relação é direcional, como no script). */
   setDiplomacy(a: PlayerRef, b: PlayerRef, value: DiplomacyValue): void;
   /** "Give money to player". */

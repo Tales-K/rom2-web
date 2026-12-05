@@ -307,6 +307,29 @@ export class MissionHost implements ScriptHost {
     this.cb.giveAll(a, b);
   }
 
+  /** "Group Command" pelo exe (AI_GroupCommandDispatch 0x577cee → `World.exeScriptGroupCommand`): os grupos do exe recebem o comando na
+   *  hora; o `AiMode` de cada membro é só a vista do modo (painel, pilotos) e não passa mais pela ponte `exeApplyGroupCmd`. */
+  exeGroupCommand(g: number, code: number, p1: number, p2: number, ref: number, cmd: GroupCommand): void {
+    const list = (this.groups.get(g) ?? []).filter(u => this.exists(u));
+    const t = ref ? this.u(ref) : undefined;
+    for (const u of list) {
+      u.suspended = false;
+      u.groupRadius = 0;
+      switch (cmd.type) {
+        case "guard": case "dwell": u.home = { x: u.cx, y: u.cy }; u.ai = { type: "guard", range: cmd.range & 0xff }; break;
+        case "standGround": u.ai = { type: "hold" }; break;
+        case "move": u.ai = { type: "move", x: cmd.x, y: cmd.y }; break;
+        case "swarm": case "swarm2": u.ai = { type: "swarm", x: cmd.x, y: cmd.y }; break;
+        case "attack": if (t) u.ai = { type: "swarm", x: t.cx, y: t.cy }; break;
+        case "defend": if (t) u.ai = { type: "defend", unit: t.id, range: cmd.range & 0xff }; break;
+        case "follow": if (t) u.ai = { type: "follow", unit: t.id, range: cmd.range & 0xff }; break;
+        case "patrol": u.home = { x: u.cx, y: u.cy }; u.ai = { type: "patrol", x: cmd.x, y: cmd.y }; break;
+        case "roam": u.home = { x: u.cx, y: u.cy }; u.ai = { type: "roam", range: 5 }; break;
+        default:
+      }
+    }
+    this.world.exeScriptGroupCommand(g, list, code, p1, p2, t);
+  }
   groupCommand(g: number, cmd: GroupCommand): void {
     const list = (this.groups.get(g) ?? []).filter(u => this.exists(u));
     for (const u of list) {
