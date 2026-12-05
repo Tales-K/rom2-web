@@ -282,7 +282,7 @@ export default class InnScene extends Scene implements HitProbe {
     if (!this.frame || this.tip || !tipsEnabled()) return;
     const text = this.texts.tip(2);
     if (!text) return;
-    this.tip = showTipWindow(this.frame, { text, x: 159, y: 0, onClose: () => { this.tip = undefined; } });
+    this.tip = showTipWindow(this.frame, { text, x: 160, y: 0, onClose: () => { this.tip = undefined; } });
   }
   closeTip(): void { this.tip?.close(); }
 

@@ -1,4 +1,4 @@
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics, Sprite } from "pixi.js";
 import { frame, loadMenuKit, menuKitNow, type MenuKit } from "./menukit";
 import { pushKeyLayer } from "./modal";
 import { makeText } from "./text";
@@ -7,7 +7,9 @@ import { bevelButton } from "./bevelbtn";
 /**
  * Janela de dica do original ("Show tips next time" + CLOSE), aberta sobre a cidade/taverna/loja em 640×480 (ui/frame640.ts).
  * Texto em font2 dourada (0xbd9e4a) justificado, passo de linha 12 px, dentro da moldura dos menus (ui/menukit.ts).
- * Medido em refs/original/{town,inn,shop}_tip.png: 308×192; cidade em x=326,y=0; taverna em x=158,y=0; loja em (352-192... ver cena).
+ * Medido em refs/original/{town,inn,shop}_tip.png (bordas da moldura, F4 parte 1): 304×192, cidade em x=328, taverna em x=160 (y=0);
+ * a loja 304×127. A caixa "Show tips next time" é o quadro pequeno do radiob.256 (radio_05 ligada / radio_04 desligada, 16×16),
+ * casado pixel a pixel nas 5 capturas (erro 0,1): (w−263, h−32) na cidade e na taverna.
  * A caixa "Show tips next time" fica salva (localStorage) e vale para as 3 telas; desligada, a janela não abre mais.
  */
 const KEY = "allods2web.showTips";
@@ -83,8 +85,8 @@ export function centeredWords(text: string, width: number, color: number, pitch 
  * Abre a janela de dica em (x, y) do `parent` (coordenadas 640×480). Modal: bloqueia cliques na cena e o teclado (Esc/Enter fecham).
  * `onClose` roda ao fechar (qualquer forma).
  */
-export function showTipWindow(parent: Container, opts: { text: string; x: number; y: number; w?: number; h?: number; textW?: number; indent?: number; small?: boolean; textPos?: [number, number]; space?: number; ragged?: boolean; wrapFull?: boolean; gem?: [number, number]; btn?: [number, number]; onClose?: () => void }): TipWindow {
-  const w = opts.w ?? 308, h = opts.h ?? 192;
+export function showTipWindow(parent: Container, opts: { text: string; x: number; y: number; w?: number; h?: number; textW?: number; indent?: number; small?: boolean; textPos?: [number, number]; space?: number; ragged?: boolean; wrapFull?: boolean; check?: [number, number]; btn?: [number, number]; onClose?: () => void }): TipWindow {
+  const w = opts.w ?? 304, h = opts.h ?? 192;
   const root = new Container();
   const shield = new Graphics().rect(-2000, -2000, 5000, 5000).fill({ color: 0x000000, alpha: 0.001 });
   shield.eventMode = "static";
@@ -101,24 +103,34 @@ export function showTipWindow(parent: Container, opts: { text: string; x: number
   buildFrame(menuKitNow());
   if (!menuKitNow()?.ok) void loadMenuKit().then(k => { if (k.ok && !root.destroyed) buildFrame(k); });
 
-  const body = justified(opts.text, opts.textW ?? w - 46, GOLD, 12, "font2", true, opts.space ?? 8, opts.indent ?? 6, undefined, opts.ragged, opts.wrapFull);
+  const body = justified(opts.text, opts.textW ?? 262, GOLD, 12, "font2", true, opts.space ?? 8, opts.indent ?? 6, undefined, opts.ragged, opts.wrapFull);
   body.position.set(23 + (opts.textPos?.[0] ?? -3), 22 + (opts.textPos?.[1] ?? 1));
   win.addChild(body);
 
-  // caixa "Show tips next time" + botão CLOSE (linha de baixo)
+  // caixa "Show tips next time" (radio_05/04 do radiob.256) + botão CLOSE (linha de baixo)
   let on = tipsEnabled();
-  const gem = new Graphics();
+  const gem = new Container();
+  const box = new Sprite();
+  const plain = new Graphics();   // sem o kit (carregando ou ausente): um quadrado no lugar
+  gem.addChild(plain, box);
   const drawGem = () => {
-    gem.clear().rect(0, 0, 11, 11).fill(0x1a0f1c).stroke({ color: 0x8a7a50, width: 1 });
-    if (on) gem.rect(2, 2, 7, 7).fill(0xa050d0).rect(2, 2, 7, 2).fill(0xd8a0f0);
+    const kit = menuKitNow();
+    const tex = kit?.ok ? kit.radio[on ? 5 : 4] : undefined;
+    box.visible = !!tex;
+    if (tex) box.texture = tex;
+    plain.clear();
+    if (!tex) { plain.rect(2, 2, 12, 12).fill(0x1a0f1c).stroke({ color: 0x8a7a50, width: 1 }); if (on) plain.rect(4, 4, 8, 8).fill(0xa050d0); }
   };
   drawGem();
-  gem.position.set(w - 262 + (opts.gem?.[0] ?? -3), h - 31 + (opts.gem?.[1] ?? 2));
+  if (!menuKitNow()?.ok) void loadMenuKit().then(() => { if (!root.destroyed) drawGem(); });
+  gem.position.set(opts.check?.[0] ?? w - 263, opts.check?.[1] ?? h - 32);
   gem.label = "show_tips";   // ui/hitdebug.ts
   gem.eventMode = "static"; gem.cursor = "pointer";
   gem.on("pointertap", () => { on = !on; setTipsEnabled(on); drawGem(); });
-  const lbl = makeText("SHOW TIPS NEXT TIME", { font: "font2", color: GOLD, shadow: true });
-  lbl.position.set(w - 246 + (opts.gem?.[0] ?? -3), h - 31 + (opts.gem?.[1] ?? 2));
+  // palavra a palavra, 8 px visíveis entre elas (medido nas 5 capturas: 414–439, 447–466, 474–497, 505–526 na taverna), começando
+  // 21 px à direita da caixa e 2 px abaixo (taverna 393→414, cidade 561→582, loja 397→418, criação 393→414 e 465→486)
+  const lbl = justified("SHOW TIPS NEXT TIME", 400, GOLD, 12, "font2", true, 7, 0, 7, true);
+  lbl.position.set(gem.x + 21, gem.y + 2);
   lbl.label = "show_tips";
   lbl.eventMode = "static"; lbl.cursor = "pointer";
   lbl.on("pointertap", () => { on = !on; setTipsEnabled(on); drawGem(); });
@@ -126,7 +138,7 @@ export function showTipWindow(parent: Container, opts: { text: string; x: number
 
   let closed = false;
   const btn = bevelButton("CLOSE", 80, 18, () => close());
-  btn.position.set(w - 108 + (opts.btn?.[0] ?? -8), h - 33 + (opts.btn?.[1] ?? 1));
+  btn.position.set(w - 108 + (opts.btn?.[0] ?? -3), h - 33 + (opts.btn?.[1] ?? 2));
   win.addChild(btn);
 
   const pop = pushKeyLayer(e => { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") close(); });

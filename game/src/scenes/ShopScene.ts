@@ -362,7 +362,7 @@ export default class ShopScene extends Scene implements HitProbe {
     if (!this.frame || this.tip || !tipsEnabled()) return;
     const text = this.texts.tip(3);
     if (!text) return;
-    this.tip = showTipWindow(this.frame, { text, x: 161, y: 160, w: 304, h: 127, textW: 264, indent: 6, small: true, textPos: [-2, 2], gem: [2, 4], btn: [-3, 3], onClose: () => { this.tip = undefined; } });
+    this.tip = showTipWindow(this.frame, { text, x: 161, y: 160, w: 304, h: 127, textW: 264, indent: 6, small: true, textPos: [-2, 2], check: [44, 98], btn: [-3, 3], onClose: () => { this.tip = undefined; } });
   }
   closeTip(): void { this.tip?.close(); }
 
