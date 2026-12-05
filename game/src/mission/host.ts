@@ -12,7 +12,7 @@ import { fn_0x551edb } from "../sim/exe/wave";
 import { FAR_AWAY, HERO_UNIT_ID, type Cell, type GroupCommand, type ScriptHost, type ScriptLogLevel } from "../script";
 import type { Unit, World } from "../sim/world";
 import { buildSpell, type SpellTable } from "../sim/spells";
-import { CORPSE, isUnconscious } from "../sim/necro";
+import { isUnconscious } from "../sim/necro";
 import { hasItemId } from "../sim/itemkey";
 
 export interface HostCallbacks {
@@ -205,8 +205,14 @@ export class MissionHost implements ScriptHost {
   }
   phaseOutUnit(ref: number): void { const u = this.u(ref); if (u) this.world.phaseOut(u); }
   phaseInUnit(ref: number): void { const u = this.u(ref); if (u) this.world.phaseIn(u); }
-  phaseOutGroup(g: number): void { for (const u of this.groups.get(g) ?? []) this.world.phaseOut(u); }
-  phaseInGroup(g: number): void { for (const u of this.groups.get(g) ?? []) this.world.phaseIn(u); }
+  /** "Phase Out/In Group" (0x5787f2 / 0x578836): cada membro da lista do grupo do exe (+0xc; quem morreu ou mudou de dono já saiu). */
+  phaseOutGroup(g: number): void { for (const u of this.exeMembers(g)) this.world.phaseOut(u); }
+  phaseInGroup(g: number): void { for (const u of this.exeMembers(g)) this.world.phaseIn(u); }
+  private exeMembers(g: number): Unit[] {
+    const eg = this.world.exeGroups.get(g);
+    if (!eg) return this.groups.get(g) ?? [];
+    return eg.members.values().map(a => this.world.unitByAddr(a)).filter((u): u is Unit => !!u);
+  }
   teleportUnit(ref: number, x: number, y: number): void { const u = this.u(ref); if (u) this.world.teleport(u, x, y); }
   /** "Set unit parameter" (0x57887a): o parâmetro 6 = a vida +0x94, 0xf = +0xbe, 0x10 = +0xc0 (shorts crus) e o aviso ao cliente
    *  (0x503672). A vida ≤ 0 derruba a unidade no passo seguinte da máquina 0x50f12c: aqui o `knockOut` (a nossa queda dela, sem animação
@@ -247,22 +253,11 @@ export class MissionHost implements ScriptHost {
   }
   /** "Remove item from everybody" (0x5780de): um item com o id de cada unidade do contentor; os sacos no chão ficam como estão. */
   removeItemFromEverybody(item: number): void { this.world.scriptRemoveItemEverybody(Number(gameItem(item))); }
-  /** "Polymorph unit": a forma verdadeira (p0) sai e a forma polimorfada (p1; escondida desde o início da missão por
-   *  buildMission) entra no lugar dela, com a mesma proporção de vida. */
+  /** "Polymorph unit" (0x57824e; missões 31 e 42): a forma verdadeira (p0) sai de fase e a outra (p1, escondida) entra na célula dela
+   *  (`World.polymorph`); nada mais muda — os ids continuam nas suas unidades, como os registros do exe. */
   polymorph(trueForm: number, polymorphForm: number): void {
     const a = this.u(trueForm), b = this.u(polymorphForm);
-    if (!a || !b) return;
-    this.world.phaseOut(a);
-    this.world.phaseIn(b);
-    this.world.teleport(b, a.cx, a.cy);
-    b.player = a.player; b.dir = a.dir;
-    if (b.alive) b.hp = Math.max(1, Math.round(b.maxHp * (a.maxHp > 0 ? a.hp / a.maxHp : 1)));
-    if (a.ai) b.ai = a.ai;
-    // o script continua falando da unidade pelos dois ids (missão 31: "Blacksmith to hero" mede 101 depois do polymorph; 42: dragão 30/126):
-    // os dois ids passam a apontar para a nova forma, que também herda os grupos da antiga
-    this.units.set(trueForm, b); this.units.set(polymorphForm, b);
-    for (const g of this.groups.values()) { const i = g.indexOf(a); if (i >= 0) { if (g.includes(b)) g.splice(i, 1); else g[i] = b; } }
-    a.state = "dead"; a.hp = 0; a.bodyDead = true; a.corpseHp = CORPSE.CONSUMED; // a forma antiga sai de cena sem morte (não conta em grupos/jogador, não dispara onDeath nem é alvo)
+    if (a && b) this.world.polymorph(a, b);
   }
   /** "Make spell effect" (0x5783be): a unidade-fantasma de (fx, fy) lança na célula (tx, ty) (0x4f086f; poder 0 = 99). */
   spellEffect(fx: number, fy: number, tx: number, ty: number, spell: number, power: number): void {
@@ -327,7 +322,8 @@ export class MissionHost implements ScriptHost {
         }
         // Defend (11 → 0x570c84): o alcance do script vai cru (0x56d5b9 troca 0 por 3)
         case "defend": { const v = this.u(cmd.unit); if (v) u.ai = { type: "defend", unit: v.id, range: cmd.range & 0xff }; break; }
-        case "follow": { const v = this.u(cmd.unit); if (v) u.ai = { type: "follow", unit: v.id, range: Math.max(1, cmd.range) }; break; }
+        // Follow (15 → 0x570cd5): o alcance vai cru (0x56d638 troca 0 por 3; o "Son follows Knight" da 30 manda 0)
+        case "follow": { const v = this.u(cmd.unit); if (v) u.ai = { type: "follow", unit: v.id, range: cmd.range & 0xff }; break; }
         case "patrol": u.home = { x: u.cx, y: u.cy }; u.ai = { type: "patrol", x: cmd.x, y: cmd.y }; break;
         case "roam": u.home = { x: u.cx, y: u.cy }; u.ai = { type: "roam", range: 5 }; break;
         default: this.log("warn", `comando de grupo não suportado: ${JSON.stringify(cmd)}`);

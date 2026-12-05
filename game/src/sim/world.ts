@@ -100,6 +100,7 @@ import {
   aiNewGroupStandGround, fn_0x5708ff, fn_0x570946, fn_0x570b8b, fn_0x570cd5, fn_0x570d26,
 } from "./exe/orders";
 import { fn_0x570c84 } from "./exe/tasks";
+import { scriptPhaseInAt } from "./exe/script";
 import { canRevive, onFell, summonCreature, CORPSE } from "./necro";
 import { selectedSpellRange } from "./spellattack";
 import {
@@ -1404,6 +1405,20 @@ export class World {
     if (!this.exeWorld.lists.all.values().includes(u.rec.addr >>> 0)) this.exeWorld.lists.all.addTail(u.rec.addr);
     u.rec.f4c = u.rec.f4c & 0xf7;
     this.grid.occ[this.grid.idx(u.cx, u.cy)] = u.id;   // a posição (0x54fca8: célula, fino 0x80) e a pegada já vêm da 0x510089
+    return true;
+  }
+
+  /** "Polymorph unit" (instante 18 → 0x57824e): a forma verdadeira `a` sai de fase (0x5102a3) e a outra `b` entra na célula dela com raio
+   *  3 (0x510318: 0x510089, AddTail no contentor, apaga o bit 8; sem lugar, "Unit can't enter map"). Nada mais passa: nem dono, nem vida,
+   *  nem ordens, e os valores do script continuam com a unidade que citavam (a forma verdadeira fora de fase fica viva na célula dela). A
+   *  forma que já está no mapa não é tratada [est: os scripts (31, 42) só polimorfam numa forma escondida]. */
+  polymorph(a: Unit, b: Unit): boolean {
+    if (!b.phased) return false;
+    const x = mapObjCellX(a.rec.mapObj), y = mapObjCellY(a.rec.mapObj);
+    this.phaseOut(a);
+    if (!scriptPhaseInAt(this.exeWorld, b.rec, x, y, 3)) return false;
+    b.phased = false;
+    this.grid.occ[this.grid.idx(b.cx, b.cy)] = b.id;
     return true;
   }
 

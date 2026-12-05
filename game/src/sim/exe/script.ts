@@ -8,12 +8,18 @@
  *   0x57871f ação 0x1e "Unit Spell Duration": na lista +0x20 da unidade, o efeito da magia (+0xc) passa a ter +0x42 = duração.
  * Os parâmetros vêm do registro da ação/valor (+8 + 4·k); a unidade já resolvida (+0x5c).
  */
-import { fn_0x55a82c } from "./spells";
+import { fn_0x510089, fn_0x55a82c } from "./spells";
 import type { PlayerRec, UnitRec, UnitTypeRec, WorldRec } from "./types";
 import { gridChebyshevDist, mapObjSubCellCenter } from "./walk";
-import { fn_0x529ee5 } from "./sack";
+import { mapObjCellX, mapObjCellY } from "./path";
+import { cheatCreateGold, fn_0x529ee5 } from "./sack";
 import { fn_0x551edb, fn_0x553a87 } from "./wave";
-import { unitTeleportTo } from "./walk_action";
+import { fn_0x52b22a, unitRemoveFromCells, unitTeleportTo } from "./walk_action";
+import {
+  aiGroupCmdGuard, aiGroupCmdMove, aiGroupCmdSwarm2, aiGuardLoad, fn_0x56d4ba, fn_0x5708bc, fn_0x5708ff, fn_0x570946, fn_0x570b8b,
+  fn_0x570cd5, fn_0x570d26, fn_0x5737ba,
+} from "./orders";
+import { fn_0x570c84 } from "./tasks";
 
 // ------------------------------------------------------------------------------------- valores (0x574955; F5)
 // A unidade do valor é a resolvida na carga (+0x5c; a segunda +0x68), a célula a do objeto de mapa +0x10 (0x54ffb0/0x54ffc0), e a
@@ -161,3 +167,81 @@ export function scriptUnitSpellDuration(wd: WorldRec, u: UnitRec, spell: number,
   }
 }
 
+// ------------------------------------------------------------------------------------------------ ações (0x574f3f)
+
+/** O comando de grupo do script, AI_GroupCommandDispatch 0x577cee (ação 6; o código em +8, os parâmetros em +0xc/+0x10, o grupo +0x60 e a
+ *  unidade +0x5c): 1 Guard (o raio em byte), 2 0x5708bc, 3 Stand ground 0x570b8b, 4 AI_GroupCmd_Move, 5 AI_GroupCmd_Swarm2, 10 atacar a
+ *  unidade 0x570946, 11 defender 0x570c84 e 15 seguir 0x570cd5 (o alcance em char com sinal), 14 patrulha 0x570d26, 17 Roam 0x5708ff, 18
+ *  AI_GuardLoad; os outros códigos não fazem nada. */
+export function scriptGroupCommand(wd: WorldRec, g: UnitTypeRec, code: number, p1: number, p2: number, u: UnitRec | undefined): void {
+  const b1 = p1 & 0xff, b2 = p2 & 0xff, c1 = (p1 << 24) >> 24;
+  switch ((code - 1) | 0) {
+    case 0: aiGroupCmdGuard(wd, g, b1); break;
+    case 1: fn_0x5708bc(wd, g, b1, b2); break;
+    case 2: fn_0x570b8b(wd, g); break;
+    case 3: aiGroupCmdMove(wd, g, b1, b2); break;
+    case 4: aiGroupCmdSwarm2(wd, g, b1, b2); break;
+    case 9: if (u) fn_0x570946(wd, g, u); break;
+    case 10: if (u) fn_0x570c84(wd, g, u, c1); break;
+    case 0xd: fn_0x570d26(wd, g, b1, b2); break;
+    case 0xe: if (u) fn_0x570cd5(wd, g, u, c1); break;
+    case 0x10: fn_0x5708ff(wd, g); break;
+    case 0x11: aiGuardLoad(wd, g, b1); break;
+  }
+}
+
+/** 0x577c8d "Set formation" (ação 7): 0x5737ba no jogador +0x64 com o byte +8. */
+export function scriptSetFormation(p: PlayerRec, value: number): void { fn_0x5737ba(p, value & 0xff); }
+
+/** 0x577eac "Change diplomacy" (ação 10; thiscall): SÓ o sentido a → b da tabela (mundo+0xa8c4 + a·0x46 + b): (velho & 0xfc) + valor,
+ *  em byte; os clientes dos dois jogadores recebem a tabela (0x504e87, stub). a e b são os números crus dos parâmetros. */
+export function scriptChangeDiplomacy(wd: WorldRec, a: number, b: number, value: number): void {
+  const i = 8 + (b | 0) + (a | 0) * 0x46;
+  wd.dipTable[i] = (((wd.dipTable[i] ?? 0) & 0xfc) + value) & 0xff;
+}
+
+/** 0x5102a3 (fastcall; unidade) "Phase out": com +0x4c sem o bit 8, Unit_RemoveFromCells, liga o bit 8 e sai do contentor [0x68d2dc]+4
+ *  (0x53afb0); os pacotes 0x5053a8 ao cliente são stub. */
+export function scriptPhaseOut(wd: WorldRec, u: UnitRec): void {
+  if ((u.f4c & 8) !== 0) return;
+  unitRemoveFromCells(wd.map, u);
+  u.f4c = (u.f4c | 8) & 0xff;
+  wd.lists.all.remove(u.addr >>> 0);
+}
+
+/** 0x5103ae (fastcall; unidade) "Phase in": 0x510089 na célula do +0x10 com raio 0 e, se falhar, 3; sem lugar, Server_Log "Unit can't
+ *  return to map" e 0. Senão AddTail no contentor (0x52b22a), apaga o bit 8 de +0x4c (os avisos 0x504007, Server_Event e 0x5053a8 são
+ *  stub) e 1. */
+export function scriptPhaseIn(wd: WorldRec, u: UnitRec): number {
+  const x = mapObjCellX(u.mapObj) & 0xff, y = mapObjCellY(u.mapObj) & 0xff;
+  if (fn_0x510089(wd, u, x, y, 0) === 0 && fn_0x510089(wd, u, x, y, 3) === 0) return 0;
+  fn_0x52b22a(wd.lists.all, u.addr >>> 0);
+  u.f4c = u.f4c & 0xf7;
+  return 1;
+}
+
+/** 0x510318 (thiscall; unidade, x, y, raio): 0x510089 na célula pedida; achou: AddTail no contentor e apaga o bit 8 de +0x4c (avisos
+ *  stub); senão Server_Log "Unit can't enter map - no free place". */
+export function scriptPhaseInAt(wd: WorldRec, u: UnitRec, x: number, y: number, r: number): boolean {
+  if (fn_0x510089(wd, u, x & 0xff, y & 0xff, r & 0xff) === 0) return false;
+  fn_0x52b22a(wd.lists.all, u.addr >>> 0);
+  u.f4c = u.f4c & 0xf7;
+  return true;
+}
+
+/** 0x57824e "Polymorph" (ação 18): a forma verdadeira +0x5c sai de fase (0x5102a3) e a outra +0x68 entra na célula dela com raio 3
+ *  (0x510318). Nada mais passa (nem dono, nem vida, nem ordens). */
+export function scriptPolymorph(wd: WorldRec, a: UnitRec, b: UnitRec): boolean {
+  scriptPhaseOut(wd, a);
+  return scriptPhaseInAt(wd, b, mapObjCellX(a.mapObj), mapObjCellY(a.mapObj), 3);
+}
+
+/** 0x57830f "Give money to player" (ação 23): Cheat_CreateGold no jogador +0x64 com o +8 (sem limite; o aviso ao cliente é gancho). */
+export function scriptGiveMoney(p: PlayerRec, amount: number): void { cheatCreateGold(p, amount | 0); }
+
+/** 0x57857d "Teleport unit" (ação 27; thiscall): Unit_TeleportTo no mapa com os bytes +8/+0xc e, se o dono tem +0x2c (o lado da IA), o
+ *  Guard 0x56d4ba na unidade. */
+export function scriptTeleportUnit(wd: WorldRec, u: UnitRec, x: number, y: number): void {
+  unitTeleportTo(wd.map, u, x & 0xff, y & 0xff);
+  if (u.owner && (u.owner.f2c | 0) !== 0) fn_0x56d4ba(wd, u);
+}

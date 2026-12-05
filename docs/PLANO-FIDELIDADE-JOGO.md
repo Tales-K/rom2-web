@@ -588,6 +588,22 @@ herói solta a runa na Dina, 0x40c5d1, e ela recolhe o saco). Fica [est]: o +0x0
 aqui o +0x04), o vetor da DLL zerado a cada missão, a queda (knockOut) quando o script põe vida ≤ 0 e o +0xbe14 do VIP sem leitor na
 porta.
 
+**Parte 3a feita (2026-12-04): as ações do 0x574f3f contra o exe.** Lido o despachante (casos 1..0x24, 0x26, 0x27; o 0x25 "Set music
+node" cai no "Bad instant" do exe e o 9 é vazio). Portados (sim/exe/script.ts) e provados por tools/re/oracle/action_pairs.py (no fim de
+120 tiques de 9 missões — 10, 21, 31, 42, 50, 53, 70, 92, 110 —, registros de ação montados no heap: um comando por grupo, formação e
+dinheiro por jogador, diplomacia em pares, Teleport, Polymorph com a forma escondida antes, grupos fora/dentro de fase e os contadores;
+game/src/sim/test/exe_actions.ts, 1488 pares iguais, com o contentor das unidades conferido nos de fase): AI_GroupCommandDispatch
+0x577cee (os 11 códigos sobre os comandos já portados; 11/15 com o alcance em char), 0x577c8d formação, 0x577eac diplomacia (SÓ o
+sentido a → b: (velho & 0xfc) + valor), 0x57824e Polymorph (0x5102a3 + 0x510318 na célula da forma verdadeira com raio 3), 0x57830f
+dinheiro, 0x57857d Teleport unit (+ Guard 0x56d4ba no lado da IA), 0x5787f2/0x578836 grupo fora/dentro de fase (a lista do grupo do exe)
+e os contadores 0x57792a (+0xc710, +0xd59c), 0x577cb0 (+0xbe0c++) e 0x577cd2 (+0xbe14 = causa). No jogo: o Polymorph deixou de copiar
+dono, vida e ordens e de trocar os ids (a forma verdadeira fica viva fora de fase na célula dela e os valores do script a seguem, como
+no exe: 31 e 42), o Phase Out/In Group percorre o grupo do exe, e o Follow do script manda o alcance cru (a 30 manda 0, que o 0x56d638
+troca por 3; o host mandava 1). Fica [est]: o desfecho (0x4f856a, por jogador: herói morto → 2; senão +0xbe14 ≥ 1 → falha com a causa
+mesmo depois do Complete; senão +0xbe0c → Complete) — o runtime fica com o primeiro desfecho; o comando de grupo ainda passa pelo AiMode
+do host até o `World.exeApplyGroupCmd` (o código 2 Swarm vira o 5, nenhum script usa o 2); "Change group's owner" percorre o grupo do
+host; a diplomacia do mundo guarda os bits de visão e larga alvos no fim da guerra.
+
 ### F6 — Campanha de ponta a ponta
 Jogar (pelo e2e com vitórias reais, não forçadas) a campanha dos 4 heróis: recompensas, estoque das lojas por missão, entrada do
 Igles, mapa global entre missões; conferir contra saves do original nos pontos de passagem.

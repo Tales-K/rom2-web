@@ -126,7 +126,7 @@ function pokes(r: Run, t: number, plan: Plan): void {
     case 24: if (sc[0]) host.setUnitParameter(sc[0].scriptId, 6, 0); break;                    // vida 0: caída (0x57887a + knockOut)
     case 26: { const ids = [...host.switches.keys()].sort((a, b) => a - b); if (ids[0] != null) host.toggleSwitch(ids[0]); break; }
     case 28: if (sc[1]) w.phaseOut(sc[1]); break;                                                // fora de fase
-    case 30: if (sc[2] && sc[3]) host.polymorph(sc[2].scriptId, sc[3].scriptId); break;          // ids/grupos trocam de unidade
+    case 30: if (sc[2] && sc[3]) host.polymorph(sc[2].scriptId, sc[3].scriptId); break;          // 0x57824e: fora de fase e na célula
     case 32: { const g = [...host.groups].filter(([, l]) => l.length && !l.includes(h)).map(([k]) => k).sort((a, b) => a - b)[0]; if (g != null) host.suspendGroup(g); break; }
     case 34: { const g = [...host.groups].filter(([, l]) => l.length > 1 && l.every(u => u.player !== 1)).map(([k]) => k).sort((a, b) => a - b)[1]; if (g != null) host.groupCommand(g, { type: "patrol", x: hc.x + 6, y: hc.y }); break; }
     case 36: if (sc[4]) w.setDiplomacy(sc[4].player, 1, w.diplomacyValue(sc[4].player, 1) === 1 ? 0 : 1); break;

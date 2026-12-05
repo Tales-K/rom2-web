@@ -165,16 +165,17 @@ async function m31(): Promise<void> {
   beside(r, h, 105); settle(r);
   check(has(r, 6), "menino: msg 6");
   check(!r.outcome, "nada acaba antes dos necromantes");
-  // necromantes (jogador 4) mortos com o herói longe do ferreiro: o polymorph deve manter o id 101 apontando para a nova forma
+  // necromantes (jogador 4) mortos com o herói longe do ferreiro: o polymorph (0x57824e) tira o 101 de fase e põe o 165 na célula dele;
+  // os ids não mudam (os valores do script seguem o 101 fora de fase, vivo na mesma célula)
   const necros = r.b.world.units.filter(u => u.player === 4 && u.alive);
   check(necros.length >= 10, `${necros.length} unidades do jogador 4 (necromantes)`);
   at(r, h, 100, 40);
   killAll(r, necros); settle(r, 30);
-  check(unit(r, 101) === real && unit(r, 165) === real, "polymorph: 101 e 165 passam a ser a nova forma");
-  check(!real.phased && real.alive && !black.alive, "ferreiro verdadeiro em cena; enfeitiçado fora");
+  check(unit(r, 101) === black && unit(r, 165) === real, "polymorph: os ids continuam nas suas unidades");
+  check(!real.phased && real.alive && black.phased && black.alive, "ferreiro verdadeiro em cena; o enfeitiçado fora de fase (vivo)");
   check(Math.abs(real.cx - 52) <= 3 && Math.abs(real.cy - 70) <= 3, `novo ferreiro no lugar do antigo (${real.cx},${real.cy})`);
   check(!r.outcome, "polymorph não encerra a missão");
-  check(host.groupUnitCount(2) === 1 && group(r, 2)[0] === real, "grupo 2 (ferreiro): a forma antiga sai e a nova ocupa o lugar dela");
+  check(host.exeValue(1, [2]) === 2 && group(r, 2).includes(black) && group(r, 2).includes(real), "grupo 2 (ferreiro e a forma verdadeira, do .alm): os dois continuam no grupo (0x5102a3 não tira; valor 1 = 2)");
   // reféns: voltam seguindo o herói
   beside(r, h, 102); settle(r);
   check(has(r, 14), "refém: msg 14 (salvos)");
@@ -417,7 +418,7 @@ async function m42(): Promise<void> {
   check(!r.outcome, "ainda não acabou");
   beside(r, h, 30); settle(r, 30);
   check(has(r, 9) && has(r, 14) && items() === "", `poção usada no dragão: msgs 9 e 14, item consumido (itens ${items()})`);
-  check(mad.state === "dead" && !tame.phased && tame.alive && unit(r, 30) === tame && unit(r, 126) === tame, "polymorph: dragão 30 sai, o 126 entra no lugar (ids 30/126 = nova forma)");
+  check(mad.phased && mad.alive && !tame.phased && tame.alive && unit(r, 30) === mad && unit(r, 126) === tame, "polymorph: dragão 30 sai de fase, o 126 entra no lugar (os ids não mudam)");
   check(Math.abs(tame.cx - 115) <= 4 && Math.abs(tame.cy - 68) <= 4, `forma nova na posição do dragão (${tame.cx},${tame.cy})`);
   check(sub(r, 3) === 2 && !r.outcome, "subobjetivo 3 cumprido, dragão ainda vivo");
   w.kill(tame, h); settle(r, 30);
