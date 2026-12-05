@@ -477,10 +477,11 @@ export const RECIPES = {
     await sess.mouse(...NEUTRAL[0]);
     await sleep(400);
   },
+  // o original nao tem tela de briefing para a missao 10 (o mensageiro da taverna da a missao e o portao leva direto a ela):
+  // run_scenarios.run_briefing captura Esc -> Quest Objectives com o mouse no HUD (940,497); a BriefingScene so serve ao atalho
   async briefing_10({ sess, sleep }) {
-    await sess.ensureHero();
-    await sess.go("briefing", { mission: 10 }, 1500);
-    await sess.mouse(...NEUTRAL[0]);
+    await missionMenuItem(sess, sleep, 410);
+    await sess.mouse(940, 497);
     await sleep(400);
   },
   async globalmap({ sess, sleep }) {

@@ -748,7 +748,14 @@
   },
   {
    "id": "briefing_10",
-   "desc": "Briefing da missao 10"
+   "desc": "Missao 10: Esc > Quest Objectives, mouse no HUD (o 'briefing' do original; a missao 10 nao tem tela de briefing)",
+   "scene": "mission",
+   "roi": [
+    230,
+    260,
+    780,
+    400
+   ]
   },
   {
    "id": "globalmap",
@@ -901,7 +908,10 @@
     1000,
     750
    ],
-   "wait_ms": 700
+   "wait_ms": 700,
+   "orig_group": "stale_credits",
+   "orig_steps": "click:449,522 wait:1.8 move:1000,750 wait:0.6",
+   "orig_start": "menu"
   },
   {
    "id": "credits_late",
@@ -912,7 +922,9 @@
     1000,
     750
    ],
-   "wait_ms": 25000
+   "wait_ms": 25000,
+   "orig_group": "stale_credits",
+   "orig_steps": "wait:24.4"
   },
   {
    "id": "hall_of_fame",
@@ -921,7 +933,10 @@
    "mouse": [
     1000,
     750
-   ]
+   ],
+   "orig_group": "stale_menu",
+   "orig_steps": "click:652,443 wait:2.5 move:1000,750 wait:0.6",
+   "orig_start": "menu"
   },
   {
    "id": "hall_of_fame_hover_ok",
@@ -930,7 +945,9 @@
    "mouse": [
     772,
     574
-   ]
+   ],
+   "orig_group": "stale_menu",
+   "orig_steps": "move:772,574 wait:0.8"
   },
   {
    "id": "hall_of_fame_press_ok",
@@ -940,7 +957,9 @@
     772,
     574
    ],
-   "press": true
+   "press": true,
+   "orig_group": "stale_menu",
+   "orig_steps": "down:772,574 wait:0.3"
   },
   {
    "id": "menu_cutscenes",
@@ -955,7 +974,9 @@
    "mouse": [
     1000,
     750
-   ]
+   ],
+   "orig_group": "stale_menu",
+   "orig_steps": "up wait:2.5 click:362,434 wait:1.5 move:1000,750 wait:0.6"
   },
   {
    "id": "menu_multiplayer",
@@ -970,7 +991,9 @@
    "mouse": [
     1000,
     750
-   ]
+   ],
+   "orig_group": "stale_menu",
+   "orig_steps": "esc wait:1.2 click:368,328 wait:2.5 move:1000,750 wait:0.6"
   },
   {
    "id": "menu_server_dialog",
@@ -991,7 +1014,10 @@
     432,
     725,
     472
-   ]
+   ],
+   "orig_group": "stale_server",
+   "orig_steps": "click:655,333 wait:1.5 move:1000,750 wait:0.6",
+   "orig_start": "menu"
   },
   {
    "id": "chargen_b_fighter_m",
@@ -1012,7 +1038,10 @@
     536,
     723,
     568
-   ]
+   ],
+   "orig_group": "stale_m10",
+   "orig_steps": "esc wait:0.7 click:508,350 wait:1.2",
+   "orig_start": "m10_start"
   },
   {
    "id": "mission_quest_objectives",
@@ -1023,7 +1052,9 @@
     260,
     780,
     400
-   ]
+   ],
+   "orig_group": "stale_m10",
+   "orig_steps": "esc wait:1 esc wait:0.7 click:508,410 wait:1.2"
   },
   {
    "id": "mission_sound_options",
@@ -1034,7 +1065,9 @@
     490,
     522,
     522
-   ]
+   ],
+   "orig_group": "stale_m10",
+   "orig_steps": "esc wait:1 esc wait:0.7 click:508,380 wait:1.2"
   },
   {
    "id": "town_anim_long",
@@ -15098,7 +15131,11 @@
     750
    ],
    "sequence": 40,
-   "interval_ms": 83
+   "interval_ms": 83,
+   "orig_group": "stale_druids",
+   "orig_start": "druids_60",
+   "orig_steps": "move:1000,750 wait:1",
+   "orig_seq": "40,83"
   },
   {
    "id": "town_click_trainer",

@@ -116,25 +116,31 @@ export function justified(text: string, width: number, color = GOLD, pitch = 12,
 
 /**
  * Texto em font2 CENTRADO linha a linha, com espaço entre palavras de `space` px e quebra em `width` px (descrição do local no mapa-múndi:
- * refs/original/gm_*: espaço de 7 px, passo de 10 px, largura de quebra ~316). A origem do contêiner é o centro horizontal da 1ª linha.
+ * refs/original/gm_*: espaço de 7 px, passo de 10 px). A origem do contêiner é o centro horizontal da 1ª linha.
+ * Quebra pela regra do controle de texto do exe (0x45ccbb, a mesma de `exeText`): a palavra cabe se o prefixo da linha até ela, COM o espaço
+ * seguinte (a última palavra do texto não tem), medido como o exe (`pixelAdvance`), fica < `width`. Nas descrições do original a
+ * largura fica em (317, 320]: "…RAMPAGING SQUIRRELS BEFORE " (317) cabe, "…BEFORE HE GETS " (320) e "…AND RESTORE " (321) não; o
+ * mapa-múndi usa 320 [est] (o topo do intervalo).
  */
 export function centeredWords(text: string, width: number, color: number, pitch = 10, space = 7, font: "font1" | "font2" | "font4" = "font2", upper = true): Container {
   const c = new Container();
   const words = (upper ? text.toUpperCase() : text).split(/\s+/).filter(Boolean);
   const mk = (s: string) => makeText(s, { font, color, shadow: false });
+  const adv = (s: string) => pixelAdvance(font, s) ?? mk(s).width;
   const lines: string[][] = [];
   let cur: string[] = [], len = 0;
-  for (const w of words) {
-    const ww = mk(w).width;
-    if (cur.length && len + space + ww > width) { lines.push(cur); cur = []; len = 0; }
+  words.forEach((w, i) => {
+    const ww = adv(w), next = i < words.length - 1 ? space : 0;
+    if (cur.length && len + space + ww + next >= width) { lines.push(cur); cur = []; len = 0; }
     len += (cur.length ? space : 0) + ww; cur.push(w);
-  }
+  });
   if (cur.length) lines.push(cur);
+  // centragem: x = centro − floor(largura/2), a largura medida como o exe, com o espaço seguinte em toda linha menos a última do texto
+  // (gm_d_42: "…OF A" 274 + 7 → começa 140 px à esquerda do centro; "RESTORE THE PEACE" 104 → 52)
   lines.forEach((ln, i) => {
-    const ts = ln.map(mk);
-    const total = ts.reduce((a, t) => a + t.width, 0) + space * (ts.length - 1);
-    let x = -Math.round(total / 2);
-    ts.forEach(t => { t.position.set(x, i * pitch); c.addChild(t); x += t.width + space; });
+    const total = ln.reduce((a, w) => a + adv(w), 0) + space * (ln.length - 1) + (i < lines.length - 1 ? space : 0);
+    let x = -Math.floor(total / 2);
+    ln.forEach(w => { const t = mk(w); t.position.set(x, i * pitch); c.addChild(t); x += adv(w) + space; });
   });
   return c;
 }
