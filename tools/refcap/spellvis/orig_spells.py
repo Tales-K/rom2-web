@@ -15,7 +15,9 @@ correio, thread principal, entre dois tiques). Depois anda 1 tique por vez e, a 
 A corrida "base" (sem magia) dá o fundo: a diferença quadro a quadro isola o efeito (spell_visual_compare.py).
 
     PYTHONUTF8=1 .venv/Scripts/python.exe -X utf8 tools/refcap/spellvis/orig_spells.py [--spells 1,2,...|all] [--no-base]
-        [--out refs/spellvis/orig]
+        [--out refs/spellvis/orig] [--minutes 1385]
+
+`--minutes`: a hora do dia no lançamento (F3.3 L2: luz de noite e de dia; Rig.set_time).
 
 Trava ABSOLUTA da pasta principal (scratch/refcap.lock da cópia de trabalho principal, também a partir de um worktree); o jogo fecha
 no fim, também em erro. Nada de tela cheia: o arnês em janela (launch.Game, dgVoodoo em janela, vigia do modo do monitor).
@@ -59,6 +61,7 @@ SPELL_APPLY = 0x519DB8
 FX_VT = 0x5CD6F0
 CUNIT_VT = 0x5CD5D0
 VIEW_W, VIEW_H = 848, 768
+DAYNIGHT = 0x622770                                       # opção "Day/Night changes"
 
 
 def cmap_values(p, m: int) -> list[tuple[int, int]]:
@@ -109,7 +112,8 @@ class Rig:
 
     def set_camera(self, view: int, cx: int, cy: int):
         """Rola a vista pelas mesmas rotinas da borda da tela (0x403f4f x, 0x403fc5 y; thiscall(view, ±1))."""
-        for _ in range(200):
+        stuck = 0
+        for _ in range(400):
             x, y = self.camera(view)
             if (x, y) == (cx, cy):
                 return
@@ -118,7 +122,13 @@ class Rig:
             if y != cy:
                 self.vc.call(0x403FC5, view, [1 if cy > y else 0xFFFFFFFF])
             if self.camera(view) == [x, y]:
-                break
+                # a rolagem anda uma vez por quadro desenhado (ou parou na borda): espera um quadro antes de desistir
+                stuck += 1
+                if stuck > 4:
+                    break
+                self.vc.wait_gate(1)
+            else:
+                stuck = 0
         print("   [aviso] câmera em", self.camera(view), "pedida", (cx, cy), flush=True)
 
     def effects(self, view: int) -> list[dict]:
@@ -143,6 +153,27 @@ class Rig:
             except OSError:
                 continue
         return out
+
+    def set_time(self, view: int, minutes: int):
+        """Hora do dia como o recálculo forçado 0x41d3b9(vista, 1) — 0x474d98(minutos), 0x4a5dd2(mapa, 1, 1, 0, 0), 0x404910(vista),
+        0x47e345(), vista +0xdc = +0x74 = 1, mensagem 0x404 —, mas com os minutos pedidos e não os do relógio (app+0x408 >> 4) + 0x168. A opção
+        "Day/Night changes" (DAT_00622770) fica ligada só durante a chamada e desligada na corrida (o recálculo periódico de 20 em 20
+        minutos voltaria a hora do relógio); `run` devolve o valor no fim."""
+        p, vc = self.p, self.vc
+        old = p.u32(DAYNIGHT)
+        p.write(DAYNIGHT, struct.pack("<I", 1))
+        try:
+            vc.call(0x474D98, 0, [minutes])
+            vc.call(0x4A5DD2, p.u32(view + 0x80), [1, 1, 0, 0])
+            vc.call(0x404910, view)
+            vc.call(0x47E345)
+            p.write(view + 0xDC, struct.pack("<I", 1))
+            p.write(view + 0x74, struct.pack("<I", 1))
+            frame = p.u32(vc.call(GET_APP) + 0xD8)           # e a mensagem 0x404 da janela (vtable+0x48), como o fim de 0x41d3b9
+            vc.call(p.u32(p.u32(frame) + 0x48), frame, [0x404, 0, 0])
+        finally:
+            p.write(DAYNIGHT, struct.pack("<I", 0))           # desligada na corrida: o recálculo periódico não volta a hora
+        return {"c4": p.u32(0x6226C4), "c8": p.u32(0x6226C8), "daynight_opt": old}
 
     def client_unit(self, view: int, uid: int) -> dict | None:
         for key, cu in cmap_values(self.p, view + 0x9D0):
@@ -176,7 +207,16 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
             vc.command("stop", [hero])
     s.rd.rescan()
     rig.set_camera(view, *sc["camera"])
-    meta = {"spell": sid, "hero": hero, "hero_addr": hex(ha), "t16": s.srv.time16(), "units": s.rd.units()}
+    light = rig.set_time(view, int(sc["minutes"])) if sc.get("minutes") is not None else         {"c4": p.u32(0x6226C4), "c8": p.u32(0x6226C8), "daynight_opt": p.u32(DAYNIGHT)}
+    if sc.get("minutes") is not None:
+        # a vista guarda o chão desenhado: a hora nova só aparece no que for redesenhado (a área nova, o fogo...). Rolar uma tela
+        # inteira para longe, desenhar e voltar redesenha tudo.
+        cx, cy = sc["camera"]
+        rig.set_camera(view, cx + 20, cy)
+        vc.wait_gate(3)
+        rig.set_camera(view, cx, cy)
+        vc.wait_gate(3)
+    meta = {"spell": sid, "light": light, "hero": hero, "hero_addr": hex(ha), "t16": s.srv.time16(), "units": s.rd.units()}
     if sid is not None:
         spec = sc["spells"][str(sid)]
         p.write(ha + 0x9A, struct.pack("<hh", 2000, 2000))   # mana (a máxima volta no próximo recálculo; o gasto vem antes)
@@ -215,6 +255,8 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
         f = {"k": k, "t16": s.srv.time16(), "camera": rig.camera(view), "fx": rig.effects(view), "ufx": rig.unit_fx(view),
              "hero": rig.client_unit(view, hero), "target": rig.client_unit(view, tgt)}
         frames.append(f)
+    if sc.get("minutes") is not None:
+        p.write(DAYNIGHT, struct.pack("<I", light["daynight_opt"]))
     meta["frames"] = frames
     with open(os.path.join(out_dir, "log.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=1)
@@ -230,8 +272,11 @@ def main():
     ap.add_argument("--no-base", action="store_true")
     ap.add_argument("--scene", default=os.path.join(HERE, "scene.json"))
     ap.add_argument("--out", default=os.path.join(REPO, "refs", "spellvis", "orig"))
+    ap.add_argument("--minutes", type=int, default=None, help="hora do dia (minutos desde 0h) no lançamento; omitido = a do jogo")
     a = ap.parse_args()
     sc = json.load(open(a.scene, encoding="utf-8"))
+    if a.minutes is not None:
+        sc["minutes"] = a.minutes
     ids = list(range(1, 30)) if a.spells == "all" else [int(x) for x in a.spells.split(",")]
     runs: list[int | None] = ([] if a.no_base else [None]) + ids
     log_all: dict = {}

@@ -231,6 +231,43 @@ Lacunas que valem para várias magias:
   (0x41d3b9) refaz tudo e regrava as áreas (0x404910: Light antes de Darkness, pela ordem das células [est], o exe vai pela ordem do
   CMap +0xa08). `Relief.computeLightRegion`/`L`/`setL`; relief_test (2×2 = o recálculo inteiro, também na borda), lightmap_test
   (vértices escritos).
+  **A cor da hora (05/12, achada nas capturas da noite):** 0x474d98 também grava DAT_006226c0..c2 (R, G, B) — 0 de dia, (0, 12, 48)
+  de noite, rampas de 2 h no crepúsculo (vermelho até 24) — e 0x42339e (o 4.º argumento 1, terreno e sprites) soma isso a cada cor da
+  paleta antes do nível: (cor + tint)·nível. Sem isso a noite nossa era marrom e a do original é azul. Na vista: `LightParams.tint`
+  (relief.ts); o terreno soma o tint antes do brilho no shader (exato) e o filtro do mundo soma tint·2(16 − k)/16 com o k do ambiente
+  a tudo (exato no ambiente; um pouco menos azul nas células acesas e na unidade selecionada, k = 0 [est]).
+  **A hora (05/12):** minutos = (relógio de 16/s do servidor >> 4) + 0x168 (0x41d3b9 a luz, 0x41b311 o som; os dois únicos 0x168), o
+  relógio vindo no pacote 100 (0x40d9b2 → app+0x408, enviado por 0x504bfa / 0x504ccc); o startTime do .alm não entra (m31_join: t16 = 1
+  no tique 0 com startTime 720). `gameMinutes(World.absClock16())` em daynight.ts; o `--minutes` das capturas vira `view.timeShift`.
+  **Capturas da luz (tools/refcap/spellvis `--minutes`):** a hora entra no original pelas mesmas chamadas de 0x41d3b9 com a opção
+  "Day/Night changes" desligada na corrida (e a mensagem 0x404 da janela); a vista guarda o chão desenhado, então a hora nova só
+  aparecia no que fosse redesenhado (a área nova, o fogo) — o arnês rola 20 células para longe, desenha e volta. `Rig.set_camera`
+  espera um quadro quando a rolagem não anda (antes parava 1–3 células antes).
+  **Diferença de pixels original × nosso (05/12)**, m10_mage (scene.json), 65 tiques depois do lançamento, `--minutes 725` (dia) e
+  `1385` (23:05): média de |O − N| (0..255) na vista e na região que a magia muda no original (|quadro − base| > 24, dilatada 8 px),
+  com o brilho N − O nela (< 0 = o nosso mais escuro). Antes = f758dfa (parte 1); p2 = 19530f8; p3 = 138af73; cor = a cor da hora.
+
+  | noite | antes: vista / região / brilho | p2 | p3 | p3 + cor |
+  |---|---|---|---|---|
+  | base | 7,76 | 7,74 | 7,72 | **4,40** |
+  | 1 Fire Arrow | 7,76 / 39,4 / −32,3 | 7,79 / 39,4 / −32,3 | 7,80 / 39,6 / −31,5 | 4,42 / **27,0** / −14,8 |
+  | 2 Fireball | 9,02 / 51,2 / −43,1 | 9,00 / 50,9 / −42,0 | 8,67 / 46,8 / −34,9 | 5,40 / **35,6** / −14,5 |
+  | 3 Wall of Fire | 10,57 / 70,8 / −57,6 | 10,52 / 69,9 / −55,8 | 9,79 / 59,4 / −42,5 | 6,38 / **47,3** / −22,6 |
+  | 14 Darkness | 6,86 / 17,8 / −2,3 | 6,82 / 17,8 / −2,3 | 6,72 / 16,4 / −10,2 | 4,40 / **15,2** / +2,7 |
+  | 15 Light | 15,83 / 97,4 / −96,2 | 15,84 / 97,4 / −96,2 | 12,87 / 71,1 / −67,7 | 7,69 / **42,7** / −36,2 |
+
+  | dia | antes | p2 | p3 | p3 + cor |
+  |---|---|---|---|---|
+  | base | 4,66 | 4,64 | 4,51 | 4,66 |
+  | 1 | 4,69 / 27,1 / −15,9 | 4,71 / 27,3 / −15,9 | 4,76 / 27,7 / −15,4 | 4,67 / 27,2 / −15,4 |
+  | 2 | 5,28 / 31,5 / −17,4 | 5,25 / 31,1 / −17,3 | 5,11 / 29,4 / −13,0 | 5,30 / 31,5 / −12,8 |
+  | 3 | 6,59 / 49,4 / −33,3 | 6,56 / 48,7 / −32,4 | 6,18 / 43,0 / −22,7 | 6,12 / 43,0 / −22,7 |
+  | 14 | 5,83 / 25,7 / +18,4 | 5,77 / 25,7 / +18,4 | 4,56 / 13,3 / +2,9 | 4,54 / 13,0 / +2,6 |
+  | 15 | 8,02 / 45,6 / −43,9 | 8,10 / 46,0 / −43,9 | 6,11 / 27,5 / −21,7 | 6,04 / 26,9 / −22,2 |
+
+  A parte 2 mexe pouco no número (só os sprites das células acesas; o chão aceso é a parte 3). O que sobra: o nosso ainda mais escuro
+  na luz (a área de Light do original acende mais células; o fogo e a explosão iluminam um raio maior), a Wall of Fire do original com 2
+  colunas de chama (a nossa com 1), o herói selecionado (k = 0) estourado no nosso e normal no original, e a partida do projétil (L1).
 - **L3 — aparências estimadas**: Stone Curse = filtro de dessaturar e Invisibility = alfa × 0,5 [est] — o despejo confirma quando
   aparecem (lista +0x20), mas o desenho do exe (paleta/blit) não foi transcrito.
 

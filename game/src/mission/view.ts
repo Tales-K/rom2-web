@@ -196,6 +196,7 @@ export class MapView {
       try {
         this.terrainMesh = new TerrainMesh(this.relief, map.tiles, files, PALETTE_GAIN, dirt?.width ? dirt : undefined);
         this.terrain.addChild(this.terrainMesh.root);
+        this.applyTint(this.relief.params.tint, this.relief.params.b);
       } catch (e) { console.warn("[view] terreno com relevo indisponível:", e); this.terrainMesh = undefined; }
     }
     // blocos de terreno
@@ -479,15 +480,20 @@ export class MapView {
     this.perf.fx += (t4 - t3 - this.perf.fx) * a;
   }
 
-  /** Luz do terreno pela hora do dia (exe: refeita a cada 20 minutos do jogo com os parâmetros de 0x474d98). */
+  /** Minutos somados à hora do relógio (só o arnês de captura, tools/refcap/spellvis `--minutes`; o jogo não muda a hora). */
+  timeShift = 0;
+
+  /** Luz do terreno pela hora do dia (exe 0x41d3b9: 6:00 + o relógio de 16/s do servidor >> 4, refeita a cada 20 minutos do jogo com os
+   *  parâmetros de 0x474d98; mission/daynight.ts). */
   private updateTerrainLight(force: boolean): void {
-    const info = (this.data.map as unknown as { info?: { startTime?: number } }).info;
-    const dayNight = this.game.state.settings.dayNight !== false && typeof info?.startTime === "number";
-    const min = dayNight ? gameMinutes(info!.startTime!, this.world.tick * TICK_MS / 1000) : 0;
+    const dayNight = this.game.state.settings.dayNight !== false;
+    const min = dayNight ? gameMinutes(this.world.absClock16(), this.timeShift) : 0;
     const slot = dayNight ? Math.floor(min / 20) : -2;
     if (!force && slot === this.lightSlot) return;
     this.lightSlot = slot;
-    this.relief.computeLight(lightParamsAt(slot * 20, dayNight));
+    const lp = lightParamsAt(slot * 20, dayNight);
+    this.relief.computeLight(lp);
+    this.applyTint(lp.tint, lp.b);
     // 0x404910 depois do 0x4a5dd2 (0x41d3b9): as áreas de Light/Darkness voltam ao L (0 / 0x50; Light antes de Darkness)
     const mask = this.areaMask, w = this.relief.w;
     if (mask) for (let i = 0; i < mask.length; i++) {
@@ -495,6 +501,18 @@ export class MapView {
       if (v !== undefined) { const x = i % w, y = (i - x) / w; this.relief.setL(x, y, v); this.relief.setL(x + 1, y, v); this.relief.setL(x, y + 1, v); this.relief.setL(x + 1, y + 1, v); }
     }
     this.terrainMesh?.refreshLight();
+  }
+
+  /** A cor da hora (0x474d98 DAT_006226c0..c2) somada à paleta antes do nível (0x42339e): o sprite com nível k fica (cor + tint)·2(16 − k)/16.
+   *  Aqui o filtro do mundo soma tint·2(16 − k)/16 com o k do ambiente (b >> 2) a tudo o que é desenhado — exato no ambiente, um pouco
+   *  menos azul nas células acesas e na unidade selecionada [est] —, e o terreno desconta isso e soma o tint antes do brilho (exato). */
+  private applyTint(tint: readonly [number, number, number], b: number): void {
+    const k = Math.min(16, b >> 2), f = (2 * (16 - k)) / 16;
+    const off = [tint[0] * f / 255, tint[1] * f / 255, tint[2] * f / 255] as const;
+    const mtx = this.litFilter.matrix;
+    mtx[4] = off[0]; mtx[9] = off[1]; mtx[14] = off[2];
+    this.litFilter.matrix = mtx;
+    this.terrainMesh?.setTint(tint, off, PALETTE_GAIN);
   }
 
   /** Altura (px) da unidade no seu ponto (bilinear do exe). */
@@ -507,10 +525,9 @@ export class MapView {
    *  o tique do mundo [est]), efeitos do cliente e brasas (`Effects.addLights`), o piscar da Wall of Fire (0x404a2a) — e o nível das
    *  células da vista (`cellShadeAt`). */
   private updateShade(view: { x: number; y: number; w: number; h: number }): void {
-    const info = (this.data.map as unknown as { info?: { startTime?: number } }).info;
     const st = this.game.state.settings;
-    const dayNight = st.dayNight !== false && typeof info?.startTime === "number";
-    const min = dayNight ? gameMinutes(info!.startTime!, this.world.tick * TICK_MS / 1000) : 0;
+    const dayNight = st.dayNight !== false;
+    const min = dayNight ? gameMinutes(this.world.absClock16(), this.timeShift) : 0;
     const amb = lightParamsAt(Math.floor(min / 20) * 20, dayNight).b;
     const areas = this.world.areas.filter(a => a.spell === "14" || a.spell === "15" || a.spell === "3");
     const key = `${amb}|${areas.map(a => `${a.id}:${a.cells?.length ?? 0}`).join(",")}`;

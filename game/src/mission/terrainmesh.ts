@@ -43,9 +43,11 @@ in float vGain;
 out vec4 finalColor;
 uniform sampler2D uTexture;
 uniform float uScale;
+uniform vec3 uTint;
+uniform vec3 uOff;
 void main() {
   vec4 c = texture(uTexture, vUV);
-  finalColor = vec4(min(c.rgb * vGain * uScale, vec3(1.0)), c.a);
+  finalColor = vec4(clamp((c.rgb + uTint * c.a) * vGain * uScale - uOff * c.a, vec3(0.0), vec3(1.0)), c.a);
 }`;
 
 interface WaterCell { v: number; w: number; g: number; r: number; }
@@ -80,7 +82,8 @@ export class TerrainMesh {
     src.scaleMode = "nearest";
     this.shader = Shader.from({
       gl: { vertex: VERT, fragment: FRAG, name: "relief-terrain" },
-      resources: { uTexture: src, reliefUniforms: { uScale: { value: 1 / scale, type: "f32" } } },
+      resources: { uTexture: src, reliefUniforms: { uScale: { value: 1 / scale, type: "f32" }, uTint: { value: new Float32Array(3), type: "vec3<f32>" },
+        uOff: { value: new Float32Array(3), type: "vec3<f32>" } } },
     });
     const { w, h } = relief;
     this.chunkCols = Math.ceil(w / CHUNK);
@@ -187,6 +190,13 @@ export class TerrainMesh {
     for (const i of this.litChunks) if (!lit.has(i)) { const gb = this.gainBufs[i]!; this.writeGain(gb); gb.buf.update(); }
     for (const i of lit) { const gb = this.gainBufs[i]!; this.writeGain(gb, m!); gb.buf.update(); }
     this.litChunks = lit;
+  }
+
+  /** A cor da hora (0..255, somada à cor do tile antes do brilho) e o que o filtro do mundo soma depois (0..1, descontado aqui antes
+   *  do ganho do filtro: o terreno fica com (cor + tint)·brilho exato). */
+  setTint(tint: readonly [number, number, number], filterOffset: readonly [number, number, number], filterGain: number): void {
+    const u = (this.shader!.resources.reliefUniforms as { uniforms: { uTint: Float32Array; uOff: Float32Array } }).uniforms;
+    for (let i = 0; i < 3; i++) { u.uTint[i] = tint[i]! / 255; u.uOff[i] = filterOffset[i]! / filterGain; }
   }
 
   /** Coordenadas de textura das STRIPS+1 colunas da célula (atlas normalizado; meio texel para dentro nas bordas). */

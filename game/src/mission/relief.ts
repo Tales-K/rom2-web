@@ -18,11 +18,13 @@ export const TILE_PX = 32;
 /** Byte do .alm como inteiro com sinal (o exe lê com movsx). */
 function s8(v: number): number { return (v << 24) >> 24; }
 
-/** Parâmetros da luz do terreno numa hora do dia (exe 0x474d98: estrutura global 0x6226c0). */
-export interface LightParams { b: number; c: number; angle: number; }
+/** Parâmetros da luz do terreno numa hora do dia (exe 0x474d98: estrutura global 0x6226c0). `tint` = DAT_006226c0..c2 (R, G, B): somado
+ *  a cada cor da paleta antes do nível de sombra (0x42339e com o 4.º argumento 1: terreno e sprites), azul de noite, vermelho no
+ *  crepúsculo. */
+export interface LightParams { b: number; c: number; angle: number; tint: readonly [number, number, number]; }
 
 /** Sem ciclo dia/noite (opção desligada): o exe usa estes valores fixos. */
-export const DAY_LIGHT: LightParams = { b: 14, c: 32, angle: Math.PI / 4 };
+export const DAY_LIGHT: LightParams = { b: 14, c: 32, angle: Math.PI / 4, tint: [0, 0, 0] };
 
 /** Parâmetros pela hora (minutos do dia, como o relógio do exe). `dayNight` falso = DAY_LIGHT. */
 export function lightParamsAt(minutes: number, dayNight: boolean): LightParams {
@@ -31,12 +33,13 @@ export function lightParamsAt(minutes: number, dayNight: boolean): LightParams {
   const h = Math.floor(m / 60) % 24;
   const q = m % 120;
   const Q = Math.PI / 4;
-  if (h >= 6 && h < 18) return { b: 14, c: 32, angle: ((m + 360) % 720) * Math.PI / 2 / 720 - Q };
-  if (h < 2 || h >= 22) return { b: 32, c: 8, angle: Q - ((m + 120) % 240) * Math.PI / 2 / 240 };
-  if (h < 4) return { b: 32 - Math.trunc(q * 4 / 120), c: Math.trunc(q * 12 / 120) + 8, angle: -Q };
-  if (h < 6) return { b: 28 - Math.trunc(q * 14 / 120), c: Math.trunc(q * 12 / 120) + 20, angle: -Q };
-  if (h < 20) return { b: Math.trunc(q * 10 / 120) + 14, c: 32 - Math.trunc(q * 12 / 120), angle: Q };
-  return { b: Math.trunc(q * 8 / 120) + 24, c: 20 - Math.trunc(q * 12 / 120), angle: Q };
+  const f = (k: number) => Math.trunc(q * k / 120);
+  if (h >= 6 && h < 18) return { b: 14, c: 32, angle: ((m + 360) % 720) * Math.PI / 2 / 720 - Q, tint: [0, 0, 0] };
+  if (h < 2 || h >= 22) return { b: 32, c: 8, angle: Q - ((m + 120) % 240) * Math.PI / 2 / 240, tint: [0, 12, 48] };
+  if (h < 4) return { b: 32 - f(4), c: f(12) + 8, angle: -Q, tint: [f(24), 12, 48 - f(48)] };
+  if (h < 6) return { b: 28 - f(14), c: f(12) + 20, angle: -Q, tint: [24 - f(24), 12 - f(12), 0] };
+  if (h < 20) return { b: f(10) + 14, c: 32 - f(12), angle: Q, tint: [f(24), 0, f(8)] };
+  return { b: f(8) + 24, c: 20 - f(12), angle: Q, tint: [24 - f(24), f(12), f(40) + 8] };
 }
 
 export class Relief {

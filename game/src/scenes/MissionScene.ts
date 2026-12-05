@@ -1833,7 +1833,7 @@ export default class MissionScene extends Scene {
     const fire = new Set<number>();
     for (const a of this.world.areas) if (a.spell === String(SPELL.WallOfFire) && a.cells) for (const c of a.cells) fire.add(c);
     this.ambience.update({ x: Math.floor(this.cam.x / TILE), y: Math.floor(this.cam.y / TILE), w: VIEW_CELLS_W, h: VIEW_CELLS_H }, fire,
-      ambientHour(this.world.tick / TICKS_PER_SEC));
+      ambientHour(this.world.absClock16() / 16));   // 0x41b311: o relógio de 16/s do servidor, como a luz
   }
 
   override exit(): void {

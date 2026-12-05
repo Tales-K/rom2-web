@@ -537,6 +537,12 @@ structures.reg, 0x462386), efeitos do cliente (0x46d0ef), brasas (+0xa94) e o pi
 (DAT_005f17f0) e "Object animations"; as células acesas da vista levam a sombra delas nos sprites.
 **Parte 3 feita (2026-12-05)**: o chão com min(L, luz) por vértice (0x405cf4) nos blocos visíveis acesos da malha (agora também no mapa
 plano) e o L do relevo com Light/Darkness (0 / 0x50 ao entrar, 0x4a5dd2 2×2 ao sair, 0x41c18c; regravado na troca da hora, 0x404910).
+**A cor da hora (2026-12-05)**: DAT_006226c0..c2 de 0x474d98 somado à paleta antes do nível (0x42339e): a noite azul (0, 12, 48) e o
+crepúsculo, no terreno (shader, exato) e no filtro do mundo (pelo nível do ambiente [est]). Capturas do original de dia e de noite com
+`--minutes` (tools/refcap/spellvis; números em notes/visual-magias.md).
+**A hora (2026-12-05)**: o exe não usa o startTime do .alm — a hora é 6:00 + o relógio de 16/s do servidor >> 4 (0x41d3b9 / 0x41b311,
+o relógio pelo pacote 100 em 0x40d9b2; m31_join, startTime 720, tem t16 = 1 no tique 0); o save leva o relógio e os scripts não mexem
+na hora. Na vista e no som ambiente pelo `World.absClock16()`; só as missões 31 e 52 (e mp_CROSS2) mudam: começam às 6:00, não ao meio-dia.
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,
