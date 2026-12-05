@@ -1,0 +1,60 @@
+{
+ "_doc": "Cena fixa da missão para o visualcmp (F3, 05/12): a cena do scene.json (m10_mage, semente 7, câmera [12,30], o herói parado em 21,5/42,5) com o Fire Arrow (s01) no tique 0 e 200 tiques — as cobras chegam ao herói e mordem (a mesma corrida da F3.2 parte 5: a unidade do cliente igual em 6030/6030). `shots`: telas inteiras em tiques fixos nos dois lados (orig_spells.py / ours_spells.mjs --spells 1 --no-base --scene scene_fight.json): refs/original|ours/<id>.png, ids mfix_* (scenarios.json). Hora 12:05 (minutes 725); `mana: false` (sem os 2000 de mana do herói das magias: o Fire Arrow cabe nos 99).",
+ "state": "m10_mage",
+ "seed": 7,
+ "t16_start": 21,
+ "hero_to": [
+  23,
+  42
+ ],
+ "stop_at": 150,
+ "cast_at": 160,
+ "ticks": 200,
+ "camera": [
+  12,
+  30
+ ],
+ "skills": 100,
+ "mana": false,
+ "target": {
+  "id": 24597,
+  "type": 75,
+  "cell": [
+   27,
+   42
+  ]
+ },
+ "point": [
+  26,
+  42
+ ],
+ "spells": {
+  "1": {
+   "name": "Fire Arrow",
+   "to": "unit"
+  }
+ },
+ "minutes": 725,
+ "shots": [
+  {
+   "id": "mfix_k000_friend",
+   "k": 0,
+   "mouse": "hero"
+  },
+  {
+   "id": "mfix_k000_hud",
+   "k": 0,
+   "mouse": "away"
+  },
+  {
+   "id": "mfix_k120_fight",
+   "k": 120,
+   "mouse": "away"
+  },
+  {
+   "id": "mfix_k200_hurt",
+   "k": 200,
+   "mouse": "away"
+  }
+ ]
+}

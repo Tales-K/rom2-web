@@ -133,6 +133,8 @@ export class Hud {
   private mmCanvas?: HTMLCanvasElement;
   private mmTex?: Texture;
   private mmSeen = -1;
+  /** graphics/interface/MiniMapData.bmp em RGBA (null: ausente) */
+  private mmData?: { w: number; h: number; px: Uint8ClampedArray } | null;
   private mmDots = new Graphics();
   private mmScale = 1;
   private mmMask = new Graphics();
@@ -177,6 +179,11 @@ export class Hud {
   private dialogWin!: MessageWindow;
   private dialogQueue: DialogLine[] = [];
   private overlay = new Container();
+  /** a tela parada (fala, menu, pausa, fim): o original a desenha escurecida a 13/16 por canal (medido: o painel de m10_menu,
+   *  m10_paused, mission10_start, m10_defeat e das janelas do menu = o de mission_hud_full com cada canal 565 × 13 >> 4, 99,2 % exato)
+   *  [est: a função do exe não achada]. Sem o 565, o truncamento não sai linear: o melhor fator linear contra o original é 0,77
+   *  (|d| médio no painel 2,30; com 13/16 exato 3,28) — o preto a 0,23 (como os 0,22 da cidade, gamemenu.ts SUBDIM) */
+  private pauseDim = new Graphics().rect(0, 0, SCREEN_W, SCREEN_H).fill({ color: 0x000000, alpha: 0.23 });
   activeCommand: CommandName | null = null;
   inventoryOpen = false;
   /** TAB ("stats/picture mode in info panel"): no modo "figura" o painel de unidade que não é a ficha do herói mostra só o retrato */
@@ -185,6 +192,8 @@ export class Hud {
   constructor(private readonly game: Game, private readonly cb: HudCallbacks) {}
 
   get dialogOpen(): boolean { return this.dialog.visible; }
+  /** A tela parada escurecida por baixo da fala, do resultado e (no contêiner da cena, por cima do HUD) dos menus. */
+  setPauseDim(on: boolean): void { this.pauseDim.visible = on; }
   get overlayOpen(): boolean { return this.overlay.children.length > 0; }
   get spellbookOpen(): boolean { return this.spellbook.visible; }
   /** topo do livro de magias (o cursor sobre ele não é do mapa) */
@@ -192,7 +201,7 @@ export class Hud {
 
   async load(): Promise<void> {
     const names = ["commandbarl", "commandbarr", "commanddnr", "commandempr", "crystall", "crystalr", "headsl", "headsr", "humanbackl", "humanbackr",
-      "extra1024l", "extra1024r", "textbackl", "textbackr", "bookclosed", "bookopened", "backpackcl", "backpackop", "spellbook", "spellback",
+      "extra1024l", "extra1024r", "textbackl", "textbackr", "bookclosed", "bookopened", "backpackcl", "backpackop", "spellbook", "spellback", "diskette", "minimapdata",
       "spb1024l", "spb1024r"];
     const kitP = loadMenuKit();
     await Promise.all(names.map(async n => {
@@ -211,12 +220,23 @@ export class Hud {
     this.spellCells.position.set(192, 0);
     this.spellbook.addChild(this.spellCells);
     this.spellbook.eventMode = "static";
+    this.spellbook.label = "spellbook";
     this.spellbook.y = SCREEN_H - SPB_H;
     this.root.addChild(this.spellbook);
 
     const panel = new Container();
     panel.position.set(PANEL_X, 0);
     panel.addChild(new Graphics().rect(0, 0, SCREEN_W - PANEL_X, SCREEN_H).fill(0x000000));
+    // as janelas do painel no original (árvore de janelas lida da memória, tools/refcap/hit_regions/mission_hud.json): de x 864 (os
+    // 16 px da esquerda são da janela da vista do mapa) recebem o clique, mesmo onde não fazem nada — o cristal 0x5cee10 (0..158), a
+    // barra de comandos 0x5cee88 (158..238), o retrato 0x5cef00 (238..480) e o rodapé 0x5cef88 (480..768). Aqui inertes (só param o
+    // clique e dão o nome ao overlay de cliques); os botões e o minimapa ficam por cima
+    for (const [label, y0, y1] of [["minimap_window", 0, CMD_Y], ["cmdbar_window", CMD_Y, PIC_Y], ["hero_panel", PIC_Y, EXTRA_Y], ["info_window", EXTRA_Y, SCREEN_H]] as const) {
+      const w = new Graphics().rect(16, y0, SCREEN_W - PANEL_X - 16, y1 - y0).fill({ color: 0, alpha: 0.001 });
+      w.eventMode = "static";
+      w.label = label;
+      panel.addChild(w);
+    }
     spr("crystall", 0, 0, panel); spr("crystalr", 16, 0, panel);
     // barra de comandos (base vazia + ícones) e "cabeças" no mesmo lugar
     spr("commandbarl", 0, CMD_Y, panel);
@@ -228,6 +248,7 @@ export class Hud {
       const up = sub("commandbarr"), down = sub("commanddnr");
       down.visible = false;
       up.eventMode = down.eventMode = "static";
+      up.label = down.label = `cmd_${c.name}`;
       // click04 em qualquer botão da barra de comandos (mensagem 0x40c do HUD, 0x40c2b9; prio 0xdc) [medido no original]
       for (const s of [up, down]) s.on("pointertap", () => { playSound(this.game.audio, "cmdButton"); this.cb.command(c.name); });
       this.cmdBar.addChild(up, down);
@@ -255,6 +276,7 @@ export class Hud {
     panel.addChild(this.dollLayer);
     // livro (16,4) e mochila (17,201) dentro da janela de informação (allods2.exe: BookClosed/BackPackCl; posições do UnityAllods)
     this.bookBtn.eventMode = this.packBtn.eventMode = "static";
+    this.bookBtn.label = "panel_book"; this.packBtn.label = "panel_pack";
     this.bookBtn.on("pointertap", () => this.toggleSpellbook());
     this.packBtn.on("pointertap", () => this.cb.inventory());
     panel.addChild(this.bookBtn, this.packBtn);
@@ -281,16 +303,32 @@ export class Hud {
     this.status.position.set(10, 8);
     this.root.addChild(this.status);
 
-    // ícone da chave (canto inferior direito da moldura oval, parte da arte): abre o menu principal [dica main.txt 14]
+    // ícone da chave (canto inferior direito da moldura oval): abre o menu principal [dica main.txt 14]. O bitmap é o diskette.bmp de
+    // graphics/interface, desenhado em (990,444) no original (mission_cursor_terrain: erro médio 2,4 no lugar; a moldura HumanBack
+    // tem o buraco escuro ali)
+    spr("diskette", 990 - PANEL_X, 444, panel);
     const menuHit = new Graphics().rect(0, 0, 26, 30).fill({ color: 0, alpha: 0.001 });
     menuHit.position.set(MENU_ICON.x - PANEL_X, MENU_ICON.y);
+    menuHit.label = "panel_menu";
     menuHit.eventMode = "static";
     menuHit.on("pointertap", () => this.cb.menu());
     panel.addChild(menuHit);
+    // o "olho" do original (janela 0x4ae232, [992,238,1024,274], textos 12/13 do main.txt "Switch to Picture/Stats <TAB>"): o mesmo
+    // TAB; com o herói selecionado o original não desenha o ícone (humanmode/textmode), então aqui só a área [est: o clique = TAB]
+    const eyeHit = new Graphics().rect(0, 0, 32, 36).fill({ color: 0, alpha: 0.001 });
+    eyeHit.position.set(992 - PANEL_X, PIC_Y);
+    eyeHit.label = "panel_eye";
+    eyeHit.eventMode = "static";
+    eyeHit.on("pointertap", () => this.toggleInfoMode());
+    panel.addChild(eyeHit);
 
     // a etiqueta dos itens (barra de inventário, boneca sob o retrato, livro) por cima do painel: m10_hover_portrait (IRON PLATE CUIRASS
     // sobre a boneca)
     this.hintBar = new Hint(this.root);
+    this.pauseDim.eventMode = "none";
+    this.pauseDim.visible = false;
+    this.pauseDim.label = "pause_dim";
+    this.root.addChild(this.pauseDim);
     this.buildDialog();
     this.root.addChild(this.overlay);
     this.ui = (await this.game.data.tryJson<{ lines: string[] }>("data/texts/main.json"))?.lines ?? [];
@@ -338,6 +376,7 @@ export class Hud {
     hit.position.set(this.mmOrigin.x, this.mmOrigin.y);
     this.minimap.addChild(this.mmSprite, this.mmDots, hit);
     hit.eventMode = "static";
+    hit.label = "minimap";
     const go = (e: { global: { x: number; y: number }; button?: number }) => {
       const p = hit.toLocal(e.global);
       this.cb.minimap(Math.floor(p.x), Math.floor(p.y), e.button === 2);
@@ -349,22 +388,50 @@ export class Hud {
     hit.on("pointerupoutside", () => { dragging = false; });
   }
 
-  /** Copia para o minimapa só as células exploradas (`explored` = névoa). `fogOff` mostra tudo. */
-  updateMinimapFog(explored: Uint8Array, fogOff: boolean): void {
+  /** A cor de uma célula no minimapa como 0x4ab96c: a cor do tile em graphics/interface/MiniMapData.bmp (coluna = tile >> 4, linha =
+   *  tile & 15 de cima para baixo) × `u` = 0x60 − média das 4 luzes da célula, por canal 565: min(máx, c × u >> 5) (u é ushort:
+   *  negativo dá o máximo). Devolve a cor de 24 bits como o 565 sai na tela (bits repetidos). Sem a imagem: undefined. */
+  minimapColor(tile: number, u: number): number | undefined {
+    if (this.mmData === undefined) {
+      this.mmData = null;
+      const res = (this.tex.get("minimapdata")?.source as unknown as { resource?: CanvasImageSource; width: number; height: number } | undefined);
+      if (res?.resource && res.width) {
+        const cv = document.createElement("canvas");
+        cv.width = res.width; cv.height = res.height;
+        const ctx = cv.getContext("2d", { willReadFrequently: true });
+        if (ctx) { ctx.drawImage(res.resource, 0, 0); this.mmData = { w: cv.width, h: cv.height, px: ctx.getImageData(0, 0, cv.width, cv.height).data }; }
+      }
+    }
+    const d = this.mmData;
+    if (!d) return undefined;
+    const col = (tile & 0x1fff) >> 4, row = tile & 15;
+    if (col >= d.w || row >= d.h) return undefined;
+    const i = (row * d.w + col) * 4;
+    const uu = u < 0 ? u + 65536 : u;
+    const ch = (v: number, bits: number) => { const m = (1 << bits) - 1, c = Math.min(m, ((v >> (8 - bits)) * uu) >> 5); return bits === 5 ? (c << 3) | (c >> 2) : (c << 2) | (c >> 4); };
+    return (ch(d.px[i]!, 5) << 16) | (ch(d.px[i + 1]!, 6) << 8) | ch(d.px[i + 2]!, 5);
+  }
+
+  /** As células no minimapa pela névoa do cliente, como 0x4ac414: o OU dos bits das 4 células (x..x+1, y..y+1) — nenhuma vista: o
+   *  roxo do cristal; alguma vista agora (0x4000): a cor cheia; só exploradas (0x8000): metade cor, metade cristal ((a >> 1) + (b >> 1)
+   *  por canal; aqui alfa 0,5 [est: sem o truncamento]). `explored`/`visible` = os bits 0x8000/0x4000 da nossa névoa [est]. */
+  updateMinimapFog(explored: Uint8Array, visible: Uint8Array, fogOff: boolean): void {
     const full = this.mmFull, cv = this.mmCanvas;
     if (!full || !cv) return;
-    let n = 0;
-    for (let i = 0; i < explored.length; i++) n += explored[i]!;
-    const key = fogOff ? -2 : n;
+    let key = fogOff ? -2 : 0;
+    if (!fogOff) for (let i = 0; i < explored.length; i++) key = (key * 31 + explored[i]! + 2 * visible[i]!) | 0;
     if (key === this.mmSeen) return;
     this.mmSeen = key;
+    const W = full.width, H = full.height;
     const ctx = cv.getContext("2d")!;
-    const img = ctx.createImageData(full.width, full.height);
+    const img = ctx.createImageData(W, H);
     const s = full.data, d = img.data;
-    for (let i = 0; i < explored.length; i++) {
-      if (!fogOff && !explored[i]) continue;
-      const k = i * 4;
-      d[k] = s[k]!; d[k + 1] = s[k + 1]!; d[k + 2] = s[k + 2]!; d[k + 3] = 255;
+    const bits = (x: number, y: number) => { const i = Math.min(H - 1, y) * W + Math.min(W - 1, x); return visible[i] ? 0xc000 : explored[i] ? 0x8000 : 0; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const f = fogOff ? 0xc000 : bits(x, y) | bits(x + 1, y) | bits(x, y + 1) | bits(x + 1, y + 1);
+      if (!f) continue;
+      const k = (y * W + x) * 4;
+      d[k] = s[k]!; d[k + 1] = s[k + 1]!; d[k + 2] = s[k + 2]!; d[k + 3] = f === 0x8000 ? 128 : 255;
     }
     ctx.putImageData(img, 0, 0);
     this.mmTex?.source.update();
@@ -380,8 +447,9 @@ export class Hud {
       const col = u.player === mine ? MM_OWN : world.hostile(u.player, mine) ? MM_ENEMY : MM_NEUTRAL;
       g.rect(Math.floor(u.x) * k, Math.floor(u.y) * k, 2, 2).fill(col);
     }
-    // retângulo branco da câmera (1 px, coordenadas inteiras)
-    const x0 = Math.round(cam.x / 32 * k), y0 = Math.round(cam.y / 32 * k), w = Math.round(cam.w / 32 * k), h = Math.round(cam.h / 32 * k);
+    // retângulo branco da câmera (1 px) como 0x4ac414 → 0x4569a3: de (câmera − 8) × k até + (células da vista × k) − 1, inclusive —
+    // as células da vista +100/+0x68 = 27 × 24 em 848 × 768 (medido: 54 × 48 px no original; o nosso tinha 1 px a mais na altura)
+    const x0 = Math.round(cam.x / 32 * k), y0 = Math.round(cam.y / 32 * k), w = Math.ceil(cam.w / 32) * k - 1, h = Math.ceil(cam.h / 32) * k - 1;
     const r = this.mmRect;
     r.clear().rect(x0, y0, w + 1, 1).rect(x0, y0 + h, w + 1, 1).rect(x0, y0, 1, h + 1).rect(x0 + w, y0, 1, h + 1).fill(0xffffff);
   }
@@ -504,6 +572,7 @@ export class Hud {
       drawBar(g, 2, ch - 5, inner, barFill(m.hp, m.maxHp, inner), hpKind(m.hp, m.maxHp), !m.alive);
       cell.addChild(g);
       cell.eventMode = "static";
+      cell.label = "party_cell";
       cell.on("pointerover", () => this.say(m.name, 1200));
       cell.on("pointertap", () => {
         if (!m.alive) return;
@@ -575,6 +644,7 @@ export class Hud {
       const hit = new Graphics().rect(0, 0, 37, 37).fill({ color: s.id === active ? 0x808c80 : 0x000000, alpha: s.id === active ? 0.5 : 0.001 });
       hit.position.set(x, y);
       hit.eventMode = "static";
+      hit.label = "spell_cell";
       hit.on("pointertap", () => this.cb.selectSpell(s.id));
       this.spellCells.addChild(hit);
       // magia de ataque escolhida (CTRL+A): letra "A" no canto inferior esquerdo da célula (medido em scratch/magic_sel/zoom_heal.png: ~5×6 px em (+3,+30))
@@ -678,6 +748,7 @@ export class Hud {
     this.dialog.position.set(MSG_X, MSG_Y);
     this.dialog.visible = false;
     this.dialog.eventMode = "static";
+    this.dialog.label = "dialog";
     this.root.addChild(this.dialog);
   }
 
@@ -717,6 +788,7 @@ export class Hud {
     root.position.set(RESULT.x, RESULT.y);
     const shield = new Graphics().rect(-RESULT.x, -RESULT.y, SCREEN_W, SCREEN_H).fill({ color: 0x000000, alpha: 0.001 });
     shield.eventMode = "static";
+    shield.label = "result_shield";
     const fr = new Container();
     const build = () => { fr.removeChildren().forEach(c => c.destroy({ children: true })); fr.addChild(frame(this.kit ?? menuKitNow() ?? { ok: false, lm: [], scr: [], radio: [] }, 480, RESULT.h, false, 1)); };
     build();

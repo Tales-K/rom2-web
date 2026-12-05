@@ -185,6 +185,9 @@ HUD_KEYED = {"ball", "bookclosed", "bookopened", "backpackcl", "backpackop", "hu
 
 
 def export_hud(ext):
+    # o painel em 16 bits como o original o mostra (menu.q565: o fundo roxo do cristal sai 16,4,24 e não 19..23,5,24..30 —
+    # mission_hud_full); a imagem do minimapa fica crua (é tabela de cores)
+    from menu import q565
     os.makedirs(HUD, exist_ok=True)
     src = os.path.join(ext, "graphics", "interface")
     for n in HUD_BMPS:
@@ -195,6 +198,8 @@ def export_hud(ext):
                 # botões pequenos e as pontas das barras: preto puro = transparente (chave de cor do jogo)
                 im = im.convert("RGBA")
                 im.putdata([(r, g, b, 0) if (r, g, b) == (0, 0, 0) else (r, g, b, 255) for (r, g, b, _a) in im.getdata()])
+            if n != "minimapdata":           # (a tabela de cores do minimapa: os valores crus, Hud.minimapColor faz o 565)
+                im = q565(im)
             im.save(os.path.join(HUD, n + ".png"), optimize=True)
     # retratos da caixa de informação
     info = os.path.join(ext, "graphics", "infowindow")
@@ -204,6 +209,7 @@ def export_hud(ext):
             # 160x240 com fundo preto puro = transparente: o fundo de pedra da moldura oval (humanbackr) aparece atrás
             im = Image.open(os.path.join(info, f)).convert("RGBA")
             im.putdata([(r, g, b, 0) if (r, g, b) == (0, 0, 0) else (r, g, b, 255) for (r, g, b, _a) in im.getdata()])
+            im = q565(im)
             im.save(os.path.join(HUD, "info", f[:-4].lower() + ".png"), optimize=True)
     print("hud ok")
 

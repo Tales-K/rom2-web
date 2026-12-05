@@ -112,6 +112,7 @@ export class ItemUi {
     }
     const hit = new Graphics().rect(0, 0, PANEL_X, BAR_H).fill({ color: 0, alpha: 0.001 });
     hit.eventMode = "static";
+    hit.label = "inv_bar";
     hit.on("pointerdown", e => this.onBarDown(e));
     this.bar.addChild(hit);
     this.bar.position.set(0, BAR_Y);
@@ -120,6 +121,7 @@ export class ItemUi {
 
     this.dollHit.rect(0, 0, DOLL_RECT.width, DOLL_RECT.height).fill({ color: 0, alpha: 0.001 });
     this.dollHit.eventMode = "static";
+    this.dollHit.label = "panel_doll";
     this.dollHit.on("pointerdown", e => this.onDollDown(e));
   }
 

@@ -17,6 +17,9 @@
 // tick_compare e gravado como save de missão) em vez da criação do herói e da abertura da missão 10: o mundo, o sorteio, o relógio (a
 // fase do pensamento 1×/s, snapshot `clock`) e o herói são os do original, e o 1.º projétil nasce no mesmo tique (t16 192; sem ele:
 // 194, e os seguintes mais).
+// `shots` na cena (scene_fight.json; `--no-shots` desliga): telas inteiras 1024×768 em tiques fixos para o visualcmp, em
+// refs/ours/<id>.png — o par do orig_spells.py (refs/original/<id>.png), com o mouse na mesma posição de tela (ver shot_pos lá).
+// `minutes` da cena vale como `--minutes`.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +34,7 @@ const DEFAULT_STATE = (p => fs.existsSync(p) ? p : null)(path.join(ROOT, "refs/s
 
 function args(argv) {
   const a = { spells: "all", base: true, url: "http://127.0.0.1:5174/", out: path.join(ROOT, "refs/spellvis/ours"), browser: null, headful: false,
-    scene: path.join(HERE, "scene.json"), state: DEFAULT_STATE };
+    scene: path.join(HERE, "scene.json"), state: DEFAULT_STATE, shots: true, shotsOut: path.join(ROOT, "refs/ours") };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i], v = () => argv[++i];
     if (k === "--spells") a.spells = v();
@@ -44,6 +47,8 @@ function args(argv) {
     else if (k === "--minutes") a.minutes = Number(v());
     else if (k === "--state") a.state = path.resolve(v());
     else if (k === "--no-state") a.state = null;
+    else if (k === "--no-shots") a.shots = false;
+    else if (k === "--shots-out") a.shotsOut = path.resolve(v());
     else throw new Error(`argumento desconhecido: ${k}`);
   }
   return a;
@@ -67,6 +72,21 @@ const CLOCK_SCRIPT = `(() => {
   };
 })();`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SHOT_AWAY = [940, 497], SHOT_TERRAIN = [60, 470];
+
+/** a posição de tela do mouse de um tiro: a mesma conta do orig_spells.py (shot_pos) — (célula − câmera) × 32, 16 px acima do pé */
+function shotPos(sc, f, mouse) {
+  const px = (x, y) => [Math.round((x - sc.camera[0]) * 32), Math.round((y - sc.camera[1]) * 32) - 16];
+  if (mouse === "hero") return px(f.hero.x, f.hero.y);
+  if (mouse === "enemy") {
+    const alive = f.anim.filter(a => a[1] === sc.target.type && a[10] === 0);
+    const d = a => (a[2] - f.hero.x) ** 2 + (a[3] - f.hero.y) ** 2;
+    const a = alive.sort((p, q) => d(p) - d(q))[0];
+    return px(Math.floor(a[2]) + 0.5, Math.floor(a[3]) + 0.5);   // o centro da célula, como no orig_spells.py
+  }
+  if (mouse === "away" || mouse === undefined) return SHOT_AWAY;
+  return [Number(mouse[0]), Number(mouse[1])];
+}
 
 /** estado dos efeitos que a tela desenha (mission/effects.ts), em px de TELA (vista da missão) */
 const FX_DUMP = () => {
@@ -106,6 +126,7 @@ const FX_DUMP = () => {
 async function main() {
   const a = args(process.argv.slice(2));
   const sc = JSON.parse(fs.readFileSync(a.scene, "utf8"));
+  if (a.minutes === undefined && sc.minutes != null) a.minutes = Number(sc.minutes);
   const ids = a.spells === "all" ? Array.from({ length: 29 }, (_, i) => i + 1) : a.spells.split(",").map(Number);
   const runs = [...(a.base ? [null] : []), ...ids];
   const profile = path.join(HERE, ".profile");
@@ -147,7 +168,8 @@ async function main() {
           game.state.hero = d.hero; game.state.progress = d.progress;
           if ("pendingMission" in game.state) game.state.pendingMission = undefined;
           // o estado do original: o herói e o save de missão (MissionScene.applyResume)
-          if (o) { const st = JSON.parse(o); game.state.hero = st.hero; game.state.pendingMission = st.mission; }
+          // (o nome do herói não vem no estado: o da criação, "Gildarius", como o m10_mage do original)
+          if (o) { const st = JSON.parse(o); game.state.hero = { ...st.hero, name: d.hero.name }; game.state.pendingMission = st.mission; }
         }, save, orig);
         // o estado do original tem de começar no tique 0 dele: entre a missão pronta e o relógio parado ainda podem passar tiques em tempo
         // real (1–2) — então a carga é refeita
@@ -218,7 +240,7 @@ async function main() {
           // mandar por ordem: orig_spells.py chama Spell_Apply 0x519db8 direto, sem lançamento — aqui também (exe/spells.ts spellApply)
           meta.how = await page.evaluate(async (sp, spec, sc) => {
             const m = __mission, h = m.hero;
-            h.maxMana = 2000; h.mana = 2000;
+            if (sc.mana !== false) { h.maxMana = 2000; h.mana = 2000; }
             if (spec.hurt) h.hp = Math.max(1, Math.floor(h.maxHp / 3));
             const tgt = m.world.units.find(u => u.typeId === sc.target.type && u.cx === sc.target.cell[0] && u.cy === sc.target.cell[1])
               ?? m.world.units.filter(u => u.typeId === sc.target.type && u.alive).sort((p, q) => Math.hypot(p.x - sc.target.cell[0], p.y - sc.target.cell[1]) - Math.hypot(q.x - sc.target.cell[0], q.y - sc.target.cell[1]))[0];
@@ -238,12 +260,42 @@ async function main() {
           }, sid, spec, sc);
         }
         const frames = [];
+        const shots = new Map();
+        for (const sh of a.shots ? sc.shots ?? [] : []) shots.set(Number(sh.k), [...(shots.get(Number(sh.k)) ?? []), sh]);
+        // desenha sem passar tempo (o relógio não anda: nenhum tique) e espera o quadro
+        // (o ticker do Pixi só emite com o relógio à frente: 1 µs, que não completa tique — stepTick anda até o tique mudar)
+        const redraw = async () => { for (let i = 0; i < 2; i++) { await page.evaluate(() => game.app.ticker.update(__refcapClock.advance(0.001)));
+          await page.evaluate(() => new Promise(r => requestAnimationFrame(() => r()))); } };
+        await page.mouse.move(1000, 750);   // onde o original deixa o mouse (flows.MOUSE_AWAY)
         for (let k = 0; k <= sc.ticks; k++) {
           if (k) await stepTick();
           await page.evaluate(() => new Promise(r => requestAnimationFrame(() => r())));
           const buf = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: VIEW_W, height: H } });
           fs.writeFileSync(path.join(dir, `t${String(k).padStart(3, "0")}.png`), buf);
           frames.push({ k, ...(await page.evaluate(FX_DUMP)) });
+          for (const sh of shots.get(k) ?? []) {
+            const f = frames[frames.length - 1], pos = shotPos(sc, f, sh.mouse ?? "away");
+            if (sh.select) {
+              await page.mouse.click(SHOT_TERRAIN[0], SHOT_TERRAIN[1], { button: "right" });
+              await redraw();
+              const q = shotPos(sc, f, sh.select);
+              await page.mouse.move(q[0], q[1]);
+              await redraw();
+              await page.mouse.click(q[0], q[1]);
+              await redraw();
+              for (let i = 0; i < Number(sh.step ?? 0); i++) await stepTick();   // como no original (o servidor anda)
+            }
+            await page.mouse.move(pos[0], pos[1]);
+            await redraw();
+            fs.mkdirSync(a.shotsOut, { recursive: true });
+            fs.writeFileSync(path.join(a.shotsOut, `${sh.id}.png`), await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: W, height: H } }));
+            const meta = { id: sh.id, k, tick: f.tick, mouse: pos, select: sh.select ?? null, hero: f.hero, by: "tools/refcap/spellvis/ours_spells.mjs (shots)",
+              selected: await page.evaluate(() => __mission.selected?.id ?? null) };
+            fs.writeFileSync(path.join(a.shotsOut, `${sh.id}.json`), JSON.stringify(meta, null, 1));
+            (f.shots ??= []).push(meta);
+            await page.mouse.move(1000, 750);
+            await redraw();
+          }
         }
         meta.frames = frames;
         meta.errors = errors.splice(0);

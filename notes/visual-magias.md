@@ -496,3 +496,61 @@ o nosso (melee_p2_day): 30 unidades × 201 tiques, +0x78/+0x74/+0x70/+0x9c/+0xa8
 (st 3; a 1.ª, no k109, cortada no 6.º tique pela morte da cobra: +0x8c = 6 passa por cima, como no original),
 24 de morrer, 191 de andar, 63 de giro, a magia do cajado do herói (8) 120, e o ócio de morcegos e dragão. O HP do herói fica em
 42 nos dois.
+
+Overlay de cliques da missão (debugHitAt na MissionScene), 05/12: `#debug=hit` agora cobre a missão (cenário hit_mission_hud,
+missão 10; o lado original é tools/refcap/hit_regions/mission_hud.json, a árvore de janelas lida da memória no m10_start).
+compare.py ganhou o modo de tela inteira (FULL: papéis action + container, sem root/right_panel). Antes 90.54 %, depois 99.86 %:
+a janela da vista vai até x 864 (o original: map_view [0,0,864,768], por baixo dos 16 px da esquerda do painel; o nosso parava
+no 848); as janelas inertes do painel de x 864 (cristal 0x5cee10 0..158, barra 0x5cee88 158..238, retrato 238..480, rodapé
+0x5cef88 480..768) param o clique como no original; o "olho" [992,238,1024,274] (textos 12/13, TAB) é uma área sem ícone [est];
+o disquete (diskette.png, 32×32 em (990,444), erro médio 2.44 contra o original) agora é desenhado — era o "panel_next_hero
+faltando" da linha de base. Sobra (1070 px): o original chama de prev/next hero (textos 52/53) os retângulos que coincidem com a
+mochila e o disquete; o balão do disquete medido no original é "Main Menu" (14), então os nomes da tabela 0x4ae232 não batem
+com o uso — deixado como está.
+
+A tela parada da missão (05/12): com fala aberta, menu (e as subjanelas), Pause ou o resultado, o original desenha a tela inteira
+escurecida: cada canal 565 × 13 >> 4 (o painel de m10_menu, m10_paused, mission10_start, m10_defeat, mission_game_options = o de
+mission_hud_full assim em 99,2 % dos pixels; o retângulo branco do minimapa vira (206,207,206) = (25,51,25) em 565). A função do exe
+não foi achada [est]. O nosso: `Hud.setPauseDim` (preto a 0,23 por baixo da fala/resultado e dos menus da cena — o melhor fator linear
+contra o 565 truncado é 0,77: |d| médio no painel 2,30, com 13/16 exato 3,28); o menu da missão e as subjanelas não escurecem de novo
+(gamemenu.ts `subDim`). As capturas das ferramentas param o mundo por `MissionScene.toolFrozen` (sem a tela escurecida); antes usavam a
+pausa do jogador. SSIM antes → depois: m10_menu 0,908 → 0,936, mission10_start 0,926 → 0,950, m10_paused 0,924 → 0,949, m10_defeat
+0,842 → 0,866, mission_game_options 0,933 → 0,956, m10_menu_save 0,948 → 0,951; o painel |d| 12,3 → 3,9.
+
+Cenas fixas da missão para o visualcmp (05/12): tools/refcap/spellvis/scene_fight.json (a cena das magias — m10_mage, semente 7,
+câmera [12,30] — com o Fire Arrow e 200 tiques, a corrida da F3.2 parte 5) ganhou `shots`: telas inteiras 1024×768 em tiques fixos
+nos dois lados (orig_spells.py / ours_spells.mjs, mesmos argumentos `--spells 1 --no-base --scene .../scene_fight.json`), gravadas em
+refs/original|ours/mfix_*.png e listadas no scenarios.json com `orig_by`/`ours_by` (capture.mjs pula os `ours_by`). O mouse na mesma
+posição de tela nos dois lados (célula − câmera) × 32, 16 px acima do pé; `select` = botão direito no terreno e clique na unidade (no
+original — com o mouse parado um quadro em cima e o servidor andando 1 tique (`step`) — o clique esquerdo ainda não seleciona:
+"No units selected" nos dois cliques; por isso a cena ficou sem as telas de seleção [aberto: o clique de seleção no relógio virtual]). A cena das telas não dá os 2000 de mana ao
+herói (`mana: false`: no original a barra de mana saía 20× mais longa, mana > máxima) e o nosso herói leva o nome da criação.
+Medido (vista 848×768, câmera e tique iguais): SSIM da vista 0,904–0,906 em todos os tiques (k0..k200, |d| > 24 em 2,9 % dos pixels)
+— era 0,56–0,62 nos cenários de câmera e momento livres. O que sobra na vista: a luz do chão (o original tem uma faixa mais escura
+em x < 90 e sombras do relevo em blocos; o nosso mostra anéis de relevo que o original não tem) e a borda da névoa.
+
+O minimapa e o painel em 16 bits (05/12): o minimapa do exe (0x4ab96c) tira a cor de cada célula de graphics/interface/MiniMapData.bmp
+(52 × 14: coluna = tile >> 4, linha = tile & 15 de cima para baixo — a outra ordem erra o croma 0,138 × 0,095) × (0x60 − média das 4
+luzes) >> 5 por canal 565; o nosso usava a média dos pixels do tile (`Hud.minimapColor`). A névoa no minimapa (0x4ac414): o OU dos bits
+0xc000 das 4 células — nenhuma vista: o cristal; alguma vista agora (0x4000, posto pela visão 0x460b76 em blocos 2×2 e limpo a cada
+volta por 0x40c129): a cor cheia; só exploradas (0x8000): (a >> 1) + (b >> 1) com o cristal (aqui alfa 0,5). O retângulo da câmera
+(0x4569a3) vai de (câmera − 8) × k a + células × k − 1: 54 × 48 px como no original (o nosso tinha 49 de altura). Minimapa de
+mission_hud_full: SSIM 0,939 → 0,975, |d| 4,0 → 2,5. Os pontos: o herói sai verde (84e752) numas capturas e azul noutras no original
+[aberto]. E o painel: o original mostra tudo em RGB565 (o roxo do cristal 16,4,24 e não 19..23,5,24..30); o pipeline do HUD
+(tools/pipeline/mission.py export_hud) passa os bitmaps por menu.q565 como o menu e as janelas já faziam (menos o MiniMapData, que é
+tabela): |d| do painel mission_hud_full 2,59 → 0,73, mission_cursor_terrain 2,41 → 0,54, m10_menu 3,90 → 2,33.
+Nas telas mfix o painel do herói difere pela importação, não pelo HUD: `heroFromState` (sim/test/import_state.ts) dá ao mago o
+equipamento fixo da criação (cajado 33037 e armaduras) — o herói do m10_mage do original carrega outro cajado (ponta laranja, DMG 8–16,
+ABSORB 5, peso 2,2; o nosso DMG 0–0, ABSORB 0, ATTACK 4, peso 2,1). O estado do oráculo não traz os itens do herói [aberto: gravá-los no
+synth_spellvis para a importação].
+As telas mfix ficaram 4: mfix_k000_friend (mouse no herói), mfix_k000_hud, mfix_k120_fight, mfix_k200_hurt. A do cursor de ataque
+(mouse na cobra no k60) saiu: no original o mouse no centro da célula da cobra ainda dá a mão (nenhuma unidade sob o cursor no
+relógio virtual) e numa das corridas o original divergiu (o efeito 50 na lista das unidades, a cobra noutro lugar) — o nosso mostra
+a espada e a cobra no painel (a MissionScene mostra a unidade sob o cursor no painel, "como no original" [conferir: no original fixo
+o painel ficou com o herói]). Aberto: o mouse/clique do arnês no relógio virtual (seleção e hover).
+
+A Fireball (s02, die_orig_day × o nosso): a explosão 0xd está no mesmo lugar (centro dos pixels claros no k20: 463,7/372,3 ×
+465,2/372,1) e dura o mesmo (k15..k36, 22 tiques); o +0x74 lido no original é contador >> 1 com o contador 0 no k15 (o nosso desenha
+(contador + 1) >> 1 — trocar piorou os pixels, |d| da região 7,74 → 8,13: o quadro desenhado é o do contador seguinte). O que era de
+fato diferente: no último tique o nosso voltava ao quadro 0 (contador 22 % 11) — agora fica no último quando os passos ≤ 2 × quadros
+(k36 |d| 9,5 → 6,0). O "mais a noroeste e ~4 tiques mais longa" da rodada passada não se confirma na captura do mesmo estado.

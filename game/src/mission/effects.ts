@@ -222,7 +222,12 @@ export class Effects {
       s.scorch.done = Math.max(s.scorch.done, Math.min(cnt, s.steps));
     }
     if (k >= s.steps) return false;
+    // no último tique (contador = passos = 2 × quadros) o quadro fica no último, não volta ao 0: Fireball s02, k36 = quadro 10 no
+    // original (+0x74 = 10), o nosso voltava ao 0 (|d| na região 9,5 → 5,9); o resto da sequência já batia [o +0x74 lido é o do tique
+    // seguinte ao desenho: contador >> 1 com o contador 0 no k15]
+    // (só quando a sequência acaba ali: passos ≤ 2 × quadros; efeitos com mais passos seguem em volta)
     let fr = Math.floor(cnt / 2) % n, dy = 0;
+    if (Math.floor(cnt / 2) === n && s.steps <= 2 * n) fr = n - 1;
     if (s.kind === "teleport") fr = k % n;
     else if (s.kind === "meteor") {
       if (cnt < 8) { fr = 8; dy = -28 + 4 * cnt; } else fr = Math.min(cnt - 8, n - 1);

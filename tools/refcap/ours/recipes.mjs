@@ -133,7 +133,7 @@ async function startMission(sess, id = 10, { closeDialogs = true, pause = true, 
   // o 1o dialogo do script pode demorar alguns tiques
   await new Promise(r => setTimeout(r, 1500));
   if (closeDialogs) await closeMissionDialogs(sess);
-  if (pause) await sess.eval(() => { __mission.userPaused = true; });
+  if (pause) await sess.eval(() => { __mission.toolFrozen = true; });   // sem a tela escurecida da pausa do jogo (Hud.setPauseDim)
 }
 
 async function closeMissionDialogs(sess) {

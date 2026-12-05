@@ -2757,6 +2757,30 @@
    "orig_by": "tools/refcap/original/run_combat.py --out refs/original --prefix m10_fight_seq --full --frames 40"
   },
   {
+   "id": "mfix_k000_friend",
+   "desc": "Missao 10, cena fixa (camera [12,30], tique fixo; tools/refcap/spellvis/scene_fight.json): tique 0 (o Fire Arrow lancado), mouse sobre o heroi (cursor de amigo)",
+   "orig_by": "tools/refcap/spellvis/orig_spells.py --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_orig",
+   "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_ours"
+  },
+  {
+   "id": "mfix_k000_hud",
+   "desc": "Missao 10, cena fixa (camera [12,30], tique fixo; tools/refcap/spellvis/scene_fight.json): tique 0, mouse no painel (940,497): a vista e o HUD",
+   "orig_by": "tools/refcap/spellvis/orig_spells.py --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_orig",
+   "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_ours"
+  },
+  {
+   "id": "mfix_k120_fight",
+   "desc": "Missao 10, cena fixa (camera [12,30], tique fixo; tools/refcap/spellvis/scene_fight.json): tique 120: as cobras mordem o heroi (0x71), mouse no painel",
+   "orig_by": "tools/refcap/spellvis/orig_spells.py --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_orig",
+   "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_ours"
+  },
+  {
+   "id": "mfix_k200_hurt",
+   "desc": "Missao 10, cena fixa (camera [12,30], tique fixo; tools/refcap/spellvis/scene_fight.json): tique 200: o heroi (selecionado) ferido pelas mordidas (a vida do painel), mouse no painel",
+   "orig_by": "tools/refcap/spellvis/orig_spells.py --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_orig",
+   "ours_by": "tools/refcap/spellvis/ours_spells.mjs --spells 1 --no-base --scene tools/refcap/spellvis/scene_fight.json --out refs/spellvis/fight_ours"
+  },
+  {
    "id": "mp_hover_accept",
    "desc": "Multiplayer (New Character): mouse sobre accept",
    "scene": "menu",
@@ -13642,6 +13666,12 @@
      ]
     ]
    }
+  },
+  {
+   "id": "hit_mission_hud",
+   "desc": "[hitmap] HUD da missao 10 (falas fechadas, heroi selecionado; o original e o grupo `mission` do overlay/session.py, estado m10_start): refs/ours/hit/mission_hud.hit.json + docs/COMPARE/overlay/mission_hud_ours.png",
+   "hitmap": "mission_hud",
+   "mission": 10
   },
   {
    "id": "town_hover_none",

@@ -230,7 +230,8 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const scen = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/refcap/scenarios.json"), "utf8")).scenarios;
   if (opts.list) { for (const s of scen) console.log(`${RECIPES[s.id] || s.hitmap || s.scene || s.enter || s.mission ? "ok   " : "SEM  "} ${s.id}  ${s.desc}`); return; }
-  const todo = scen.filter(s => !opts.only || opts.only.includes(s.id));
+  // `ours_by`: o nosso lado sai de outra ferramenta (ex.: os mfix_* do tools/refcap/spellvis/ours_spells.mjs, cena de tique fixo)
+  const todo = scen.filter(s => (!opts.only || opts.only.includes(s.id)) && !(s.ours_by && !RECIPES[s.id]));
   if (opts.only) for (const id of opts.only) if (!scen.some(s => s.id === id)) console.warn(`[aviso] cenario desconhecido: ${id}`);
   fs.mkdirSync(opts.out, { recursive: true });
 

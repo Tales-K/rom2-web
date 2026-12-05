@@ -36,7 +36,8 @@ HIT = HERE / "hit_regions"
 FAMILIES = [("shop_", "loja"), ("inn", "taverna"), ("town_", "cidade"), ("globalmap", "mapa-mundi"), ("gm_", "mapa-mundi"),
             ("chargen_", "criacao"), ("mp_chargen", "criacao"), ("mp", "multijogador"), ("srv_", "multijogador"), ("menu", "menu"),
             ("load_", "menu"), ("hall", "menu"), ("credits", "menu"), ("vid", "videos"), ("briefing", "briefing"), ("dr_", "missao"),
-            ("m10", "missao"), ("m20", "missao"), ("mission", "missao")]
+            ("m10", "missao"), ("m20", "missao"), ("mission", "missao"),
+            ("mfix", "missao")]
 
 
 def family(sid: str) -> str:

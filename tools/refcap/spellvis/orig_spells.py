@@ -18,6 +18,12 @@ A corrida "base" (sem magia) dá o fundo: a diferença quadro a quadro isola o e
         [--out refs/spellvis/orig] [--minutes 1385]
 
 `--minutes`: a hora do dia no lançamento (F3.3 L2: luz de noite e de dia; Rig.set_time).
+`shots` na cena (scene_fight.json; `--no-shots` desliga): telas INTEIRAS (1024×768, com o HUD e o cursor desenhado pelo jogo) em
+tiques fixos, para o visualcmp — refs/original/<id>.png (o par do ours_spells.mjs em refs/ours/<id>.png). O mouse vai a `mouse`
+("hero", "enemy" = a unidade do tipo do alvo viva mais perto do herói, "away" = (940,497) no painel, ou [x, y]), com a mesma conta
+de tela nos dois lados (célula − câmera) × 32, 16 px acima do pé; `select` (mesmos valores) antes da tela: botão direito no terreno
+(60,470), que tira a seleção, e clique esquerdo na unidade — a seleção fica para o resto da corrida; `step` tiques depois do clique
+(a seleção do original só aparece com o servidor andando), nos dois lados.
 
 Trava ABSOLUTA da pasta principal (scratch/refcap.lock da cópia de trabalho principal, também a partir de um worktree); o jogo fecha
 no fim, também em erro. Nada de tela cheia: o arnês em janela (launch.Game, dgVoodoo em janela, vigia do modo do monitor).
@@ -195,7 +201,59 @@ class Rig:
         return None
 
 
-def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
+SHOT_AWAY = (940, 497)                                   # o painel em branco (M10["hud_blank"] do run_scenarios.py)
+SHOT_TERRAIN = (60, 470)
+
+
+def shot_pos(sc: dict, f: dict, mouse) -> tuple[int, int]:
+    """A posição de tela do mouse de um tiro (a mesma conta no ours_spells.mjs)."""
+    def px(x: float, y: float) -> tuple[int, int]:
+        cx, cy = sc["camera"]
+        return int(round((x - cx) * 32)), int(round((y - cy) * 32)) - 16
+    if mouse == "hero":
+        return px(f["hero"]["x"], f["hero"]["y"])
+    if mouse == "enemy":
+        h = f["hero"]
+        alive = [a for a in f["anim"] if a[1] == sc["target"]["type"] and a[10] == 0]
+        a = min(alive, key=lambda a: (a[2] - h["x"]) ** 2 + (a[3] - h["y"]) ** 2)
+        # o centro da CÉLULA da unidade (a cobra andando em x 25,996 com o mouse na célula 26: o original não a acha sob o cursor)
+        return px(int(a[2]) + 0.5, int(a[3]) + 0.5)
+    if mouse == "away":
+        return SHOT_AWAY
+    return int(mouse[0]), int(mouse[1])
+
+
+def take_shot(rig: Rig, sh: dict, f: dict, out: str) -> dict:
+    s, vc = rig.s, rig.vc
+    if sh.get("select"):
+        s.inp.click(*SHOT_TERRAIN, button="right")
+        vc.wait_gate(2)
+        # o cliente acha a unidade sob o mouse ao desenhar (vista +0x994): sem um quadro com o mouse em cima, o clique cai no chão
+        q = shot_pos(rig.sc, f, sh["select"])
+        s.inp.move(*q)
+        vc.wait_gate(3)
+        s.inp.click(*q)
+        vc.wait_gate(2)
+        # a seleção só aparece depois de o servidor andar (a 1.ª corrida, sem isso: "No units selected" nos dois cliques): `step`
+        # tiques aqui e no nosso — os quadros seguintes ficam `step` tiques à frente nos dois lados
+        for _ in range(int(sh.get("step", 0))):
+            vc.step(1, alive=s.g.check_alive)
+        vc.wait_gate(2)
+    pos = shot_pos(rig.sc, f, sh.get("mouse", "away"))
+    s.inp.move(*pos)
+    vc.wait_gate(4)
+    os.makedirs(out, exist_ok=True)
+    capture.grab(s.g).save(os.path.join(out, f"{sh['id']}.png"))
+    meta = {"id": sh["id"], "k": f["k"], "t16": f["t16"], "mouse": list(pos), "select": sh.get("select"), "hero": f["hero"],
+            "by": "tools/refcap/spellvis/orig_spells.py (shots)"}
+    with open(os.path.join(out, f"{sh['id']}.json"), "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, indent=1)
+    s.inp.move(*flows.MOUSE_AWAY)
+    vc.wait_gate(2)
+    return meta
+
+
+def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict, shots_out: str | None = None):
     s, p, vc, sc = rig.s, rig.p, rig.vc, rig.sc
     seed = int(sc["seed"])
     s.load(sc["state"], seed)
@@ -232,7 +290,8 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
     meta = {"spell": sid, "light": light, "hero": hero, "hero_addr": hex(ha), "t16": s.srv.time16(), "units": s.rd.units()}
     if sid is not None:
         spec = sc["spells"][str(sid)]
-        p.write(ha + 0x9A, struct.pack("<hh", 2000, 2000))   # mana (a máxima volta no próximo recálculo; o gasto vem antes)
+        if sc.get("mana", True):                              # (a cena das telas inteiras não: a barra de mana do original sai
+            p.write(ha + 0x9A, struct.pack("<hh", 2000, 2000))   # 20× mais longa com mana > máxima) mana (a máxima volta no próximo recálculo; o gasto vem antes)
         if spec.get("hurt"):
             hpmax = p.i16(ha + 0x96)
             p.write(ha + 0x94, struct.pack("<h", max(1, hpmax // 3)))
@@ -259,6 +318,9 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
             vc.call(SPELL_APPLY, inst, [ha, ta or 0, tx & 0xFF, ty & 0xFF])
     os.makedirs(out_dir, exist_ok=True)
     frames = []
+    shots: dict[int, list[dict]] = {}
+    for sh in (sc.get("shots") or []) if shots_out else []:
+        shots.setdefault(int(sh["k"]), []).append(sh)
     for k in range(int(sc["ticks"]) + 1):
         if k:
             vc.step(1, alive=s.g.check_alive)
@@ -268,6 +330,8 @@ def run(rig: Rig, sid: int | None, out_dir: str, log_all: dict):
         f = {"k": k, "t16": s.srv.time16(), "camera": rig.camera(view), "fx": rig.effects(view), "ufx": rig.unit_fx(view),
              "hero": rig.client_unit(view, hero), "target": rig.client_unit(view, tgt), "anim": rig.client_anim(view)}
         frames.append(f)
+        for sh in shots.get(k, []):
+            f.setdefault("shots", []).append(take_shot(rig, sh, f, shots_out))
     if sc.get("minutes") is not None:
         p.write(DAYNIGHT, struct.pack("<I", light["daynight_opt"]))
     meta["frames"] = frames
@@ -286,6 +350,8 @@ def main():
     ap.add_argument("--scene", default=os.path.join(HERE, "scene.json"))
     ap.add_argument("--out", default=os.path.join(REPO, "refs", "spellvis", "orig"))
     ap.add_argument("--minutes", type=int, default=None, help="hora do dia (minutos desde 0h) no lançamento; omitido = a do jogo")
+    ap.add_argument("--no-shots", action="store_true", help="sem as telas inteiras de `shots` da cena")
+    ap.add_argument("--shots-out", default=os.path.join(REPO, "refs", "original"))
     a = ap.parse_args()
     sc = json.load(open(a.scene, encoding="utf-8"))
     if a.minutes is not None:
@@ -300,7 +366,7 @@ def main():
             for sid in runs:
                 d = os.path.join(a.out, "base" if sid is None else f"s{sid:02d}")
                 try:
-                    run(rig, sid, d, log_all)
+                    run(rig, sid, d, log_all, None if a.no_shots else a.shots_out)
                 except Exception:  # noqa: BLE001
                     log_all[str(sid)] = {"error": traceback.format_exc()}
                     traceback.print_exc()

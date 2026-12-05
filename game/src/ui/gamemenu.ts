@@ -68,11 +68,14 @@ export function openGameMenu(game: Game, ctx: GameMenuContext = {}): MenuWindow 
   const kit = fallbackKit();
   const hasHero = !!game.state.hero;
   const SUBDIM = 0.22;   // cidade: o original escurece o fundo ~22% (town_esc_menu / town_save_screen: razão 0,78) e uma só vez ao abrir subjanelas
+  // na missão, nenhum: a tela parada já sai escurecida a 13/16 pela cena (Hud.setPauseDim), uma vez só, também com as subjanelas
+  // abertas (mission_game_options, m10_menu_save/load: o painel com o mesmo 13/16 do m10_menu)
+  const subDim = m ? 0 : SUBDIM;
   type Entry = [label: string, fn: () => void, enabled?: boolean];
-  const saveE: Entry = ["~Save Game", () => sub(w => openSaveGame(game, parent, { mission: m ? () => m.snapshot() : undefined, missionTitle: m?.title, onClose: w, onSaved: () => close(), dim: SUBDIM })), hasHero];
-  const loadE: Entry = ["~Load Game", () => sub(w => openLoadGame(game, parent, { onClose: w, dim: SUBDIM, onLoad: slot => { close(); loadSlotAndGo(game, slot); } }))];
+  const saveE: Entry = ["~Save Game", () => sub(w => openSaveGame(game, parent, { mission: m ? () => m.snapshot() : undefined, missionTitle: m?.title, onClose: w, onSaved: () => close(), dim: subDim })), hasHero];
+  const loadE: Entry = ["~Load Game", () => sub(w => openLoadGame(game, parent, { onClose: w, dim: subDim, onLoad: slot => { close(); loadSlotAndGo(game, slot); } }))];
   const optE: Entry = ["Game ~Options", () => sub(w => openGameOptions(game, parent, { onClose: w, onChange: s => m?.onSettingsChanged?.(s) }))];
-  const sndE: Entry = ["Sou~nd Options", () => sub(w => openSoundOptions(game, parent, { onClose: w, dim: SUBDIM, mission: !!m }))];
+  const sndE: Entry = ["Sou~nd Options", () => sub(w => openSoundOptions(game, parent, { onClose: w, dim: subDim, mission: !!m }))];
   const entries: Entry[] = m ? [saveE, loadE, optE, sndE] : [saveE, loadE, sndE];
   // itens do original na missão (refs/original/mission_menu.png): Save, Load, Game Options, Sound Options, Quest Objectives,
   // End Quest, Return to Game. Na cidade (refs/original/town_esc_menu.png, 19/10): Save Game, Load Game, Sound Options, Abort Game,
@@ -101,7 +104,7 @@ export function openGameMenu(game: Game, ctx: GameMenuContext = {}): MenuWindow 
       ["~Return to Game", () => { ab2.close(); close(); }],
     ];
     const col2 = new ItemColumn(new Container());
-    const ab2 = openWindow(parent, kit, { w: 288, h: 224, dim: SUBDIM, artScale: 1, offset: -4, onKey: e => col2.key(e), onClose: back });
+    const ab2 = openWindow(parent, kit, { w: 288, h: 224, dim: subDim, artScale: 1, offset: -4, onKey: e => col2.key(e), onClose: back });
     void loadMenuKit().then(() => {
       if (ab2.closed) return;
       ab.forEach(([lbl, fn, enabled], i) => {

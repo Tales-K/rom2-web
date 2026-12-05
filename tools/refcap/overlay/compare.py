@@ -1,4 +1,4 @@
-"""Coincidencia das areas clicaveis ORIGINAL x NOSSO, por tela e por regiao (quadro 640x480).
+"""Coincidencia das areas clicaveis ORIGINAL x NOSSO, por tela e por regiao (quadro 640x480; a missao na tela inteira, `FULL`).
 
     python compare.py [tela ...]
 
@@ -29,7 +29,9 @@ OUT = os.path.join(hitcmp.ROOT, "docs", "COMPARE", "overlay")
 SCREENS = ["menu", "menu_load", "menu_server", "menu_cutscenes", "menu_hall", "mp_newchar", "chargen_a", "chargen_b", "town_plagat",
            "town_kaarg", "town_druids", "town_esc", "town_esc_save", "town_esc_load", "town_esc_options", "town_esc_abort", "inn_plagat",
            "inn_kaarg", "shop_plagat", "shop_kaarg", "shop_druids", "globalmap", "menu_credits", "mp_chargen_a",
-           "town_talk", "inn_talk", "town_kaarg_talk"]
+           "town_talk", "inn_talk", "town_kaarg_talk", "mission_hud"]
+# telas comparadas na tela inteira (1024x768): papeis aceitos e os conteineres genericos que nao contam (o fundo de tudo)
+FULL = {"mission_hud": {"roles": ("action", "container"), "skip": ("root", "right_panel")}}
 MIN_PX = 4   # abaixo disso e ruido de mascara (registrado a parte)
 # concordância ANTES das correções desta frente (1ª comparação, 19/10; menu_server/save contavam o campo de texto como ação)
 BEFORE = {"menu": 100.0, "menu_load": 89.92, "menu_server": 39.86, "menu_cutscenes": 88.46, "menu_hall": 32.44, "mp_newchar": 23.98,
@@ -46,7 +48,8 @@ NOT_VERIFIED = [
     "existente), fora da conta.",
     "Taverna de Kaarg: o nosso tem 4 frequentadores e o original (save derivado kaarg_30) 3 — diferença de CONTEÚDO da campanha, não de geometria.",
     "Telas não visitadas no original: menu_load_delete (confirmação), mp_chargen_b, inn_druids (save druids_60 derruba o exe na taverna), "
-    "Uimoir (viagem automática), Options do menu principal (não existe), toda a missão (fora do escopo).",
+    "Uimoir (viagem automática), Options do menu principal (não existe). Missão: só o HUD com o herói selecionado (mission_hud, tela inteira; "
+    "janelas e retângulos do 0x4ae232, sem as células do inventário/livro e a fala).",
     "Dicas (hover sem clique) do original aparecem listadas por tela, mas o nosso mapa só registra clique: as dicas do nosso não foram comparadas.",
 ]
 
@@ -57,14 +60,16 @@ def bbox(m):
 
 
 def analyse(screen):
-    o, on, ro, od = hitcmp.orig_map(screen, roles=("action",))
-    oh, _, _, _ = hitcmp.orig_map(screen, roles=("hint", "cond"))
-    a, an = hitcmp.ours_map(screen)
+    fu = FULL.get(screen)
+    full = fu is not None
+    o, on, ro, od = hitcmp.orig_map(screen, roles=fu["roles"] if fu else ("action",), full=full, skip=fu["skip"] if fu else ())
+    oh, _, _, _ = hitcmp.orig_map(screen, roles=("hint", "cond"), full=full)
+    a, an = hitcmp.ours_map(screen, full=full)
     if a is None:
         return None
     oc, ac = o > 0, a > 0
     # pixels de clique CONDICIONAL no original (celula com item, seta acesa, linha existente): fora da conta para os dois
-    ocond, _, _, _ = hitcmp.orig_map(screen, roles=("cond",))
+    ocond, _, _, _ = hitcmp.orig_map(screen, roles=("cond",), full=full)
     ign = ocond > 0
     ac = ac & ~ign
     a = np.where(ign, 0, a)
@@ -113,18 +118,20 @@ def analyse(screen):
     res["ours_partial"] = [{"ours": an[j], "outside_px": int(((a == j) & ~oc).sum())} for j in a_ids
                            if a2o[j] and int(((a == j) & ~oc).sum()) > 0]
     # so-dica no original
-    _, hn, hr, _ = hitcmp.orig_map(screen, roles=("hint", "cond"))
+    _, hn, hr, _ = hitcmp.orig_map(screen, roles=("hint", "cond"), full=full)
     res["hint_only"] = [{"orig": hn[i] + (" [condicional]" if hr[i] == "cond" else " [dica]"), "px": int((oh == i).sum()),
                          "ours_clickable_px": int(((oh == i) & ac).sum())} for i in np.unique(oh) if i]
-    draw_diff(screen, o, a, oc, ac, same, conflict, only_o, only_a)
+    draw_diff(screen, o, a, oc, ac, same, conflict, only_o, only_a, full)
     return res
 
 
-def draw_diff(screen, o, a, oc, ac, same, conflict, only_o, only_a):
-    base = np.zeros((480, 640, 3), np.uint8)
+def draw_diff(screen, o, a, oc, ac, same, conflict, only_o, only_a, full=False):
+    W, H = (1024, 768) if full else (640, 480)
+    base = np.zeros((H, W, 3), np.uint8)
     raw = os.path.join(OUT, f"{screen}_raw.png")
     if os.path.exists(raw):
-        base = (np.asarray(Image.open(raw).convert("RGB"))[144:624, 192:832] * 0.35).astype(np.uint8)
+        im = np.asarray(Image.open(raw).convert("RGB"))
+        base = ((im if full else im[144:624, 192:832]) * 0.35).astype(np.uint8)
     d = base.copy()
     d[same] = (d[same] * 0.4 + np.array([0, 150, 0]) * 0.6).astype(np.uint8)
     d[only_o] = (255, 40, 40)
@@ -135,25 +142,25 @@ def draw_diff(screen, o, a, oc, ac, same, conflict, only_o, only_a):
         fp = os.path.join(OUT, p)
         if os.path.exists(fp):
             im = Image.open(fp).convert("RGB")
-            if im.size == (1024, 768):
+            if im.size == (1024, 768) and not full:
                 im = im.crop((192, 144, 832, 624))
-            elif im.size != (640, 480):
-                im = im.resize((640, 480))
+            elif im.size != (W, H):
+                im = im.resize((W, H))
             panels.append(im)
         else:
-            panels.append(Image.new("RGB", (640, 480)))
+            panels.append(Image.new("RGB", (W, H)))
     panels.append(Image.fromarray(d))
-    out = Image.new("RGB", (1920, 500), (20, 20, 20))
+    out = Image.new("RGB", (3 * W, H + 20), (20, 20, 20))
     dr = ImageDraw.Draw(out)
     for k, (im, t) in enumerate(zip(panels, ("ORIGINAL (memoria)", "NOSSO (#debug=hit)", "DIFERENCA verde=igual vermelho=so original azul=so nosso amarelo=regiao diferente"))):
-        out.paste(im, (640 * k, 20))
-        dr.text((640 * k + 4, 4), t, fill=(255, 255, 255))
+        out.paste(im, (W * k, 20))
+        dr.text((W * k + 4, 4), t, fill=(255, 255, 255))
     out.save(os.path.join(OUT, f"{screen}_diff.png"))
 
 
 def md(results, missing):
     L = ["# Áreas clicáveis: ORIGINAL (memória do allods2.exe) × NOSSO (`#debug=hit`)", "",
-         "Gerado por `tools/refcap/overlay/compare.py`. Quadro 640×480. Concordância = pixels em que os dois clicam na MESMA região ÷ pixels em que "
+         "Gerado por `tools/refcap/overlay/compare.py`. Quadro 640×480 (mission_hud: a tela inteira, janelas contam como área). Concordância = pixels em que os dois clicam na MESMA região ÷ pixels em que "
          "qualquer um clica. (a) só o original clica, (b) só o nosso clica, (c) forma (IoU, deslocamento das bordas esq/topo/dir/base em px), "
          "(d) prioridade (os dois clicam, região vencedora diferente). Imagens: `<tela>_diff.png` (original | nosso | diferença).", "",
          "| tela | antes | concordância | px original | px nosso | (a) só original | (b) só nosso | (d) conflito | condicional |",

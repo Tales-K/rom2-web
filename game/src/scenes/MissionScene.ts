@@ -11,6 +11,7 @@
 import { loadSlotAndGo, openLoadGame } from "../ui/saveui";
 import { Container, Graphics, Rectangle, Sprite, Texture, type Text, type FederatedPointerEvent } from "pixi.js";
 import { Scene, SCREEN_H, SCREEN_W } from "../core/scene";
+import { pixiHitLabel } from "../ui/hitdebug";
 import type { HeroState, MissionParams, MissionResult, Settings } from "../core/state";
 import type { MissionSave } from "../core/savedata";
 import { makeText } from "../ui/text";
@@ -112,6 +113,8 @@ export default class MissionScene extends Scene {
   private paused = false;
   private menuPaused = false;
   private userPaused = false;
+  /** parada das ferramentas (capturas do refcap, fuzzer do QA): para a simulação como a pausa, mas sem a tela escurecida da pausa do jogo */
+  private toolFrozen = false;
   private ended = false;
   private pendingOutcome: { ok: boolean; cause: number } | null = null;
   private result?: MissionResultEx;
@@ -162,6 +165,9 @@ export default class MissionScene extends Scene {
   private fog!: Fog;
   /** zoom discreto (1 ou 2) */
   private zoom = 1;
+  /** overlay das áreas clicáveis (ui/hitdebug.ts, `#debug=hit`): a tela inteira, pelo teste de acerto do Pixi e os rótulos do HUD */
+  readonly debugHitFrame = "1024" as const;
+  debugHitAt(x: number, y: number): string { return pixiHitLabel(this.game.app, x, y); }
   /** o restore do save falhou no meio: esta cena não segue (a missão recomeça numa cena nova) */
   private abandoned = false;
   private get vw(): number { return VIEW_W / this.zoom; }
@@ -261,7 +267,10 @@ export default class MissionScene extends Scene {
     const mask = new Graphics().rect(0, 0, VIEW_W, VIEW_H).fill(0xffffff);
     this.worldLayer.addChild(this.view.root);
     this.worldLayer.mask = mask;
-    const hit = new Graphics().rect(0, 0, VIEW_W, VIEW_H).fill({ color: 0x000000, alpha: 0.001 });
+    // a janela da vista do original vai até x 864 (hit_regions/mission_hud.json: map_view [0,0,864,768]), por baixo dos 16 px da
+    // esquerda do painel (que não são de nenhuma janela do painel) [est: a câmera do clique nessa faixa = a mesma conta da vista]
+    const hit = new Graphics().rect(0, 0, PANEL_X + 16, VIEW_H).fill({ color: 0x000000, alpha: 0.001 });
+    hit.label = "map_view";
     hit.eventMode = "static";
     hit.on("pointerdown", e => this.onPointerDown(e));
     hit.on("pointerup", e => this.onPointerUp(e));
@@ -295,9 +304,13 @@ export default class MissionScene extends Scene {
     this.unitNames = (await this.game.data.tryJson<{ lines: string[] }>("data/texts/unitname.json"))?.lines;
     if (/(^#|[#&?])debug=cheats(&|$)/.test(location.hash) && !this.settings.cheats) { this.settings.cheats = true; this.game.state.saveSettings(); }
     const map = this.data.map;
-    // cor do tile × luz da célula como o minimapa do exe (0x4ab96c: (0x60 − média das 4 luzes)/32, limitado a 255) — frente RELEVO
+    // cor do tile × luz da célula como o minimapa do exe (0x4ab96c: a cor de MiniMapData.bmp × (0x60 − média das 4 luzes) >> 5 por
+    // canal 565, Hud.minimapColor; sem a imagem, a média do tile)
     this.hud.buildMinimap(map.w, map.h, (x, y) => {
-      const c = this.view.tileColor[(map.tiles[y * map.w + x] ?? 0) & 0x1fff] ?? 0x303030, g = this.view.relief.cellGain(x, y);
+      const tile = map.tiles[y * map.w + x] ?? 0, g = this.view.relief.cellGain(x, y);
+      const mm = this.hud.minimapColor(tile, Math.round(g * 32));
+      if (mm !== undefined) return mm;
+      const c = this.view.tileColor[tile & 0x1fff] ?? 0x303030;
       const ch = (s: number) => Math.min(255, Math.trunc(((c >> s) & 255) * g));
       return (ch(16) << 16) | (ch(8) << 8) | ch(0);
     });
@@ -350,7 +363,7 @@ export default class MissionScene extends Scene {
     setMissionMenuContext(this.menuContext());
     installGameHotkeys(this.game);
     const qaHook = import.meta.env.DEV ? (window as unknown as { __qa?: { freezeNext?: boolean } }).__qa : undefined;
-    if (qaHook?.freezeNext) { qaHook.freezeNext = false; this.userPaused = true; }   // fuzzer: compara o estado carregado antes de despausar
+    if (qaHook?.freezeNext) { qaHook.freezeNext = false; this.toolFrozen = true; }   // fuzzer: compara o estado carregado antes de despausar
     this.ready = true;
     // depuração no console: __mission.world, __mission.hero, __mission.runtime, __mission.inv
     if (import.meta.env.DEV) (window as unknown as { __mission: unknown }).__mission = this;
@@ -1622,7 +1635,9 @@ export default class MissionScene extends Scene {
     this.scrollCamera(dtMs);
 
     // simulação em passo fixo; pausa durante mensagens, menus e no fim
-    const running = !this.paused && !this.menuPaused && !this.userPaused && !this.hud.dialogOpen && !this.ended && !modalOpen();
+    const stopped = this.paused || this.menuPaused || this.userPaused || this.hud.dialogOpen || this.ended || modalOpen();
+    this.hud.setPauseDim(stopped);
+    const running = !stopped && !this.toolFrozen;
     if (running) {
       this.acc += Math.min(dtMs, 250) * this.gameSpeed;
       this.elapsed += Math.min(dtMs, 250);
@@ -1649,7 +1664,7 @@ export default class MissionScene extends Scene {
     this.view.update({ x: this.cam.x, y: this.cam.y, w: this.vw, h: this.vh }, now);
     this.updateAmbience();
     if ((this.world.tick & 3) === 0 || !running) {
-      this.hud.updateMinimapFog(this.fog.explored, !this.fog.enabled);
+      this.hud.updateMinimapFog(this.fog.explored, this.fog.visible, !this.fog.enabled);
       this.hud.updateMinimap(this.world, { x: this.cam.x, y: this.cam.y, w: this.vw, h: this.vh }, u => this.view.isVisible(u));
       // morte da unidade ativa: o comando volta ao herói; selecionada morta: volta à ativa
       const wasActive = this.active;
@@ -1836,7 +1851,7 @@ export default class MissionScene extends Scene {
 
   /** Salva no slot (como o menu faz) e devolve o resumo do estado salvo; a simulação fica parada. */
   qaSave(slot: number): unknown {
-    this.userPaused = true;
+    this.toolFrozen = true;
     const summary = this.qaSummary();
     const r = this.game.state.saveToSlot(slot, "QA fuzz", snapshotMission(this.id, this.built, this.uiState()), this.data.texts?.sections?.briefing?.[0]?.text.split(/\n\s*\n/)[0]?.trim());
     return { ok: r.ok, summary };
@@ -1860,7 +1875,7 @@ export default class MissionScene extends Scene {
     return { ok: true, to };
   }
 
-  qaFreeze(on: boolean): void { this.userPaused = on; }
+  qaFreeze(on: boolean): void { this.toolFrozen = on; }
 
   /** Ambiente sonoro (mission/ambient.ts): a vista é a célula do canto da tela (inteira, como +0x5c/+0x60 do exe); fogo = células das Walls of Fire. */
   private updateAmbience(): void {
