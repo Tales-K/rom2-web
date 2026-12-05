@@ -270,3 +270,19 @@ armaduras, escudos, joias, poções e pergaminhos; 4 nos cajados e roupas de mag
 `gridCompare` (Shop_GridSortCaller 0x4b8443 → qsort 0x4b6a3c), e `idx` continua o índice do servidor para os pacotes. (4) Livro e olho
 medidos no original com o anel de som (`audio_scenarios.py shop_panel`, `refs/audio/shop_panel.json`): clique, Q e B no livro tocam
 ibook ao abrir e ao fechar (igual); clique e Tab no olho tocam click00 (prio 0xdc, 0x4aea40); o nosso não tocava nada.
+
+**Fechamento da F4 (05/12, contra o parágrafo do plano).** Medido na linha de base F0 do mesmo dia (originais recapturados, o nosso no
+commit 6078db3 + a parte 6; `npm run visualcmp`, docs/COMPARE/visualcmp.md). O critério era SSIM ≥ 0,98 nas cenas fixas e overlay de
+cliques 100 %.
+- **Vale.** Cidades: 91 cenários `town_*` fixos com SSIM médio 0,985 (eram 0,975 em 55 no começo da F4). Hovers 0,986 (47), falas
+  0,986 (19), cliques nos prédios 0,981 (22). Overlay 100 % em Plagat, Kaarg e acampamento, no menu Esc e nas 4 janelas dele, e nas
+  3 falas. Loja: overlay 100 % nas 3; etiquetas, plaquetas, encantados, ordem da grade e livro/olho pelo exe (partes 5–6). Taverna:
+  overlay 100 % em Plagat. Dicas 0,959–0,975: o texto da dica é sorteado, então o resto é conteúdo.
+- **Abaixo do alvo, por conteúdo sorteado e não por regra.** Loja 0,964 (39; SSIM da interface 0,928): o estoque sai do `rand()`
+  semeado pelo relógio no original, e o lojista está num quadro de gesto sorteado. O maior elemento divergente é a grade, com
+  "extra no nosso" = itens diferentes. Taverna 0,958 (23): frequentadores e gestos sorteados (o maior bloco é a cena, 436..840 ×
+  292..632). Para medir a regra nessas telas falta semear os dois lados igual (estoque e cena): hoje não dá.
+- **Fica.** (1) A taverna dos druidas, à espera de um save real do acampamento. `dr_inn*` e `innprobe_druids_60m_*` ainda são do
+  save derivado, que derruba o original. (2) A taverna de Kaarg tem uma 4ª carta clicável no nosso (`card_3`, 3072 px em 320,416–368,480)
+  que o original, no `kaarg_30`, não tem: overlay 91,4 %. É a população da taverna nesse estado; conferir a regra de quem aparece.
+  (3) `town_druids_press_inn` 0,955 e `town_kaarg_press_inn`: o quadro do clique no prédio.
