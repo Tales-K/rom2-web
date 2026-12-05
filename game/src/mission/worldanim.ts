@@ -10,7 +10,7 @@
  *     ≥ 10000 = sem sombra) e as planas (Flat: pontes, fogueira, símbolo) não têm sombra.
  * Só os blocos de 16×16 células visíveis são animados/desenhados.
  */
-import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Assets, Container, Rectangle, Sprite, Texture, type Filter } from "pixi.js";
 import type { Game } from "../core/game";
 import { ANIM_UNIT_MS } from "./animTiming";
 import type { Relief } from "./relief";
@@ -314,9 +314,13 @@ export class WorldAnim {
   }
 
   /** O nível de sombra de cada objeto/estrutura (o tint do sprite pela célula; a camada B é filha e o acompanha). */
-  applyShade(tintAt: (x: number, y: number) => number, visibleOnly = false): void {
-    if (visibleOnly) { for (const k of this.visibleChunks) for (const it of this.chunks[k] ?? []) it.sprite.tint = tintAt(it.cx ?? 0, it.cy ?? 0); return; }
-    for (const list of this.chunks) for (const it of list ?? []) it.sprite.tint = tintAt(it.cx ?? 0, it.cy ?? 0);
+  applyShade(tintAt: (x: number, y: number) => number, visibleOnly = false, filtersAt?: (x: number, y: number) => Filter[] | null): void {
+    const set = (it: { sprite: Sprite; cx?: number; cy?: number }) => {
+      it.sprite.tint = tintAt(it.cx ?? 0, it.cy ?? 0);
+      if (filtersAt) { const f = filtersAt(it.cx ?? 0, it.cy ?? 0); if (it.sprite.filters !== f) it.sprite.filters = f; }
+    };
+    if (visibleOnly) { for (const k of this.visibleChunks) for (const it of this.chunks[k] ?? []) set(it); return; }
+    for (const list of this.chunks) for (const it of list ?? []) set(it);
   }
 
   /** Atualiza visibilidade por bloco e o quadro dos animados visíveis. `view` em px do mundo; `now` em ms. */

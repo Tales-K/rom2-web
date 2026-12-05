@@ -87,6 +87,13 @@ interface AreaFx { sprites: { s: Sprite; cx: number; cy: number }[]; atlas: Grid
 export class Effects {
   /** efeitos do cliente (0x406f43: depois das sombras e antes das unidades) e a Poison Cloud */
   readonly layer = new Container();
+  /** O tint dos sprites .16a (todos os efeitos do cliente: Palette 1 no projectiles.reg) e dos .256 (flechas e catapultas), posto pela
+   *  vista. O .16a é desenhado com a paleta própria em modo 4 (0x47cb3b: 0x42339e(0x10, 4, 0) — a cor × (n + 1)/16, sem a cor da hora e
+   *  sem nível de sombra) pelo blit 0x45889b (+ fundo × (15 − n)/16): 0x427ef0 com a paleta 0 em todos os desenhos (a lista de efeitos
+   *  0x406f43 → +0x28(0, 0, 0) → 0x46cb7b → +0x18; as áreas 0x40af69; o vapor e as brasas no passe dos objetos). */
+  tint16a = 0xffffff;
+  tint256 = 0xffffff;
+  private fxTint(def: PrDef | undefined): number { return def?.src.endsWith(".256") ? this.tint256 : this.tint16a; }
   /** áreas do passe do chão (Wall of Fire, Wall of Earth: 0x40af69 com o passe 1, junto dos ladrilhos) */
   readonly groundLayer = new Container();
   private wj?: WorldJson;
@@ -191,6 +198,7 @@ export class Effects {
     if (!def || !atlas) return;
     const s = new Sprite(atlas.frame(0));
     s.anchor.set(0.5);
+    s.tint = this.fxTint(def);
     const baseY = y * TILE - (opts.lift ?? 0) - this.heightAt(x, y);
     s.position.set(x * TILE, baseY);
     s.visible = this.isCellVisible(x, y);
@@ -346,6 +354,7 @@ export class Effects {
         if (def && atlas) {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
+          s.tint = this.fxTint(def);
           f = { sprite: s, def, atlas, born: this.world.tick, lastX: p.x, lastY: p.y, spell: p.spell?.id, type: Number(id),
             px: p.x, py: p.y, ptx: p.x, pty: p.y };
           f.fl = this.flightOf(p, Number(id));
@@ -495,7 +504,7 @@ export class Effects {
       r.tick = tick;
       const vis = this.isCellVisible(r.x / TILE, r.y / TILE) || (!!r.to && !!this.world.get(r.to) && this.isVisible(this.world.get(r.to)!));
       const tex = r.atlas.frame(r.frame + r.color * 5);
-      while (r.sprites.length < r.pts.length) { const s = new Sprite(tex); s.anchor.set(0.5); this.layer.addChild(s); r.sprites.push(s); }
+      while (r.sprites.length < r.pts.length) { const s = new Sprite(tex); s.anchor.set(0.5); s.tint = this.tint16a; this.layer.addChild(s); r.sprites.push(s); }
       r.sprites.forEach((s, j) => {
         const pt = r.pts[j];
         s.visible = vis && !!pt;
@@ -543,6 +552,7 @@ export class Effects {
         for (const [cx, cy] of cells) {
           const s = new Sprite(atlas.frame(0));
           s.anchor.set(0.5);
+          s.tint = this.fxTint(def);
           (look.ground ? this.groundLayer : this.layer).addChild(s);
           fx.sprites.push({ s, cx, cy });
         }
@@ -577,7 +587,7 @@ export class Effects {
       const k = y * this.scorch.w + x;
       live.add(k);
       let s = this.steamFx.get(k);
-      if (!s) { s = new Sprite(atlas.frame(0)); s.anchor.set(0.5); s.zIndex = (y + 1) * TILE - 7; this.objLayer.addChild(s); this.steamFx.set(k, s); }
+      if (!s) { s = new Sprite(atlas.frame(0)); s.anchor.set(0.5); s.tint = this.tint16a; s.zIndex = (y + 1) * TILE - 7; this.objLayer.addChild(s); this.steamFx.set(k, s); }
       s.texture = atlas.frame(frame);
       s.position.set((x + 0.5) * TILE, (y + 0.5) * TILE - this.heightAt(x + 0.5, y + 0.5));
       s.visible = this.isCellVisible(x + 0.5, y + 0.5);
@@ -590,7 +600,7 @@ export class Effects {
       const k = y * this.scorch.w + x;
       lit.add(k);
       let s = this.flameFx.get(k);
-      if (!s) { s = new Sprite(fire.frame(0)); s.anchor.set(0.5); s.zIndex = (y + 1) * TILE - 5; this.objLayer.addChild(s); this.flameFx.set(k, s); }
+      if (!s) { s = new Sprite(fire.frame(0)); s.anchor.set(0.5); s.tint = this.tint16a; s.zIndex = (y + 1) * TILE - 5; this.objLayer.addChild(s); this.flameFx.set(k, s); }
       s.texture = fire.frame(frame);
       s.position.set((x + 0.5) * TILE, (y + 0.5) * TILE - this.heightAt(x + 0.5, y + 0.5));
       s.visible = this.isCellVisible(x + 0.5, y + 0.5);
@@ -613,7 +623,7 @@ export class Effects {
     if (!atlas) return;
     for (let i = 0; i < tr.pts.length; i++) {
       let s = tr.sprites[i];
-      if (!s) { s = new Sprite(); s.anchor.set(0.5); this.layer.addChild(s); tr.sprites[i] = s; }
+      if (!s) { s = new Sprite(); s.anchor.set(0.5); s.tint = this.tint16a; this.layer.addChild(s); tr.sprites[i] = s; }
       const [px, py] = tr.pts[i]!;
       s.texture = atlas.frame(i);
       s.position.set(px * TILE, py * TILE - FLY_H - this.heightAt(x, y));
@@ -689,7 +699,7 @@ export class Effects {
       const c = p.z > 0 ? fx.back : fx.front!;
       const i = p.z > 0 ? nb++ : nf++;
       let s = c.children[i] as Sprite | undefined;
-      if (!s) { s = new Sprite(); s.anchor.set(0.5); c.addChild(s); }
+      if (!s) { s = new Sprite(); s.anchor.set(0.5); s.tint = this.fxTint(def); c.addChild(s); }
       s.texture = atlas.frame(Math.min(p.frame, def.count - 1));
       s.position.set(p.x, p.y - p.z);
       s.visible = true;

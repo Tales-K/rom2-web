@@ -264,6 +264,25 @@ Lacunas que valem para várias magias:
     contador 0xffff − 160 no tique 160 depois da carga: posto na carga. Portado: no início da cena os efeitos com id ≠ 0 entram na lista
     +0x130 (contador 0xffff). Captura nova (l5_ours_night): u62 nos tiques 0–64 nos dois, a aura igual; SSIM do quadro 0,788 → 0,803.
     Unidades vistas só depois: o contador conta da carga e não do 1.º avistamento [est].
+  - **O azul da noite (05/12):** não falta azul. O "bem menos azul" era o quadro k0 das nossas capturas: o arnês põe a hora
+    (`view.timeShift`) e a vista só a desenha depois do 1.º tique — do k1 em diante a razão B/R da vista é 1,59 (original 1,63),
+    pixel a pixel (k30, m10, 23:05): N − O = +3,9 / +3,6 / +4,9 (R, G, B), e de dia +4,4 / +3,0 / +4,8 — a mesma sobra de dia e de
+    noite. Parte dela é a tela de 16 bits do original (565: R e B em passos de 8,23, G de 4,05 — os valores 0, 8, 16, 24, 33, 41…
+    da captura; o truncamento tira ~2,5 de R/B e ~1,5 de G em média), não portada.
+  - **O brilho dos efeitos e a cor da hora por nível (05/12):** os .16a (todos os efeitos do cliente, Palette 1 no projectiles.reg)
+    ganham a paleta própria em modo 4 (0x47cb3b → 0x42339e(0x10, 4, 0): cor × (n + 1)/16, sem a cor da hora e sem nível) e o blit
+    0x45889b soma o fundo × (15 − n)/16 (a tabela DAT_0061f5b8, bloco 1 + n); todo desenho passa a paleta 0 a 0x427ef0 (a lista de
+    efeitos 0x406f43 → +0x28(0, 0, 0) → 0x46cb7b → +0x18; Wall of Fire / Wall of Earth / Poison Cloud em 0x40af69; vapor e brasas no
+    passe dos objetos; as partículas presas à unidade em 0x4632a1). O nosso desenhava × 1,55 (o ganho medido) mais a cor da hora: a
+    Wall of Fire saía branca. Agora × 1 sem a cor (as partículas da unidade também sem o nível dela: o nível foi do contêiner para o
+    sprite). A cor da hora saiu do filtro do mundo: soma-se nos contêineres dos objetos/unidades e do chão (filtro só quando ≠ 0), o
+    terreno em malha a põe inteira antes do brilho, as sombras ficam sem ela (a tabela k sobre a tela) e o sprite de nível k ≠ ambiente
+    ganha o que falta, tint·(kAmb − k)/16 (Light: a árvore acesa (93,5; 108,9; 102,8) → (93,5; 117,4; 137,1), original (92,2;
+    117,6; 137,3)). Números (região / brilho N − O), p6 → p9: noite base 2,67 → 2,59; 1 19,9/−1,1 → 20,3/−0,6; 2 21,0/+0,2 →
+    19,4/0,0; 3 25,6/+12,8 → 16,8/+2,0; 14 14,2/+10,4 → 12,2/+8,0; 15 22,6/−14,8 → 21,1/−13,8. Dia base 2,93 → 2,87; 1 21,7/+2,7 →
+    19,4/+0,2; 2 19,7/+3,9 → 16,8/+0,9; 3 24,5/+13,6 → 16,6/+2,8; 14 12,8/+9,5 → 12,3/+9,0; 15 14,5/−4,2 → 14,0/−4,8. O que sobra na
+    Darkness não é a cor: no original o escuro cai no k2–k4 (o efeito u36 no alvo 24597 já no k2), no nosso só no k16 — o momento da
+    magia, a conferir; a Light de noite, idem (a área).
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a

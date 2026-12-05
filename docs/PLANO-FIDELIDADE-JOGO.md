@@ -585,6 +585,11 @@ no original (era 4–16), fases iguais, partida a 0,5 px.
 **O Shield da carga (2026-12-05)**: o servidor reenvia o 0x88 de cada efeito ativo na primeira vez que manda a unidade ao jogador
 (Server_Event 0x502019, 0x50d947) — no save carregado, todos; o nosso põe esses efeitos na lista +0x130 no início da cena (a aura do
 Shield da abertura no herói da m10_mage, como no original). `human_pal.json` sai de `tools/build_all.sh` (passo 7, mission.py).
+**O brilho dos efeitos (2026-12-05)**: os efeitos .16a são desenhados pela paleta própria em modo 4 (0x47cb3b; cor × 1, sem a cor da
+hora, sem nível; blit 0x45889b) — o nosso os clareava × 1,55 e somava a cor da hora (a Wall of Fire branca: região 25,6 → 16,8 e
+brilho +12,8 → +2,0 de noite). A cor da hora saiu do filtro do mundo para os contêineres dos objetos/unidades, com o que falta por nível
+no sprite (a árvore na Light igual ao original). O azul da noite não faltava (o k0 das capturas é antes da hora; B/R 1,59 × 1,63);
+sobra +4 por canal de dia e de noite, parte do 565 do original. Falta: o momento da Darkness/Light (k2–4 no original, k16 no nosso).
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

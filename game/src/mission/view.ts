@@ -39,10 +39,12 @@ const WORLD_GAIN = 1.55;
 /** O ganho do filtro do mundo: a paleta de nível k = 0 das 16 do sprite (0x42339e caso 2: cor × 2·(16 − k)/16). O sprite com sombra
  *  (unidades, objetos, estruturas, sacos) leva o tint (16 − k)/16 do nível da célula (mission/lightmap.ts `cellShade`: de dia k = 3
  *  → × 1,625, de noite k = 8 → × 1, a unidade sob o cursor k = 0 → × 2); o terreno tem o seu (a malha divide por este ganho) e o que
- *  não tem nível (terreno plano, efeitos) fica no ganho medido `WORLD_GAIN` [est]. */
+ *  não tem nível (terreno plano, flechas e catapultas .256) fica no ganho medido `WORLD_GAIN` [est]; os efeitos .16a vão a × 1 (exe). */
 const PALETTE_GAIN = 2;
 const gray = (f: number): number => { const c = Math.max(0, Math.min(255, Math.round(255 * f))); return (c << 16) | (c << 8) | c; };
 const BASE_TINT = gray(WORLD_GAIN / PALETTE_GAIN);
+/** Os efeitos .16a (paleta própria em modo 4, 0x47cb3b): a cor × 1, sem a cor da hora — com o ganho do filtro do mundo, × 1/2. */
+const FX16A_TINT = gray(1 / PALETTE_GAIN);
 /** tint do nível de sombra k (0..16) */
 const SHADE_TINT = Array.from({ length: 17 }, (_, k) => gray((16 - k) / 16));
 
@@ -96,6 +98,27 @@ export class MapView {
   /** mundo iluminado (terreno, chão, sombras, objetos, unidades, luz): recebe o ganho de brilho do original */
   readonly lit = new Container();
   private litFilter = (() => { const f = new ColorMatrixFilter(); f.brightness(PALETTE_GAIN, false); return f; })();
+  /** A cor da hora dos sprites com paleta (objetos, estruturas, unidades: 0x42339e modo 2 com o 4.º argumento 1) e do terreno plano:
+   *  somada só a eles (os efeitos .16a e as sombras não a levam), ligada só quando a cor não é 0 (`applyTint`). */
+  private hourFilters = [new ColorMatrixFilter(), new ColorMatrixFilter(), new ColorMatrixFilter()];
+  /** A cor da hora (0..255) e o nível do ambiente da última `applyTint`; o que falta somar ao sprite de nível k além do contêiner:
+   *  tint·(kAmb − k)/16 (antes do ganho), um filtro por nível, só quando k ≠ kAmb e há cor. Negativo (Darkness) satura em 0 antes da
+   *  soma do contêiner: erro ≤ tint·(k − kAmb)/16 no canal escuro [est]. */
+  private hourTint: readonly [number, number, number] = [0, 0, 0];
+  private hourK = 0;
+  private hourDelta: ({ f: ColorMatrixFilter; list: ColorMatrixFilter[] } | undefined)[] = [];
+  private hourDeltaOf(k: number): ColorMatrixFilter[] | null {
+    const t = this.hourTint;
+    if (k === this.hourK || (t[0] === 0 && t[1] === 0 && t[2] === 0)) return null;
+    let d = this.hourDelta[k];
+    if (!d) { const f = new ColorMatrixFilter(); d = this.hourDelta[k] = { f, list: [f] }; this.setDelta(k); }
+    return d.list;
+  }
+  private setDelta(k: number): void {
+    const d = this.hourDelta[k]; if (!d) return;
+    const m = d.f.matrix, g = (this.hourK - k) / 16 / 255, t = this.hourTint;
+    m[4] = t[0] * g; m[9] = t[1] * g; m[14] = t[2] * g; d.f.matrix = m;
+  }
   /** a sombra por célula dos sprites (0x404a2a; `updateShade`) e a assinatura do que a fez (ambiente, áreas Light/Darkness) */
   private base: Uint8Array | null = null;
   private areaMask: Uint16Array | null = null;
@@ -161,7 +184,7 @@ export class MapView {
     // cliente e a Poison Cloud, e só então as unidades/objetos (as partículas presas à unidade vão dentro dela)
     this.lit.addChild(this.terrain, this.ground, this.effects.groundLayer, this.shadows, this.effects.layer, this.sorted);
     // sem nível de sombra no exe conhecido: o ganho medido (os sprites com nível levam o tint deles; `updateShade`)
-    this.ground.tint = BASE_TINT; this.effects.groundLayer.tint = BASE_TINT; this.effects.layer.tint = BASE_TINT;
+    this.ground.tint = BASE_TINT; this.effects.tint16a = FX16A_TINT; this.effects.tint256 = BASE_TINT;
     this.lit.filters = [this.litFilter];
     this.root.addChild(this.lit, this.bars, this.fx);
     // os eventos da simulação são consumidos (e esvaziados) pela cena antes do desenho: espiamos o push para os efeitos
@@ -475,8 +498,11 @@ export class MapView {
       this.updateSprite(u, v, now, fx.stone);
       // o nível de sombra da célula (0x404a2a, view+0xb0 → 3.º argumento do desenho 0x4632a1, vtable+0x28); só a unidade sob o cursor
       // vai a 0 (0x4632a1: view+0x994 == this e sem item na mão app+0x3f4 → nível 0; aqui `hoverId` já é 0 ao arrastar); a selecionada não
-      v.root.tint = SHADE_TINT[u.id === this.hoverId ? 0 : this.shadeAt(u.cx, u.cy)]!;
-      v.sprite.filters = null;
+      // no sprite (e na camada B, filha dele), não no contêiner: as partículas presas à unidade não levam nível (0x4632a1 → +0x18 com a
+      // paleta 0, modo 4)
+      const k = u.id === this.hoverId ? 0 : this.shadeAt(u.cx, u.cy);
+      if (v.sheet) v.sprite.tint = SHADE_TINT[k]!;
+      v.sprite.filters = this.hourDeltaOf(k);
       this.effects.unitLook(fx, v.sprite);   // buffs do motor antigo ou efeitos do exe (+0x20)
       if (v.shadow.visible) {
         v.shadow.texture = v.sprite.texture;
@@ -537,16 +563,22 @@ export class MapView {
   }
 
   /** A cor da hora (0x474d98 DAT_006226c0..c2) somada à paleta antes do nível (0x42339e): o sprite com nível k fica (cor + tint)·2(16 − k)/16.
-   *  Aqui o filtro do mundo soma tint·2(16 − k)/16 com o k do ambiente (b >> 2) a tudo o que é desenhado — exato no ambiente, um pouco
-   *  menos azul nas células acesas e na unidade sob o cursor [est] —, e o terreno desconta isso e soma o tint antes do brilho (exato). */
+   *  Aqui o filtro da hora (`hourFilters`, nos contêineres dos objetos/unidades, do chão e do terreno plano) soma tint·2(16 − k)/16 com o
+   *  k do ambiente (b >> 2) — exato no ambiente, um pouco menos azul nas células acesas e na unidade sob o cursor [est] —, o terreno em
+   *  malha soma o tint antes do brilho (exato), e os efeitos .16a (modo 4) e as sombras (a tabela k sobre o que já está na tela) não a
+   *  levam. As partículas presas às unidades e o vapor/as brasas ficam no contêiner das unidades e levam a do ambiente [est]. */
   private applyTint(tint: readonly [number, number, number], b: number): void {
     const k = Math.min(16, b >> 2), f = (2 * (16 - k)) / 16;
     const off = [tint[0] * f / 255, tint[1] * f / 255, tint[2] * f / 255] as const;
-    const mtx = this.litFilter.matrix;
-    mtx[4] = off[0]; mtx[9] = off[1]; mtx[14] = off[2];
-    this.litFilter.matrix = mtx;
+    for (const f of this.hourFilters) { const m = f.matrix; m[4] = off[0] / PALETTE_GAIN; m[9] = off[1] / PALETTE_GAIN; m[14] = off[2] / PALETTE_GAIN; f.matrix = m; }
+    const on = off.some(v => v !== 0), [fs, fg, ft] = this.hourFilters as [ColorMatrixFilter, ColorMatrixFilter, ColorMatrixFilter];
+    this.hourTint = [tint[0], tint[1], tint[2]]; this.hourK = k;
+    for (let i = 0; i < this.hourDelta.length; i++) this.setDelta(i);
+    this.sorted.filters = on ? [fs] : null;
+    this.ground.filters = on ? [fg] : null;
+    this.terrain.filters = on && !this.terrainMesh ? [ft] : null;
     this.effects.stoneBias(off, PALETTE_GAIN);   // o cinza do Stone Curse não leva a cor da hora (modo 5 sem ela)
-    this.terrainMesh?.setTint(tint, off, PALETTE_GAIN);
+    this.terrainMesh?.setTint(tint, [0, 0, 0], PALETTE_GAIN);
   }
 
   /** Altura (px) da unidade no seu ponto (bilinear do exe). */
@@ -616,8 +648,9 @@ export class MapView {
       }
       this.terrainMesh?.setLights(m);
     } else this.terrainMesh?.setLights(null);
-    if (all) this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!);
-    else if (this.win || hadLights) this.worldAnim?.applyShade((x, y) => SHADE_TINT[this.shadeAt(x, y)]!, true);
+    const tintAt = (x: number, y: number) => SHADE_TINT[this.shadeAt(x, y)]!, deltaAt = (x: number, y: number) => this.hourDeltaOf(this.shadeAt(x, y));
+    if (all) this.worldAnim?.applyShade(tintAt, false, deltaAt);
+    else if (this.win || hadLights) this.worldAnim?.applyShade(tintAt, true, deltaAt);
   }
   /** nível de sombra (0..16) da célula: o das luzes na vista, senão a base; fora do mapa ou antes da 1.ª conta, o de dia (14 >> 2) */
   private shadeAt(x: number, y: number): number {
