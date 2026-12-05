@@ -435,5 +435,18 @@ export function sanitizeCampaign(v: unknown): CampaignState | undefined {
     ...(o.ended ? { ended: true } : {}),
     ...(o.hall && typeof o.hall === "object" && Number.isFinite((o.hall as { seconds?: number }).seconds) && Number.isFinite((o.hall as { kills?: number }).kills)
       ? { hall: { seconds: Math.max(0, Math.floor((o.hall as { seconds: number }).seconds)), kills: Math.max(0, Math.floor((o.hall as { kills: number }).kills)) } } : {}),
+    ...(() => { const c = sanitizeCompanions(o.companions); return c ? { companions: c } : {}; })(),
   };
+}
+
+/** `CampaignState.companions` vindo do save: só entradas com os quatro vetores numéricos (exp e sk com 6). */
+function sanitizeCompanions(v: unknown): CampaignState["companions"] {
+  if (!v || typeof v !== "object") return undefined;
+  const out: NonNullable<CampaignState["companions"]> = {};
+  const ints = (a: unknown, n?: number) => (Array.isArray(a) && (n === undefined || a.length === n) && a.every(x => typeof x === "number" && Number.isFinite(x)) ? (a as number[]).map(x => x | 0) : null);
+  for (const [k, c] of Object.entries(v as Record<string, Record<string, unknown>>)) {
+    const exp = ints(c?.exp, 6), sk = ints(c?.sk, 6), kills = ints(c?.kills);
+    if (exp && sk && kills && typeof c.total === "number" && Number.isFinite(c.total)) out[k] = { exp, total: c.total | 0, sk, kills: kills.map(x => x >>> 0) };
+  }
+  return Object.keys(out).length ? out : undefined;
 }

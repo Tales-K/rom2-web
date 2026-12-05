@@ -22,7 +22,10 @@ import { createHeroRec, heroSpells, heroStats, type MissionData } from "../../mi
 import type { HeroState } from "../../core/state";
 import { DEFAULT_FAME, fameScore, hallStatsOf, hallXp, insertFame, recordHallStats } from "../hall";
 import { applyQueue, ensureCampaign, queueResult, type ProgressLike } from "../progress";
-import type { CampaignData, CampaignState, PoolItem, ShopsData } from "../types";
+import type { CampaignData, CampaignState, CompanionCarry, PoolItem, ShopsData } from "../types";
+import { companionCarries } from "../../mission/setup";
+import { loadData, startRun } from "../../sim/test/loader";
+import type { Unit } from "../../sim/world";
 
 interface NodeProc { exitCode?: number; getBuiltinModule(name: string): unknown; }
 const proc = (globalThis as unknown as { process: NodeProc }).process;
@@ -466,6 +469,30 @@ console.log("\n[8. regiões clicáveis das cidades = teste de clique do exe (not
   check(by("druids/", 96)?.speech === "druidinnkeeper" && !regions("druids/").some(r => r.name === "trainer"), "acampamento: 96 = druidinnkeeper, sem escola");
   // nenhuma regra de campanha de treino/escola (o Scenario.dll não tem; o exe não tem tela de treino)
   check(!/school|train/i.test(JSON.stringify(Object.keys(data))), "campaign.json sem bloco de escola/treino");
+}
+
+console.log("\n[9. Igles/Dina levam o registro de uma missão à outra (exe 0x4ebd5f: o modelo 0x21..0x3f fica no jogador)]");
+{
+  const d30 = await loadData(30);
+  const fresh = (carry?: Record<string, CompanionCarry>) => {
+    const r = startRun(d30, undefined, undefined, { companions: [10002, 10003], carry });
+    return { r, igles: r.b.host.units.get(10002)!, dina: r.b.host.units.get(10003)! };
+  };
+  const a = fresh();
+  check(!!a.igles && !!a.dina && a.igles.exeBase && a.dina.exeBase, "Igles e Dina nascem pela criação portada");
+  // a missão dá experiência (a subida de nível do 0x5128cb mexe em +0x23c, +0x130, +0x116 e nos abates +0x1a8)
+  const grow = (u: Unit) => { u.rec.f23c[1] += 40000; u.rec.f130 += 400000; u.rec.skBase[1] += 12; u.rec.kills = [(3 << 16) | 207]; };
+  grow(a.igles); grow(a.dina);
+  const carry = companionCarries(a.r.b);
+  check(eq(Object.keys(carry).sort(), ["22", "23"]), "a vitória guarda os dois pelo npc (22 Igles, 23 Dina)");
+  check(eq(sanitizeCampaign({ ...newCampaign(data, { mage: false, female: false }, 7), companions: carry })?.companions, carry), "o registro deles passa pelo saneamento do save");
+  const b = fresh(carry), c = fresh();
+  for (const [n, u0, u1, u2] of [["Igles", a.igles, b.igles, c.igles], ["Dina", a.dina, b.dina, c.dina]] as const) {
+    check(eq([...u1.rec.f23c], [...u0.rec.f23c]) && u1.rec.f130 === u0.rec.f130 && eq([...u1.rec.skBase], [...u0.rec.skBase]) && eq(u1.rec.kills, u0.rec.kills),
+      `${n}: experiência +0x23c/+0x130, habilidades-base e abates voltam na missão seguinte`);
+    check(u1.maxHp > u2.maxHp && u1.hp === u1.maxHp && u1.rec.f94 === u1.rec.f96, `${n}: o nível sobe a vida máx. (${u2.maxHp} → ${u1.maxHp}) e entra com vida cheia`);
+  }
+  check(b.dina.maxMana > c.dina.maxMana && b.dina.mana === b.dina.maxMana, `Dina: mana máx. pelo nível (${c.dina.maxMana} → ${b.dina.maxMana}) e cheia`);
 }
 
 console.log(`\n${passes} ok, ${failures} falha(s)`);

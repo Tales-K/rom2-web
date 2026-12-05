@@ -9,11 +9,11 @@
  * Vitória/derrota também podem ser pedidas: `fail` mata o herói (falha causa 2 do motor).
  */
 import type { HeroState } from "../../core/state";
-import { spawnFromTemplate } from "../../mission/setup";
+import { companionCarries, spawnFromTemplate } from "../../mission/setup";
 import { attachFollowers } from "../../sim/behaviors";
 import type { Unit } from "../../sim/world";
 import { partyForMission } from "../engine";
-import type { CampaignState } from "../types";
+import type { CampaignState, CompanionCarry } from "../types";
 import { loadData, run, startRun, type Run } from "../../sim/test/loader";
 import { campaignData, makeImmortal, sceneVars, settle } from "../../sim/test/pilot";
 import { fxAuditor, type FxAudit } from "./fxaudit";
@@ -34,6 +34,8 @@ export interface PilotResult {
   skillExp?: Record<string, number>;
   /** a mochila e o corpo do herói ao fim (MissionScene.leave → syncItems: lidos do registro, sem os itens de missão) */
   items?: { inventory: HeroState["inventory"]; equipment: HeroState["equipment"] };
+  /** vitória real: o registro de Igles/Dina para a missão seguinte (MissionScene.leave → `CampaignState.companions`) */
+  companions?: Record<string, CompanionCarry>;
   /** a missão tem piloto real (realpilot.ts) e ele não venceu: o motivo (a missão seguiu no modo forçado) */
   realFail?: string;
   /** quem o motor mandou e quem realmente apareceu no mundo da missão */
@@ -63,7 +65,7 @@ export async function buildMissionRun(game: PilotGame, id: number): Promise<{ r:
   const seed: Record<number, number> = {};
   for (const [k, v] of Object.entries(camp.vars)) if (Number(k) < 752) seed[Number(k)] = v;   // MissionScene: variáveis de cenário da campanha
   const party = partyForMission(camp, campaignData);
-  const r = startRun(data, hero, seed, { companions: party.companions.map(c => c.unit) });
+  const r = startRun(data, hero, seed, { companions: party.companions.map(c => c.unit), carry: camp.companions });
   const mercs: Unit[] = [];
   // como a MissionScene (Server_InnNpcTemplate 0x4f36c0: a criação pelo modelo e +0x14c = o id do NPC)
   for (const m of party.mercs) { const u = spawnFromTemplate(r.b, data, m.template, { exe: true }); if (u?.exeBase) u.rec.f14c = m.merc & 0xffff; if (u) mercs.push(u); }
@@ -98,7 +100,8 @@ export async function pilotMission(game: PilotGame, id: number, o: PilotOpts = {
 }
 /** cópia dos campos que o estado do jogo absorve (o jogo não pode mexer no resultado guardado) */
 const copyOf = (r: PilotResult): PilotResult =>
-  ({ ...r, vars: { ...r.vars }, skillExp: r.skillExp && { ...r.skillExp }, items: r.items && JSON.parse(JSON.stringify(r.items)) as PilotResult["items"] });
+  ({ ...r, vars: { ...r.vars }, skillExp: r.skillExp && { ...r.skillExp }, items: r.items && JSON.parse(JSON.stringify(r.items)) as PilotResult["items"],
+    companions: r.companions && JSON.parse(JSON.stringify(r.companions)) as PilotResult["companions"] });
 
 async function pilotMissionOnce(game: PilotGame, id: number, o: PilotOpts, realOn: boolean): Promise<PilotResult> {
   const plan = PLANS[id];
@@ -159,6 +162,7 @@ function result(game: PilotGame, id: number, r: Run, party: PilotResult["party"]
     kills: killsOf(r), ticks: r.ticks, cause: r.outcome && !r.outcome.ok ? r.outcome.cause : 0, party, run: r, fx,
     skillExp: ok && h.heroInfo ? { ...h.heroInfo.skillExp } : undefined,
     items: ok && mode === "real" ? itemsOf(game, r) : undefined,
+    companions: ok && mode === "real" ? companionCarries(r.b) : undefined,
   };
 }
 

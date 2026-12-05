@@ -17,7 +17,8 @@ import { almStructRecs, type AlmStructInput } from "../sim/exe/structs";
 import { buildSpell, type BuffKind, type SpellJsonLike, type SpellTable } from "../sim/spells";
 import { ANIM_BASE, timingFor, type AnimTable } from "./animTiming";
 import { MissionHost, type HostCallbacks } from "./host";
-import { applyAlmHealth, applyCreatedRec, createHeroUnit, createMapUnit, heroItem, recStats } from "./unitcreate";
+import { applyAlmHealth, applyCompanionCarry, applyCreatedRec, companionCarryOf, createHeroUnit, createMapUnit, heroItem, recStats } from "./unitcreate";
+import type { CompanionCarry } from "../campaign/types";
 import { NO_EXE_DATA, type ItemRec, type UnitRec, type WorldRec } from "../sim/exe/types";
 import { itemById, itemDelete, weaponByName } from "../sim/exe/items";
 import { baseItemId, enchantOf, itemDefOf, itemFromKey } from "../sim/itemkey";
@@ -502,18 +503,20 @@ export const COMPANION_TEMPLATE: Record<number, { template: number; name: string
 };
 
 /** Cria uma unidade do jogador pelo template (serverId) do data.bin, ao lado do herói; devolve undefined se o template/sprite faltar. */
-export function spawnFromTemplate(b: BuiltMission, data: MissionData, templateId: number, opts: { scriptId?: number; name?: string; exe?: boolean } = {}): Unit | undefined {
+export function spawnFromTemplate(b: BuiltMission, data: MissionData, templateId: number, opts: { scriptId?: number; name?: string; exe?: boolean; carry?: CompanionCarry } = {}): Unit | undefined {
   const tpl = data.templates?.[String(templateId)] as (TemplateJson & { typeId?: number }) | undefined;
   if (!tpl?.typeId) return undefined;
   const kind = templateSpriteKey(tpl, data);
   let stats = statsFor(tpl.typeId, String(tpl.name ?? kind), tpl, data.stats, !!data.anim[kind]?.Z);
   // `exe`: a criação portada do modelo cru (sim/exe/create.ts, como as unidades do mapa): atributos do registro, tipo +0xe do herói
   const created = opts.exe ? createMapUnit(b.world.exeWorld, tpl, stats) : null;
+  // o companheiro que volta de uma missão (exe 0x4ebd5f): a experiência e as habilidades dele por cima do modelo
+  if (created && opts.carry) { applyCompanionCarry(b.world.exeWorld, created.rec, opts.carry); created.stats = recStats(created.rec, created.stats); }
   if (created) stats = created.stats;
   // `npc` = id do template: retrato pela boneca do template (mission/portraitrules.ts) e auditoria (campaign/test/units_audit.ts)
   const u = b.world.spawn({ kind, typeId: created && tpl.kind === "hero" ? created.rec.f0e : tpl.typeId, player: b.hero.player, x: b.hero.cx, y: b.hero.cy + 1, stats, npc: templateId,
     timing: timingFor(data.anim[kind], stats, tpl.dyingTime as number | undefined), scriptId: opts.scriptId ?? 0, name: opts.name ?? stats.name });
-  if (created) { applyCreatedRec(u.rec, created.rec); u.exeBase = true; }
+  if (created) { applyCreatedRec(u.rec, created.rec); u.rec.kills = [...created.rec.kills]; u.exeBase = true; }
   if (opts.scriptId) b.host.bindUnit(opts.scriptId, u);
   return u;
 }
@@ -525,13 +528,25 @@ const COMPANION_NPC: Record<number, number> = { 10002: 22, 10003: 23 };
  *  Server_InnNpcCreate 0x4f312a: Human_CreateByName 0x5143e4 → 0x5145d1 com herói = 1 (o modelo "Fighter_Hero"/"Mage_Hero", tipo
  *  0x21..0x24) pela criação portada (`createMapUnit`, atributos-base/experiência/livro no registro: `exeBase`) e +0x14c = o NPC. A
  *  variante do estágio (NPC × 10 + 9998 + estágio ÷ 10, quando há modelos NPC × 10 + 10001..10009) não está nos dados exportados. */
-export function spawnCompanions(b: BuiltMission, data: MissionData, scriptIds: number[]): Unit[] {
+export function spawnCompanions(b: BuiltMission, data: MissionData, scriptIds: number[], carry: Record<string, CompanionCarry> = {}): Unit[] {
   const out: Unit[] = [];
   for (const id of scriptIds) {
     const c = COMPANION_TEMPLATE[id];
-    const u = c ? spawnFromTemplate(b, data, c.template, { scriptId: id, name: c.name, exe: true }) : undefined;
+    // o registro da missão anterior (campanha: `CampaignState.companions` pelo npc) — sem ele, o do modelo (a 1.ª entrada no grupo)
+    const u = c ? spawnFromTemplate(b, data, c.template, { scriptId: id, name: c.name, exe: true, carry: carry[String(COMPANION_NPC[id])] }) : undefined;
     if (u && COMPANION_NPC[id]) u.rec.f14c = COMPANION_NPC[id]! & 0xffff;
     if (u) out.push(u); else console.warn(`[missão] sem template para o companheiro ${id}`);
+  }
+  return out;
+}
+
+/** Na vitória, o registro de Igles/Dina (unidades 10002/10003 vivas do lado do herói, criadas pela porta) para a missão seguinte, pelo
+ *  npc (`CampaignState.companions`; exe 0x4ebd5f: o modelo 0x21..0x3f fica no jogador). */
+export function companionCarries(b: BuiltMission): Record<string, CompanionCarry> {
+  const out: Record<string, CompanionCarry> = {};
+  for (const [id, npc] of Object.entries(COMPANION_NPC)) {
+    const u = b.host.units.get(Number(id));
+    if (u && u.alive && u.exeBase && u.player === b.hero.player) out[String(npc)] = companionCarryOf(u.rec);
   }
   return out;
 }

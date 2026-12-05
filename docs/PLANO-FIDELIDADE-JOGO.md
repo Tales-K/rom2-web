@@ -753,6 +753,26 @@ diante: o herói que chega lá é o da 30 (as forçadas não dão XP, skillExp n
 combates longos; a 53 e as 63–110 seguem sem plano. Falta: um herói forte o bastante para o meio da campanha (medir no original o
 herói nos pontos de passagem, ou recompensa real das forçadas) e planos das restantes.
 
+**Parte 6 (2026-12-05): Igles e Dina levam o registro de uma missão à outra.** Achado ao procurar por que a Dina morre (causas 3/4):
+ela entrava em toda missão com 26 de vida e 186 de mana (o modelo 10230 recém-criado, sem experiência), e o Igles com 158, por mais
+missões que tivessem feito. No exe, a troca de mapa da vitória (0x4ebd5f, chamada pelo 0x4852d8) percorre as unidades do jogador:
+quem não tem modelo +0xe em 0x21..0x3f sai (0x5161eb: os mercenários), e herói, Igles e Dina ficam, com vida e mana cheias (+0x94 =
++0x96, +0x9a = +0x9c), sem os efeitos (+0x20), +0x13c = 0 e a ação zerada (0x5105e6); o Server_InnNpcCreate 0x4f312a só recria o npc
+que já não está no jogador, e o save (0x4ec732 → 0x52d16b) grava as unidades de cada jogador. Nós recriávamos os dois do modelo em
+cada missão. Agora a vitória guarda em `CampaignState.companions` (pelo npc) a experiência +0x23c[0..5], o total +0x130, as
+habilidades-base +0x116 e os abates +0x1a8 (`companionCarries`), e a missão seguinte os põe por cima do registro criado
+(`applyCompanionCarry`: o livro pelo novo poder 0x51c3e4, o recálculo 0x51366b — vida e mana máx. pelo nível log(+0x130 / 5000 + 1)
+— e vida e mana cheias), na MissionScene, no e2e e no saneamento do save. Teste: test:campaign seção 9 (com +400 000 de experiência a
+vida máx. do Igles vai de 158 a 260, a da Dina de 26 a 62 e a mana dela de 186 a 299). [est] Os itens deles (mochila e corpo) voltam
+aos do modelo (o piloto não lhes dá itens).
+O piloto real comanda os aliados pelo PartyControl (a ordem troca o modo de IA e o pensamento do exe continua: revide, magias
+automáticas da Dina), como a MissionScene, em vez de congelá-los (`suspended` desligava o pensamento deles — um estado que o jogador
+não tem); o inimigo atacado que não perde vida em 15 s (com 20 s de ataque) fica de lado por 60 s, contando também quando a ordem de
+ataque some por até 3 s no recálculo do caminho; o mago inimigo (quem tem mana) perto é o primeiro alvo.
+Conferido sem divergência no jogo: a causa 5 da 32 é o T1/T5 do script → "Swarm 2" pelo AI_GroupCommandDispatch portado (o
+espadachim corre 42 células até (71,13) assim que sobram ≤ 2 dos 5 bandidos, ou o grupo chega a 4 dele); o piloto, que luta com os
+bandidos a 25 células dele, não o alcança — é o plano, não a regra.
+
 ### F7 — Acabamento
 Efeito real das opções do jogo (#28), som e música por região, vídeos não comparados (#30), contagem de mortes da fama (#18), atalhos
 extras (F10, Home, =, −, H, F: manter só se o usuário quiser), formato do save e o que ele guarda (névoa).

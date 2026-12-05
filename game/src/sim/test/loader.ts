@@ -3,6 +3,7 @@
  * exatamente como a MissionScene (mission/setup.ts `loadMissionData`).
  */
 import { buildMission, defaultHero, loadMissionData, spawnCompanions, summonFactoryFor, type BuiltMission, type MissionData } from "../../mission/setup";
+import type { CompanionCarry } from "../../campaign/types";
 import type { HeroState } from "../../core/state";
 import { attachFollowers, installMissionAi } from "../behaviors";
 import type { ScriptLogLevel } from "../../script";
@@ -49,7 +50,7 @@ export interface Run {
 }
 
 /** Monta a missão como a cena (buildMission + installMissionAi; o desfecho pelo servidor, exe/outcome.ts). */
-export function startRun(data: MissionData, hero: HeroState = defaultHero(), seedVars?: Record<number, number>, opts: { companions?: number[]; seed?: number } = {}): Run {
+export function startRun(data: MissionData, hero: HeroState = defaultHero(), seedVars?: Record<number, number>, opts: { companions?: number[]; seed?: number; carry?: Record<string, CompanionCarry> } = {}): Run {
   const r: Run = { b: undefined as unknown as BuiltMission, data, outcome: null, messages: [], subs: new Map(), gold: 0, logs: [], ticks: 0 };
   r.b = buildMission(data, hero, {
     message: n => r.messages.push(n),
@@ -62,7 +63,7 @@ export function startRun(data: MissionData, hero: HeroState = defaultHero(), see
   }, { seed: opts.seed });
   if (seedVars) for (const [k, v] of Object.entries(seedVars)) r.b.host.scenarioVars.set(Number(k), v);
   // Igles (10002) / Dina (10003) do grupo: como a cena (spawnParty + attachFollowers antes do installMissionAi)
-  if (opts.companions?.length) attachFollowers(r.b.world, r.b.hero, spawnCompanions(r.b, data, opts.companions));
+  if (opts.companions?.length) attachFollowers(r.b.world, r.b.hero, spawnCompanions(r.b, data, opts.companions, opts.carry));
   installMissionAi(r.b.world, { spells: data.spells, difficulty: hero.difficulty, heroSpellIds: (hero.spells ?? []).map(Number), summonFactory: summonFactoryFor(data) });
   return r;
 }
