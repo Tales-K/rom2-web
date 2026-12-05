@@ -68,14 +68,17 @@ function replay(tr: Trace): { steps: number; bad: Map<string, string[]> } {
       const ours = innPatrons(st, D, s.town!).map(p => p.code >>> 0);
       if (!eq(ours, s.patrons)) note("taverna", `${where} estágio ${st.vars[768]}: nossos ${ours.map(c => c.toString(16))} ≠ DLL ${s.patrons!.map(c => c.toString(16))}`);
       // só a lista da chegada vai ao Server_InnNpcCreate (0x48b885); a 2.ª leitura, depois das conversas, é a da tela
-      if (tr.steps[i - 1]?.op !== "talk") for (const c of s.patrons!) { const n = decodeInnCode(c).npc; if (PARTY_NPC(n) && !party.includes(n)) party.push(n); }
+      if (tr.steps[i - 1]?.op !== "talk") {
+        for (const c of s.patrons!) { const n = decodeInnCode(c).npc; if (PARTY_NPC(n) && !party.includes(n)) party.push(n); }
+        joinFromInn(st, D, s.town!);   // o nosso: a abertura da taverna (exe 0x48b885), não a entrada na cidade
+      }
     } else if (s.op === "talk") {
       const p = innPatrons(st, D, s.town!).find(x => (x.code >>> 0) === s.code);
       if (!p) note("taverna", `${where}: frequentador ${s.code!.toString(16)} não está na nossa taverna`);
       else if (p.kind === 1 || p.kind === 2) toggleHire(st, D, p.merc!);
       else talkTo(st, D, p);
     } else if (s.op === "leave") { leaveTown(st, s.town!); video = -1; }
-    else if (s.op === "enter") { enterLocation(st, [s.kind!, s.id!]); if (s.kind === "T") joinFromInn(st, D, s.id!); }
+    else if (s.op === "enter") enterLocation(st, [s.kind!, s.id!]);
     else if (s.op === "setvar") { setVar(st, s.var!, s.value!); pending.push([s.var!, s.value!]); }
     else if (s.op === "win") {
       const out = onMissionResult(st, D, { id: s.id!, outcome: "complete", scenarioVars: pending });

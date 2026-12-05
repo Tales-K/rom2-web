@@ -122,3 +122,23 @@ Cada cenário de scenarios.json pode ter `roi: [x0,y0,x1,y1]`: o `compare.py` ca
 
 ## ROI por botão e cenários `srv_*`/`mp2_*` (frente MENU-2, 19/10)
 `python tools/refcap/menu2_specs.py` (idempotente) gera os cenários e acrescenta `roi` (caixa de cada botão Ok/Cancel/Yes/No) aos cenários existentes de Load/Save/Sound/Game Options/confirmação; `.venv\Scripts\python.exe tools/refcap/run_all.py --only <ids> -- --out docs/COMPARE/menu2 --shift 0` e leia `ssim_roi` em `docs/COMPARE/menu2/report.json` (o `report.json` é sobrescrito a cada execução: rode todos os ids de uma vez). Cenários de menu aceitam `pre` com `click`/`dblclick`/`key`/`type`/`move`/`wait` (mesma sintaxe do original).
+
+## F4 — cidades e prédios (frente F6/F4, 05/12)
+Linha de base nova (o nosso de 05/12 contra `refs/original`, 55 cenários `town_*` fixos, sem as sequências, Esc/Save/Options):
+SSIM médio 0,975. Cenas paradas e hovers 0,984–0,994; os piores são as telas que abrem a janela de dica (taverna apertada
+`town_press_inn` 0,916, Kaarg 0,891, loja 0,926, `town_tip` 0,950) e as falas (0,955–0,975; as de Kaarg com ~19 % divergente).
+Captura numa worktree: Vite com `cacheDir` fora do `node_modules` (junção) e outra porta; `capture.mjs --url … --out <pasta>`,
+`compare.py --ours <pasta> --out <pasta>`.
+
+**Parte 1: a janela de dica.** Medido nas capturas do original (casamento de molde e bordas da moldura):
+- a caixa "Show tips next time" é o quadro pequeno do `radiob.256` (`radio_05` ligada, `radio_04` desligada, 16×16), erro 0,1 nas
+  5 telas: taverna (393,304), cidade (561,304), loja (397,402), criação B (393,584) e A (465,288). O nosso era um quadrado desenhado.
+- o rótulo começa 21 px à direita da caixa e 2 px abaixo, palavra a palavra com 8 px visíveis entre elas (nas 5 telas).
+- cidade e taverna: a moldura tem 304×192 (não 308), 1 px mais à direita (x = 328 / 160); o texto mantém a largura de 262; o CLOSE
+  em (w − 111, h − 31).
+- Resultado (erro médio dentro da janela, antes → depois): cidade 21,8 → 9,8; taverna 25,9 → 11,5; criação 13,5 → 12,3 e 5,5 → 4,2;
+  loja 27,8 → 26,1; fora da janela igual. SSIM: `town_tip` 0,950 → 0,973, `inn_tip` 0,916 → 0,945, `town_press_inn` 0,916 → 0,944,
+  `town_kaarg_press_inn` 0,891 → 0,919, `shop_tip` 0,924 → 0,926, `mp_chargen_a/b_tip` 0,985/0,969 → 0,988/0,972.
+- Sobra na janela: o espaçamento das palavras do corpo justificado (cada linha difere 13–25 mesmo no melhor deslocamento; a regra de
+  justificação do original não foi lida) e o bloco de texto da loja. O CLOSE laranja na nossa `inn_tip` é da receita (o mouse fica
+  sobre o botão), não do jogo.

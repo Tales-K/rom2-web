@@ -118,8 +118,13 @@ Configuração no DLL, geração no exe. 4 cidades × 4 prateleiras `{min, max, 
 - **Itens de Igles/Dina (0x4ebd5f guarda a unidade inteira).** O registro de missão a missão leva também o corpo (`unitBody`:
   +0x74/+0x78/slots) e a mochila (+0x7c, `packEntries`); na volta o corpo é vestido pelo 0x512638 no lugar do do modelo e a
   mochila refeita. Teste: seção 9 (corpo com uma peça a menos e mochila com 2 itens voltam iguais). Sem [est].
-- **Observado, não verificado no fluxo normal:** num save derivado, Igles só foi criado ao entrar na estalagem (voltar a Kaarg
-  pelo mapa não o criou); o nosso `joinFromInn` o junta ao entrar na cidade. Conferir num save de vitória real da 21.
+- **Quando o Igles entra (medido, 05/12).** O 0x48b885 (mensagem 0x42b) é a ABERTURA DA TAVERNA, não a entrada na cidade: põe a
+  tela +0x104/+0x108/+0x10c (as tavernas 0x49a428 Plagat, 0x49bd95 Kaarg, 0x49e187 acampamento; id 0x44c) e manda o ScenarioEnterInn
+  ao Server_InnNpcCreate 0x4f312a, cujo único outro chamador é a volta da vitória (0x4852d8, o npc de vars[773]; só a 40 o grava, a
+  Dina). No original (harness, kaarg_30): no load, no mapa e de volta a Kaarg pelo mapa o jogador do herói só tem o npc 21; com a
+  taverna aberta, 21 e 22. O nosso `joinFromInn` saiu do `enterTown` e foi para o `enterInn` (InnScene e e2e); o oráculo do DLL
+  junta na 1.ª leitura da taverna depois da chegada (o grupo comparado a cada passo, 29 ok). Teste: run.ts (chegar não junta; a
+  taverna junta; reabrir não recria).
 - Pilot (4 heróis, `e2e.ts --reais`): guerreiro 10/20/21; guerreira, mago e maga 10/20/21/30 (igual antes do Stand ground).
 - **Piloto, 32 e 60.** A causa 5 da 32 vinha do espadachim fugir (T1: ≤ 2 bandidos) antes de o grupo chegar a (58,37). O plano agora
   deixa o Igles de posto em (63,30), no caminho dele para (71,13), desde o começo (`hold` também nos passos `go`; quem está de posto
@@ -130,3 +135,21 @@ Configuração no DLL, geração no exe. 4 cidades × 4 prateleiras `{min, max, 
   do original só enche vida e mana). Pede um save de jogo real (31/41) ou uma sessão longa de jogo pelo harness.
 - e2e: o item mais barato por estágio só se compra na cidade de menor id (como as outras compras); a recarga volta à cidade do save e
   visitava as cidades em outra ordem, e a compra de uma mudava o teto das poções da outra (mago/maga no estágio 90).
+
+## F6: fechamento (05/12)
+**Conferido contra o original** (o que dá para medir):
+- Estado da campanha contra o Scenario.dll rodando (`dll_oracle.ts`, 20 traços: 4 heróis × 2 finais diligentes + 12 descuidados,
+  até o estágio 120): vars (recompensas e efeitos de conclusão), locais do mapa na ordem, local atual, lojas (máscaras, mín./máx.),
+  frequentadores das tavernas, vídeos e o grupo a cada passo — iguais em todos os passos.
+- Regras do exe portadas e medidas: estoque (Shop_Generate 0x522767), troca de mapa da vitória (0x4ebd5f: herói, Igles e Dina
+  levam registro, corpo e mochila; mercenários saem), começo da missão em Stand ground (0x4f312a/0x4f36c0, medido), Igles na
+  abertura da taverna (0x48b885, medido).
+- Fluxo inteiro (e2e): 4 heróis × 2 finais, 36 missões, recarga do save em cada ponto de salvamento com resultado idêntico.
+- Vitórias reais (piloto que só dá ordens): guerreiro 10/20/21/32; guerreira, mago e maga 10/20/21/30/32.
+
+**Em aberto** (o piloto para aqui; o resto da campanha segue forçado no e2e):
+1. Herói forte no meio da campanha medido no original: não há save de jogo real além do começo (os de Kaarg/druidas são derivados
+   do herói do New Game) e a vitória do original só enche vida e mana. Pede um save real em 31/41 ou uma sessão longa pelo harness.
+2. Vitórias reais de 31 e das 40–110: caem quase todas por morte do herói ou do Igles/Dina (causas 3/4), mais a causa 5 da 52
+   (o motivo por herói está na saída de `e2e.ts --reais`). Depende de (1): a força do grupo, não uma regra divergente.
+3. Planos do piloto para 53 e 63–110 não escritos.

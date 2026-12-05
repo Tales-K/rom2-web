@@ -9,7 +9,7 @@ import { buildPatrons, patronSprites, type Patron } from "../town/patrons";
 import { CardSpin, INN_PATRON_PORTRAIT, innCardPos, innInfoPicture, innTitleLines } from "../town/innview";
 import { Voices } from "../town/voices";
 import type { Line } from "../town/common";
-import { campaignCtx, townDef, type CampaignCtx } from "../campaign/runtime";
+import { campaignCtx, enterInn, townDef, type CampaignCtx } from "../campaign/runtime";
 import { mercTemplate, stageOf, talkTo, toggleHire } from "../campaign/engine";
 import { syncLegacy } from "../campaign/progress";
 import { frame640, type Frame640 } from "../ui/frame640";
@@ -118,6 +118,7 @@ export default class InnScene extends Scene implements HitProbe {
     this.ctx = await campaignCtx(game);
     const asked = (params as { town?: unknown } | undefined)?.town;
     this.townId = typeof asked === "number" ? asked : this.ctx.st.lastTown;
+    enterInn(game, this.ctx, this.townId);   // exe 0x48b885: abrir a taverna cria o Igles (Server_InnNpcCreate)
     const town = townDef(this.ctx.data, this.townId);
     game.audio.playMusic(town.music);
     this.tk = townKeyOf(town.key);
@@ -281,7 +282,7 @@ export default class InnScene extends Scene implements HitProbe {
     if (!this.frame || this.tip || !tipsEnabled()) return;
     const text = this.texts.tip(2);
     if (!text) return;
-    this.tip = showTipWindow(this.frame, { text, x: 159, y: 0, onClose: () => { this.tip = undefined; } });
+    this.tip = showTipWindow(this.frame, { text, x: 160, y: 0, onClose: () => { this.tip = undefined; } });
   }
   closeTip(): void { this.tip?.close(); }
 

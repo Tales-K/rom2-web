@@ -308,7 +308,7 @@ export default class TownScene extends Scene implements HitProbe {
     const text = this.town.tips ? this.texts.town[this.town.tips]?.[0]?.text ?? this.texts.tip(1) : this.texts.tip(1);
     if (!text) return;
     this.setHover(0);
-    this.tip = showTipWindow(this.frame, { text, x: 327, y: 0, onClose: () => { this.tip = undefined; } });
+    this.tip = showTipWindow(this.frame, { text, x: 328, y: 0, onClose: () => { this.tip = undefined; } });
   }
 
   /** Fecha a janela de dica (usado pelos cenários de captura). */

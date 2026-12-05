@@ -18,7 +18,7 @@
  * Opções: --reais (só E2E-A; `npm run test:campaign:reais`), --heroi=0..3, --recarga (com --reais, também E2E-B), --dbg (compras);
  * E2E_TRACE=<missão> imprime o grupo e os inimigos a cada 5 s dessa missão.
  */
-import { addToFameHall, campaignCtx, enterTown, hallStatsOf, hallXp, loadItemPool, loadShopsData, routeTownArrival } from "../runtime";
+import { addToFameHall, campaignCtx, enterInn, enterTown, hallStatsOf, hallXp, loadItemPool, loadShopsData, routeTownArrival } from "../runtime";
 import {
   FINAL_STAGE, V_DONE, V_HIRED, V_JOIN, V_M10_TAKEN, V_MAGE, V_FEMALE, availableMissions, availableTowns, enterLocation, evalAll, getVar, globalMapNodes,
   hiredMercs, innPatrons, isDone, leaveTown, rng, stageOf, talkTo, toggleHire,
@@ -176,6 +176,9 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
     st0().save();
     const stage = stageOf(st);
     ex(st.current?.[0] === "T" && st.current[1] === town && st.lastTown === town, `cidade ${town}: entrada registrada (current/lastTown)`);
+    const igles0 = st.party.includes(22);
+    enterInn(G, ctx, town);   // o jogador abre a taverna (exe 0x48b885 → Server_InnNpcCreate)
+    if (diligent && town === 2 && stage === 30 && !igles0) ex(st.party.includes(22), "Igles entra no grupo ao abrir a taverna de Kaarg no 30, não na chegada (exe 0x48b885 → 0x4f312a; medido)");
     if (town === 1 && !getVar(st, V_M10_TAKEN)) ex(!leaveTown(st, 1).ok, "Plagat: o guarda não deixa sair antes de falar com o mensageiro");
     const patrons = innPatrons(st, D, town);
     if (town === 1 && stage === 10) ex(stable(patrons.map(p => p.npc)) === "[207,2108,517]", `Plagat estágio 10: frequentadores ${patrons.map(p => p.npc)}`);
@@ -200,7 +203,7 @@ async function playthroughInner(v: Variant, o: RunOpts): Promise<Report> {
     }
     const added = availableMissions(st).filter(m => !before.has(m));
     if (diligent && town === 2 && stage === 30) ex(availableMissions(st).includes(30) && (added.includes(30) || before.has(30)), `Kaarg estágio 30: Igles oferece a 30 (${[...availableMissions(st)]})`);
-    if (diligent && town === 2 && stage === 30) ex(st.party.includes(22), "Igles entra no grupo ao chegar a Kaarg no 30 (exe 0x4f312a)");
+    if (diligent && town === 2 && stage === 30) ex(st.party.includes(22), "Igles no grupo depois da taverna de Kaarg no 30 (exe 0x4f312a)");
     // loja: uma compra por estágio (o item mais barato que cabe em 1/4 do ouro), só na cidade de menor id do mapa como o resto das
     // compras: a partida que recarrega volta à cidade do save e visita as outras em outra ordem, e a compra de uma cidade mudava o
     // teto das poções da outra (a 90 com a 32 vencida: uma regeneração a mais ou a menos)
