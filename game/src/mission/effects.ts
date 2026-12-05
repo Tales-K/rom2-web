@@ -636,7 +636,7 @@ export class Effects {
    */
   private updateUnitFx(): void {
     const tick = this.world.tick;
-    if (this.fxTick < 0) this.fxTick = tick - 1;
+    if (this.fxTick < 0) { this.fxTick = tick - 1; this.seedUnitFx(); }
     const steps = Math.min(64, tick - this.fxTick);
     this.fxTick = tick;
     for (const [id, fx] of this.unitFx) {
@@ -645,6 +645,27 @@ export class Effects {
       for (let k = 0; k < steps; k++) fx.parts = unitFxTick(fx.list, fx.parts, u.stats.size ?? 1, this.rand);
       if (!fx.list.length && !fx.parts.length) { this.dropUnitFx(id, fx); continue; }
       this.drawUnitFx(id, fx);
+    }
+  }
+
+  /** A cena começa (missão nova ou carregada de um save): os efeitos com duração já ativos entram na lista +0x130 das unidades. No
+   *  original o servidor manda o 0x88 de cada efeito da lista +0x20 (id +0xc ≠ 0) na primeira vez que manda a unidade a um jogador
+   *  (Server_Event 0x502019: unidade+0x18 & jogador+0x30 = 0, depois 0x50d947 marca o bit) — no save carregado, todas. Conferido na captura
+   *  do original (refs/spellvis/l3_orig_night, o m10_mage recarregado pelo F3): o Shield da abertura no herói e na unidade 24608 com o
+   *  contador 0xffff − 160 no tique 160 depois da carga, isto é, posto na carga. Unidades vistas só depois: o contador conta da carga e não
+   *  do 1.º avistamento [est]. */
+  private seedUnitFx(): void {
+    const wd = this.world.exeWorld, it = new CListPtrIter();
+    for (const u of this.world.units) {
+      if (!u.alive) continue;
+      for (let a = it.first(u.rec.fx); a !== 0; a = it.next()) {
+        const e = wd.payloadAt(a);
+        if ((e.f3d & 0x80) !== 0) continue;
+        const id = (e.fc << 16) >> 16;
+        if (id === 0) continue;
+        const fx = this.fxOf(u.id);
+        if (!fx.list.some(x => x.type === id * 2 + 8)) fx.list.push({ type: id * 2 + 8, cnt: 0xffff });
+      }
     }
   }
 

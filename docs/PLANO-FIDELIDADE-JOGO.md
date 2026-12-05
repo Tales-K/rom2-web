@@ -582,6 +582,9 @@ ShootDelay do def de quem lança (0x46617c → 0x46707e; 8 no "Human Mage", o de
 no original (era 4–16), fases iguais, partida a 0,5 px.
 **A túnica do herói (2026-12-05)**: humanos e heróis (Palette 0 no units.reg) usam a paleta de human.pal da cor do jogador (0x4632a1,
 0x479b1e): a túnica do herói do jogador 1 é verde, não azul (notes/visual-magias.md).
+**O Shield da carga (2026-12-05)**: o servidor reenvia o 0x88 de cada efeito ativo na primeira vez que manda a unidade ao jogador
+(Server_Event 0x502019, 0x50d947) — no save carregado, todos; o nosso põe esses efeitos na lista +0x130 no início da cena (a aura do
+Shield da abertura no herói da m10_mage, como no original). `human_pal.json` sai de `tools/build_all.sh` (passo 7, mission.py).
 
 ### F4 — Cidades e prédios (apresentação; paralela)
 Animações e ritmo da cidade lidos do exe (#40, #41), hover, loja (arrastar em vez de clicar #14, rótulos, preços dos pergaminhos,

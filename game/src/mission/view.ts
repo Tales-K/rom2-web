@@ -317,6 +317,7 @@ export class MapView {
   private async loadUnitSheets(): Promise<void> {
     const d = this.data;
     this.humanPal = (await this.game.data.tryJson<string[]>(ANIM_BASE + "human_pal.json")) ?? undefined;
+    if (!this.humanPal) console.warn("human_pal.json ausente: humanos com a paleta embutida (cor 0). Gere com tools/build_all.sh ou anim_world.py --only humanpal");
     const kinds = [...new Set(this.world.units.map(u => u.kind))];
     // sprites de morte emprestados: humanos/heróis sem bloco "morrer" usam o do tipo `Dying` de units.reg (4 = espadachim com escudo;
     // magos: 24 = Human Mage)

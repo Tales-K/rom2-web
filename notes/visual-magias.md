@@ -165,7 +165,7 @@ Pendente da captura do original (a trava `scratch/refcap.lock` de 03/12 13:12 ai
 | 24 | Heal | não capturada (original pendente) |
 | 25 | Summon | não capturada (original pendente) |
 | 26 | Drain Life | não capturada (original pendente); nosso: a ordem no alvo a 6,5 células não saiu na cena |
-| 27 | Shield | não capturada (original pendente) |
+| 27 | Shield | lançamento não capturado; a aura da abertura (u62, posta na carga do save) na cena do 10: igual (l3_orig_night × l5_ours_night) |
 | 28 | Curse | não capturada (original pendente) |
 | 29 | Slow | não capturada (original pendente); exe: o tipo 0x42 vai para +0x130 mas 0x4676de não desenha nada para ele |
 
@@ -258,6 +258,12 @@ Lacunas que valem para várias magias:
     paleta 0 (túnica azul), e o herói do jogador 1 (cor 1 no .alm da m10) sai com a 1 (verde) — o +0xc do jogador = a cor do .alm [est].
     Portado: `human_pal.json` (tools/pipeline/anim_world.py `--only humanpal`) e a folha `<tipo>#c<cor>` na vista (a morte emprestada
     também). Pixels verdes/azuis no corpo do herói (caixa 50 × 70, com as barras): original de dia 273/96, nosso 96/267 → 274/96.
+  - **O Shield da carga (05/12):** o servidor manda o 0x88 de cada efeito ativo (lista +0x20 da unidade, id +0xc ≠ 0) na primeira vez
+    que manda a unidade a um jogador (Server_Event 0x502019: unidade+0x18 & jogador+0x30 = 0; 0x50d947 marca o bit) — no save carregado,
+    todas as unidades. Na captura do original (l3_orig_night, m10_mage recarregado pelo F3) o herói e a unidade 24608 têm u62 com o
+    contador 0xffff − 160 no tique 160 depois da carga: posto na carga. Portado: no início da cena os efeitos com id ≠ 0 entram na lista
+    +0x130 (contador 0xffff). Captura nova (l5_ours_night): u62 nos tiques 0–64 nos dois, a aura igual; SSIM do quadro 0,788 → 0,803.
+    Unidades vistas só depois: o contador conta da carga e não do 1.º avistamento [est].
 - **L2 — mapa de luz, passo 3** (`mission/lightmap.ts` pronto, sem desenho): trocar a noite de multiplicar da vista (`daynight.ts`)
   pela sombra por célula (+0xb0) nos sprites, o chão redesenhado com min(L, luz) e as luzes (estruturas, efeitos, brasas, Wall of Fire),
   respeitando DAT_005f17f0 (ligada por padrão: 1 no .data; o diálogo de opções a zera com a animação DAT_005f17ec desligada). Afeta a
