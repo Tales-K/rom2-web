@@ -98,8 +98,8 @@ const FX_DUMP = () => {
   // o quadro da folha desenhado (view.ts UnitView.drawn: índice, espelhado) do herói e do alvo
   out.hero.frame = m.view.views?.get(u.id)?.drawn;
   // a unidade do cliente de cada unidade viva (mission/clientunit.ts; como o "anim" do orig_spells.py): [id, tipo, x, y, +0x8c, +0x78,
-  // +0xa8, +0x9c, +0x74, +0x70]
-  out.anim = [...(m.view.client ?? [])].map(([id, c]) => { const w = m.world.get(id); return [id, w?.typeId, w?.x, w?.y, c.st, c.cur, c.a8, c.c9c, c.c74, c.c70]; });
+  // +0xa8, +0x9c, +0x74, +0x70, +0x184]
+  out.anim = [...(m.view.client ?? [])].map(([id, c]) => { const w = m.world.get(id); return [id, w?.typeId, w?.x, w?.y, c.st, c.cur, c.a8, c.c9c, c.c74, c.c70, c.c184]; });
   return out;
 };
 

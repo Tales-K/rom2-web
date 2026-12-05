@@ -15,8 +15,15 @@
  *   senão, por +0x8c: 1 anda 1/+0xa8 do que falta, +0x70 = +0x8d, +0x9c = ftol(+0x9c + √(dx² + dy²)), +0x74 = +0x9c / 16;
  *   3 +0x70 = +0x8d, +0x74 = +0x9c++; 5 +0xc4 += (+0x8d × 16 − +0xc4 em −127..128) / +0xa8 (+0x100 se < 0), +0x70 = +0xc4 >> 4,
  *   +0x9c++; 7/8 +0x74 = +0x9c++. Depois +0x78 = +0x8c e +0xa8−−.
+ *   6 (morrendo) +0x74 = +0x9c++.
  * 0x4632a1 desenha por +0x78: 0 parado (ou o ócio def+0x6c[+0x74]), 1 def+0x3c[+0x74 % def+0x50] depois das MoveBeginPhases,
- *   3/7/8 def+0x54[+0x74], 5 o parado de +0x70.
+ *   3/7/8 def+0x54[+0x74], 5 o parado de +0x70, 6 a fase +0x74 / 2 do morrer do tipo def+0x94; no 0 com +0x184 = 1 a última fase do
+ *   morrer, com +0x184 ≥ 2 e ossos (def+0x24 do tipo def+0x94) a fase +0x184 − 2 dos ossos; +0x184 ≥ 5 não anda nem desenha.
+ * A atualização da unidade (pacotes 0x6c/0x6e/0x6f/0x70, 0x412xxx) põe +0x184 pelo HP +0x104 (< −600 → 5, < −40 → 4, < −20 → 3,
+ *   < −10 → 2, < 1 → 1, senão 0) e, pelo estágio novo: 0 com o anterior ≠ 0 → +0x8c = 0 (levantou); 1 com o anterior 0 → +0xa8 =
+ *   2 × DyingPhases (def+0x20 do tipo def+0x94), +0x8c = 6, +0x8d = +0x70, +0x9c = 0; 2..5 não mexem no estado (o corpo que cai
+ *   direto em 2+ não anima). O ramo "1 com o anterior 1" (+0xa8 = 4, +0x9c = 2 × DyingPhases − 4) não aparece no despejo do original
+ *   quando o HP do corpo muda dentro do estágio 1 (0 → −9 no s01, k40): [est] o HP do corpo chega por outro pacote; fica de fora.
  */
 
 /** As tabelas por tique do def (carga 0x479b1e: cada *AnimFrame repetido *AnimTime vezes). */
@@ -43,6 +50,7 @@ export class ClientUnit {
   /** +0xc4 */ c4 = 0;
   /** +0x8d */ d8d = 0;
   /** +0x90/+0x94 */ r90 = 0; r94 = 0;
+  /** +0x184: o estágio do corpo pelo HP (0 vivo, 1 caído/morrendo, 2..4 ossos, 5 sumiu) */ c184 = 0;
 
   constructor(dir16North: number) { this.c70 = dir16North; }
 
@@ -63,8 +71,18 @@ export class ClientUnit {
     if (dir !== undefined) this.d8d = (dir << 24) >> 24;
   }
 
+  /** A atualização da unidade com o HP (+0x104; o do corpo depois da queda) e as DyingPhases do tipo def+0x94. */
+  hp(hp: number, dyingPhases: number): void {
+    const prev = this.c184;
+    this.c184 = hp < -600 ? 5 : hp < -40 ? 4 : hp < -20 ? 3 : hp < -10 ? 2 : hp < 1 ? 1 : 0;
+    if (this.c184 === 0) { if (prev !== 0) this.st = 0; return; }
+    if (this.c184 !== 1 || prev !== 0) return;
+    this.st = 6; this.d8d = this.c70; this.r90 = this.r94 = 0; this.a8 = dyingPhases * 2; this.c9c = 0;
+  }
+
   /** 0x46617c: 1 tique. */
   tick(def: ClientDef): void {
+    if (this.c184 >= 5) return;
     if (this.a8 === 0) {
       this.cur = 0;
       if (def.idle.length) { this.c9c++; this.c74 = this.c9c % def.idle.length; } else { this.c74 = 0; this.c9c = 0; }
@@ -93,7 +111,7 @@ export class ClientUnit {
         this.c9c++;
         break;
       }
-      case 7: case 8:
+      case 6: case 7: case 8:
         this.c74 = this.c9c++;
         break;
     }
@@ -104,6 +122,3 @@ export class ClientUnit {
   /** A direção do sprite da vista (0..15 a partir do SUL, `Unit.dir`) pela +0x70 do cliente (0x4632a1: (+0x70 − 8) & 15). */
   get viewDir(): number { return (this.c70 + 8) & 15; }
 }
-
-/** A direção do cliente (+0x70, 16 avos a partir do norte) pela da vista (`Unit.dir`, a partir do sul). */
-export function clientDirOf(viewDir: number): number { return (viewDir - 8) & 15; }
